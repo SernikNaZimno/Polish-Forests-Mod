@@ -180,11 +180,22 @@ class FaunaProfileTest {
 		// Diurnal: the night on a roost.
 		assertEquals(AnimalProfile.Activity.REST, p.activity(18_000));
 		assertEquals(AnimalProfile.Activity.FEED, p.activity(1_000));
-		// A circle of 64 blocks of oak-hornbeam forest: a few jays at generation, the spawner's target within its own limit.
+		// A circle of 64 blocks of oak-hornbeam forest: a few jays at generation. Step PD1 (B3-3 (a), ×30): the full circle of
+		// the densest habitat holds about 11.6 jays at generation and as the spawner's target; the spawner cuts its target to
+		// its own limit of 10 (variant (c), a higher limit, was not chosen), so the cut stays small (at most a fifth).
 		double circle = p.generationDensityPerBlock() * Math.PI * FaunaSpawner.AREA_RADIUS * FaunaSpawner.AREA_RADIUS;
-		assertTrue(circle >= 2 && circle <= p.maxNearPlayer(), "circle " + circle);
+		assertTrue(circle >= 2 && circle <= 1.2 * p.maxNearPlayer(), "circle " + circle);
 		double target = p.spawnerDensityPerBlock() * Math.PI * FaunaSpawner.AREA_RADIUS * FaunaSpawner.AREA_RADIUS;
-		assertTrue(target >= circle && target <= p.maxNearPlayer(), "spawner target " + target);
+		assertTrue(target >= circle && target <= 1.2 * p.maxNearPlayer(), "spawner target " + target);
+		assertEquals(30, p.generationFactor());
+		assertEquals(30, p.spawnerFactor());
+		assertEquals(10, p.maxNearPlayer());
+		// The squirrel at ×30 stays within its limit in a full circle (about 9.7 of 10).
+		AnimalProfile squirrel = RedSquirrel.PROFILE;
+		double squirrels = squirrel.spawnerDensityPerBlock() * Math.PI * FaunaSpawner.AREA_RADIUS * FaunaSpawner.AREA_RADIUS;
+		assertTrue(squirrels <= squirrel.maxNearPlayer(), "squirrel spawner target " + squirrels);
+		assertEquals(30, squirrel.generationFactor());
+		assertEquals(30, squirrel.spawnerFactor());
 		// The acorns: hidden in the autumn in the forests with oaks only.
 		assertTrue(JayMind.cachingSeason(SubSeason.MID_AUTUMN));
 		assertTrue(JayMind.cachingSeason(SubSeason.EARLY_AUTUMN));

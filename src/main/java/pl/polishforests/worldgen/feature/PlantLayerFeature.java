@@ -44,7 +44,9 @@ import pl.polishforests.worldgen.feature.plan.TreeStandPlan;
  * plant's height range (1: the leaf on the ground; not the vanilla random height of 2–5), a block with a height above 1
  * is a column (sugar cane as reed). Both halves of a double plant out of water are marked for the post-processing of the
  * chunk, which removes a half whose other half or ground a later feature of a neighbor replaced (a fallen tree, a crown,
- * a sand disk). A feature plant (shrubs, fallen trees) is a placed feature with its own filters.
+ * a sand disk). A feature plant (shrubs, fallen trees) is a placed feature with its own filters. Step PD1 (B3-5 (b)): a
+ * tall nettle or iris of step C3 whose upper half would stand in leaves or a log is set as its one-block form instead,
+ * which is also what its lower half turns into when the post-processing finds such wood over it.
  *
  * <p>The random values of a plant (the facing of a litter or a flower bed, the height of a block plant, a feature plant's
  * own draws) come from a random source seeded for that plant alone from (world seed, column, layer salt,
@@ -400,6 +402,22 @@ public final class PlantLayerFeature implements Feature {
 			// source above the surface, which spills); a waterloggable plant may stand with its upper half in air or water.
 			boolean free = block instanceof TallSeagrassBlock ? isWaterSource(upper, level.getFluidState(above))
 					: open(upper) || state.hasProperty(BlockStateProperties.WATERLOGGED) && isWaterSource(upper, level.getFluidState(above));
+			if (!free && !underwater && block instanceof pl.polishforests.block.SeasonalTallHerbBlock herb
+					&& pl.polishforests.block.SeasonalTallHerbBlock.woodOver(upper)) {
+				// Step PD1 (B3-5 (b), C3-c): under leaves or a log the tall nettle or iris stands as its one-block form, the
+				// same block its lower half turns into when the wood comes later (SeasonalTallHerbBlock#updateShape at the
+				// post-processing of the chunk), so the floor is the same in any order of the chunks. No draw of the random
+				// source (the double plant takes none either), marked for the post-processing as a one-block plant.
+				BlockState one = herb.oneBlock();
+				if (!one.canSurvive(level, pos)) {
+					return false;
+				}
+				level.setBlock(pos, one, Block.UPDATE_CLIENTS);
+				if (level.getFluidState(pos).isEmpty()) {
+					level.getChunk(pos).markPosForPostProcessing(pos);
+				}
+				return true;
+			}
 			if (!free || !state.canSurvive(level, pos)) {
 				return false;
 			}

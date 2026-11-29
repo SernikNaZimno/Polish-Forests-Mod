@@ -96,7 +96,13 @@ import pl.polishforests.worldgen.chunk.PolandScale;
  * compared exactly, terrain and the fixed-order decorated columns of every area. Between two mod sets (user decision J1-q,
  * {@code docs/00} G.32: the optimizations of C2ME are not bit-exact) the comparison is a report with a tolerance of a few
  * blocks ({@link TerrainBlocks}): it counts the differing terrain blocks from the block-by-block files
- * {@code <label>_terrain.txt.gz}, which every run writes next to its hashes. Runs when {@code -Dpolishforests.gametest} is
+ * {@code <label>_terrain.txt.gz}, which every run writes next to its hashes. Step PD1 (B3-1, {@code docs/00} G.79): the
+ * areas of {@link TerrainBlocks#KNOWN_TERRAIN} (another cave under the lowland beech forest of GAMEPLAY, DP-128; single
+ * cave blocks under the montane spruce forest of REAL, DP-144) have their own terrain limit, every other area the one of
+ * J1-q; the limit of differing decorated columns holds in the surface window of each column
+ * ({@link TerrainBlocks#surfaceWindowBottom}: 8 blocks under its lowest surface before the decoration, up to the top of
+ * the world, hashed into the {@code surface} lines), and the columns that differ only under it (sculk, ores, a trial
+ * chamber, caves under the massifs) are a report. Runs when {@code -Dpolishforests.gametest} is
  * {@code determinism} or {@code all}; {@code -Pscales} limits the scales.
  *
  * <p>The worlds of the test run with {@code gamerule spawn_mobs false}, which also turns off the mod's spawn at
@@ -154,8 +160,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 			{-1_640 - 40, 864 - 64}, {-2_044 - 64, -5_087 - 64}, {3_488 - 64, 22_644 - 64}, {7_238, -33_628},
 			{-24_423 - 64, 87_771 - 64}};
 	/** Names of the areas (step TT5: the same in both scales). */
-	private static final String[] AREA_NAMES = {"river", "beskids", "oak_hornbeam", "fresh_pine", "lowland_beech", "alder_carr",
-			"upland_fir", "bog_woodland", "floodplain", "montane_spruce", "dwarf_pine", "tatra"};
+	private static final String[] AREA_NAMES = TerrainBlocks.AREA_NAMES;
 	private static final int SIZE = 8;
 	/** Distance from a chunk border (0 = edge column) used in the report of groups of differing columns. */
 	static final int BORDER_BAND = 3;
@@ -359,6 +364,10 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 								if (STEP_ANTHILLS) {
 									herbZones(zones[a], ox, oz, anthillColumns, 'A');
 								}
+								if (STEP_UNDER_WOOD) {
+									char[] zone = zones[a];
+									sp.getServer().runOnServer(s -> underWoodZones(s.overworld(), ox, oz, worlds[0][ai], zone));
+								}
 							}
 							if (full != null) {
 								sp.getServer().runOnServer(s -> writeTerrain(s.overworld(), ox, oz, areaKey, 0, full));
@@ -398,6 +407,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					}
 					out.add("terrain " + key + " " + Long.toHexString(worlds[0][a].terrainHash()));
 					out.add("decorated " + key + " " + worlds[0][a].decoratedHex());
+					out.add(SURFACE + key + " " + worlds[0][a].surfaceHex());
 					out.add(STEP_ZONE + key + " " + new String(zones[a]));
 				}
 				if (deepDir != null) {
@@ -527,21 +537,25 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		var source = level.getChunkSource();
 		long[] terrain = new long[SIZE * SIZE * 256];
 		int[] ground = new int[terrain.length];
+		int[] floor = new int[terrain.length];
 		for (int cx = 0; cx < SIZE; cx++) {
 			for (int cz = 0; cz < SIZE; cz++) {
 				ChunkAccess chunk = source.getChunk(ox + cx, oz + cz, ChunkStatus.TERRAIN, true);
 				if (chunk.getPersistedStatus().isOrAfter(ChunkStatus.FEATURES)) {
 					throw new AssertionError("Chunk " + (ox + cx) + ", " + (oz + cz) + " was decorated before the terrain hash");
 				}
-				hashColumns(chunk, terrain, (cx * SIZE + cz) * 256);
+				hashColumns(chunk, terrain, (cx * SIZE + cz) * 256, null, null);
 				for (int x = 0; x < 16; x++) {
 					for (int z = 0; z < 16; z++) {
-						ground[(cx * SIZE + cz) * 256 + x * 16 + z] = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+						int i = (cx * SIZE + cz) * 256 + x * 16 + z;
+						ground[i] = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+						// Step PD1 (B3-1 (b)): the bottom of the surface window of the comparison between mod sets.
+						floor[i] = TerrainBlocks.surfaceWindowBottom(ground[i], chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z));
 					}
 				}
 			}
 		}
-		return new Area(terrain, ground, null, null);
+		return new Area(terrain, ground, floor, null, null, null, null);
 	}
 
 	/**
@@ -605,6 +619,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 */
 	private static Area decorated(ServerLevel level, int ox, int oz, Area terrain) {
 		long[] decorated = new long[SIZE * SIZE * 256];
+		long[] surface = new long[decorated.length];
 		int[] window = new int[decorated.length * WINDOW];
 		boolean[] structure = new boolean[decorated.length];
 		var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
@@ -620,7 +635,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					postProcess(level, full, changed);
 				}
 				int offset = (cx * SIZE + cz) * 256;
-				hashColumns(chunk, decorated, offset);
+				hashColumns(chunk, decorated, offset, terrain.floor(), surface);
 				for (int x = 0; x < 16; x++) {
 					for (int z = 0; z < 16; z++) {
 						int i = offset + x * 16 + z;
@@ -653,7 +668,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 			int chunk = i >> 8;
 			structure[i] = reach.near((ox + chunk / SIZE) * 16 + (c >> 4), terrain.ground()[i], (oz + chunk % SIZE) * 16 + (c & 15));
 		}
-		return new Area(terrain.terrain(), terrain.ground(), decorated, window, structure);
+		return new Area(terrain.terrain(), terrain.ground(), terrain.floor(), decorated, surface, window, structure);
 	}
 
 	/**
@@ -705,15 +720,26 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		});
 	}
 
-	/** One hash per column of all its blocks, bottom to top (an air-only section adds one marker instead of 4096 reads). */
-	private static void hashColumns(ChunkAccess chunk, long[] out, int offset) {
+	/**
+	 * One hash per column of all its blocks, bottom to top (an air-only section adds one marker instead of 4096 reads).
+	 * Step PD1 (B3-1 (b)): with {@code floors}, also one hash per column of its surface window, from the column's
+	 * {@code floors} entry (an absolute height) to the top, into {@code surfaceOut} (an air-only section that reaches into
+	 * the window adds its marker).
+	 */
+	private static void hashColumns(ChunkAccess chunk, long[] out, int offset, int @org.jspecify.annotations.Nullable [] floors,
+			long @org.jspecify.annotations.Nullable [] surfaceOut) {
 		long[] h = new long[256];
+		long[] w = floors == null || surfaceOut == null ? null : new long[256];
 		LevelChunkSection[] sections = chunk.getSections();
 		for (int s = 0; s < sections.length; s++) {
 			LevelChunkSection section = sections[s];
+			int baseY = net.minecraft.core.SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(s));
 			if (section.hasOnlyAir()) {
 				for (int i = 0; i < 256; i++) {
 					h[i] = mix(h[i] ^ (0xA1A1_0000L + s));
+					if (w != null && baseY + 15 >= floors[offset + i]) {
+						w[i] = mix(w[i] ^ (0xA1A1_0000L + s));
+					}
 				}
 				continue;
 			}
@@ -728,11 +754,17 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 						}
 						int i = x * 16 + z;
 						h[i] = mix(h[i] ^ sh);
+						if (w != null && baseY + y >= floors[offset + i]) {
+							w[i] = mix(w[i] ^ sh);
+						}
 					}
 				}
 			}
 		}
 		System.arraycopy(h, 0, out, offset, 256);
+		if (w != null) {
+			System.arraycopy(w, 0, surfaceOut, offset, 256);
+		}
 	}
 
 	/** A hash of the block state's text (block id and properties), the same in runs with different mod sets. */
@@ -1006,10 +1038,15 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		int differing = 0;
 		int worst = 0;
 		int worstColumns = 0;
+		int worstWhole = 0;
+		int worstBelow = 0;
+		int knownAreas = 0;
 		Map<String, String> zones = new HashMap<>();
+		Map<String, String> ours = new HashMap<>();
 		for (String line : out) {
+			int i = line.lastIndexOf(' ');
+			ours.put(line.substring(0, i), line.substring(i + 1));
 			if (line.startsWith(STEP_ZONE)) {
-				int i = line.lastIndexOf(' ');
 				zones.put(line.substring(STEP_ZONE.length(), i), line.substring(i + 1));
 			}
 		}
@@ -1020,24 +1057,54 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				continue;
 			}
 			String other = ref.get(key);
+			if (key.startsWith(SURFACE)) {
+				// Step PD1 (B3-1 (b)): within one mod set the whole columns are compared exactly below, so the surface windows
+				// add nothing; between two mod sets the limit of decorated columns holds in the surface window only.
+				if (!otherSet) {
+					continue;
+				}
+				String area = key.substring(SURFACE.length());
+				String wholeOurs = ours.get("decorated " + area);
+				String wholeTheirs = ref.get("decorated " + area);
+				if (other == null || wholeOurs == null || wholeTheirs == null) {
+					failures.add(label + " vs " + refName + ": " + key + " has no surface window hashes in the reference (written "
+							+ "before step PD1?); write the reference with this build");
+					continue;
+				}
+				TerrainBlocks.DecorationSplit split = TerrainBlocks.splitDecoration(Area.parseHex(wholeOurs), Area.parseHex(wholeTheirs),
+						Area.parseHex(line.substring(i + 1)), Area.parseHex(other));
+				Diff d = Diff.of(Area.parseHex(line.substring(i + 1)), Area.parseHex(other));
+				PolishForests.LOG.info("[determinism] {} vs {}: {} {}; surface window {}", label, refName, key, split.report(), d);
+				worstColumns = Math.max(worstColumns, split.surface());
+				worstWhole = Math.max(worstWhole, split.whole());
+				worstBelow = Math.max(worstBelow, split.belowOnly());
+				if (!split.withinTolerance()) {
+					failures.add(label + " vs " + refName + ": " + key + " " + split.report());
+				}
+				continue;
+			}
 			if (key.startsWith("decorated ") && other != null && zones.containsKey(key.substring("decorated ".length()))) {
-				long[] ours = Area.parseHex(line.substring(i + 1));
+				long[] oursHash = Area.parseHex(line.substring(i + 1));
 				long[] theirs = Area.parseHex(other);
 				String zone = zones.get(key.substring("decorated ".length()));
 				PolishForests.LOG.info("[determinism] {} vs {}: {} differences by zone of the steps F: {}", label, refName, key,
-						zoneReport(ours, theirs, zone));
-				if ((STEP_HERBS || STEP_ANTHILLS) && Boolean.getBoolean("polishforests.determinism.stepZones") && !otherSet) {
+						zoneReport(oursHash, theirs, zone));
+				if ((STEP_HERBS || STEP_ANTHILLS || STEP_UNDER_WOOD) && Boolean.getBoolean("polishforests.determinism.stepZones")
+						&& !otherSet) {
 					// Step C3 (KC-3): against the build before the step the decoration may differ only in the columns whose
 					// planned plant is the nettle or the yellow iris (zone N), in the forests of the steps F as anywhere else.
-					// Step FA8: with -PdeterminismStepAnthills only in the columns of the sited anthills (zone A).
-					char allowed = STEP_ANTHILLS ? 'A' : 'N';
+					// Step FA8: with -PdeterminismStepAnthills only in the columns of the sited anthills (zone A). Step PD1
+					// (B3-5 (b)): with -PdeterminismStepUnderWood only where a one-block nettle or iris stands under leaves or
+					// a log (zone U).
+					char allowed = STEP_UNDER_WOOD ? 'U' : STEP_ANTHILLS ? 'A' : 'N';
 					int away = 0;
-					for (int c = 0; c < ours.length && c < zone.length(); c++) {
-						away += zone.charAt(c) != allowed && ours[c] != theirs[c] ? 1 : 0;
+					for (int c = 0; c < oursHash.length && c < zone.length(); c++) {
+						away += zone.charAt(c) != allowed && oursHash[c] != theirs[c] ? 1 : 0;
 					}
 					if (away > 0) {
-						failures.add(label + " vs " + refName + ": " + key + " differs in " + away + (STEP_ANTHILLS
-								? " columns away from the anthill columns (step FA8)"
+						failures.add(label + " vs " + refName + ": " + key + " differs in " + away + (STEP_UNDER_WOOD
+								? " columns away from the one-block nettle and iris under leaves or a log (step PD1)"
+								: STEP_ANTHILLS ? " columns away from the anthill columns (step FA8)"
 								: " columns away from the nettle and iris columns (KC-3 of step C3)"));
 					}
 					continue;
@@ -1045,8 +1112,8 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				if (Boolean.getBoolean("polishforests.determinism.stepZones") && !otherSet) {
 					// KF-3: against the build before a step F the decoration may differ only in the zones of its forests.
 					int elsewhere = 0;
-					for (int c = 0; c < ours.length && c < zone.length(); c++) {
-						elsewhere += zone.charAt(c) == '.' && ours[c] != theirs[c] ? 1 : 0;
+					for (int c = 0; c < oursHash.length && c < zone.length(); c++) {
+						elsewhere += zone.charAt(c) == '.' && oursHash[c] != theirs[c] ? 1 : 0;
 					}
 					if (elsewhere > 0) {
 						failures.add(label + " vs " + refName + ": " + key + " differs in " + elsewhere
@@ -1085,32 +1152,41 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					continue;
 				}
 				differing++;
-				TerrainBlocks.AreaDiff diff = blocks.get(key.substring("terrain ".length()));
+				String areaKey = key.substring("terrain ".length());
+				TerrainBlocks.AreaDiff diff = blocks.get(areaKey);
 				if (diff == null || !diff.referenceHash().equals(other)) {
 					failures.add(label + " vs " + refName + ": " + key + " differs and the block-by-block file next to the reference "
 							+ (diff == null ? "does not have it" : "is from another run"));
 					continue;
 				}
-				worst = Math.max(worst, diff.blocks());
-				PolishForests.LOG.info("[determinism] {} vs {}: {} {}", label, refName, key, diff.report());
-				if (!diff.withinTolerance()) {
-					failures.add(label + " vs " + refName + ": " + key + " " + diff.report());
+				// Step PD1 (B3-1 (a)): the known areas of TerrainBlocks.KNOWN_TERRAIN have their own limit, any other the J1-q one.
+				TerrainBlocks.KnownTerrain known = TerrainBlocks.known(areaKey, AREA_NAMES);
+				int limit = TerrainBlocks.terrainLimit(areaKey, AREA_NAMES);
+				knownAreas += known != null ? 1 : 0;
+				worst = Math.max(worst, known == null ? diff.blocks() : 0);
+				PolishForests.LOG.info("[determinism] {} vs {}: {} {}{}", label, refName, key, diff.report(limit),
+						known == null ? "" : " (known area, " + known.observed() + " observed: " + known.why() + ")");
+				if (!diff.withinTolerance(limit)) {
+					failures.add(label + " vs " + refName + ": " + key + " " + diff.report(limit) + (known == null
+							? " (not a known area of TerrainBlocks.KNOWN_TERRAIN)" : " (known area: more than its limit)"));
 				}
 			} else {
 				Diff d = Diff.of(Area.parseHex(line.substring(i + 1)), Area.parseHex(other));
-				PolishForests.LOG.info("[determinism] {} vs {}: {} {}", label, refName, key, d);
-				if (otherSet) {
-					worstColumns = Math.max(worstColumns, d.count);
-				}
-				if (d.count > (otherSet ? TerrainBlocks.DECORATED_TOLERANCE_COLUMNS : 0)) {
+				// Step PD1 (B3-1 (b)): between two mod sets the whole columns are a report; their limit is in the surface
+				// windows above.
+				PolishForests.LOG.info("[determinism] {} vs {}: {} {}{}", label, refName, key, d, otherSet ? " (whole column, report)" : "");
+				if (!otherSet && d.count > 0) {
 					failures.add(label + " vs " + refName + ": " + key + " " + d);
 				}
 			}
 		}
 		if (otherSet) {
 			PolishForests.LOG.info(String.format(Locale.ROOT, "[determinism] mod sets report, %s vs %s: terrain of %d of %d areas differs, "
-					+ "at most %d blocks per area (limit %d); decorated at most %d columns per area (limit %d)", label, refName, differing,
-					areas, worst, TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, worstColumns, TerrainBlocks.DECORATED_TOLERANCE_COLUMNS));
+					+ "at most %d blocks per area outside the known areas (limit %d), %d comparisons of known areas %s; decorated "
+					+ "at most %d columns per area in the surface window (limit %d), in the whole column at most %d, only under the "
+					+ "window at most %d (report)", label, refName, differing, areas, worst, TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS,
+					knownAreas, TerrainBlocks.KNOWN_TERRAIN.stream().map(k -> k.scale() + " " + k.area() + " " + k.observed() + " (limit "
+							+ k.limit() + ")").toList(), worstColumns, TerrainBlocks.DECORATED_TOLERANCE_COLUMNS, worstWhole, worstBelow));
 		}
 	}
 
@@ -1144,6 +1220,48 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 * of the build before the step only those columns may differ.
 	 */
 	private static final boolean STEP_ANTHILLS = Boolean.getBoolean("polishforests.determinism.stepAnthills");
+	/**
+	 * Step PD1 (B3-5 (b)): {@code -PdeterminismStepUnderWood} (with {@code -PdeterminismStepZones}) marks the columns of
+	 * world 1 in whose decoration window a one-block nettle or iris stands under leaves or a log as zone {@code U}, and
+	 * against the reference of the build before the step only those columns may differ (the tall herbs that turned into the
+	 * one-block form; in the build before, those columns had no herb there).
+	 */
+	private static final boolean STEP_UNDER_WOOD = Boolean.getBoolean("polishforests.determinism.stepUnderWood");
+	/**
+	 * Step PD1 (B3-1 (b)): prefix of the lines of the surface window hashes of the decorated columns (world 1), compared
+	 * only between two mod sets ({@link TerrainBlocks#splitDecoration}).
+	 */
+	private static final String SURFACE = "surface ";
+
+	/**
+	 * Step PD1 (B3-5 (b)): marks as zone {@code U} the columns of an area (world 1, decorated and post-processed) in whose
+	 * decoration window a one-block nettle or yellow iris stands right under leaves or a log.
+	 */
+	private static void underWoodZones(ServerLevel level, int ox, int oz, Area area, char[] zone) {
+		net.minecraft.world.level.block.Block nettle = pl.polishforests.block.ModBlocks.ground(pl.polishforests.block.GroundPlant.NETTLE);
+		net.minecraft.world.level.block.Block iris = pl.polishforests.block.ModBlocks.ground(pl.polishforests.block.GroundPlant.YELLOW_IRIS);
+		var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+		for (int cx = 0; cx < SIZE; cx++) {
+			for (int cz = 0; cz < SIZE; cz++) {
+				ChunkAccess chunk = level.getChunkSource().getChunk(ox + cx, oz + cz, ChunkStatus.FULL, true);
+				for (int x = 0; x < 16; x++) {
+					for (int z = 0; z < 16; z++) {
+						int i = (cx * SIZE + cz) * 256 + x * 16 + z;
+						int y0 = area.ground()[i] - WINDOW_BELOW;
+						BlockState below = chunk.getBlockState(pos.set(x, y0, z));
+						for (int k = 1; k < WINDOW; k++) {
+							BlockState here = chunk.getBlockState(pos.set(x, y0 + k, z));
+							if ((below.is(nettle) || below.is(iris)) && pl.polishforests.block.SeasonalTallHerbBlock.woodOver(here)) {
+								zone[i] = 'U';
+								break;
+							}
+							below = here;
+						}
+					}
+				}
+			}
+		}
+	}
 
 	/** Step C3: marks the recorded nettle and iris columns of an area as zone {@code N} (step FA8: the anthills as {@code A}). */
 	private static void herbZones(char[] zone, int ox, int oz, java.util.Set<Long> herbColumns, char mark) {
@@ -1309,11 +1427,12 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 * step F4 and their reach, in the slice forests, outside the forest of step F7, elsewhere).
 	 */
 	private static String zoneReport(long[] ours, long[] theirs, String zones) {
-		int[] differ = new int[9];
-		int[] columns = new int[9];
+		int[] differ = new int[10];
+		int[] columns = new int[10];
 		for (int i = 0; i < ours.length && i < zones.length(); i++) {
 			char c = zones.charAt(i);
-			int z = c == 'F' ? 0 : c == 'B' ? 1 : c == 'H' ? 2 : c == 'R' ? 4 : c == 'M' ? 5 : c == 'T' ? 6 : c == 'N' ? 7 : c == 'A' ? 8 : 3;
+			int z = c == 'F' ? 0 : c == 'B' ? 1 : c == 'H' ? 2 : c == 'R' ? 4 : c == 'M' ? 5 : c == 'T' ? 6 : c == 'N' ? 7 : c == 'A' ? 8
+					: c == 'U' ? 9 : 3;
 			columns[z]++;
 			differ[z] += ours[i] != theirs[i] ? 1 : 0;
 		}
@@ -1322,9 +1441,10 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				+ "step F6) and their reach %d of %d, on the meadows, tree rows, lake shore alders and bars (step F7) and their reach "
 				+ "%d of %d, in the influence of a Tatra complex (step TT1) %d of %d, elsewhere %d of %d, nettle and iris columns (step "
 				+ "C3, zone N, with -PdeterminismStepHerbs) %d of %d, anthill columns (step FA8, zone A, with "
-				+ "-PdeterminismStepAnthills) %d of %d", differ[0], columns[0],
+				+ "-PdeterminismStepAnthills) %d of %d, one-block nettle and iris under leaves or a log (step PD1, zone U, with "
+				+ "-PdeterminismStepUnderWood) %d of %d", differ[0], columns[0],
 				differ[1], columns[1], differ[2], columns[2], differ[4], columns[4], differ[5], columns[5], differ[6], columns[6],
-				differ[3], columns[3], differ[7], columns[7], differ[8], columns[8]);
+				differ[3], columns[3], differ[7], columns[7], differ[8], columns[8], differ[9], columns[9]);
 	}
 
 	/** Differing blocks against the block-by-block file next to the reference; empty if that file is missing. */
@@ -1371,10 +1491,8 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Column hashes of one area: terrain before FEATURES and the full chunks, index (chunk x · 8 + chunk z) · 256 + x · 16 + z. */
-	private record Area(long[] terrain, int[] ground, long[] decorated, int[] window, boolean[] structure) {
-		Area(long[] terrain, int[] ground, long[] decorated, int[] window) {
-			this(terrain, ground, decorated, window, null);
-		}
+	private record Area(long[] terrain, int[] ground, int[] floor, long[] decorated, long[] surface, int[] window,
+			boolean[] structure) {
 
 		long terrainHash() {
 			long h = 0;
@@ -1385,8 +1503,17 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		}
 
 		String decoratedHex() {
-			StringBuilder sb = new StringBuilder(decorated.length * 16);
-			for (long v : decorated) {
+			return hex(decorated);
+		}
+
+		/** Step PD1 (B3-1 (b)): the hashes of the surface windows ({@link TerrainBlocks#surfaceWindowBottom} to the top). */
+		String surfaceHex() {
+			return hex(surface);
+		}
+
+		private static String hex(long[] values) {
+			StringBuilder sb = new StringBuilder(values.length * 16);
+			for (long v : values) {
 				sb.append(String.format(Locale.ROOT, "%016x", v));
 			}
 			return sb.toString();

@@ -755,6 +755,11 @@ tasks.named('runClientGameTest') {
 	if (project.hasProperty('determinismStepAnthills')) {
 		jvmArgs '-Dpolishforests.determinism.stepAnthills=true'
 	}
+	// Step PD1 (B3-5 (b)): with -PdeterminismStepZones, -PdeterminismStepUnderWood lets the decorated columns differ from the
+	// reference of the build before the step only where a one-block nettle or iris stands under leaves or a log (zone U).
+	if (project.hasProperty('determinismStepUnderWood')) {
+		jvmArgs '-Dpolishforests.determinism.stepUnderWood=true'
+	}
 	// Review of FA9, round 1 (DP-178): -PdeterminismSpawnMobs keeps the rule spawn_mobs on (boar_rooting off) and compares
 	// the animals placed at generation per area (fixed order exactly), written to build/determinism/<label>_fauna.txt.
 	if (project.hasProperty('determinismSpawnMobs')) {

@@ -109,6 +109,85 @@ class TerrainBlocksTest {
 		assertTrue(TerrainBlocks.compare(file(other, "0 0 -64:stone"), file(HEAD, "9 9 -64:air")).isEmpty());
 	}
 
+	/** Step PD1 (B3-1 (a)): the known areas of the terrain differences between two mod sets, on made-up numbers. */
+	@Test
+	void knownTerrainAreasHaveTheirOwnLimitAndNewAreasStillFail() throws IOException {
+		String[] names = TerrainBlocks.AREA_NAMES;
+		// Every known area is an area of the test (by name, in its scale).
+		for (TerrainBlocks.KnownTerrain k : TerrainBlocks.KNOWN_TERRAIN) {
+			assertTrue(List.of(names).contains(k.area()), k.area());
+			assertTrue(k.scale().equals("realistic") || k.scale().equals("gameplay"), k.scale());
+			assertTrue(k.observed() > TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, k + " is within J1-q anyway");
+		}
+		int beech = List.of(names).indexOf("lowland_beech");
+		int spruce = List.of(names).indexOf("montane_spruce");
+		// The cave of DP-128: in both modes of GAMEPLAY the observed 3259 blocks pass, a clearly larger count fails.
+		int caveLimit = TerrainBlocks.terrainLimit("gameplay natural " + beech, names);
+		assertEquals(caveLimit, TerrainBlocks.terrainLimit("gameplay present_day " + beech, names));
+		assertTrue(caveLimit >= 3259 && caveLimit <= 3259 * 13 / 10, "limit " + caveLimit);
+		assertTrue(diff(3259).withinTolerance(caveLimit));
+		assertFalse(diff(4500).withinTolerance(caveLimit));
+		// DP-144: 23 blocks pass in REAL, 50 do not.
+		int spruceLimit = TerrainBlocks.terrainLimit("realistic natural " + spruce, names);
+		assertTrue(diff(23).withinTolerance(spruceLimit));
+		assertFalse(diff(50).withinTolerance(spruceLimit));
+		// The same names in the other scale, any other area and a key that is not an area keep the limit of J1-q.
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("realistic natural " + beech, names));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural " + spruce, names));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural 0", names));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural 99", names));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural x", names));
+		assertFalse(diff(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS + 1).withinTolerance(TerrainBlocks.terrainLimit("realistic natural 0",
+				names)));
+		// Counted from the block-by-block files as before: 320 blocks in a new area fail, in the known cave area they pass.
+		TerrainBlocks.AreaDiff big = TerrainBlocks.compare(file(HEAD, "0 0 -64:stone"), file(HEAD, "0 0 -64:stone 0:air"))
+				.get("realistic natural 0");
+		assertFalse(big.withinTolerance(TerrainBlocks.terrainLimit("realistic natural 0", names)));
+		assertTrue(big.withinTolerance(caveLimit));
+		assertTrue(big.report(caveLimit).contains("(limit " + caveLimit + ")"));
+	}
+
+	private static TerrainBlocks.AreaDiff diff(int blocks) {
+		return new TerrainBlocks.AreaDiff(blocks, Math.min(blocks, 256), List.of(), "0");
+	}
+
+	/** Step PD1 (B3-1 (b)): the decorated columns between two mod sets, the surface window and the whole column. */
+	@Test
+	void theDecorationLimitHoldsInTheSurfaceWindowOnly() {
+		// The window starts 8 blocks under the lowest surface: the ocean floor under water, else the ground.
+		assertEquals(92, TerrainBlocks.surfaceWindowBottom(100, 100));
+		assertEquals(52, TerrainBlocks.surfaceWindowBottom(63, 60));
+		int n = 1000;
+		long[] whole = new long[n];
+		long[] surface = new long[n];
+		long[] wholeOther = whole.clone();
+		long[] surfaceOther = surface.clone();
+		// 900 columns differ only under the window (sculk, ores, a trial chamber deep down): a report, within the limit.
+		for (int i = 0; i < 900; i++) {
+			wholeOther[i] = 1;
+		}
+		TerrainBlocks.DecorationSplit deep = TerrainBlocks.splitDecoration(whole, wholeOther, surface, surfaceOther);
+		assertEquals(900, deep.whole());
+		assertEquals(0, deep.surface());
+		assertEquals(900, deep.belowOnly());
+		assertTrue(deep.withinTolerance());
+		// Up to the limit of differing columns in the window it passes, one more fails.
+		for (int i = 0; i < TerrainBlocks.DECORATED_TOLERANCE_COLUMNS; i++) {
+			surfaceOther[950 + i - 40] = 1;
+			wholeOther[950 + i - 40] = 1;
+		}
+		TerrainBlocks.DecorationSplit atLimit = TerrainBlocks.splitDecoration(whole, wholeOther, surface, surfaceOther);
+		assertEquals(TerrainBlocks.DECORATED_TOLERANCE_COLUMNS, atLimit.surface());
+		assertEquals(900 + TerrainBlocks.DECORATED_TOLERANCE_COLUMNS, atLimit.whole());
+		assertTrue(atLimit.withinTolerance());
+		surfaceOther[999] = 1;
+		wholeOther[999] = 1;
+		TerrainBlocks.DecorationSplit over = TerrainBlocks.splitDecoration(whole, wholeOther, surface, surfaceOther);
+		assertFalse(over.withinTolerance());
+		assertTrue(over.report().contains("only under the window"));
+		assertThrows(IllegalArgumentException.class, () -> TerrainBlocks.splitDecoration(whole, new long[n - 1], surface, surfaceOther));
+	}
+
 	@Test
 	void aReferenceWithOtherColumnsIsAnError() {
 		assertThrows(IOException.class, () -> TerrainBlocks.compare(file(HEAD, "0 0 -64:stone", "0 1 -64:stone"),

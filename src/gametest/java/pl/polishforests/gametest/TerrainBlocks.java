@@ -28,8 +28,34 @@ final class TerrainBlocks {
 	 * decoration, and a feature can react to it in the columns around it (J1: the same 8 columns at most, O2-i).
 	 */
 	static final int DECORATED_TOLERANCE_COLUMNS = 32;
+	/**
+	 * The names of the areas of the determinism test by index (the same in both scales; the key of an area in the hash
+	 * files is {@code <scale> <mode> <index>}). Step PD1: here, so that {@link #KNOWN_TERRAIN} is checked against them in a
+	 * unit test.
+	 */
+	static final String[] AREA_NAMES = {"river", "beskids", "oak_hornbeam", "fresh_pine", "lowland_beech", "alder_carr",
+			"upland_fir", "bog_woodland", "floodplain", "montane_spruce", "dwarf_pine", "tatra"};
 	/** Differences kept per area for the report. */
 	static final int REPORTED_BLOCKS = 12;
+	/**
+	 * Step PD1 (B3-1 (b), docs/00 G.79): between two mod sets the limit of {@link #DECORATED_TOLERANCE_COLUMNS} holds in the
+	 * surface window of each column only, from this many blocks under its lowest surface before the decoration
+	 * ({@link #surfaceWindowBottom}) to the top of the world; a column that differs only under that (sculk, ores, a trial
+	 * chamber, another cave: DP-139, DP-144, DP-151, DP-154) is reported with numbers and fails nothing. Eight blocks take
+	 * in the roots of the trees, the soil and the top of a cave opening at the ground (as the decoration window of the
+	 * orders, {@code WINDOW_BELOW}).
+	 */
+	static final int SURFACE_WINDOW_BELOW = 8;
+	/**
+	 * Step PD1 (B3-1 (a), DP-128, DP-144; user decision J1-q, G.32): the areas whose terrain is known to differ between the
+	 * two mod sets by more than {@link #TERRAIN_TOLERANCE_BLOCKS} blocks, with the largest count observed (FA9, OP1 and OP2,
+	 * the same numbers since C1). Such an area may differ up to {@link KnownTerrain#limit()}; any other area keeps the
+	 * tolerance of J1-q, so a new area or a clearly larger count still fails.
+	 */
+	static final List<KnownTerrain> KNOWN_TERRAIN = List.of(
+			new KnownTerrain("gameplay", "lowland_beech", 3259,
+					"DP-128: another cave under the lowland beech forest, Y -32 ... -24, 833 columns"),
+			new KnownTerrain("realistic", "montane_spruce", 23, "DP-144: single cave blocks under the massif, 23 columns"));
 	private static final String AREA = "area ";
 
 	private TerrainBlocks() {
@@ -46,13 +72,108 @@ final class TerrainBlocks {
 	/** Differences of one area; {@code referenceHash} is the terrain hash from the reference's header. */
 	record AreaDiff(int blocks, int columns, List<Block> first, String referenceHash) {
 		boolean withinTolerance() {
-			return blocks <= TERRAIN_TOLERANCE_BLOCKS;
+			return withinTolerance(TERRAIN_TOLERANCE_BLOCKS);
+		}
+
+		/** Step PD1: within the limit of the area ({@link #terrainLimit}). */
+		boolean withinTolerance(int limit) {
+			return blocks <= limit;
 		}
 
 		String report() {
-			return String.format(Locale.ROOT, "%d blocks in %d columns differ (limit %d): %s", blocks, columns,
-					TERRAIN_TOLERANCE_BLOCKS, first);
+			return report(TERRAIN_TOLERANCE_BLOCKS);
 		}
+
+		String report(int limit) {
+			return String.format(Locale.ROOT, "%d blocks in %d columns differ (limit %d): %s", blocks, columns, limit, first);
+		}
+	}
+
+	/**
+	 * Step PD1: an area of {@link #KNOWN_TERRAIN} (both modes of its scale: the terrain does not depend on the mode), with
+	 * the largest number of differing terrain blocks observed and where they come from.
+	 */
+	record KnownTerrain(String scale, String area, int observed, String why) {
+		/** The limit: the observed count and a margin of a fifth of it, at least {@link #TERRAIN_TOLERANCE_BLOCKS} blocks. */
+		int limit() {
+			return observed + Math.max(TERRAIN_TOLERANCE_BLOCKS, observed / 5);
+		}
+	}
+
+	/**
+	 * Step PD1: the terrain limit of an area between two mod sets; {@code areaKey} is the key of the hash file
+	 * ({@code <scale> <mode> <index>}), {@code areaNames} the names of the indices.
+	 */
+	static int terrainLimit(String areaKey, String[] areaNames) {
+		KnownTerrain known = known(areaKey, areaNames);
+		return known == null ? TERRAIN_TOLERANCE_BLOCKS : known.limit();
+	}
+
+	/** Step PD1: the entry of {@link #KNOWN_TERRAIN} for an area key, or null. */
+	static @org.jspecify.annotations.Nullable KnownTerrain known(String areaKey, String[] areaNames) {
+		String[] parts = areaKey.split(" ");
+		if (parts.length != 3) {
+			return null;
+		}
+		int index;
+		try {
+			index = Integer.parseInt(parts[2]);
+		} catch (NumberFormatException e) {
+			return null;
+		}
+		if (index < 0 || index >= areaNames.length) {
+			return null;
+		}
+		for (KnownTerrain k : KNOWN_TERRAIN) {
+			if (k.scale().equals(parts[0]) && k.area().equals(areaNames[index])) {
+				return k;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Step PD1: the lowest block of the surface window of a column, from its heights before the decoration (the first free
+	 * block over the top as {@code ChunkAccess.getHeight} gives it: the world surface, with water, and the ocean floor,
+	 * under it).
+	 */
+	static int surfaceWindowBottom(int worldSurface, int oceanFloor) {
+		return Math.min(worldSurface, oceanFloor) - SURFACE_WINDOW_BELOW;
+	}
+
+	/**
+	 * Step PD1 (B3-1 (b)): the decorated columns of one area between two mod sets, the whole column and the surface window:
+	 * {@code surface} columns differ in the window (the limit), {@code whole} anywhere, {@code belowOnly} only under the
+	 * window (the report).
+	 */
+	record DecorationSplit(int whole, int surface, int belowOnly) {
+		boolean withinTolerance() {
+			return surface <= DECORATED_TOLERANCE_COLUMNS;
+		}
+
+		String report() {
+			return String.format(Locale.ROOT, "%d columns differ in the surface window (limit %d); in the whole column %d, of them "
+					+ "%d only under the window (report)", surface, DECORATED_TOLERANCE_COLUMNS, whole, belowOnly);
+		}
+	}
+
+	/** Step PD1: counts the columns of {@link DecorationSplit} from the column hashes of both runs (same lengths). */
+	static DecorationSplit splitDecoration(long[] oursWhole, long[] theirsWhole, long[] oursSurface, long[] theirsSurface) {
+		if (oursWhole.length != theirsWhole.length || oursSurface.length != theirsSurface.length
+				|| oursWhole.length != oursSurface.length) {
+			throw new IllegalArgumentException("Column hashes of different areas");
+		}
+		int whole = 0;
+		int surface = 0;
+		int below = 0;
+		for (int i = 0; i < oursWhole.length; i++) {
+			boolean w = oursWhole[i] != theirsWhole[i];
+			boolean s = oursSurface[i] != theirsSurface[i];
+			whole += w ? 1 : 0;
+			surface += s ? 1 : 0;
+			below += w && !s ? 1 : 0;
+		}
+		return new DecorationSplit(whole, surface, below);
 	}
 
 	/**

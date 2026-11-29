@@ -33,6 +33,10 @@ import pl.polishforests.block.SeasonalTallHerbBlock;
  * both halves for post-processing ({@code PlantLayerFeature}), which then removes the other half, so no player sees it. A
  * half without its pair that is so marked is counted apart ("removed by post-processing"); a fault is a half without its
  * pair that is not marked (it would stay) or a half in water.
+ * <p>
+ * Step PD1 (B3-5 (b)): a marked lower half under leaves or a log is not removed but turned into the one-block form by the
+ * post-processing ({@code SeasonalTallHerbBlock#updateShape}); the report counts those apart, and the one-block nettle and
+ * iris under leaves or a log.
  */
 final class TallHerbCensus {
 	/** Per place: tall nettle, tall iris, one-block nettle, one-block iris. */
@@ -46,6 +50,7 @@ final class TallHerbCensus {
 	private long pendingLower;
 	private long pendingUnderWood;
 	private long pendingUpper;
+	private long oneBlockUnderWood;
 	private final List<String> examples = new ArrayList<>();
 	private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 
@@ -93,6 +98,9 @@ final class TallHerbCensus {
 		}
 		if (low.getBlock() instanceof SeasonalHerbBlock herb && (herb.plant() == GroundPlant.NETTLE || herb.plant() == GroundPlant.YELLOW_IRIS)) {
 			byPlace.computeIfAbsent(place, k -> new long[4])[herb.plant() == GroundPlant.NETTLE ? 2 : 3]++;
+			// Step PD1 (B3-5 (b)): the one-block nettle and iris under leaves or a log (where the tall form of a rule cannot
+			// stand; with the one-block forms of the rules under a crown).
+			oneBlockUnderWood += SeasonalTallHerbBlock.woodOver(high) ? 1 : 0;
 		}
 	}
 
@@ -113,7 +121,8 @@ final class TallHerbCensus {
 	/**
 	 * Lower halves without their pair, with neither leaves nor a log above, that the post-processing of their chunk removes
 	 * before a player sees them: the transects count them as tall plants in the raw chunk, but the column is bare then (one
-	 * under leaves or a log counts as a shrub either way), so the second reading of §4.6 leaves them out.
+	 * under leaves or a log counts as a shrub either way; since step PD1 the post-processing turns it into the one-block
+	 * form), so the second reading of §4.6 leaves them out.
 	 */
 	long pendingLowerOpen() {
 		return pendingLower - pendingUnderWood;
@@ -138,10 +147,12 @@ final class TallHerbCensus {
 	String report(String label) {
 		StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "%s tall herbs (C3) on %d dry columns: tall nettle %d, tall "
 				+ "yellow iris %d, unpaired lower halves %d (%d under leaves or a log), unpaired upper halves %d, in water %d, leaves "
-				+ "or a log right above the plant %d; removed by the post-processing of their chunk before a player sees them: %d "
-				+ "lower halves (%d under leaves or a log), %d upper halves; by place (tall nettle / tall iris / nettle / iris):",
+				+ "or a log right above the plant %d; changed by the post-processing of their chunk before a player sees them: %d "
+				+ "lower halves (%d under leaves or a log, which turn into the one-block form, step PD1; the others are removed), %d "
+				+ "upper halves (removed); one-block nettle and iris under leaves or a log (step PD1) %d; by place (tall nettle / "
+				+ "tall iris / nettle / iris):",
 				label, columns, tall(0), tall(1), orphanLower, underWood, orphanUpper, wet, woodAbove, pendingLower, pendingUnderWood,
-				pendingUpper));
+				pendingUpper, oneBlockUnderWood));
 		for (Map.Entry<String, long[]> e : byPlace.entrySet()) {
 			long[] c = e.getValue();
 			sb.append(String.format(Locale.ROOT, " %s %d/%d/%d/%d;", e.getKey(), c[0], c[1], c[2], c[3]));

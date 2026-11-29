@@ -53,7 +53,7 @@ import pl.polishforests.worldgen.landscape.LandscapeModel;
  * ms; no village starts in a forest biome, M2-17; since round 2 of the S8 review the searches for a taiga village, which
  * cannot start in that mode, end at once, {@link #taigaVillages}); every village found passes the village checks ({@link #villageCheck}:
  * no trunk on a street, no leaves and no plants under the roofs, no floor column of a building hanging 2 or more blocks
- * above the ground); screenshots of a mosaic of forest, meadows and fields ({@code present_day_mosaic_<scale>}) and of a
+ * above the ground open to the sky; since step PD1 those over the air of a cave are reported, B3-2); screenshots of a mosaic of forest, meadows and fields ({@code present_day_mosaic_<scale>}) and of a
  * village from above, from its street at eye level and from the downhill side ({@code present_day_village_<scale>},
  * {@code _street}, {@code _downhill}); after saving and opening the world again the mode and the biome of an arable land
  * column are the same. The same village search and checks run in a world of the natural-vegetation mode (villages also in
@@ -455,7 +455,10 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 	 * on {@code dirt_path} outside the building and decor pieces, which have trees of their own), leaves under the roof of
 	 * a building piece (other than those of the village's decor trees) and plants (moss carpet, grass, ferns, flowers, bushes, petals) on a floor (under a roof, on a block
 	 * that is not soil), and floor columns of a building piece (a solid block in its lowest layer) with 2 or more blocks
-	 * without support below. All must be 0.
+	 * without support below. All must be 0. Step PD1 (B3-2 (a), docs/00 G.79, DP-126): a floor column hanging over the air
+	 * of a cave ({@link #caveAir}: the air under it does not reach the open sky) is vanilla's behavior (its carvers cut under
+	 * villages too) and only reported, with the number of columns and the largest gap; a floor hanging over air open to
+	 * the sky (the ground not raised under the building) still fails.
 	 */
 	static String villageCheck(MinecraftServer server, int[] center) {
 		ServerLevel level = server.overworld();
@@ -492,6 +495,9 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 		int plants = 0;
 		int hanging = 0;
 		int maxGap = 0;
+		int caveHanging = 0;
+		int caveMaxGap = 0;
+		List<String> caveExamples = new ArrayList<>();
 		for (BoundingBox b : buildings) {
 			int y0 = b.minY();
 			for (int x = b.minX(); x <= b.maxX(); x++) {
@@ -501,10 +507,19 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 						while (gap < 16 && !support(level.getBlockState(p.set(x, y0 - 1 - gap, z)))) {
 							gap++;
 						}
-						maxGap = Math.max(maxGap, gap);
-						hanging += gap >= 2 ? 1 : 0;
-						if (gap >= 2) {
-							example(examples, level, "floor hanging " + gap + " blocks", x, y0, z);
+						if (gap >= 2 && caveAir(level, x, y0 - 1, z)) {
+							// Step PD1 (B3-2 (a)): over the air of a cave, as in vanilla; a report.
+							caveHanging++;
+							caveMaxGap = Math.max(caveMaxGap, gap);
+							if (caveExamples.size() < 4) {
+								caveExamples.add(String.format(Locale.ROOT, "(%d, %d, %d) gap %d", x, y0, z, gap));
+							}
+						} else {
+							maxGap = Math.max(maxGap, gap);
+							hanging += gap >= 2 ? 1 : 0;
+							if (gap >= 2) {
+								example(examples, level, "floor hanging " + gap + " blocks", x, y0, z);
+							}
 						}
 					}
 					int roof = Integer.MIN_VALUE;
@@ -532,12 +547,53 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 			}
 		}
 		String report = String.format(Locale.ROOT, "village checks: %d buildings, trunks on streets %d, leaves under roofs %d (and %d of the "
-				+ "village's own decor trees), plants on floors %d, floor columns hanging >= 2 blocks %d (largest gap %d)", buildings.size(),
-				trunksOnPath, leaves, decorLeaves, plants, hanging, maxGap);
+				+ "village's own decor trees), plants on floors %d, floor columns hanging >= 2 blocks over air open to the sky %d (largest "
+				+ "gap %d); over the air of a cave (vanilla's behavior, step PD1, report) %d (largest gap %d)%s", buildings.size(),
+				trunksOnPath, leaves, decorLeaves, plants, hanging, maxGap, caveHanging, caveMaxGap,
+				caveExamples.isEmpty() ? "" : ", e.g. " + caveExamples);
 		if (trunksOnPath + leaves + plants + hanging > 0) {
 			throw new AssertionError("Village at (" + center[0] + ", " + center[1] + "): " + report + "; e.g. " + examples);
 		}
 		return report;
+	}
+
+	/** Step PD1: how far {@link #caveAir} looks from the gap, horizontally (blocks) and in blocks visited. */
+	static final int CAVE_AIR_REACH = 24;
+	static final int CAVE_AIR_VISITS = 4096;
+
+	/**
+	 * Step PD1 (B3-2 (a)): whether the gap under a floor at {@code (x, y, z)} (its top block) is the air of a cave: the
+	 * blocks without support connected to it (6-connected, never above {@code y}, within {@link #CAVE_AIR_REACH} blocks
+	 * horizontally, at most {@link #CAVE_AIR_VISITS}) reach no block with the open sky above it. A floor on a slope whose
+	 * ground was not raised has air open to the side, which reaches the sky at once; a cave under the floor stays under
+	 * the ground (a cave whose opening lies near the village lower than the floor counts as open, so the check may fail
+	 * where vanilla would not, never the other way).
+	 */
+	static boolean caveAir(ServerLevel level, int x, int y, int z) {
+		java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+		java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+		BlockPos start = new BlockPos(x, y, z);
+		queue.add(start);
+		seen.add(start);
+		while (!queue.isEmpty()) {
+			BlockPos at = queue.poll();
+			if (level.getHeight(Heightmap.Types.WORLD_SURFACE, at.getX(), at.getZ()) <= at.getY()) {
+				return false;
+			}
+			if (seen.size() >= CAVE_AIR_VISITS) {
+				continue;
+			}
+			for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+				BlockPos next = at.relative(d);
+				if (next.getY() > y || Math.abs(next.getX() - x) > CAVE_AIR_REACH || Math.abs(next.getZ() - z) > CAVE_AIR_REACH
+						|| seen.contains(next) || support(level.getBlockState(next))) {
+					continue;
+				}
+				seen.add(next);
+				queue.add(next);
+			}
+		}
+		return true;
 	}
 
 	/** Records one of the first 8 offenders of {@link #villageCheck}: the block, the block below and the pieces there. */

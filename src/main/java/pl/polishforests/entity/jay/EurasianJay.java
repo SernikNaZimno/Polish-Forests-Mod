@@ -90,12 +90,14 @@ public class EurasianJay extends PolishAnimal<EurasianJay> {
 	 * The profile (docs/04 "Projekt FA6"). Real density about 0.3 birds per hectare of deciduous forest [Ź: Tomiałojć,
 	 * Wesołowski and Walankiewicz 1984, Acta Ornithologica 20 (the breeding birds of the primeval stands of the Białowieża
 	 * National Park: the jay at about 1-3 pairs per 10 ha of oak-hornbeam forest); the Atlas of the breeding birds of Poland
-	 * (common in deciduous and mixed forests); approximate], generation ×20 and spawner target ×24 (KFA-5), alone or a pair
-	 * (40% alone), flight from 6 blocks (sneaking) to 16 (sprinting), its own limit of 10 near a player, home range 48.
+	 * (common in deciduous and mixed forests); approximate], generation and spawner target ×30 (KFA-5; ×20 and ×24 before
+	 * step PD1, B3-3), alone or a pair (40% alone), flight from 6 blocks (sneaking) to 16 (sprinting), its own limit of 10
+	 * near a player (in a full circle of oak-hornbeam forest the spawner target of ×30, 11.6 jays, is cut to it), home
+	 * range 48.
 	 */
 	public static final AnimalProfile PROFILE = new AnimalProfile("eurasian_jay", 0.4F, 0.3F, new Range(2, 2), new Range(2, 2),
 			EnumSet.noneOf(SubSeason.class), SCHEDULE, EnumSet.noneOf(SubSeason.class), EnumSet.noneOf(SubSeason.class), 0.0F, habitats(),
-			0.0F, 0.3F, 20, 24, 10, 6, 16, 48, 0.4F, 1);
+			0.0F, 0.3F, 30, 30, 10, 6, 16, 48, 0.4F, 1);
 
 	private static final EntityDataAccessor<Integer> DATA_FLIGHT = SynchedEntityData.defineId(EurasianJay.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Boolean> DATA_CARRY = SynchedEntityData.defineId(EurasianJay.class, EntityDataSerializers.BOOLEAN);

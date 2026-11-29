@@ -132,12 +132,13 @@ public class RedSquirrel extends PolishAnimal<RedSquirrel> {
 	/**
 	 * The profile (docs/04 "Projekt FA5"). Real density about 0.25 per hectare of forest [Ź: Lurz, Gurnell and Magris 2005,
 	 * Mammalian Species 769 (0.1-1.5 per ha in conifer and mixed forests); Wauters and Dhondt 1990 (Belgium, 0.3-1.1 per ha
-	 * in mixed forest, less in pine plantations); approximate], generation ×20 and spawner target ×24 (KFA-5: 20-50), alone
-	 * all year, no young (C10), flight from 4 blocks (sneaking) to 12 (sprinting), its own limit of 10 near a player.
+	 * in mixed forest, less in pine plantations); approximate], generation and spawner target ×30 (KFA-5: 20-50; ×20 and
+	 * ×24 before step PD1, B3-3), alone all year, no young (C10), flight from 4 blocks (sneaking) to 12 (sprinting), its own
+	 * limit of 10 near a player.
 	 */
 	public static final AnimalProfile PROFILE = new AnimalProfile("red_squirrel", 0.4F, 0.45F, new Range(1, 1), new Range(1, 1),
 			EnumSet.noneOf(SubSeason.class), SUMMER_SCHEDULE, WINTER_COAT, EnumSet.noneOf(SubSeason.class), 0.0F, habitats(), 0.0F,
-			0.25F, 20, 24, 10, 4, 12, 40, 0.0F, 1);
+			0.25F, 30, 30, 10, 4, 12, 40, 0.0F, 1);
 
 	private static final EntityDataAccessor<Boolean> DATA_DARK = SynchedEntityData.defineId(RedSquirrel.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> DATA_WINTER = SynchedEntityData.defineId(RedSquirrel.class, EntityDataSerializers.BOOLEAN);

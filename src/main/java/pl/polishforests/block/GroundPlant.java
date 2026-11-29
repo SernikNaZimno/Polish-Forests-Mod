@@ -186,6 +186,18 @@ public enum GroundPlant {
 		};
 	}
 
+	/**
+	 * Step PD1 (B3-5 (b), docs/00 G.79): the one-block form a tall herb of step C3 takes under leaves or a log (the nettle,
+	 * the yellow iris); the plant itself for every other plant.
+	 */
+	public GroundPlant oneBlockForm() {
+		return switch (this) {
+			case TALL_NETTLE -> NETTLE;
+			case TALL_YELLOW_IRIS -> YELLOW_IRIS;
+			default -> this;
+		};
+	}
+
 	/** Whether the block is a double plant of two halves (the bracken, the tall forms of step C3). */
 	public boolean doubleHigh() {
 		return kind == Kind.TALL || kind == Kind.TALL_HERB;

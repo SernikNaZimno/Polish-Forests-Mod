@@ -1,10 +1,16 @@
 package pl.polishforests.block;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,6 +30,14 @@ import pl.polishforests.season.SeasonPhase;
  * always in the same phase. While the plant has withdrawn (from November) neither half has an outline and a block placed
  * in either half replaces it (rule R12, as {@link SeasonalHerbBlock}); the other half then goes as vanilla's double plants
  * do. No water property: the halves are never waterlogged (the iris stands on land by the water).
+ *
+ * <p>Step PD1 (B3-5 (b), docs/00 G.79; C3-c): under leaves or a log ({@link #woodOver}) the herb is one block. The column
+ * layer places the one-block form ({@link GroundPlant#oneBlockForm}) where wood already takes the place of the upper half,
+ * and the lower half turns into it ({@link #updateShape}) when wood comes there later: a crown or dead wood of a neighbor
+ * chunk decorated after the herb (it writes over the upper half, which is in {@code minecraft:replaceable_by_trees}; the
+ * post-processing of the chunk then turns the lower half), or a tree grown from a sapling in a world. Both ways give the
+ * same block, so the floor does not depend on the order of the chunks. The turn drops nothing and leaves no half alone;
+ * a herb whose upper half a player breaks (air above) goes as before, both halves.
  */
 public class SeasonalTallHerbBlock extends DoublePlantBlock {
 	/** The lower half: 14 px wide, the whole block (the stems go on into the upper half). */
@@ -48,6 +62,33 @@ public class SeasonalTallHerbBlock extends DoublePlantBlock {
 	 */
 	public boolean withdrawn(BlockGetter level, BlockPos pos) {
 		return level instanceof Level l && GroundPhases.withdrawn(plant, SeasonPhase.step(l), pos.getX(), pos.getZ());
+	}
+
+	/**
+	 * Step PD1: whether a block in the place of the upper half makes the herb one block: leaves or a log (a crown, a
+	 * branch, a trunk, dead wood).
+	 */
+	public static boolean woodOver(BlockState above) {
+		return above.is(BlockTags.LEAVES) || above.is(BlockTags.LOGS);
+	}
+
+	/** Step PD1: the one-block form of this herb (the nettle, the yellow iris), the state the column layer places. */
+	public BlockState oneBlock() {
+		return ModBlocks.ground(plant.oneBlockForm()).defaultBlockState();
+	}
+
+	/**
+	 * Step PD1: the lower half turns into the one-block form when wood takes the place of its upper half (air if that form
+	 * cannot stand there, which the lower half's own ground rule already excludes); otherwise as vanilla's double plant.
+	 */
+	@Override
+	protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
+			Direction direction, BlockPos neighborPos, BlockState neighbor, RandomSource random) {
+		if (direction == Direction.UP && state.getValue(HALF) == DoubleBlockHalf.LOWER && woodOver(neighbor)) {
+			BlockState one = oneBlock();
+			return one.canSurvive(level, pos) ? one : Blocks.AIR.defaultBlockState();
+		}
+		return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighbor, random);
 	}
 
 	@Override

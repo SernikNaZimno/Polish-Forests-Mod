@@ -36,7 +36,9 @@ import pl.polishforests.block.SeasonalTallHerbBlock;
  * halves; breaking the lower half removes the upper one and breaking the upper half the lower one; the plant cannot stand
  * on stone and its upper half cannot stand alone; the plant is not withdrawn in the summer date of the test (its outline
  * is there). Four plants of each stay in a row for one screenshot {@code tall_herbs_board} (no judgment of the look, G.36
- * U-1: only that the board exists and the counts).
+ * U-1: only that the board exists and the counts). Step PD1 (B3-5 (b)): in the row beside each, leaves or a log written in
+ * the place of the upper half turn the lower half into the one-block form, without a drop; leaves over a whole herb
+ * leave it tall.
  */
 final class TallHerbBoard {
 	static final GroundPlant[] PLANTS = {GroundPlant.TALL_NETTLE, GroundPlant.TALL_YELLOW_IRIS};
@@ -133,8 +135,58 @@ final class TallHerbBoard {
 			if (level.getBlockState(standing).getShape(level, standing).isEmpty() && !block.withdrawn(level, standing)) {
 				problems.add(g.id() + ": no outline while not withdrawn");
 			}
+			underWood(level, block, z + 1, problems);
+		}
+		// Step PD1: the turns drop nothing.
+		int items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+				new net.minecraft.world.phys.AABB(X0 - 2, Y, -2, X0 + 10, Y + 6, 2 * PLANTS.length + 3)).size();
+		if (items > 0) {
+			problems.add("the block test dropped " + items + " items (step PD1: the turn into the one-block form drops nothing)");
 		}
 		return problems;
+	}
+
+	/**
+	 * Step PD1 (B3-5 (b)): in the row {@code z}, wood coming into the place of the upper half (leaves of a crown, a log, as
+	 * a tree grown from a sapling writes them with neighbor updates) turns the lower half into the one-block form, with
+	 * nothing left in the place of the upper half but the wood; leaves one block higher (over a whole herb, as under the
+	 * crowns of old saves) leave the herb as it is.
+	 */
+	private static void underWood(ServerLevel level, SeasonalTallHerbBlock block, int z, List<String> problems) {
+		String id = block.plant().id();
+		BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+		BlockState[] woods = {leaves, Blocks.OAK_LOG.defaultBlockState()};
+		for (int k = 0; k < woods.length; k++) {
+			BlockPos pos = new BlockPos(X0 + k, Y + 1, z);
+			if (!placeWithItem(level, block, pos) || !paired(level, block, pos)) {
+				problems.add(id + ": the item did not place the plant at " + pos.toShortString() + " (step PD1)");
+				continue;
+			}
+			level.setBlock(pos.above(), woods[k], Block.UPDATE_ALL);
+			BlockState low = level.getBlockState(pos);
+			if (low != block.oneBlock()) {
+				problems.add(id + ": under " + woods[k].getBlock().getDescriptionId() + " the lower half became " + low
+						+ " instead of the one-block form (step PD1)");
+			}
+			if (level.getBlockState(pos.above()).getBlock() != woods[k].getBlock()) {
+				problems.add(id + ": the wood over the turned herb became " + level.getBlockState(pos.above()) + " (step PD1)");
+			}
+		}
+		BlockPos whole = new BlockPos(X0 + 2, Y + 1, z);
+		if (!placeWithItem(level, block, whole)) {
+			problems.add(id + ": the item did not place the plant at " + whole.toShortString() + " (step PD1)");
+			return;
+		}
+		level.setBlock(whole.above(2), leaves, Block.UPDATE_ALL);
+		if (!paired(level, block, whole)) {
+			problems.add(id + ": leaves over the whole herb changed it to " + level.getBlockState(whole) + " / "
+					+ level.getBlockState(whole.above()) + " (step PD1)");
+		}
+		// The one-block form stands on the ground of the tall one: the turned herb survives a neighbor update from below.
+		BlockPos turned = new BlockPos(X0, Y + 1, z);
+		if (!level.getBlockState(turned).canSurvive(level, turned)) {
+			problems.add(id + ": the one-block form cannot stand where the tall one stood (step PD1)");
+		}
 	}
 
 	/** Places the plant as a player's item does (no player: the item is used up as in survival). */
