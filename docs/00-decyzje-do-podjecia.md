@@ -1716,3 +1716,19 @@ Krok: `docs/04-pionowy-wycinek.md` §3 „OP2”, „Projekt OP2” (etap 1: OP2
 ### G.78 Decyzja użytkownika: B3-7 i B3-8 po OP2 (2026-11-29)
 
 Użytkownik przyjął wariant (a) z „Stan po OP2”: wyniki normy lasu bez jaskiń przyjęte jako „na progu” (OP2: 0,672–0,699 w 6 z 16 miejsc w wolniejszej sesji, mediana 0,713; FA10 i OP1: 3 z 16), bez kroku OP3. Norma PW-10 zostaje 0,70 × M2 (cel 0,75), progi CP-D.5 bez zmian. W M3 normę mierzy się według wariantu (c): rundy z dwóch osobnych sesji, przy zamkniętych programach użytkownika, te same progi; worktree `pl-m2-baseline` zostaje jako baza tego pomiaru. Kod OP1 i OP2 zostaje (G.75 OP1-i, G.77 OP2-k domyślnie; potwierdzenie w P-1). B3-7 i B3-8 zamknięte; pozostałe sprawy G.72 (B3-1 … B3-6, P-1 … P-6) nadal czekają.
+
+### G.79 Decyzja użytkownika: pozostałe sprawy G.72 (2026-11-29)
+
+Użytkownik przyjął wszystkie rekomendacje z G.72:
+
+| # | Wybrany wariant | Praca |
+|---|---|---|
+| B3-1 | (b) + (a) dla DP-128: limit dekoracji `determinism` z C2ME liczony tylko w oknie nad gruntem, pod ziemią sam raport; różnice terenu z C2ME jako tolerancja J1-q z listą znanych obszarów w teście (test nadal łapie nowe obszary) | zmiana pomiaru, ok. 0,5 dnia |
+| B3-2 | (a): wiszące podłogi wsi nad jaskinią jako zachowanie wanilii; w `present_day` tylko raport wiszących podłóg nad powietrzem jaskini | zmiana testu |
+| B3-3 | (a): generacja i spawner wiewiórki i sójki ×30; ponowny spis `habitats` i `fauna` | dwie liczby w profilach, tylko encje |
+| B3-4 | (a): przyjąć; sprawdzić przy spisie B3-3 | bez pracy |
+| B3-5 | (b): dolna połowa dwublokowej byliny pod liśćmi albo pniem zamienia się w postać jednoblokową przy generacji i w `updateShape` (karta jak przed C3) | ok. 0,5 dnia, zmiana runa |
+| B3-6 | (c): przyjąć | bez pracy |
+| P-1 … P-6 | przyjęte jak są (w tym drobne wybory G.58–G.77, G.75 OP1-i i G.77 OP2-k: kod OP1 i OP2 zostaje) | bez pracy |
+
+Pracę B3-1, B3-2, B3-3 i B3-5 wykonuje krok PD1 (przed M3). Worktree `pl-m2-baseline` zostaje do M3 (G.78). Po PD1 sprawy G.72 są zamknięte; otwarty zostaje kierunek po wycinku (M3) i lista „Do kroku porządkowego”.
