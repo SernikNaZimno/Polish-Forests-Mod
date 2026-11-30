@@ -1770,7 +1770,7 @@ Do akceptacji planu (punkt kontrolny CP-M3-0) w kodzie nic się nie zmienia i ni
 
 Plan wykonawczy: `docs/05-m3-drzewa.md` (2026-11-30, synteza trzech projektów M3 według ocen dwóch sędziów; baza „najpierw gra”). Status: projekt, czeka na punkt kontrolny CP-M3-0. Do akceptacji kod, zasoby i testy się nie zmieniają (G.81).
 
-### H.1 Decyzje planu M3 (czekają na CP-M3-0)
+### H.1 Decyzje planu M3 (przyjęte 2026-11-30 przy CP-M3-0, H.2)
 
 Pełne warianty i koszty: `docs/05` §0.1 (do CP-M3-0) i §0.2 (domyślne, do potwierdzenia przy CP-M3-1 albo CP-M3-2).
 
@@ -1785,3 +1785,9 @@ Pełne warianty i koszty: `docs/05` §0.1 (do CP-M3-0) i §0.2 (domyślne, do po
 | **M3-7** (do CP-M3-0) | Drzewa trybu D poza lasem | (a) w M3: pola (jedno drzewo na 20–50 chunków pola [S]), kępy, wierzby głowiaste, torfowiska; strojenie przy CP-M3-2 | `docs/05` §0.1, DR6 |
 | **M3-8** (do CP-M3-0) | Porządki: lista DP i `pl-m2-baseline` | (a) bez osobnego kroku porządkowego (wpisy DP w krokach); worktree do CP-M3-2, wtedy pytanie o usunięcie | `docs/05` §0.1, §1.4 |
 | M3-9 … M3-27 | drobne wybory planu (szew starych światów, zespoły bez nowego formatu kodu siedliska, zasięgi przez `SpeciesRamp`, gęstości upraw, udziały klas wieku, pułapy szans, bruzdy, krzewy w M4 i inne) | domyślne, do potwierdzenia przy CP-M3-1 albo CP-M3-2 | `docs/05` §0.2 |
+
+### H.2 Decyzja użytkownika: punkt kontrolny CP-M3-0 (2026-11-30)
+
+Użytkownik przyjął wszystkie rekomendacje planu M3 („Przyjmij wszystkie”): M3-1 … M3-8 w wariancie (a) (rdzeń DR0–DR9, kolejność „najpierw gra”, bez OP3 na starcie z bramką `StandCostTest` i regułą DR-R, 7 nowych gatunków i modrzew poza Tatrami, klasa I i zręby w obu trybach, wszystkie lasy moda w W1, drzewa trybu D poza lasem w M3, bez osobnego kroku porządkowego i `pl-m2-baseline` do CP-M3-2). M3-9 … M3-27 przyjęte domyślnie z rekomendacją, do potwierdzenia przy CP-M3-1 albo CP-M3-2. Plan `docs/05-m3-drzewa.md` obowiązuje.
+
+Wykonanie: najpierw DR0–DR4 i A/B nr 1 (dwie sesje), potem przerwa na CP-M3-1 (wieczór gry). DR-R wchodzi wcześniej tylko według §5.3 (krok 2 kolejności przy porażce bramki). Drobne wybory kroków DR zapisywane od H.3.
