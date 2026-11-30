@@ -1776,7 +1776,7 @@ Pełne warianty i koszty: `docs/05` §0.1 (do CP-M3-0) i §0.2 (domyślne, do po
 
 | # | Pytanie | Rekomendacja | Odsyłacz |
 |---|---|---|---|
-| **M3-1** (do CP-M3-0) | Zakres i czas | (a) rdzeń DR0–DR9: 20–26 dni pracy, ok. 23–36 dni kalendarzowych bez rezerwy (z rezerwą ok. 30–50); opcje DR-O1 … DR-O3 po CP-M3-1 | `docs/05` §0.1, §7 |
+| **M3-1** (do CP-M3-0) | Zakres i czas | (a) rdzeń DR0–DR9: 20–26 dni pracy, ok. 23–37 dni kalendarzowych bez rezerwy (z rezerwą ok. 30–55); opcje DR-O1 … DR-O3 po CP-M3-1 | `docs/05` §0.1, §7 |
 | **M3-2** (do CP-M3-0) | Kolejność kroków | (a) najpierw gra: las gospodarczy i kolory (DR1–DR3), W1 (DR4), A/B nr 1, CP-M3-1, potem tryb D i regiony | `docs/05` §0.1, §3 |
 | **M3-3** (do CP-M3-0) | Wydajność przy normie „na progu” (G.78) | (a) bez OP3 na starcie; bramka `StandCostTest` w każdym kroku drzewostanu; DR-R (OP3) według reguły po A/B nr 1, która przy dzisiejszych liczbach najpewniej się włączy | `docs/05` §0.1, §5.3 |
 | **M3-4** (do CP-M3-0) | Nowe gatunki i drewno | (a) osika, dąb bezszypułkowy, grusza polna (pełne drewno), czereśnia, brzoza omszona, topola biała, klon polny i modrzew poza Tatrami; drewno wanilii albo rodzaju | `docs/05` §0.1 |
