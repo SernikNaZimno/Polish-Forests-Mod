@@ -1754,3 +1754,14 @@ Krok: `docs/04-pionowy-wycinek.md` §3 „PD1”, „Projekt PD1” (etap 1: PD1
 | PD1-o | Wzrost drzewa nad byliną | Drzewo z sadzonki (`ProceduralTreeFeature`) pisze bloki z flagami 19 (bez aktualizacji kształtu), więc `updateShape` go nie widzi; `SeasonalTallHerbBlock.neighborChanged` zamienia dolną połowę tak samo (postać jednoblokowa, bez łupu). Generacja nie wysyła aktualizacji sąsiadów, więc runo nowych chunków bez zmian (`determinism` wobec referencji PD1); sprawdzenie w tablicy `TallHerbBoard` |
 | PD1-m | §4.6 D GAMEPLAY (wariant B3) | Mały strumień z OlJ i szpalerem 56,9% (C3 58,3%, próg 60%, B3-6 (c) przyjęte); (a) przyjąć — skutek reguły B3-5; (b) wysoka pokrzywa w strefie brzegu i szpalerach trybu D; (c) w odczycie celu postać jednoblokowa pod drewnem jako wysoka. Rekomendacja (a); do potwierdzenia |
 | PD1-n | Dzik W1 (wariant B3) | ×71,7 przy 10 zwierzętach na 6,5 ha (FA9 ×35,8 przy 5), profil bez zmian; (a) przyjąć (próba za mała, jak B3-4); (b) dłuższy spis W1. Rekomendacja (a); do potwierdzenia |
+
+### G.81 Decyzja użytkownika: kierunek po wycinku — planowanie M3 (2026-11-30)
+
+Po PD1 użytkownik wybrał planowanie kamienia M3 (drzewa dla pozostałych siedlisk i gatunków w całej Polsce; `docs/01` §8). PD1-m i PD1-n (G.80): użytkownik nie zgłosił sprzeciwu wobec rekomendacji (a), więc oba przyjęte.
+
+Sposób planowania (jak plan wycinka, `docs/04` „Podstawa”):
+- trzy raporty (ekologia pozostałych lasów i gatunków, stan techniczny i uogólnienie kodu wycinka, wydajność i ryzyko) w `docs/research/m3/`;
+- trzy projekty („najpierw gra”, „wierność przyrodnicza”, „fundamenty techniczne”) oceniane przez dwóch sędziów: jeden ocenia wartość dla gracza i realizm, drugi wykonalność, ryzyko i wydajność;
+- plan wykonawczy `docs/05-m3-drzewa.md` z §0 decyzji dla użytkownika (oznaczenia M3-x; najważniejsze „do CP-M3-0”, reszta domyślnie z rekomendacją).
+
+Do akceptacji planu (punkt kontrolny CP-M3-0) w kodzie nic się nie zmienia i nie ma przebiegów w grze. Worktree `pl-m2-baseline` zostaje (G.78: w M3 norma lasu mierzona w dwóch sesjach). Zasady pracy bez zmian (sole, enumy, `landscape/m1`, PW-11, bez recenzji wizualnej, strażnik gry użytkownika, mapa testów).
