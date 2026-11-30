@@ -71,6 +71,23 @@ class SlicePlotsTest {
 			HabitatBiome.ELM_ASH_FOREST, HabitatBiome.WILLOW_POPLAR_FOREST,
 			HabitatBiome.MONTANE_SPRUCE_FOREST, HabitatBiome.GRAY_ALDER_FOREST);
 	/**
+	 * Step DR0 of docs/05-m3-drzewa.md (§6.2): the mixed pine-oak forest (BMśw) and the mixed forest (LMśw) get plots of
+	 * their own (the columns of the card of DR0), searched after the forests of the steps F (so those keep their plots) as
+	 * they are: two natural and two managed plots each, named {@code mixed_pine_*} and {@code mixed_forest_*}.
+	 */
+	static final List<HabitatBiome> M3_FORESTS = List.of(HabitatBiome.MIXED_PINE_FOREST, HabitatBiome.MIXED_FOREST);
+
+	/** The forests with plots of their own beyond the slice: those of the steps F and of M3 ({@link #M3_FORESTS}). */
+	static boolean planned(HabitatBiome biome) {
+		return F_FORESTS.contains(biome) || M3_FORESTS.contains(biome);
+	}
+
+	/** The prefix of the plots of a forest beyond the slice (the mixed forest keeps "_forest": "mixed" alone is ambiguous). */
+	static String prefix(HabitatBiome biome) {
+		return biome == HabitatBiome.MIXED_FOREST ? "mixed_forest" : biome.id().replace("_forest", "");
+	}
+
+	/**
 	 * The forests of {@link #F_FORESTS} whose origins of the search ring their nearest place to the center (step F3; step
 	 * F4: the four pine forests, whose rings around the center took over an hour for the dry pine forest of the realistic
 	 * scale alone).
@@ -78,7 +95,7 @@ class SlicePlotsTest {
 	static final java.util.Set<HabitatBiome> AROUND_FIRST_HIT = java.util.EnumSet.of(HabitatBiome.UPLAND_FIR_FOREST,
 			HabitatBiome.MONTANE_BEECH_FOREST, HabitatBiome.DRY_PINE_FOREST, HabitatBiome.MOIST_PINE_FOREST, HabitatBiome.BOG_WOODLAND,
 			HabitatBiome.COASTAL_PINE_FOREST, HabitatBiome.ELM_ASH_FOREST, HabitatBiome.WILLOW_POPLAR_FOREST,
-			HabitatBiome.MONTANE_SPRUCE_FOREST, HabitatBiome.GRAY_ALDER_FOREST);
+			HabitatBiome.MONTANE_SPRUCE_FOREST, HabitatBiome.GRAY_ALDER_FOREST, HabitatBiome.MIXED_PINE_FOREST, HabitatBiome.MIXED_FOREST);
 	/**
 	 * The kinds of plots of the forests of the steps F of which the search finds one plot only (step F3): in the gameplay
 	 * scale the natural stands of the upland fir forest around its 5 places hold one square of 98% of the forest.
@@ -112,7 +129,10 @@ class SlicePlotsTest {
 			// a plot (none around 47 and 6 places). The card shows these by StandCensusSimulationTest only.
 			"realistic montane_spruce_forest natural", "realistic montane_spruce_forest managed",
 			"gameplay montane_spruce_forest natural", "realistic gray_alder_forest natural", "realistic gray_alder_forest managed",
-			"gameplay gray_alder_forest natural", "gameplay gray_alder_forest managed");
+			"gameplay gray_alder_forest natural", "gameplay gray_alder_forest managed",
+			// Step DR0: the gameplay mixed forest has no natural square of 90% around its 11 places (a mosaic with the mixed
+			// pine-oak and the oak-hornbeam forest); its natural column is shown by StandCensusSimulationTest only.
+			"gameplay mixed_forest natural");
 	/**
 	 * Least share of the plot's lattice in its biome for the managed alder carr of the gameplay scale (step F2), whose
 	 * largest patches hold 90-99% of a square of 100 blocks (no square of 98% in managed stands).
@@ -127,7 +147,8 @@ class SlicePlotsTest {
 	static double minBiome(LandscapeScale scale, HabitatBiome biome) {
 		return scale == LandscapeScale.GAMEPLAY && biome == HabitatBiome.ALDER_CARR
 				|| scale == LandscapeScale.REALISTIC && biome == HabitatBiome.MONTANE_BEECH_FOREST || PATCHY_PINE.contains(biome)
-				|| scale == LandscapeScale.GAMEPLAY && biome == HabitatBiome.BOG_WOODLAND ? MIN_BIOME_PATCHY : MIN_BIOME;
+				|| scale == LandscapeScale.GAMEPLAY && biome == HabitatBiome.BOG_WOODLAND || M3_FORESTS.contains(biome) ? MIN_BIOME_PATCHY
+						: MIN_BIOME;
 	}
 
 	/**
@@ -311,7 +332,7 @@ class SlicePlotsTest {
 	 * ({@link #minBiome}, checked by the caller).
 	 */
 	static String siteProblem(HabitatTargets.World w, HabitatBiome biome, int x, int z) {
-		return F_FORESTS.contains(biome) ? null : SliceSitesTest.siteProblem(w, biome, x, z);
+		return planned(biome) ? null : SliceSitesTest.siteProblem(w, biome, x, z);
 	}
 
 	@Test
@@ -353,7 +374,7 @@ class SlicePlotsTest {
 			assertEquals(1, count(here, HabitatBiome.OAK_HORNBEAM_FOREST, false, AgeClass.POLE_STAGE), scale.id());
 			assertEquals(scale == LandscapeScale.REALISTIC ? 1 : 0, count(here, HabitatBiome.OAK_HORNBEAM_FOREST, true, AgeClass.POLE_STAGE),
 					scale.id());
-			for (HabitatBiome f : F_FORESTS) {
+			for (HabitatBiome f : java.util.stream.Stream.concat(F_FORESTS.stream(), M3_FORESTS.stream()).toList()) {
 				for (boolean natural : new boolean[] {true, false}) {
 					String kind = scale.id() + " " + f.id() + (natural ? " natural" : " managed");
 					assertEquals(F_MISSING.contains(kind) ? 0 : F_SINGLE.contains(kind) ? 1 : 2, count(here, f, natural, null), kind);
@@ -496,7 +517,8 @@ class SlicePlotsTest {
 		List<LandscapeScale> scales = new ArrayList<>();
 		int reportedNear = 0;
 		for (Plot p : read()) {
-			if (!F_FORESTS.contains(p.biome())) {
+			// Step DR0: the plots of the mixed forests (M3_FORESTS) lie in the forests the steps F left as they were.
+			if (!planned(p.biome())) {
 				lines.add(new int[] {p.x(), p.z(), p.x(), p.z()});
 				names.add(p.line());
 				scales.add(p.scale());
@@ -620,8 +642,8 @@ class SlicePlotsTest {
 			// Step F1: the forests of the planner beyond the slice, two natural and two managed plots each, around the places
 			// of the forest nearest to a ring of origins (present-day mode, the rings of the slice sites' search), the first
 			// place with a plot of the kind winning.
-			for (HabitatBiome biome : F_FORESTS) {
-				String prefix = biome.id().replace("_forest", "");
+			for (HabitatBiome biome : java.util.stream.Stream.concat(F_FORESTS.stream(), M3_FORESTS.stream()).toList()) {
+				String prefix = prefix(biome);
 				List<Plot> keptForest = keptHere.stream().filter(q -> q.biome() == biome).toList();
 				if (!keptForest.isEmpty()) {
 					for (Plot p : keptForest) {

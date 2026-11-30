@@ -1791,3 +1791,21 @@ Pełne warianty i koszty: `docs/05` §0.1 (do CP-M3-0) i §0.2 (domyślne, do po
 Użytkownik przyjął wszystkie rekomendacje planu M3 („Przyjmij wszystkie”): M3-1 … M3-8 w wariancie (a) (rdzeń DR0–DR9, kolejność „najpierw gra”, bez OP3 na starcie z bramką `StandCostTest` i regułą DR-R, 7 nowych gatunków i modrzew poza Tatrami, klasa I i zręby w obu trybach, wszystkie lasy moda w W1, drzewa trybu D poza lasem w M3, bez osobnego kroku porządkowego i `pl-m2-baseline` do CP-M3-2). M3-9 … M3-27 przyjęte domyślnie z rekomendacją, do potwierdzenia przy CP-M3-1 albo CP-M3-2. Plan `docs/05-m3-drzewa.md` obowiązuje.
 
 Wykonanie: najpierw DR0–DR4 i A/B nr 1 (dwie sesje), potem przerwa na CP-M3-1 (wieczór gry). DR-R wchodzi wcześniej tylko według §5.3 (krok 2 kolejności przy porażce bramki). Drobne wybory kroków DR zapisywane od H.3.
+
+### H.3 Drobne wybory kroku DR0 (2026-11-30, do potwierdzenia przy CP-M3-1)
+
+Krok: `docs/05` „Projekt DR0”. Każdy wybór ma rekomendację przyjętą domyślnie; zmiana przy CP-M3-1 dotyczy tylko testów, nie świata.
+
+| # | Wybór | Przyjęte w DR0 | Wariant |
+|---|---|---|---|
+| **DR0-a** | Porównanie kart | Tylko werdykty (DP-118, DP-207). Znikłe ✗ liczone tylko na powierzchniach nowszej karty, więc przebieg `-PnormsForests` porównuje się z pełną kartą. `--fail-on-new` z `--allow-forests` dla lasów kroku | wartości z tolerancją (dziś niepowtarzalne, DP-207) |
+| **DR0-b** | Liczby BMśw i LMśw | Tabela §6.2 bez zmian. Do DR2 Dbb liczony jako dąb: N3 BMśw gospodarczego „dąb 20–20”, z tolerancją karty. N1 drągowiny i dojrzałego drzewostanu według klasy wieku jak w borze świeżym | normy Dbb dopiero w DR2 |
+| **DR0-c** | Powierzchnie mieszanych | Nazwy `mixed_pine_*` i `mixed_forest_*` (samo „mixed” byłoby niejednoznaczne w `table.py`), szukane po lasach kroków F, próg 90% biomu jak w borach F4. LMśw naturalny GAMEPLAY bez powierzchni (brak kwadratu 90% wokół 11 miejsc), karta tylko z symulacji | próg 98% (wtedy więcej braków) |
+| **DR0-d** | Pułapy szans (M3-20) | Pułap = dzisiejsze maksimum (świat bez zmian). Naturalne warstwowe {1; 1; 1}, gospodarcze {0,95; 0,85; 0,78}, luki i gniazda mapy wydzieleń jak dziś. Nowy typ składu mieści się pod pułapem albo podnosi go świadomie (KD-3) | pułapy z zapasem (zmiana świata teraz) |
+| **DR0-e** | Izolacja | Kwadrat 21 × 21 chunków na skraju lasu (las na 10–35% kraty i ≥ 25% innych lasów; dla kosodrzewiny to kierunek ku świerczynie). Margines z zasięgu pasa i terytorium korony, niezależny od wyniku. Najsłabszy przypadek: łęg wierzbowo-topolowy GAMEPLAY (pas nad rzeką, 16 drzew w pasie, 4025 porównanych) | większy kwadrat (dłuższy test) |
+| **DR0-f** | Okna `determinism` | Jedno okno na grupę: bór suchy, wilgotny, nadmorski, buczyna karpacka, olszyna górska; próg 15% lasu w trybie N. Bór wilgotny REAL zajmuje 19% (wąski pas obniżeń), w trybie D 0% w obu skalach | okno boru wilgotnego w wybranym obniżeniu ręcznie |
+| **DR0-g** | Zasięgi Dbb i modrzewia (M3-11) | Wykonalne przez `SpeciesRamp`: część O/P na chunk (0% skoków > 0,5 między sąsiadami), część H na kolumnę z rampą 100 m (H na chunk: 0,03% skoków w GAMEPLAY). Bez bitu kodu siedliska i bez T1 | H na chunk (prościej, rzadkie linie na granicach chunków) |
+| **DR0-h** | Zapis bloków w bramce kosztu | Bufor w pamięci, okno 112 bl. od 16 bl. pod najniższym wierzchem chunka, reguły `writeCounted`. Świeży bufor na przebieg (zimny, jak nowy teren) | zapis do prawdziwego `ProtoChunk` (wolniejszy test, zależny od gry) |
+| **DR0-i** | Spis struktury | Asercja tylko dla mapy wydzieleń (D9 i klasy wieku ±2 p.p.); drzewostany według lasu tylko w raporcie (lasy plamiste na kracie 200 bl. rozrzucają się bardziej niż tolerancja) | asercja według lasu z szerszą tolerancją |
+| **DR0-j** | DP-199 | Właściwość `polishforests.unitTests` z zadań Gradle `Test` odróżnia testy jednostkowe od gry; w grze ostrzeżenie `[wood]` w logu, bez zmiany zachowania | wykrywanie po klasach JUnit na ścieżce |
+| **DR0-k** | Kompletność gatunku | „Przepis tekstur” sprawdzany przez istnienie tekstur wskazanych przez modele stanu bloku (tekstura istnieje tylko z przepisu `tools/art`); „ficzer” to kształt planera (`SpeciesShape`). Lista wyjątków pusta: krzewy bez okorowanego pnia i nabiegu nie są gatunkami planera | osobna lista przepisów w `tools/art/recipes.py` |

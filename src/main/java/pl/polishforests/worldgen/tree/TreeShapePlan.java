@@ -2635,8 +2635,7 @@ public final class TreeShapePlan {
 				}
 			}
 			if (suppressed(topY + 1, kept)) {
-				return new TreeVoxels(request.x(), request.y(), request.z(), new int[0], new byte[0], new byte[0], new int[0],
-						new byte[0], new int[0], new byte[0], (float) size.height());
+				return TreeVoxels.suppressed(request.x(), request.y(), request.z(), (float) size.height());
 			}
 			int[] pos = new int[n];
 			byte[] radius = new byte[n];
@@ -2657,8 +2656,7 @@ public final class TreeShapePlan {
 			TreeVoxels voxels = new TreeVoxels(request.x(), request.y(), request.z(), pos, radius, parents, parentIndex, barks,
 					Arrays.copyOf(lp, kept), Arrays.copyOf(ld, kept), (float) size.height());
 			if (sparse(topY + 1, voxels)) {
-				return new TreeVoxels(request.x(), request.y(), request.z(), new int[0], new byte[0], new byte[0], new int[0],
-						new byte[0], new int[0], new byte[0], (float) size.height());
+				return TreeVoxels.suppressed(request.x(), request.y(), request.z(), (float) size.height());
 			}
 			return voxels;
 		}

@@ -83,7 +83,15 @@ public final class ForestNorms {
 		GRAY_ALDER_NATURAL("olszynka górska naturalna", HabitatBiome.GRAY_ALDER_FOREST, true),
 		GRAY_ALDER_MANAGED("olszynka górska gospodarcza", HabitatBiome.GRAY_ALDER_FOREST, false),
 		/** Step F6: the dwarf pine scrub, its natural stands only (no managed column: the belt is protected, choice F6-g). */
-		DWARF_PINE_NATURAL("kosodrzewina", HabitatBiome.DWARF_PINE_SCRUB, true);
+		DWARF_PINE_NATURAL("kosodrzewina", HabitatBiome.DWARF_PINE_SCRUB, true),
+		/**
+		 * Step DR0 of docs/05-m3-drzewa.md (§6.2): the mixed pine-oak forest (BMśw) and the mixed forest (LMśw), the most
+		 * common forest sites after the fresh pine forest, appended (the columns of the card are only appended to).
+		 */
+		MIXED_PINE_NATURAL("bór mieszany naturalny", HabitatBiome.MIXED_PINE_FOREST, true),
+		MIXED_PINE_MANAGED("bór mieszany gospodarczy", HabitatBiome.MIXED_PINE_FOREST, false),
+		MIXED_FOREST_NATURAL("las mieszany naturalny", HabitatBiome.MIXED_FOREST, true),
+		MIXED_FOREST_MANAGED("las mieszany gospodarczy", HabitatBiome.MIXED_FOREST, false);
 
 		private final String polishName;
 		private final HabitatBiome biome;
@@ -512,6 +520,7 @@ public final class ForestNorms {
 		floodplainCard();
 		montaneSpruceCard();
 		stonePineCard();
+		mixedCard();
 		// N15 transect: the same for every forest of the transect (the transect crosses all four).
 		for (Forest f : Forest.values()) {
 			if (!f.transect()) {
@@ -905,6 +914,72 @@ public final class ForestNorms {
 		NORMS.add(new Norm(DEADWOOD_PER_CHUNK, f, 2.5, 2.5, TOLERANCE_WIDE, null, null, deadwood, site));
 		NORMS.add(new Norm(DEADWOOD_VOLUME, f, 60, 200, TOLERANCE_WIDE, null, null, deadwood, site));
 		NORMS.add(new Norm(COARSE_PIECES, f, 3, Double.POSITIVE_INFINITY, TOLERANCE_WIDE, null, null, deadwood, site));
+	}
+
+	/**
+	 * The card of the mixed pine-oak forest (BMśw, Querco roboris-Pinetum) and the mixed forest (LMśw), step DR0 of
+	 * docs/05-m3-drzewa.md §6.2 from docs/research/m3/research-ekologia.md §2.1 (L 06 §2.2, §3.2, §6.1, §6.2): N1 of the
+	 * natural stands 9–14 and 10–15 trees per chunk, of the managed ones by age class (pole stage 14–16 and 13–16, mature
+	 * 10–12 and 9–12, old growth 8–10 and 7–10) [S]; a1 22–30 and 25–32 blocks (the managed mixed forest 25–30); N3 the
+	 * pine 50–80% with the oak 10–30% and the birch 5–15% (natural BMśw), the pine 60–70% with the oak 20% and the larch
+	 * 0–10% (managed BMśw, the oak of the ZHL is the sessile oak), the oak 40–50% with the pine 30–40% (natural LMśw), the
+	 * pine 40–50% with the oak 30–40% and the larch 10–20% (managed LMśw); N4 60–80% and 70–90% (managed LMśw 70–85%) [S
+	 * for the mixed forest]; N10 about 1 and 1.5 objects per chunk in the natural stands, 0.1–0.25 pieces and 1–2 stumps in
+	 * the managed ones [S]. The oak counts both species (the census does not tell them apart, {@code COMPOSITION + "oak"}).
+	 */
+	private static void mixedCard() {
+		String card = "[Ź L 06 §3.2, §2.2; R-eko M3 §2.1]";
+		String zhl = "[Ź L 06 §6.2 ZHL; R-eko M3 §2.1]";
+		String estimate = "[S R-eko M3 §2.1; wzór 04 §6]";
+		String deadwood = "[Ź L 06 §4.3; R-eko M3 §2.1; S]";
+		Forest bn = Forest.MIXED_PINE_NATURAL;
+		Forest bm = Forest.MIXED_PINE_MANAGED;
+		Forest ln = Forest.MIXED_FOREST_NATURAL;
+		Forest lm = Forest.MIXED_FOREST_MANAGED;
+		// N1 trees per chunk: natural stands of all ages, managed stands by age class.
+		norm(TREES_PER_CHUNK, bn, 9, 14, estimate);
+		norm(TREES_PER_CHUNK, bm, AgeClass.POLE_STAGE, 14, 16, estimate);
+		norm(TREES_PER_CHUNK, bm, AgeClass.MATURE, 10, 12, estimate);
+		norm(TREES_PER_CHUNK, bm, AgeClass.OLD_GROWTH, 8, 10, estimate);
+		norm(TREES_PER_CHUNK, ln, 10, 15, estimate);
+		norm(TREES_PER_CHUNK, lm, AgeClass.POLE_STAGE, 13, 16, estimate);
+		norm(TREES_PER_CHUNK, lm, AgeClass.MATURE, 9, 12, estimate);
+		norm(TREES_PER_CHUNK, lm, AgeClass.OLD_GROWTH, 7, 10, estimate);
+		// N2 the height of the main canopy (the managed pole stage 11–17 blocks, as the fresh pine forest's).
+		norm(A1_HEIGHT, bn, 22, 30, card);
+		norm(A1_HEIGHT, bm, 22, 30, card);
+		norm(A1_HEIGHT, bm, AgeClass.POLE_STAGE, 11, 17, card + " [00 V9-k]");
+		norm(A1_HEIGHT, ln, 25, 32, card);
+		norm(A1_HEIGHT, lm, 25, 30, card);
+		norm(A1_HEIGHT, lm, AgeClass.POLE_STAGE, 11, 17, card + " [00 V9-k; S]");
+		// N3 the composition of the main canopy.
+		norm(COMPOSITION + "scots_pine", bn, 50, 80, card);
+		norm(COMPOSITION + "oak", bn, 10, 30, card);
+		norm(COMPOSITION + "birch", bn, 5, 15, card);
+		norm(COMPOSITION + "scots_pine", bm, 60, 70, zhl);
+		norm(COMPOSITION + "oak", bm, 20, 20, zhl);
+		norm(COMPOSITION + "larch", bm, 0, 10, zhl);
+		norm(COMPOSITION + "oak", ln, 40, 50, card);
+		norm(COMPOSITION + "scots_pine", ln, 30, 40, card);
+		norm(COMPOSITION + "scots_pine", lm, 40, 50, zhl);
+		norm(COMPOSITION + "oak", lm, 30, 40, zhl);
+		norm(COMPOSITION + "larch", lm, 10, 20, zhl);
+		// N4 canopy closure.
+		norm(CANOPY, bn, 60, 80, card);
+		norm(CANOPY, bm, 60, 80, card);
+		norm(CANOPY, ln, 70, 90, card + " [S]");
+		norm(CANOPY, lm, 70, 85, card + " [S]");
+		// N10 dead wood.
+		wide(DEADWOOD_PER_CHUNK, bn, 1, 1, deadwood);
+		wide(DEADWOOD_VOLUME, bn, 30, 80, deadwood);
+		wide(DEADWOOD_PER_CHUNK, ln, 1.5, 1.5, deadwood);
+		wide(DEADWOOD_VOLUME, ln, 50, 100, deadwood);
+		for (Forest f : new Forest[] {bm, lm}) {
+			wide(PIECES_PER_CHUNK, f, 0.1, 0.25, deadwood);
+			wide(STUMPS_PER_CHUNK, f, 1, 2, deadwood);
+		}
+		wide(DEADWOOD_VOLUME, bm, 3, 7, deadwood);
+		wide(DEADWOOD_VOLUME, lm, 8, 12, deadwood);
 	}
 
 	/**

@@ -6,9 +6,16 @@ Polish headings for docs/.
 
 Usage (Git Bash, project directory):
     python tools/norms/table.py [<karta-norm.csv>] [--out <file.md>] [--compare <older card.csv> [--compare-name <name>]]
+                                [--fail-on-new [--allow-forests <prefix,...>]]
 The default input is build/norms/karta-norm.csv; without --out the tables go to the standard output. Step FA9: --compare
 adds the cells out of the tolerance that are new against an older card and those that are no longer out (by scale, mode,
 plot, measure and part), e.g. the final card of the slice against the card of step F7.
+
+Step DR0 (docs/05-m3-drzewa.md, DP-118, DP-207): the card of the game is repeatable in its verdicts, not in its values, so
+two cards are compared by verdicts only. --compare also counts the new and the vanished ✗ by forest and the cells whose
+verdict changed at all; the vanished ✗ are counted only on the plots of the newer card, so a card of a few forests
+(slice -PnormsForests=...) compares with a full older card. --fail-on-new exits with status 1 when a new ✗ appears
+(--allow-forests <prefix,...> excepts the forests of the step, whose new ✗ are reported but allowed).
 """
 import csv
 import io
@@ -35,7 +42,10 @@ FORESTS = [('oak_hornbeam', 'Grąd', 'oak_hornbeam_natural', 'oak_hornbeam_manag
            ('montane_spruce', 'Świerczyna górska (F6)', 'montane_spruce_natural', 'montane_spruce_managed'),
            # Step FA9: the two plots of the stone pine variant of the montane spruce forest in the Tatras (steps TT4, TT5,
            # C1); their rows have the forest montane_spruce_natural with the norms of the variant.
-           ('tatra_stone_pine', 'Limbowa świerczyna Tatr (TT4, C1)', 'montane_spruce_natural', 'montane_spruce_managed')]
+           ('tatra_stone_pine', 'Limbowa świerczyna Tatr (TT4, C1)', 'montane_spruce_natural', 'montane_spruce_managed'),
+           # Step DR0 (docs/05-m3-drzewa.md §6.2): the mixed pine-oak forest (BMśw) and the mixed forest (LMśw).
+           ('mixed_pine', 'Bór mieszany świeży (DR0)', 'mixed_pine_natural', 'mixed_pine_managed'),
+           ('mixed_forest', 'Las mieszany świeży (DR0)', 'mixed_forest_natural', 'mixed_forest_managed')]
 SEQUENCE = {'fresh_pine_forest': 'Bśw', 'mixed_pine_forest': 'BMśw', 'mixed_forest': 'LMśw', 'oak_hornbeam_forest': 'grąd'}
 
 
@@ -170,16 +180,23 @@ def metric_name(r):
     return f"`{r['metric']}`" + (f" ({r['part']})" if r['part'] else '')
 
 
-def compare(rows, older, name, out):
+def compare(rows, older, name, out, allow=()):
     """Step FA9: the cells out of the tolerance that are new against an older card (on the plots of both cards, and on
-    plots the older card did not have) and the cells that were out and are no longer (with the verdict now)."""
+    plots the older card did not have) and the cells that were out and are no longer (with the verdict now). Step DR0:
+    by verdicts only (DP-118, DP-207); the vanished ✗ only on the plots of this card (a card of some forests compares with
+    a full older card); per forest the new and the vanished ✗; the number of cells whose verdict changed. Returns the
+    number of new ✗ outside the forests of ``allow`` (prefixes of FORESTS)."""
     def key(r):
         return r['scale'], r['mode'], r['place'], r['metric'], r['part']
     now = {key(r): r for r in rows}
-    then = {key(r): r for r in older}
+    places_now = {(r['scale'], r['mode'], r['place']) for r in rows}
+    then = {key(r): r for r in older if (r['scale'], r['mode'], r['place']) in places_now}
     places_then = {r['place'] for r in older}
+    only_older = sorted({(r['scale'], r['mode'], r['place']) for r in older} - places_now)
     new = [r for k, r in now.items() if r['verdict'] == 'out' and (k not in then or then[k]['verdict'] != 'out')]
     gone = [r for k, r in then.items() if r['verdict'] == 'out' and (k not in now or now[k]['verdict'] != 'out')]
+    changed = sum(1 for k, r in now.items() if k in then and then[k]['verdict'] != r['verdict'])
+    common = sum(1 for k in now if k in then)
 
     def order(r):
         return forest_of(r['place'])[0], r['metric'], r['part'], r['scale'], r['mode'], r['place']
@@ -187,10 +204,23 @@ def compare(rows, older, name, out):
     gone.sort(key=order)
     on_new_plots = sum(1 for r in new if r['place'] not in places_then)
     count_now = sum(1 for r in rows if r['verdict'] == 'out')
-    count_then = sum(1 for r in older if r['verdict'] == 'out')
+    count_then = sum(1 for r in then.values() if r['verdict'] == 'out')
     head = f'| Las | Świat | Powierzchnia | Miara | Wartość ({name}) | Wartość teraz |\n|---|---|---|---|---|---|\n'
-    out.write(f"\n**Porównanie z kartą {name}** (komórki ✗: teraz {count_now}, w karcie {name} {count_then}; nowe ✗: "
-              f"{len(new)}, w tym {on_new_plots} na powierzchniach, których karta {name} nie miała; znikłe ✗: {len(gone)})\n\n")
+    out.write(f"\n**Porównanie z kartą {name}** (werdykty, nie wartości: DP-118, DP-207; komórki ✗ na powierzchniach tej "
+              f"karty: teraz {count_now}, w karcie {name} {count_then}; nowe ✗: {len(new)}, w tym {on_new_plots} na "
+              f"powierzchniach, których karta {name} nie miała; znikłe ✗: {len(gone)}; zmienione werdykty: {changed} z "
+              f"{common} wspólnych komórek; powierzchnie tylko w karcie {name}: {len(only_older)})\n\n")
+    titles = [t for _, t, _, _ in FORESTS] + ['Transekt']
+    per = {}
+    for r in new:
+        per.setdefault(forest_of(r['place'])[1], [0, 0])[0] += 1
+    for r in gone:
+        per.setdefault(forest_of(r['place'])[1], [0, 0])[1] += 1
+    if per:
+        out.write('| Las | Nowe ✗ | Znikłe ✗ |\n|---|---|---|\n')
+        for t in sorted(per, key=lambda t: titles.index(t) if t in titles else len(titles)):
+            out.write(f"| {t} | {per[t][0]} | {per[t][1]} |\n")
+        out.write('\n')
     out.write('Nowe komórki poza tolerancją:\n\n')
     if new:
         out.write(head)
@@ -210,6 +240,33 @@ def compare(rows, older, name, out):
                       f"| {cell(r)} | {cell(cur) if cur else 'brak w karcie'} |\n")
     else:
         out.write('—\n')
+    allowed = [p for p, _, _, _ in FORESTS if p in allow]
+    return sum(1 for r in new if not any(r['place'].startswith(p + '_') for p in allowed))
+
+
+def header(path, rows, out):
+    """Step DR0 (DP-152): the head of the card: the file, its date and the build the tables were written on (the commit
+    of the working tree), and the forests of the card without a plot in this census, whose card comes from the
+    simulation only (StandCensusSimulationTest, src/test/resources/stand_census_verdicts.txt; the reasons are in
+    SlicePlotsTest.F_MISSING and ForestCompletenessTest)."""
+    import datetime
+    import os
+    import subprocess
+    try:
+        build = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'], capture_output=True, text=True,
+                               check=True).stdout.strip()
+        build += ' (z niezatwierdzonymi zmianami)' if dirty else ''
+    except (OSError, subprocess.CalledProcessError):
+        build = 'nieznany'
+    date = datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat()
+    name = path.replace('\\', '/')
+    out.write(f"Karta: `{name}` z {date}, tabele na buildzie {build}.\n\n")
+    places = {r['place'] for r in rows}
+    missing = [title for prefix, title, _, _ in FORESTS if not any(q.startswith(prefix + '_') for q in places)]
+    if missing:
+        out.write('Lasy karty bez powierzchni w tym spisie (karta tylko z symulacji, `stand_census_verdicts.txt`; powody: '
+                  '`SlicePlotsTest.F_MISSING`, `ForestCompletenessTest`): ' + ', '.join(missing) + '.\n\n')
 
 
 def main(argv):
@@ -226,6 +283,14 @@ def main(argv):
         i = args.index('--compare')
         older = args[i + 1]
         del args[i:i + 2]
+    fail_on_new = '--fail-on-new' in args
+    if fail_on_new:
+        args.remove('--fail-on-new')
+    allow = ()
+    if '--allow-forests' in args:
+        i = args.index('--allow-forests')
+        allow = tuple(args[i + 1].split(','))
+        del args[i:i + 2]
     if '--compare-name' in args:
         i = args.index('--compare-name')
         name = args[i + 1]
@@ -235,6 +300,7 @@ def main(argv):
     with open(path, encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f))
     buf = io.StringIO()
+    header(path, rows, buf)
     seasons = sorted({r['season'] for r in rows})
     buf.write(f"Pora roku przy pomiarze: {', '.join(seasons)}.\n")
     summary(rows, buf)
@@ -242,7 +308,9 @@ def main(argv):
         with open(older, encoding='utf-8', newline='') as f:
             old_rows = list(csv.DictReader(f))
         base = older.replace('\\', '/').rsplit('/', 1)[-1]
-        compare(rows, old_rows, name or base.removeprefix('karta-norm-').removesuffix('.csv').upper(), buf)
+        new_out = compare(rows, old_rows, name or base.removeprefix('karta-norm-').removesuffix('.csv').upper(), buf, allow)
+    else:
+        new_out = 0
     plots(rows, buf)
     transects(rows, buf)
     if target:
@@ -251,7 +319,11 @@ def main(argv):
     else:
         sys.stdout.reconfigure(encoding='utf-8')
         sys.stdout.write(buf.getvalue())
+    if fail_on_new and new_out:
+        sys.stderr.write(f'{new_out} new cell(s) out of the tolerance outside the allowed forests\n')
+        return 1
+    return 0
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

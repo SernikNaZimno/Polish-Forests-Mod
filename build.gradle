@@ -266,6 +266,8 @@ tasks.register('standPreview', JavaExec) {
 def testForks = (project.findProperty('testForks') ?: '3') as int
 tasks.withType(Test).configureEach {
 	maxHeapSize = '3G'
+	// Step DR0 (DP-199): the main code tells the unit tests (no access to the vanilla registration) from the game.
+	systemProperty 'polishforests.unitTests', 'true'
 	testLogging {
 		showStandardStreams = true
 		exceptionFormat = 'full'
@@ -339,6 +341,22 @@ tasks.withType(Test).configureEach {
 		systemProperty 'polishforests.slice.calibrate.only', project.findProperty('calibrateOnly') ?: ''
 		outputs.upToDateWhen { false }
 	}
+	// Step DR0 (docs/05-m3-drzewa.md): -PwriteStandCensus makes StandCensusVerdictTest write the verdicts of the simulated
+	// columns to src/test/resources/stand_census_verdicts.txt instead of comparing (only on purpose, with the reason in the
+	// step's report); -PfindAnchors makes ForestAnchorsTest print the places of the forests anew; -PfindDeterminismWindows
+	// makes DeterminismWindowsTest search the windows of the groups of forests anew.
+	if (project.hasProperty('writeStandCensus')) {
+		systemProperty 'polishforests.standCensus.write', file('src/test/resources/stand_census_verdicts.txt').absolutePath
+		outputs.upToDateWhen { false }
+	}
+	if (project.hasProperty('findAnchors')) {
+		systemProperty 'polishforests.anchors.find', 'true'
+		outputs.upToDateWhen { false }
+	}
+	if (project.hasProperty('findDeterminismWindows')) {
+		systemProperty 'polishforests.determinismWindows.find', 'true'
+		outputs.upToDateWhen { false }
+	}
 	// -PwriteF1Equality: SliceEqualityTest writes the hashes of the slice forests far from the beech forest (step F1) to
 	// src/test/resources/f1_slice_equality.txt instead of comparing (with the build before F1; rewritten once in step F6
 	// after the planner rowan replaced the thin placeholder, choice F-i, docs/00 G.47 F6-t, and in step F7 after the
@@ -366,7 +384,9 @@ tasks.withType(Test).configureEach {
 	// -PstandCostThreads=<n> planning threads (default 1), -PstandCostSites=<name,...> only these sites,
 	// -PstandCostReport=<file> where the report goes (default build/stand-cost/report.txt), -PcostJfr a JFR recording
 	// of the cost test JVM to build/stand-cost/cost.jfr (profile settings; for finding the hot methods, not for timing).
-	['standCostSide': 'side', 'standCostThreads': 'threads', 'standCostSites': 'sites', 'standCostReport': 'report'].each { p, k ->
+	// Step DR0: -PstandCostSet=gate|all, the eight sites of OP2 (default) or one site of each of the 18 forests per scale.
+	['standCostSide': 'side', 'standCostThreads': 'threads', 'standCostSites': 'sites', 'standCostReport': 'report',
+	 'standCostSet': 'set'].each { p, k ->
 		if (project.hasProperty(p)) {
 			systemProperty "polishforests.standCost.${k}", project.property(p)
 		}
@@ -704,6 +724,9 @@ tasks.named('runClientGameTest') {
 	jvmArgs "-Dpolishforests.slice.sites=${file('src/test/resources/slice_sites.txt').absolutePath}"
 	// Sample plots of the norms card by stand (step V9).
 	jvmArgs "-Dpolishforests.slice.plots=${file('src/test/resources/slice_plots.txt').absolutePath}"
+	// Step DR0: -PnormsForests=<biome id>[,...][,transect] limits the places and plots of the slice to those forests (a card
+	// of one forest in about 5 min; tools/norms/table.py --compare checks it against the full card on its places).
+	jvmArgs "-Dpolishforests.norms.forests=${project.findProperty('normsForests') ?: ''}"
 	// Registry snapshot (step V2): the trunk samples (-Pgametest=slice -Psites=samples) compare the game's registry with it.
 	jvmArgs "-Dpolishforests.registry.snapshot=${file('src/test/resources/registry_snapshot.txt').absolutePath}"
 	// Fixed cameras of the slice (V0 review round 1); -PfindSliceCameras chooses them anew and writes the file.

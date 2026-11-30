@@ -45,6 +45,16 @@ import pl.polishforests.worldgen.tree.Vacancies;
  * <p>Shared by the hash of the plans ({@link StandPlanHashTest}: every voxel of every tree, its roots and its crown
  * territory, equal before and after each change of step OP2) and the cost test ({@link StandCostTest}: the time of the
  * tree stand and of its parts on the same chunks, in one JVM).
+ *
+ * <p>Step DR0 of docs/05-m3-drzewa.md (the harness of the cost gate, §5.3): with {@link Timers#write} the planned trees are
+ * also written, as {@code ProceduralTreeFeature.writeCounted} writes them, into a buffer of blocks in memory
+ * ({@link BlockBuffer}: wood on air or leaves, leaves on air, the leaf distances of the written wood), so the gate times the
+ * writing as well (in OP2 the test without it measured 13% where the game gained about 3% of FEATURES); the sites of all
+ * forests ({@link #ALL_SITES}, from {@link ForestAnchors}) next to the eight sites of OP2 ({@link #SITES}); a palette of
+ * choice and a listener of the trees ({@link TreeSink}) for the isolation test of the forests ({@code ForestIsolationTest}).
+ * A new composition type, association or age class (steps DR1-DR8) gets its sites by appending to {@link #ALL_SITES} (a
+ * site is a name, a scale and a column; the stands of a site come from the world, so a site of a new type is a column of
+ * a stand of that type).
  */
 final class StandCostHarness {
 	static final long SEED = 20260927L;
@@ -59,6 +69,11 @@ final class StandCostHarness {
 
 	/** A site of the performance game test (step F7, {@code ForestPerformance}, {@code slice_sites.txt}). */
 	record Site(String name, PolandScale scale, int x, int z) {
+		/** Whether the site is one of the eight sites of step OP2 ({@link #SITES}, the default set of the gate). */
+		boolean gate() {
+			return SITES.contains(this);
+		}
+
 		boolean failed() {
 			return scale == PolandScale.REALISTIC ? name.equals("lowland_beech_1")
 					: name.equals("oak_hornbeam_1") || name.equals("alder_carr_1");
@@ -78,6 +93,21 @@ final class StandCostHarness {
 			new Site("oak_hornbeam_1", PolandScale.GAMEPLAY, -1785, 886),
 			new Site("alder_carr_1", PolandScale.GAMEPLAY, -5971, 1387),
 			new Site("montane_spruce_1", PolandScale.GAMEPLAY, 3488, 22644));
+
+	/**
+	 * Step DR0: one site of every forest of {@link ForestBlend#FORESTS} in each scale ({@link ForestAnchors}, named by the
+	 * forest), for {@code -PstandCostSet=all}; new composition types, associations and age classes append theirs.
+	 */
+	static final List<Site> ALL_SITES = ForestAnchors.ALL.stream().map(a -> new Site(a.name(), a.scale(), a.x(), a.z())).toList();
+
+	/** The sites of a set: {@code gate} (default, the eight sites of OP2) or {@code all} ({@link #ALL_SITES}). */
+	static List<Site> sites(String set) {
+		return switch (set) {
+			case "", "gate" -> SITES;
+			case "all" -> ALL_SITES;
+			default -> throw new IllegalArgumentException("unknown set of sites " + set + " (gate, all)");
+		};
+	}
 
 	/** The world type of the stand map: "Poland" (the world seed) or "Default + Polish Forests" (a seed of its own). */
 	enum StandSeed {
@@ -186,9 +216,138 @@ final class StandCostHarness {
 		final LongAdder roots = new LongAdder();
 		final LongAdder chunks = new LongAdder();
 		final LongAdder trees = new LongAdder();
+		/** Step DR0: whether the trees are written into a {@link BlockBuffer} (timed in {@link #write}, inside the total). */
+		final boolean writes;
+		final LongAdder write = new LongAdder();
+		final LongAdder wood = new LongAdder();
+		final LongAdder leaves = new LongAdder();
 
 		Timers(boolean fine) {
+			this(fine, false);
+		}
+
+		Timers(boolean fine, boolean writes) {
 			this.fine = fine;
+			this.writes = writes;
+		}
+	}
+
+	/** Step DR0: a listener of the planned procedural trees of a chunk (column and the hash of the tree's plan). */
+	interface TreeSink {
+		void tree(int x, int z, long hash);
+	}
+
+	/**
+	 * Step DR0: the blocks the tree stand writes, in memory: per chunk a window of {@value #WINDOW_HEIGHT} blocks from
+	 * {@value #WINDOW_BELOW} below the lowest top of the chunk (air, wood or leaves above the ground; the ground at and below
+	 * the top of a column). A block outside the window is not written (counted in {@link #outside}). Written as
+	 * {@code ProceduralTreeFeature.writeCounted} writes: wood where air or leaves are, leaves where air is, the leaf
+	 * distances from the wood written ({@code TreeVoxels.leafDistances}); a fresh buffer per run (cold, as new terrain).
+	 */
+	static final class BlockBuffer {
+		static final int WINDOW_HEIGHT = 112;
+		static final int WINDOW_BELOW = 16;
+		static final byte AIR = 0;
+		static final byte WOOD = 1;
+		static final byte LEAVES = 2;
+		static final byte GROUND = 3;
+		private final World world;
+		private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<byte[]> chunks = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+		private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap bottoms = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+		long outside;
+
+		BlockBuffer(World world) {
+			this.world = world;
+		}
+
+		private byte[] chunk(int cx, int cz) {
+			long key = (long) cx << 32 | cz & 0xFFFF_FFFFL;
+			byte[] c = chunks.get(key);
+			if (c == null) {
+				ChunkHabitats h = world.habitats(cx, cz);
+				int low = Integer.MAX_VALUE;
+				for (short t : h.top()) {
+					low = Math.min(low, t);
+				}
+				int bottom = low - WINDOW_BELOW;
+				c = new byte[256 * WINDOW_HEIGHT];
+				for (int i = 0; i < 256; i++) {
+					int top = h.top()[i];
+					for (int y = bottom; y <= top && y < bottom + WINDOW_HEIGHT; y++) {
+						c[i * WINDOW_HEIGHT + y - bottom] = GROUND;
+					}
+				}
+				chunks.put(key, c);
+				bottoms.put(key, bottom);
+			}
+			return c;
+		}
+
+		/** The index of a block in its chunk's array, or -1 outside the window. */
+		private int index(byte[] c, int x, int y, int z) {
+			int bottom = bottoms.get((long) (x >> 4) << 32 | (z >> 4) & 0xFFFF_FFFFL);
+			int dy = y - bottom;
+			return dy < 0 || dy >= WINDOW_HEIGHT ? -1 : ChunkHabitats.index(x & 15, z & 15) * WINDOW_HEIGHT + dy;
+		}
+
+		byte get(int x, int y, int z) {
+			byte[] c = chunk(x >> 4, z >> 4);
+			int i = index(c, x, y, z);
+			return i < 0 ? GROUND : c[i];
+		}
+
+		void set(int x, int y, int z, byte b) {
+			byte[] c = chunk(x >> 4, z >> 4);
+			int i = index(c, x, y, z);
+			if (i < 0) {
+				outside++;
+				return;
+			}
+			c[i] = b;
+		}
+
+		/** Writes a tree; returns the wood blocks written in the high and the leaves in the low 32 bits. */
+		long write(TreeVoxels v) {
+			int n = v.woodCount();
+			boolean[] written = new boolean[n];
+			int count = 0;
+			for (int i = 0; i < n; i++) {
+				int p = v.parentIndex(i);
+				if (p >= 0 && !written[p]) {
+					continue;
+				}
+				int x = v.x() + v.woodX(i);
+				int y = v.y() + v.woodY(i);
+				int z = v.z() + v.woodZ(i);
+				byte b = get(x, y, z);
+				if (b != AIR && b != LEAVES) {
+					continue;
+				}
+				set(x, y, z, WOOD);
+				written[i] = true;
+				count++;
+			}
+			if (count == 0) {
+				return 0;
+			}
+			int leaves = v.leafCount();
+			boolean[] placeable = new boolean[leaves];
+			boolean all = count == n;
+			for (int i = 0; i < leaves; i++) {
+				placeable[i] = get(v.x() + v.leafX(i), v.y() + v.leafY(i), v.z() + v.leafZ(i)) == AIR;
+				all &= placeable[i];
+			}
+			byte[] distances = all ? null : v.leafDistances(written, placeable);
+			int placed = 0;
+			for (int i = 0; i < leaves; i++) {
+				int d = distances == null ? v.leafDistance(i) : distances[i];
+				if (d < 1 || !placeable[i]) {
+					continue;
+				}
+				set(v.x() + v.leafX(i), v.y() + v.leafY(i), v.z() + v.leafZ(i), LEAVES);
+				placed++;
+			}
+			return (long) count << 32 | placed;
 		}
 	}
 
@@ -219,10 +378,13 @@ final class StandCostHarness {
 	static final class Session {
 		final CrownTerritories.Session session;
 		final TreeStandPlan.Candidates candidates;
+		/** Step DR0: the blocks written in this run (with {@link Timers#writes}; one buffer per session). */
+		final BlockBuffer blocks;
 
 		Session(Fields f) {
 			this.session = f.crowns.session();
 			this.candidates = new TreeStandPlan.Candidates(SEED);
+			this.blocks = new BlockBuffer(f.world);
 		}
 	}
 
@@ -233,6 +395,14 @@ final class StandCostHarness {
 	 * chunk (every procedural tree: its territory, voxels and roots, in the order of the plan).
 	 */
 	static long plant(Fields f, Session s, int cx, int cz, Timers t) {
+		return plant(f, s, cx, cz, t, GENERATED.palette, null);
+	}
+
+	/**
+	 * {@link #plant(Fields, Session, int, int, Timers)} with a palette of choice (step DR0: the isolation test plans with a
+	 * forest switched off) and a listener of the procedural trees (null: none).
+	 */
+	static long plant(Fields f, Session s, int cx, int cz, Timers t, TreeStandPlan.Palette palette, TreeSink sink) {
 		long start = System.nanoTime();
 		long hashNanos = 0;
 		World w = f.world;
@@ -255,7 +425,7 @@ final class StandCostHarness {
 		for (int i = 0; i < 256; i++) {
 			depth[i] = habitats.hasWater(i) ? habitats.water()[i] - habitats.top()[i] : 0;
 		}
-		int[] planned = TreeStandPlan.of(codes, depth, GENERATED.palette, SEED, cx, cz, stand);
+		int[] planned = TreeStandPlan.of(codes, depth, palette, SEED, cx, cz, stand);
 		long afterPlan = System.nanoTime();
 		t.standPlan.add(afterPlan - start);
 		long hash = 17;
@@ -325,7 +495,7 @@ final class StandCostHarness {
 				continue;
 			}
 			if (vacancies == null) {
-				StandVacancies v = new StandVacancies(cx, cz, planned, region, GENERATED.palette, stand, new StandVacancies.Neighbors() {
+				StandVacancies v = new StandVacancies(cx, cz, planned, region, palette, stand, new StandVacancies.Neighbors() {
 					@Override
 					public int waterDepth(int x, int z) {
 						ChunkHabitats h = at(near, cx, cz, x, z);
@@ -385,10 +555,21 @@ final class StandCostHarness {
 						s.session.trunks(), s.session.rootKinds(), Habitat.soil(codes[column]) == Soil.BOG_PEAT));
 				t.roots.add(System.nanoTime() - t3);
 			}
+			if (t.writes) {
+				long w0 = System.nanoTime();
+				long written = s.blocks.write(voxels);
+				t.write.add(System.nanoTime() - w0);
+				t.wood.add(written >>> 32);
+				t.leaves.add(written & 0xFFFF_FFFFL);
+			}
 			long h0 = System.nanoTime();
+			long treeHash = 31 * (31 * hash(territory) + hash(voxels)) + (roots == null ? 0 : roots.hashCode());
 			hash = 31 * hash + hash(territory);
 			hash = 31 * hash + hash(voxels);
 			hash = 31 * hash + (roots == null ? 0 : roots.hashCode());
+			if (sink != null) {
+				sink.tree(x, z, treeHash);
+			}
 			hashNanos += System.nanoTime() - h0;
 		}
 		t.total.add(System.nanoTime() - start - hashNanos);

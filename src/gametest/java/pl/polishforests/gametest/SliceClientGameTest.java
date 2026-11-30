@@ -253,8 +253,11 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 					continue;
 				}
 				List<SliceSites.Place> places = SliceSites.of(real, presentDay).stream()
-						.filter(p -> names.isEmpty() || names.contains(p.name())).toList();
-				if (places.isEmpty() && !names.contains("plots")) {
+						.filter(p -> names.isEmpty() || names.contains(p.name()))
+						.filter(p -> normsForest(p.transect() ? TRANSECT : p.biome())).toList();
+				List<SlicePlots.Plot> plots = names.isEmpty() || names.contains("plots")
+						? SlicePlots.of(real).stream().filter(p -> normsForest(p.biome())).toList() : List.of();
+				if (places.isEmpty() && plots.isEmpty()) {
 					continue;
 				}
 				records.clear();
@@ -283,7 +286,7 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 					ForestNorms.Aspect aspect = sp.getServer().computeOnServer(s -> ForestNorms.Aspect.of(Seasons.provider()
 							.subSeason(s.overworld())));
 					if (!testPlot[0]) {
-						SlicePlots.Plot first = SlicePlots.of(real).getFirst();
+						SlicePlots.Plot first = plots.isEmpty() ? SlicePlots.of(real).getFirst() : plots.getFirst();
 						int[] at = places.isEmpty() ? new int[] {first.x(), first.z()} : places.get(0).middle();
 						String checked = sp.getServer().computeOnServer(s -> NormsCensus.checkTestPlot(s.overworld(), at[0], at[1]));
 						PolishForests.LOG.info("[slice] {} {}: {}", scale, mode, checked);
@@ -342,8 +345,8 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 					}
 					// The sample plots of the norms card by stand (step V9): natural and managed stands of the slice forests (step F1:
 					// and of the lowland beech forest).
-					if (names.isEmpty() || names.contains("plots")) {
-						for (SlicePlots.Plot plot : SlicePlots.of(real)) {
+					if (!plots.isEmpty()) {
+						for (SlicePlots.Plot plot : plots) {
 							NormsCensus.Context ctx = new NormsCensus.Context(scale, mode, plot.name(), season, aspect);
 							StringBuilder census = new StringBuilder();
 							ForestStandMap.Stand stand = sp.getServer().computeOnServer(s -> stands(s).stand(plot.x(), plot.z()));
@@ -376,6 +379,19 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 				}
 			}
 		}
+	}
+
+	/** The token of {@code -PnormsForests} for the transects (their places have no biome). */
+	static final String TRANSECT = "transect";
+
+	/**
+	 * Step DR0 of docs/05-m3-drzewa.md: {@code -PnormsForests=<biome id>[,<biome id>...][,transect]} limits the places and
+	 * plots of the slice to those forests (a run of the norms card for one forest, compared by {@code tools/norms/table.py
+	 * --compare} with the full card on the places it holds); empty: all.
+	 */
+	static boolean normsForest(String biome) {
+		String forests = System.getProperty("polishforests.norms.forests", "");
+		return forests.isBlank() || List.of(forests.split(",")).contains(biome);
 	}
 
 	/** Chunks loaded beyond the world start above which {@link #releaseChunks} lets the server unload the visited ones. */

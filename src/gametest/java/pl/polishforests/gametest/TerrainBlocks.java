@@ -17,7 +17,7 @@ import java.util.Map;
  * <p>Format (text, one area after another): a header {@code area <key>|<terrain hash>|<min y>|<max y>}, then one line per
  * column, {@code <x> <z> <y>:<state> <y>:<state> ...}, with the bottom of each run of equal blocks.
  */
-final class TerrainBlocks {
+public final class TerrainBlocks {
 	/**
 	 * Differing terrain blocks allowed per area of 8 × 8 chunks between two mod sets: about twice the worst area observed in
 	 * J1 (up to 8 differing columns, 1 block per column in the areas written out block by block).
@@ -33,8 +33,27 @@ final class TerrainBlocks {
 	 * files is {@code <scale> <mode> <index>}). Step PD1: here, so that {@link #KNOWN_TERRAIN} is checked against them in a
 	 * unit test.
 	 */
-	static final String[] AREA_NAMES = {"river", "beskids", "oak_hornbeam", "fresh_pine", "lowland_beech", "alder_carr",
-			"upland_fir", "bog_woodland", "floodplain", "montane_spruce", "dwarf_pine", "tatra"};
+	public static final String[] AREA_NAMES = {"river", "beskids", "oak_hornbeam", "fresh_pine", "lowland_beech", "alder_carr",
+			"upland_fir", "bog_woodland", "floodplain", "montane_spruce", "dwarf_pine", "tatra",
+			// Step DR0 (docs/05-m3-drzewa.md, item 8): the forest groups without an area until then.
+			"dry_pine", "moist_pine", "coastal_pine", "montane_beech", "gray_alder"};
+	/**
+	 * North-west corners (blocks) of the areas of {@code DeterminismClientGameTest} by index, as described there (step DR0:
+	 * here, so that {@code DeterminismWindowsTest} checks the areas of the forest groups appended by DR0 in a unit test).
+	 */
+	static final int[][] AREAS_REAL = {{-19_484 - 64, 11_253 - 64}, {154_834 - 64, 1_058_738 - 64}, {438 - 64, -730 - 64},
+			{-699 - 64, 1_924 - 64}, {-7_793 - 64, -9_133 - 64}, {2_339 - 64, 29_627 - 64}, {46_472 - 64, 15_684 - 64},
+			{-2_507 - 64, 5_061 - 64}, {-2_140 - 64, 10_559 - 64}, {75_072 - 64, 73_120 - 64}, {97_137, 1_034_797},
+			{1_177_964 - 64, 102_710 - 64},
+			// Step DR0: found by DeterminismWindowsTest#findWindows around the places of ForestAnchors (natural mode: dry pine
+			// 76%, moist pine 19%, coastal pine 100%, Carpathian beech 82%, gray alder 84% of the area).
+			{-62_336, -1_952}, {2_608, -2_128}, {-232_880, -134_672}, {46_240, 17_808}, {47_680, 13_632}};
+	static final int[][] AREAS_GAMEPLAY = {{-1_851 - 64, 6_022 - 64}, {27_609 - 64, 3_254 - 64}, {-1_785 - 64, 886 - 64},
+			{-1_195 - 64, -583 - 64}, {-2_004 - 64, -3_609 - 64}, {-5_971 - 64, 1_387 - 64}, {1_706 - 64, 3_775 - 64},
+			{-1_640 - 40, 864 - 64}, {-2_044 - 64, -5_087 - 64}, {3_488 - 64, 22_644 - 64}, {7_238, -33_628},
+			{-24_423 - 64, 87_771 - 64},
+			// Step DR0: dry pine 95%, moist pine 61%, coastal pine 100%, Carpathian beech 95%, gray alder 57%.
+			{-1_200, -416}, {-2_320, 1_968}, {-5_008, -2_592}, {3_824, 2_624}, {48, 2_336}};
 	/** Differences kept per area for the report. */
 	static final int REPORTED_BLOCKS = 12;
 	/**

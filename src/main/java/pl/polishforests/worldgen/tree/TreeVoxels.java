@@ -58,9 +58,17 @@ public final class TreeVoxels {
 	private final int[] leaves;
 	private final byte[] distance;
 	private final float height;
+	/** Step DR0 (DP-11): an empty plan of a tree the planner left out as suppressed or sparse ({@link #suppressed()}). */
+	private final boolean suppressed;
 
 	TreeVoxels(int x, int y, int z, int[] wood, byte[] radius, byte[] parent, int[] parentIndex, byte[] bark, int[] leaves,
 			byte[] distance, float height) {
+		this(x, y, z, wood, radius, parent, parentIndex, bark, leaves, distance, height, false);
+	}
+
+	private TreeVoxels(int x, int y, int z, int[] wood, byte[] radius, byte[] parent, int[] parentIndex, byte[] bark, int[] leaves,
+			byte[] distance, float height, boolean suppressed) {
+		this.suppressed = suppressed;
 		this.x = x;
 		this.y = y;
 		this.z = z;
@@ -89,6 +97,20 @@ public final class TreeVoxels {
 
 	static int unpackZ(int p) {
 		return (p >>> 16 & 0xFF) - 64;
+	}
+
+	/**
+	 * Step DR0 (DP-11): the empty plan of a canopy tree the planner leaves out as suppressed or sparse (its crown
+	 * degenerate under the neighbors, {@code TreeShapePlan}); the counter of such trees ({@code SKIPPED_SUPPRESSED}) counts
+	 * these only, any other empty plan apart.
+	 */
+	static TreeVoxels suppressed(int x, int y, int z, float height) {
+		return new TreeVoxels(x, y, z, new int[0], new byte[0], new byte[0], new int[0], new byte[0], new int[0], new byte[0], height, true);
+	}
+
+	/** Whether this is the empty plan of a suppressed tree ({@link #suppressed(int, int, int, float)}). */
+	public boolean suppressed() {
+		return suppressed;
 	}
 
 	/** World position of the trunk base. */

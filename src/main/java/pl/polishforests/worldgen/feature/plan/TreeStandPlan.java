@@ -68,6 +68,46 @@ public final class TreeStandPlan {
 	/** Share of the area in gaps at {@link #GAP_THRESHOLD} (measured in {@code TreeStandPlanTest}; §8.2: 5–10%). */
 	public static final double GAP_SHARE = 0.075;
 
+	/*
+	 * Step DR0 of docs/05-m3-drzewa.md (M3-20, rule ZM-3): the ceilings of the highest chances of the rules of a palette
+	 * ({@link Palette#highest}, {@link Palette#surelyTreeless}), equal to the maxima of the generated palette of the build
+	 * before DR0. The highest chance used is the larger of the ceiling and the palette's own maximum, so a palette with a
+	 * new rule of lower chances (a new forest, association, composition type) leaves the vacancies of the old forests as
+	 * they were; a rule above a ceiling still gives the exact answer (the maximum is never lower than a rule's chance) but
+	 * fails ChanceCeilingTest, so a ceiling is raised only on purpose, with a new determinism reference.
+	 */
+	/** Ceiling of the chance of the M2 rules (without layers) without the gap noise. */
+	public static final double M2_CHANCE_CEILING = 0.48048048048048053;
+	/** Ceiling of the chance of the M2 rules with the gap noise. */
+	public static final double M2_GAPS_CHANCE_CEILING = 0.5194383572761951;
+	/** Ceiling of the chance of a candidate of a layered rule in a canopy gap. */
+	public static final double LAYERED_GAP_CHANCE_CEILING = 0.8999999761581421;
+	/** Ceilings of the chance of a candidate of a layered rule in a managed stand, by age class ({@link AgeClass} ordinal). */
+	public static final double[] MANAGED_CHANCE_CEILING = {0.949999988079071, 0.8500000238418579, 0.7799999713897705};
+	/** Ceilings of the chance of a candidate of a layered rule in a natural stand, by age class. */
+	public static final double[] NATURAL_CHANCE_CEILING = {1.0, 1.0, 1.0};
+
+	/** The ceiling of a layered rule's chance under the conditions (a missing age class: no ceiling). */
+	static double layeredCeiling(boolean natural, AgeClass age, boolean gap) {
+		if (gap) {
+			return LAYERED_GAP_CHANCE_CEILING;
+		}
+		double[] c = natural ? NATURAL_CHANCE_CEILING : MANAGED_CHANCE_CEILING;
+		return age.ordinal() < c.length ? c[age.ordinal()] : 0;
+	}
+
+	/** The highest of all ceilings of the layered rules. */
+	static double layeredCeilingAny() {
+		double h = LAYERED_GAP_CHANCE_CEILING;
+		for (double c : MANAGED_CHANCE_CEILING) {
+			h = Math.max(h, c);
+		}
+		for (double c : NATURAL_CHANCE_CEILING) {
+			h = Math.max(h, c);
+		}
+		return h;
+	}
+
 	private static final int CELLS = 16 / CELL;
 	/** Salt of a candidate's chance draw, mixed into the candidate's hash. */
 	private static final long DRAW_SALT = 0x5DEE_CE66_DA11L;
@@ -194,7 +234,8 @@ public final class TreeStandPlan {
 		 * rule at its stand. Needs only the seed, the gap noise and the stand map.
 		 */
 		public boolean surelyTreeless(Candidates candidates, int x, int z, Stand stand) {
-			double m2 = 0;
+			// Step DR0: the ceilings (M3-20) as the least highest chances.
+			double m2 = stand.gaps() != null ? M2_GAPS_CHANCE_CEILING : M2_CHANCE_CEILING;
 			double layered = 0;
 			boolean anyLayered = false;
 			StandSite site = null;
@@ -205,12 +246,13 @@ public final class TreeStandPlan {
 				} else {
 					anyLayered = true;
 					if (stand.crowns() == null) {
-						layered = Math.max(layered, l.highest());
+						layered = Math.max(layered, Math.max(l.highest(), layeredCeilingAny()));
 					} else {
 						if (site == null) {
 							site = stand.site(x, z);
 						}
-						layered = Math.max(layered, l.chance(site.natural(), site.age(), site.gap()));
+						layered = Math.max(layered, Math.max(l.chance(site.natural(), site.age(), site.gap()),
+								layeredCeiling(site.natural(), site.age(), site.gap())));
 					}
 				}
 			}
@@ -246,6 +288,16 @@ public final class TreeStandPlan {
 		/** The highest chances of the rules under the conditions {@code stand} (whether it has gaps), for {@link #surelyTreeless}. */
 		public Highest highest(Stand stand) {
 			Highest h = new Highest();
+			// Step DR0: the ceilings (M3-20) as the least highest chances; a layered maximum counts only with a layered rule.
+			h.m2 = stand.gaps() != null ? M2_GAPS_CHANCE_CEILING : M2_CHANCE_CEILING;
+			h.layeredAny = layeredCeilingAny();
+			for (boolean natural : new boolean[] {false, true}) {
+				for (AgeClass age : AgeClass.values()) {
+					for (boolean gap : new boolean[] {false, true}) {
+						h.layered[Highest.index(natural, age, gap)] = layeredCeiling(natural, age, gap);
+					}
+				}
+			}
 			for (Rule rule : rules) {
 				Layers l = rule.layers();
 				if (l == null) {
@@ -292,6 +344,12 @@ public final class TreeStandPlan {
 
 		private static int index(boolean natural, AgeClass age, boolean gap) {
 			return ((natural ? 1 : 0) * AgeClass.values().length + age.ordinal()) * 2 + (gap ? 1 : 0);
+		}
+
+		@Override
+		public String toString() {
+			return "Highest[m2=" + m2 + ", anyLayered=" + anyLayered + ", layeredAny=" + layeredAny + ", layered="
+					+ java.util.Arrays.toString(layered) + "]";
 		}
 	}
 

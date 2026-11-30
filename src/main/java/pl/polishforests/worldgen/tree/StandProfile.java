@@ -121,6 +121,11 @@ public record StandProfile(double naturalFactor, double[] managedAges, double[] 
 	static final StandProfile[] ALL = {DEFAULT, BEECH, ALDER_CARR, ASH_ALDER, FIR, MONTANE_BEECH, FLOODPLAIN, MONTANE_SPRUCE,
 			STONE_PINE};
 
+	/** All profiles of the table (step DR0: for the test of the chance ceilings, M3-20). */
+	public static java.util.List<StandProfile> all() {
+		return java.util.List.of(ALL);
+	}
+
 	/** A profile without scattered gaps (every profile before step C1). */
 	public StandProfile(double naturalFactor, double[] managedAges, double[] naturalAges, double mergeChance, double[] gapChance,
 			double clusterChance, double gapMedian, double gapSigma, double gapMin, double gapMax, double[] nestChance,

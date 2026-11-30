@@ -32,6 +32,11 @@ import pl.polishforests.worldgen.chunk.PolandScale;
  *
  * <p>Tagged {@code cost}: only {@code ./gradlew costTest --tests '*StandCostTest*'} on a quiet machine. The A/B of the
  * gate alternates the builds (base and step) in separate runs of this test.
+ *
+ * <p>Step DR0 of docs/05-m3-drzewa.md (the cost gate of M3, §5.3): the trees are also written into a buffer of blocks in
+ * memory ({@code StandCostHarness.BlockBuffer}, part "block write", inside the tree stand's total); {@code -PstandCostSet=all}
+ * takes the sites of all 18 forests in both scales ({@code StandCostHarness.ALL_SITES}) instead of the eight of OP2
+ * ({@code gate}, default); the report also gives the wood and leaf blocks written per chunk.
  */
 @Tag("cost")
 class StandCostTest {
@@ -39,7 +44,8 @@ class StandCostTest {
 	private static final int RUNS = Math.max(3, Integer.getInteger("polishforests.cost.runs", 7));
 	private static final int THREADS = Integer.getInteger("polishforests.standCost.threads", 1);
 	private static final int WARMUP = 2;
-	private static final String[] PARTS = {"stand plan", "territories", "  vacancies", "tree planner", "  open land", "roots"};
+	private static final String[] PARTS = {"stand plan", "territories", "  vacancies", "tree planner", "  open land", "roots",
+			"block write"};
 
 	/** The timings of one site over the runs. */
 	private static final class Series {
@@ -48,6 +54,8 @@ class StandCostTest {
 		final List<Double> fineTotal = new ArrayList<>();
 		long chunks;
 		long trees;
+		long wood;
+		long leaves;
 		long hash;
 		boolean hashed;
 	}
@@ -56,7 +64,8 @@ class StandCostTest {
 	void standCost() {
 		String filter = System.getProperty("polishforests.standCost.sites", "");
 		List<StandCostHarness.Site> sites = new ArrayList<>();
-		for (StandCostHarness.Site s : StandCostHarness.SITES) {
+		String set = System.getProperty("polishforests.standCost.set", "gate");
+		for (StandCostHarness.Site s : StandCostHarness.sites(set)) {
 			if (filter.isBlank() || Arrays.asList(filter.split(",")).contains(s.name())) {
 				sites.add(s);
 			}
@@ -79,9 +88,9 @@ class StandCostTest {
 			for (StandCostHarness.Site s : sites) {
 				StandCostHarness.World w = worlds.get(s.scale());
 				Series out = series.get(s);
-				StandCostHarness.Timers coarse = new StandCostHarness.Timers(false);
+				StandCostHarness.Timers coarse = new StandCostHarness.Timers(false, true);
 				long h = StandCostHarness.run(w, List.of(s), SIDE, StandCostHarness.StandSeed.POLAND, THREADS, coarse);
-				StandCostHarness.Timers fine = new StandCostHarness.Timers(true);
+				StandCostHarness.Timers fine = new StandCostHarness.Timers(true, true);
 				long h2 = StandCostHarness.run(w, List.of(s), SIDE, StandCostHarness.StandSeed.POLAND, THREADS, fine);
 				assertEquals(h, h2, s + ": the plans of the timed parts differ");
 				if (out.hashed) {
@@ -95,11 +104,13 @@ class StandCostTest {
 				long chunks = coarse.chunks.sum();
 				out.chunks = chunks;
 				out.trees = coarse.trees.sum();
+				out.wood = coarse.wood.sum();
+				out.leaves = coarse.leaves.sum();
 				out.total.add(coarse.total.sum() / 1e6 / chunks);
 				out.fineTotal.add(fine.total.sum() / 1e6 / chunks);
 				out.parts.add(new double[] {fine.standPlan.sum() / 1e6 / chunks, fine.territory.sum() / 1e6 / chunks,
 						fine.vacancies.sum() / 1e6 / chunks, fine.shape.sum() / 1e6 / chunks, fine.open.sum() / 1e6 / chunks,
-						fine.roots.sum() / 1e6 / chunks});
+						fine.roots.sum() / 1e6 / chunks, fine.write.sum() / 1e6 / chunks});
 				sumNanos += coarse.total.sum();
 				sumChunks += chunks;
 			}
@@ -108,14 +119,15 @@ class StandCostTest {
 			}
 		}
 		StringBuilder report = new StringBuilder();
-		report.append(String.format(Locale.ROOT, "Tree stand cost (step OP2): %d runs after %d warm-up runs, %d × %d chunks per site, %d thread(s)%n",
-				RUNS, WARMUP, SIDE, SIDE, THREADS));
+		report.append(String.format(Locale.ROOT, "Tree stand cost (step OP2, harness of DR0 with the block write): set %s, %d runs after %d "
+				+ "warm-up runs, %d × %d chunks per site, %d thread(s)%n", set, RUNS, WARMUP, SIDE, SIDE, THREADS));
 		report.append("ms per chunk: median [min – max] (IQR); parts from the runs with the inner clocks (median, share of their total)\n");
 		for (Map.Entry<StandCostHarness.Site, Series> e : series.entrySet()) {
 			StandCostHarness.Site s = e.getKey();
 			Series v = e.getValue();
-			report.append(String.format(Locale.ROOT, "%s %s%s: %d chunks, %.2f procedural trees per chunk, hash %dL%n", s.scale().getSerializedName(),
-					s.name(), s.failed() ? " (below the norm in OP1)" : "", v.chunks, (double) v.trees / v.chunks, v.hash));
+			report.append(String.format(Locale.ROOT, "%s %s%s: %d chunks, %.2f procedural trees, %.0f wood and %.0f leaf blocks per chunk, hash %dL%n",
+					s.scale().getSerializedName(), s.name(), s.failed() ? " (below the norm in OP1)" : "", v.chunks, (double) v.trees / v.chunks,
+					(double) v.wood / v.chunks, (double) v.leaves / v.chunks, v.hash));
 			report.append(String.format(Locale.ROOT, "  tree stand %s%n", stats(v.total)));
 			double fineTotal = median(v.fineTotal);
 			for (int p = 0; p < PARTS.length; p++) {

@@ -192,6 +192,11 @@ public enum WoodSet {
 	 * the codecs of the types).
 	 */
 	private static final class Types {
+		/** Step DR0 (DP-199): whether this runs in the unit tests ({@code polishforests.unitTests}, set by the Gradle test tasks). */
+		static boolean unitTests() {
+			return Boolean.getBoolean("polishforests.unitTests");
+		}
+
 		private static final Map<WoodSet, BlockSetType> SETS = new EnumMap<>(WoodSet.class);
 		private static final Map<WoodSet, WoodType> WOODS = new EnumMap<>(WoodSet.class);
 
@@ -205,6 +210,12 @@ public enum WoodSet {
 					set = setBuilder.register(PolishForests.id(w.prefix));
 					wood = woodBuilder.register(PolishForests.id(w.prefix), set);
 				} catch (IllegalAccessError unitTest) {
+					// Step DR0 (DP-199): the unit tests have no access to the vanilla registration; in the game the error would
+					// pass silently, so it is logged there (no change of behavior).
+					if (!unitTests()) {
+						PolishForests.LOG.warn("[wood] registering the block set and wood type of {} failed, built unregistered", w.prefix,
+								unitTest);
+					}
 					set = setBuilder.build(PolishForests.id(w.prefix));
 					wood = woodBuilder.build(PolishForests.id(w.prefix), set);
 				}

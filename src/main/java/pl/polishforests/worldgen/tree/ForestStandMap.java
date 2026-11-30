@@ -141,10 +141,16 @@ public final class ForestStandMap implements StandMap {
 	public ForestStandMap(long worldSeed, double k, double managedShare, StandProfile.Field profiles) {
 		this.profiles = profiles;
 		this.standsVary = java.util.Arrays.stream(StandProfile.ALL).anyMatch(StandProfile::standsDiffer);
-		for (int a = 0; a < 3; a++) {
+		// Step DR0 (M3-20): the explicit ceilings, raised to a profile's chance only if one lies above them (then the gaps
+		// stay exact, and ChanceCeilingTest fails).
+		for (int a = 0; a < gapChanceMax.length; a++) {
+			gapChanceMax[a] = a < GAP_CHANCE_CEILING.length ? GAP_CHANCE_CEILING[a] : 0;
+			nestChanceMax[a] = a < NEST_CHANCE_CEILING.length ? NEST_CHANCE_CEILING[a] : 0;
 			for (StandProfile p : StandProfile.ALL) {
-				gapChanceMax[a] = Math.max(gapChanceMax[a], p.gapChance()[a]);
-				nestChanceMax[a] = Math.max(nestChanceMax[a], p.nestChance()[a]);
+				if (a < p.gapChance().length) {
+					gapChanceMax[a] = Math.max(gapChanceMax[a], p.gapChance()[a]);
+					nestChanceMax[a] = Math.max(nestChanceMax[a], p.nestChance()[a]);
+				}
 			}
 		}
 		Noise root = new Noise(worldSeed);
@@ -165,9 +171,19 @@ public final class ForestStandMap implements StandMap {
 	private final StandProfile.Field profiles;
 	/** Whether some profile differs from the default in its stands (else a stand needs no profile lookup). */
 	private final boolean standsVary;
-	/** Highest gap and nest chance by age class over all profiles (below it a cell looks its profile up). */
-	private final double[] gapChanceMax = new double[3];
-	private final double[] nestChanceMax = new double[3];
+	/**
+	 * Highest gap and nest chance by age class over all profiles (below it a cell looks its profile up); step DR0 (M3-20):
+	 * one entry per age class ({@link AgeClass}, new classes are appended), at least the ceilings below.
+	 */
+	private final double[] gapChanceMax = new double[AgeClass.values().length];
+	private final double[] nestChanceMax = new double[AgeClass.values().length];
+	/**
+	 * Step DR0 of docs/05-m3-drzewa.md (M3-20, ZM-3): the ceilings of the gap and nest chances by age class, equal to the
+	 * maxima of the profiles of the build before DR0 ({@code ChanceCeilingTest}); a profile above them fails the test, so a
+	 * ceiling is raised only on purpose (with a new determinism reference).
+	 */
+	public static final double[] GAP_CHANCE_CEILING = {0.12, 0.42, 0.5};
+	public static final double[] NEST_CHANCE_CEILING = {0.0, 0.16, 0.3};
 	private static final int PROFILE_CACHE_BITS = 12;
 	/** Profiles of the gap cells and of the stand sites (direct-mapped, immutable entries, as {@link #stand}). */
 	private final MemoTable<ProfileEntry> profileCache = new MemoTable<>(PROFILE_CACHE_BITS);

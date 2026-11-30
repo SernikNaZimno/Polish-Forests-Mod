@@ -34,10 +34,10 @@ import pl.polishforests.worldgen.tree.TreeVoxels;
  * the plots. A report ({@code -Dpolishforests.slice.calibrate=true}); the in-game census of {@code slice} is the measure.
  */
 @EnabledIfSystemProperty(named = "polishforests.slice.calibrate", matches = "true")
-class StandCensusSimulationTest {
+public class StandCensusSimulationTest {
 	private static final int CHUNKS = 24;
 	private static final int GROUND = SimulatedStands.GROUND;
-	private static final String[] KEYS = {ForestNorms.TREES_PER_CHUNK, ForestNorms.A1_PER_CHUNK, ForestNorms.A2_PER_CHUNK,
+	static final String[] KEYS = {ForestNorms.TREES_PER_CHUNK, ForestNorms.A1_PER_CHUNK, ForestNorms.A2_PER_CHUNK,
 			ForestNorms.A1_HEIGHT, ForestNorms.A2_HEIGHT, ForestNorms.A2_SHARE, ForestNorms.COMPOSITION + "oak",
 			ForestNorms.COMPOSITION + "linden", ForestNorms.COMPOSITION + "maple_ash", ForestNorms.COMPOSITION + "scots_pine",
 			ForestNorms.COMPOSITION + "birch", ForestNorms.COMPOSITION + "hornbeam", ForestNorms.COMPOSITION + "beech",
@@ -50,11 +50,22 @@ class StandCensusSimulationTest {
 			ForestNorms.DEADWOOD_PER_CHUNK, ForestNorms.PIECES_PER_CHUNK, ForestNorms.LOGS_PER_CHUNK, ForestNorms.SNAGS_PER_CHUNK,
 			ForestNorms.STUMPS_PER_CHUNK, ForestNorms.DEADWOOD_VOLUME, ForestNorms.COARSE_PIECES};
 
-	@Test
-	void reportNormsOfSimulatedStands() {
-		String only = System.getProperty("polishforests.slice.calibrate.only", "");
-		// Step F1: every column of the card (a forest of the tree planner, natural or managed); the beech forest in its
-		// fertile and acid forms (forest site types Lśw and LMśw).
+	/** A simulated column of the card: a forest in one site variant (forest site type and association). */
+	public record Variant(ForestNorms.Forest forest, ForestSiteType site, Association association) {
+		public String name() {
+			HabitatBiome biome = forest.biome();
+			return biome.id() + (site == ForestSiteType.NONE ? "" : " " + site.name().toLowerCase(Locale.ROOT))
+					+ (association == Association.TYPICAL ? "" : " " + association.name().toLowerCase(Locale.ROOT)) + " "
+					+ (forest.natural() ? "natural" : "managed");
+		}
+	}
+
+	/**
+	 * Every simulated column of the card (step F1: a forest of the tree planner, natural or managed; the beech forest in
+	 * its fertile and acid forms, forest site types Lśw and LMśw; step DR0: shared by {@code StandCensusVerdictTest}).
+	 */
+	public static List<Variant> variants() {
+		List<Variant> out = new ArrayList<>();
 		for (ForestNorms.Forest forest : ForestNorms.Forest.values()) {
 			HabitatBiome biome = forest.biome();
 			boolean natural = forest.natural();
@@ -87,24 +98,44 @@ class StandCensusSimulationTest {
 																	? new ForestSiteType[] {ForestSiteType.NONE, ForestSiteType.NONE}
 																	: new ForestSiteType[] {ForestSiteType.NONE};
 			for (int i = 0; i < sites.length; i++) {
-				ForestSiteType site = sites[i];
 				Association association = biome == HabitatBiome.WILLOW_POPLAR_FOREST && i == 1 ? Association.POPULETUM_ALBAE
 						: biome == HabitatBiome.MONTANE_SPRUCE_FOREST && i == 1 ? Association.ABIETI_PICEETUM
 						: biome == HabitatBiome.MONTANE_SPRUCE_FOREST && i == 2 ? Association.PINO_CEMBRAE_PICEETUM
 						: biome != HabitatBiome.MONTANE_BEECH_FOREST ? Association.TYPICAL
 								: i == 1 ? Association.ACIDOPHILOUS : i == 2 ? Association.SYCAMORE_RAVINE_FOREST : Association.TYPICAL;
-				for (AgeClass age : AgeClass.values()) {
-					if (only.isBlank() || only.contains(biome.id() + (natural ? ":natural" : ":managed"))) {
-						report(forest, site, association, age);
-					}
+				out.add(new Variant(forest, sites[i], association));
+			}
+		}
+		return out;
+	}
+
+	@Test
+	void reportNormsOfSimulatedStands() {
+		String only = System.getProperty("polishforests.slice.calibrate.only", "");
+		for (Variant v : variants()) {
+			for (AgeClass age : AgeClass.values()) {
+				if (only.isBlank() || only.contains(v.forest().biome().id() + (v.forest().natural() ? ":natural" : ":managed"))) {
+					report(v, age);
 				}
 			}
 		}
 	}
 
-	private static void report(ForestNorms.Forest forest, ForestSiteType site, Association association, AgeClass age) {
-		HabitatBiome biome = forest.biome();
-		boolean natural = forest.natural();
+	/** The site variant of the norms of a simulated column ({@link ForestNorms#siteOf} of its habitat code). */
+	public static ForestNorms.Site siteOf(Variant v) {
+		HabitatBiome biome = v.forest().biome();
+		return ForestNorms.siteOf(pl.polishforests.worldgen.habitat.Habitat.pack(biome, pl.polishforests.worldgen.habitat.Zone.NONE,
+				v.site(), v.association(), pl.polishforests.worldgen.habitat.LandCover.FOREST, 0,
+				pl.polishforests.worldgen.habitat.Soil.forBiome(biome, pl.polishforests.worldgen.habitat.Zone.NONE)));
+	}
+
+	/**
+	 * The census of a simulated column in one age class: the values of {@link #KEYS} on each 1 ha plot of the area (a
+	 * pure function of the variant and the age class).
+	 */
+	static Map<String, List<Double>> values(Variant v, AgeClass age) {
+		HabitatBiome biome = v.forest().biome();
+		boolean natural = v.forest().natural();
 		int side = CHUNKS * 16;
 		CensusGrid grid = new CensusGrid(0, 0, side, side, 48);
 		for (int x = 0; x < side; x++) {
@@ -112,14 +143,11 @@ class StandCensusSimulationTest {
 				grid.setGround(x, z, GROUND, "minecraft:grass_block");
 			}
 		}
-		SimulatedStands.plant(biome, site, association, natural, age, CHUNKS, (vox, species, layer) -> write(grid, vox, species));
+		SimulatedStands.plant(biome, v.site(), v.association(), natural, age, CHUNKS, (vox, species, layer) -> write(grid, vox, species));
 		// Step V11: the dead wood of the generated palette, as the dead wood layer and DeadwoodFeature place it.
-		deadwood(grid, biome, association, SimulatedStands.stand(pl.polishforests.worldgen.tree.StandProfile.of(biome, association), age,
-				natural), side);
+		deadwood(grid, biome, v.association(), SimulatedStands.stand(pl.polishforests.worldgen.tree.StandProfile.of(biome,
+				v.association()), age, natural), side);
 		ForestCensus.Census census = ForestCensus.of(grid);
-		ForestNorms.Site variant = ForestNorms.siteOf(pl.polishforests.worldgen.habitat.Habitat.pack(biome,
-				pl.polishforests.worldgen.habitat.Zone.NONE, site, association, pl.polishforests.worldgen.habitat.LandCover.FOREST, 0,
-				pl.polishforests.worldgen.habitat.Soil.forBiome(biome, pl.polishforests.worldgen.habitat.Zone.NONE)));
 		Map<String, List<Double>> values = new LinkedHashMap<>();
 		for (int px = 16; px + 100 <= side - 16; px += 40) {
 			for (int pz = 16; pz + 100 <= side - 16; pz += 40) {
@@ -129,22 +157,32 @@ class StandCensusSimulationTest {
 				}
 			}
 		}
+		return values;
+	}
+
+	/** The mean of the measured (finite) values, NaN without one. */
+	static double mean(List<Double> v) {
+		return v.stream().mapToDouble(Double::doubleValue).filter(d -> !Double.isNaN(d) && !Double.isInfinite(d)).average()
+				.orElse(Double.NaN);
+	}
+
+	private static void report(Variant variantOf, AgeClass age) {
+		ForestNorms.Forest forest = variantOf.forest();
+		ForestNorms.Site variant = siteOf(variantOf);
+		Map<String, List<Double>> values = values(variantOf, age);
 		StringBuilder sb = new StringBuilder();
 		for (String k : KEYS) {
 			List<Double> v = values.get(k);
 			double min = v.stream().mapToDouble(Double::doubleValue).filter(d -> !Double.isNaN(d)).min().orElse(Double.NaN);
 			double max = v.stream().mapToDouble(Double::doubleValue).filter(d -> !Double.isNaN(d)).max().orElse(Double.NaN);
-			double mean = v.stream().mapToDouble(Double::doubleValue).filter(d -> !Double.isNaN(d) && !Double.isInfinite(d)).average()
-					.orElse(Double.NaN);
+			double mean = mean(v);
 			Optional<ForestNorms.Norm> norm = ForestNorms.of(k, forest, ForestNorms.Aspect.SUMMER, age, variant);
 			long out = norm.map(n -> v.stream().filter(d -> ForestNorms.verdict(d, n) == ForestNorms.Verdict.OUT).count()).orElse(0L);
 			sb.append(String.format(Locale.ROOT, "%n    %-36s %7s..%7s mean %7s%s", k, ForestNorms.number(min), ForestNorms.number(max),
 					ForestNorms.number(mean), norm.map(n -> "  norm " + n.range() + (out > 0 ? "  OUT on " + out + " of " + v.size() : ""))
 							.orElse("")));
 		}
-		System.out.printf(Locale.ROOT, "[calibrate] %s%s%s %s %s:%s%n", biome.id(), site == ForestSiteType.NONE ? ""
-				: " " + site.name().toLowerCase(Locale.ROOT), association == Association.TYPICAL ? ""
-						: " " + association.name().toLowerCase(Locale.ROOT), natural ? "natural" : "managed", age, sb);
+		System.out.printf(Locale.ROOT, "[calibrate] %s %s:%s%n", variantOf.name().replaceFirst(" (natural|managed)$", " $1"), age, sb);
 	}
 
 	/**
