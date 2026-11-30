@@ -1,0 +1,494 @@
+# Kamień M3 „Drzewa całej Polski”. Plan wykonawczy
+
+Data: 2026-11-30. Status: **projekt, czeka na punkt kontrolny CP-M3-0 (akceptacja użytkownika)**. Decyzje z §0 są też w `docs/00-decyzje-do-podjecia.md`, sekcja H „Kamień M3 (drzewa)”. Stan kroków będzie na końcu dokumentu („Stan po DR0” i kolejne). Do CP-M3-0 kod, zasoby i testy się nie zmieniają (G.81).
+
+**Podstawa.** Plan łączy trzy projekty M3 z `docs/research/m3/`: „najpierw gra” (`plan-gra-najpierw.md`), „wierność przyrodnicza” (`plan-wiernosc.md`) i „fundamenty techniczne” (`plan-fundamenty.md`), według ocen dwóch sędziów. Pierwszy sędzia („gracz”) oceniał wartość dla gracza i realizm, drugi („wykonalność”) wykonalność, ryzyko i wydajność. Wyniki: „najpierw gra” 7,5 i 7,5, „wierność” 7 i 6,5, „fundamenty” 5 i 5. Obaj sędziowie wybrali za bazę „najpierw gra”: kolejność kroków (las gospodarczy, kolory jesieni, W1, potem krajobraz trybu D i regiony), technika tylko tyle, ile trzeba (3 z 7 wolnych miejsc `Association`, bez nowego formatu kodu siedliska), drzewka upraw z planera zamiast bloków sadzonek, dwa pełne A/B w dwóch sesjach, trzy punkty kontrolne. Przeszczepione elementy:
+- z „wierności”: klasa I i zręby przez wybór 12% istniejących wydzieleń gospodarczych nową solą (reszta wydzieleń identyczna co do bloku), udziały klas 3/4/5/17,6/51/19,4%; zasady karty norm (wiążą N1–N6 i N10, powierzchnie dla kolumn ≥ 1% lasu, w nowej kolumnie najwyżej 1 ✗); pakiet testów DR0 (karta werdyktami z przebiegiem według lasów, symulacja składu każdej kolumny, spis struktury mapy wydzieleń w JUnit); spis gatunków panujących wobec danych LP i GUS; kryterium „Dbb ≥ 1/3 dębów w zasięgu”; próba wykonalności zasięgów w DR0 z zapasem T1; kolumny BMśw i LMśw przed pierwszą zmianą tych lasów; budżet kosztu nowej klasy wieku i przebieg kontrolny `load` w DR3; osika w grupach klonalnych; brzoza omszona jako gatunek; wiąz z nabiegami deskowatymi; gęstości drzew pól jako [S] ze strojeniem po grze;
+- z „fundamentów”: jawne pułapy szans (luki, gniazda, `surelyTreeless`) i `ForestIsolationTest`; okna `determinism` dla grup lasów bez okna; uprząż `StandCostTest` z zapisem bloków i miejscami wszystkich lasów (w DR0); tani planer drzewek upraw bez korzeni, martwego drewna i terytoriów koron; ilościowa reguła włączenia DR-R (OP3); tabela wspólnych kryteriów kroków (KD); wpis gatunku w `tools/art`; format kodu siedliska v2 tylko jako opisany plan awaryjny; poprawki próbnika DP-211 i DP-212 i warunek ciszy przed A/B nr 1;
+- poprawki sędziów (wszystkie punkty „must_fix”, rozliczenie w §9.2): realny szacunek DR0 i kalendarz w jednej jednostce, DR5 projektu bazowego podzielony na dwa kroki, W1 z oknem `determinism` jako pierwszym podkrokiem i wyższym szacunkiem, zasięgi przez `SpeciesRamp`, kolejność działań przy porażce bramki, opis zapasu normy według G.78, bruzdy upraw bez zmiany terenu, poprawiony błąd „11 z 18 lasów” (w W1 jest 8 lasów moda, brakuje 10).
+
+Źródła: raporty M3 (**R-eko** = `docs/research/m3/research-ekologia.md`, **R-tech** = `research-technika.md`, **R-wyd** = `research-wydajnosc-gra.md`), trzy projekty (wyżej), `docs/BRIEF.md`, `docs/01` §8, `docs/04` §0–§9, „Stan po FA9” (akapit „Co uogólnić w M3, M4 i M6”), „Stan po OP2”, „Stan po PD1”, `docs/00` G.36, G.37, G.78–G.81, `docs/mapa-testow.md`, kod (`VanillaForests`, `ForestBlend`, `ForestStandMap`, `SpeciesRanges`, `SpeciesRamp`, `Association`, `ForestNorms`). Oznaczenia: **[Ź]** liczba ze źródła z odsyłaczem, **[S]** szacunek planu, **CP-M3-x** punkt kontrolny użytkownika, **M3-x** decyzja, **DR-x** krok, **KD-x** kryterium wspólne kroków, **ZM-x** zasada M3.
+
+---
+
+## 0. Decyzje dla użytkownika
+
+Decyzje „do CP-M3-0” (8) trzeba rozstrzygnąć przed startem. Pozostałe przechodzą domyślnie z rekomendacją i dopiskiem „domyślne, do potwierdzenia” przy podanym punkcie kontrolnym (zasada CP-A: drobne wybory domyślnie, pytania tylko o duże sprawy).
+
+### 0.1 Decyzje do CP-M3-0
+
+| # | Pytanie | Warianty (koszt) | Rekomendacja |
+|---|---|---|---|
+| **M3-1** (do CP-M3-0) | Zakres i czas | (a) **ten plan**: rdzeń DR0–DR9, 20–26 dni pracy agentów, kalendarzowo ok. 23–36 dni do CP-M3-2 bez rezerwy (z DR-R w górnej granicy), z rezerwą 30–50% ok. 30–50 dni (§7); opcje DR-O1 i DR-O2 po CP-M3-1; (b) wąski: DR0, DR1, DR3, DR4, DR6 (bez nowych gatunków, drzewa pól z istniejących) i DR9: 12–16 dni pracy; (c) szeroki: do tego opcje, pnie 2 × 2, nowy format kodu siedliska i lasy krajobrazów M5: 35–50 dni pracy [S R-wyd §4.3] | **(a)**. Pierwsze cztery kroki gry (DR1–DR4) zmieniają ok. 3/4 lądu domyślnego świata [Ź R-wyd §3.1] i cały W1. (b) zostawia bory i lasy mieszane bez dębu bezszypułkowego i osiki oraz bez puszcz NE |
+| **M3-2** (do CP-M3-0) | Kolejność kroków | (a) **najpierw gra**: las gospodarczy i kolory jesieni (DR1–DR3), W1 (DR4), A/B nr 1, CP-M3-1, potem gatunki trybu D i krajobraz rolniczy (DR5, DR6), regiony (DR7, DR8); (b) najpierw skład według powierzchni (Dbb, modrzew, osika, potem klasa I; W1 na końcu, plan „wierność”): pierwsza duża zmiana widoczna ok. 8.–14. dnia; (c) najpierw fundamenty (refaktor, nowy format zapisu, A/B na świecie bez zmian, plan „fundamenty”): ok. 8–10 dni bez nowych drzew | **(a)**. Duża zmiana widoczna już od DR1 (ok. 3.–5. dnia), W1 w rdzeniu (prośba użytkownika G.36 U-3); bramki i testy z (b) i (c) są w DR0 |
+| **M3-3** (do CP-M3-0) | Wydajność przy normie „na progu” | Stan: w wolniejszej sesji OP2 6 z 16 miejsc miało 0,672–0,699 × M2 (mediana 0,713), w FA10 i OP1 3 z 16 [Ź G.78; R-wyd §1.2]; +1 ms na chunk ≈ −0,03 normy [S R-wyd §1.7]. (a) **bez OP3 na starcie**: bramka `StandCostTest` w każdym kroku drzewostanu (lasy pomiaru ≤ 1,02, DR3 ≤ 1,00), DR-R (OP3, 2–3 dni + ok. 4 h maszyny) włączany ilościową regułą po A/B nr 1 (§5.3); przy dzisiejszych liczbach reguła **najpewniej się włączy**, więc DR-R jest w górnej granicy kalendarza; (b) OP3 przed DR1: +2–3 dni na starcie, zysk +0,005–0,015 normy [Ź R-wyd §1.10], ale zysk OP2 zginął w rozrzucie sesji [Ź „Stan po OP2”]; (c) zgoda na niższą normę (odrzucona w G.74) | **(a)**. Użytkownik przyjął wynik „na progu” bez OP3 (G.78). DR-R po A/B nr 1 wie, ile zapasu trzeba, i mierzy już kod z klasą I |
+| **M3-4** (do CP-M3-0) | Nowe gatunki i ich drewno | (a) **7 gatunków w rdzeniu i modrzew poza Tatrami**: osika `ASPEN`, dąb bezszypułkowy (stała `SESSILE_OAK` jest), grusza polna `WILD_PEAR`, czereśnia `WILD_CHERRY`, brzoza omszona `DOWNY_BIRCH`, topola biała `WHITE_POPLAR`, klon polny `FIELD_MAPLE`; drewno wanilii albo rodzaju (osika i topola biała → topola, Dbb → dąb, czereśnia → wiśnia, brzoza omszona → brzoza, klon polny → klon; zasada U-8), grusza z pełnym zestawem (`WoodSet` z FA7 i FA8, +0,5 dnia, ok. +860 stanów [Ź R-tech §2.1]); razem ok. +65 bloków i ok. +3400 stanów [S R-tech §2.1, §6.1]; (b) jak (a), grusza LITE; (c) tylko modrzew, osika i Dbb (−3–4 dni). Lista 15 pełnych drewien bez zmian (G.62-c). Cis, iwa, jabłoń, brekinia: opcja DR-O2 | **(a)**. Użytkownik wybrał bogate wyroby (P-2, G.79); każdy gatunek wchodzi w skład konkretnego lasu z karty |
+| **M3-5** (do CP-M3-0) | Las gospodarczy: klasa I i zręby | (a) **w obu trybach według suwaka D9** (jak PW-2 a): nowa sól wybiera 12% istniejących wydzieleń gospodarczych na zręby (3%), uprawy (4%) i młodniki (5%), pozostałe wydzielenia identyczne co do bloku; drzewka z taniego planera, gęstość z bramki; 2,5–3,5 dnia; (b) tylko w trybie D; (c) bez klasy I (M8) | **(a)**. Uprawy w rzędach i zręby to najczęstszy obraz polskiego lasu gospodarczego [Ź R-eko §4.2], a ok. 85% wydzieleń jest gospodarczych [Ź R-eko §0 pkt 2] |
+| **M3-6** (do CP-M3-0) | Świat W1 „Default + Polish Forests” | Dziś `REPLACEMENTS` daje 8 lasów moda, brakuje 10 z 18, kod siedliska jest kanoniczny (jeden typ, `TYPICAL`, O stałe 0,45) [Ź kod `VanillaForests`]. (a) **wszystkie lasy moda w W1 i drzewa planera zamiast drzew wanilii na równinach i łąkach** (mixin filtrujący drzewa wanilii w tych biomach, kosodrzewina i bory z klasyfikacji map wanilii; szersza zmiana W1-a), 2,5–3 dni; (b) tylko brakujące lasy, 1,5–2 dni; (c) bez zmian | **(a)**. Znika zgrzyt stylu na granicy lasów moda. Okno `determinism` W1 (DP-208) powstaje przed zmianą |
+| **M3-7** (do CP-M3-0) | Drzewa trybu D poza lasem | (a) **w M3 (DR6)**: samotne drzewa na polach (średnio jedno drzewo na 20–50 chunków pola [S]), kępy śródpolne (same drzewa), wierzby głowiaste (forma `POLLARD`) przy rowach, ciekach i w szpalerach, doprecyzowane drzewa torfowisk i wrzosowisk; gęstości bez źródła [S R-eko §6.5], strojone po grze przy CP-M3-2; aleje, sady i zieleń wsi w M5 / M8; (b) wszystko w M5 | **(a)**. Pola to ok. 48% lądu trybu D, prawie bez drzew [Ź R-wyd §3.1]; koszt tylko na polach, poza miejscami normy |
+| **M3-8** (do CP-M3-0) | Porządki: lista „Do kroku porządkowego” i worktree `pl-m2-baseline` | (a) **bez osobnego kroku porządkowego**: do kroków wchodzą wpisy DP, które blokują krok albo leżą w plikach, których krok i tak dotyka (§1.4); worktree zostaje do CP-M3-2 (baza A/B, G.78), pytanie o usunięcie przy CP-M3-2, jeśli M4 nie ma mierzyć normy wobec M2; (b) osobny krok porządkowy DR-P po DR9 (+2–3 dni, ok. 60 wpisów kodu drzew [Ź R-tech §5]); (c) usunąć worktree teraz (niemożliwe przy pomiarze G.78) | **(a)** |
+
+### 0.2 Decyzje domyślne (do potwierdzenia)
+
+| # | Pytanie | Rekomendacja (domyślne, do potwierdzenia) | Punkt |
+|---|---|---|---|
+| M3-9 | Nowe chunki starych światów | Przyjąć szew drzewostanu między chunkami sprzed i po kroku (jak TT5-k), teren bez zmian, opis w listach „Do sprawdzenia”; bez ustawienia świata `forest_version` (+1–1,5 dnia [S]) | CP-M3-1 |
+| M3-10 | Zespoły regionalne bez nowego formatu kodu siedliska | 3 nowe stałe na końcu `Association` (25 → 28 z 32) i typy składu wydzieleń w `ForestStandMap` (czysta funkcja ziarna, bez zapisu). Format v2 (`long`, fixture proto-chunka z buildu PD1, odczyt v1, test bijekcji) to opisany plan awaryjny na M4 / M5, nie krok M3 | CP-M3-1 |
+| M3-11 | Zasięgi Dbb i modrzewia | Z pól O i P chunka (`ChunkHabitats`) przez `SpeciesRamp`: współczynnik na chunk z przesunięciem szumem, ta sama funkcja dla drzew sąsiednich chunków (jak dziś w `TreeStandFeature`), więc granica nie biegnie wzdłuż krawędzi chunków (Z10) i nie zależy od kolejności. W W1 O jest stałe (0,45), więc zasięg z O jest tam „wszystko albo nic” (Dbb w całym W1); próba wykonalności w DR0, zapas T1 (2–3 dni) przed DR1 | CP-M3-1 |
+| M3-12 | Pinetyzacja, picetyzacja, przedplony | Tylko w trybie D; brzeziny jako typ składu w obu trybach | CP-M3-1 |
+| M3-13 | Kształt upraw | Rzędy proste wewnątrz wydzielenia, kierunek z hasza wydzielenia, granice wydzieleń nieregularne (ZW-6, Z10); drzewka z planera, nigdy bloki sadzonek (ZM-7) | CP-M3-1 |
+| M3-14 | Gęstość upraw i młodników | Start: uprawa 40–48 drzewek na chunk (rzędy co 3 bloki, w rzędzie co 2, więc rzędy czytelne), młodnik 40–64 drzew; podniesienie (uprawa do 64, rzędy co 2) tylko po bramce; R-eko §4.2 (uprawa 64–128, młodnik 40–80) to górna granica, nie norma wiążąca [S] | CP-M3-1 |
+| M3-15 | Udziały klas wieku wydzieleń gospodarczych | Zrąb 3, uprawa 4, młodnik 5, drągowina 17,6, dojrzały 51, starodrzew 19,4% (dawne 20/58/22 × 0,88) [S z Ź R-eko §4.1] | CP-M3-1 |
+| M3-16 | Brzoza omszona | Osobna stała `DOWNY_BIRCH` (kora matowa bez czarnych bruzd, gałązki niezwisające, drewno brzozy wanilii) w DR7; zastępuje formę `MULTI_STEM` brzozy w Bb, BMb, Ol, Bw i na torfowiskach [Ź R-eko §6.8] | CP-M3-2 |
+| M3-17 | Zasady karty norm | §6.1: wiążą N1–N6 i N10, N7–N9 raport do M4; powierzchnie w grze dla kolumn ≥ 1% lasu świata, reszta jawnie „z symulacji”; w nowej kolumnie najwyżej 1 ✗ w N1–N4 i N10 (opisany); 0 nowych ✗ poza lasami kroku | CP-M3-1 |
+| M3-18 | Lasy bez powierzchni karty (bór wilgotny, jaworzyna, olszyna, wikliny; DP-137, DP-152) | `-PfindSlicePlots` w DR0; gdzie powierzchni nie ma, karta z symulacji (`StandCensusSimulationTest`) | CP-M3-1 |
+| M3-19 | Nowe miejsca pomiaru | Etapy w 6 miejscach F1–F6, 2 miejsca W1 (wobec świata Default z tą samą paczką bez moda), 1 miejsce trybu D, `load` dla BMśw i LMśw: w M3 tylko raport; 16 starych miejsc bez zmian [Ź R-wyd §1.9]; progi dla nowych miejsc przy CP-M3-2 | CP-M3-2 |
+| M3-20 | Pułapy szans | Jawne `GAP_CHANCE_CEILING`, `NEST_CHANCE_CEILING` i pułap reguł `TreeStandPlan.surelyTreeless` równe dzisiejszym maksimom, pilnowane testem; tablice `gapChanceMax` i `nestChanceMax` (`ForestStandMap` l. 169–170, dziś `new double[3]`) o rozmiarze `AgeClass.values().length`; podniesienie pułapu tylko świadomie, z nową referencją `determinism` | CP-M3-1 |
+| M3-21 | Bruzdy upraw | Jako ściółka, igliwie i runo nad glebą (bez podmiany wierzchu gleby w ficzerze); podmiana gleby tylko wtedy, gdy projekt DR3 pokaże, że złote pliki i teren `determinism` jej nie widzą | CP-M3-1 |
+| M3-22 | Drzewa pomnikowe i pnie 2 × 2 | Opcja DR-O1 po CP-M3-1 | CP-M3-1 |
+| M3-23 | Dynamika lasu, owoce drzew, gatunki obce | Poza M3 (M8, M4, M8); kwitnienie gruszy i czereśni w kliencie wchodzi (DR5) | CP-M3-2 |
+| M3-24 | Własne liście i kształty krzewów (leszczyna, kruszyna, jałowiec) | M4 (podszyt, `docs/01` §8); w M3 tylko na osobne życzenie użytkownika jako opcja DR-O3 (1–1,5 dnia) | CP-M3-1 |
+| M3-25 | Punkty kontrolne | Trzy: CP-M3-0 (plan), CP-M3-1 po DR4 i A/B nr 1, CP-M3-2 na końcu; pytania zebrane w jednym miejscu jak G.72 | CP-M3-0 |
+| M3-26 | Martwy kod zastępstw M2 (`Species.substitutePath`, `TreeStandFeature.TWINS`, ficzery `ModTrees.M2_SHRUBS`) | Kod Javy usunąć przy okazji DR2 (świat bez zmian), ficzery JSON zostawić do M9 (stare datapacki) | CP-M3-1 |
+| M3-27 | Pierwszy wybór typu składu i modrzewia w wydzieleniach | Typ składu z nowej soli `feature.stand.composition`, tylko w wydzieleniach gospodarczych (las naturalny bez zmian poza zasięgiem `SpeciesRanges.larch`); palety Tatr bez zmian | CP-M3-1 |
+
+### 0.3 Stan wyjściowy (dane, na których stoi plan)
+
+- Wszystkie 18 lasów `ForestBlend.FORESTS` ma drzewostan planera, w paletach nie ma zastępstw M2 (`PlannerPalettesTest`) [Ź `docs/04` „Stan po F7”].
+- Kod siedliska ma zajęte 32 bity; `Association` ma 25 stałych na 5 bitach (maska 31), więc 7 wolnych miejsc [Ź R-tech §1.13; kod].
+- `ForestNorms` ma 31 kolumn, bez BMśw i LMśw (`MIXED_*`), choć te lasy zajmują ok. 14% i 15% lądu trybu N [Ź kod; R-wyd §3.1].
+- W1: 11 lasów wanilii → 8 lasów moda (grąd, las mieszany, buczyna niżowa, bór mieszany, bór świeży, świerczyna, buczyna karpacka, ols); brakuje 10 (bory suchy, wilgotny, bagienny, bażynowy, łęg jesionowo-olszowy, łęgi wiązowo-jesionowy i wierzbowo-topolowy, jedlina, olszyna górska, kosodrzewina) [Ź kod `VanillaForests` l. 62–72].
+- Norma lasu bez jaskiń: przyjęta „na progu” (G.78); w M3 mierzona w dwóch sesjach; najsłabsze miejsca GAMEPLAY `oak_hornbeam_1` (0,672–0,719), REAL `lowland_beech_1` (0,681–0,720), GAMEPLAY `alder_carr_1` (0,696–0,729) [Ź R-wyd §1.2].
+- Karta norm po PD1: 218 ✗, ok. 85 powierzchni, ok. 22 min, wartości niepowtarzalne między przebiegami (DP-207) [Ź BRIEF; R-tech §4].
+- Pola trybu D: ok. 48% lądu D, bez reguły drzew (`arable_land`) [Ź R-wyd §3.1; R-eko §0 pkt 5]; wrzosowisko (0,5 drzewa na chunk) i torfowisko wysokie (0,3) mają reguły z F7 [Ź R-eko §1.2].
+
+---
+
+## 1. Cel i zakres
+
+**Cel.** Gracz w każdym typie świata (Polska REAL i GAMEPLAY, tryby N i D, W1) widzi polski las w pełnym cyklu gospodarki (zręby, uprawy w rzędach, młodniki, brzeziny, drzewostany różnego składu), z kolorami pór roku najczęstszych domieszek (złoty modrzew, czerwona osika, kwitnąca grusza i czereśnia), z regionalnym charakterem (puszcze ze świerkiem na NE, kwaśne dąbrowy, łęgi z topolą białą) i z drzewami w krajobrazie rolniczym trybu D. Dowodem realizmu jest karta norm i spisy, a nie ocena zrzutów (G.36). Teren się nie zmienia.
+
+### 1.1 Co wchodzi
+
+| Warstwa | Zakres | Krok |
+|---|---|---|
+| Testy i bramki | karta werdyktami z przebiegiem według lasów, symulacja składu każdej kolumny, spis struktury mapy wydzieleń, test kompletności, `ForestIsolationTest`, jawne pułapy szans, uprząż `StandCostTest` z zapisem bloków, okna `determinism` dla grup lasów bez okna, kolumny karty BMśw i LMśw | DR0 |
+| Mozaika lasu gospodarczego | typy składu wydzieleń: brzezina (oba tryby), w trybie D sośnina na siedlisku lasowym i świerczyna sadzona; modrzew poza Tatrami | DR1 |
+| Nowe gatunki | osika (grupy klonalne), dąb bezszypułkowy | DR2 |
+| Klasa wieku I | zręby z pniakami i biogrupami (gniazda w buczynach i jedlinach), uprawy w rzędach, młodniki | DR3 |
+| W1 | wszystkie lasy moda, drzewa planera na równinach i łąkach wanilii, okno `determinism` W1 | DR4 |
+| Gatunki krajobrazu | grusza polna (pełne drewno), czereśnia, kwitnienie w kliencie | DR5 |
+| Drzewa poza lasem (tryb D) | pola, kępy śródpolne, wierzby głowiaste (`POLLARD`), torfowiska i wrzosowiska | DR6 |
+| Zespoły regionalne | puszcze NE ze świerkiem (2 zespoły i typ składu), kwaśne dąbrowy, brzoza omszona | DR7 |
+| Łęgi i grądy dokładniej | topola biała, klon polny, wiąz z nabiegami deskowatymi, grąd zboczowy | DR8 |
+| Zamknięcie | przebieg zbiorczy, karta całości, spis gatunków panujących wobec LP i GUS, A/B nr 2, FPS, MSPT | DR9 |
+
+### 1.2 Co nie wchodzi
+
+| Poza M3 | Dokąd | Powód |
+|---|---|---|
+| podszyt i krzewy (w tym własne liście leszczyny, kruszyny, jałowca), runo zrębów (trzcinnik, malina, wierzbówka), krzewy kęp śródpolnych, bluszcz | M4 | piętra lasu (`docs/01` §8); krzewy tylko jako opcja DR-O3 na życzenie (M3-24) |
+| owoce drzew (szyszki limby DP-163, jarząb DP-147, jabłka, gruszki) | M4 | fenologia owoców (M3-23) |
+| lasy gór i wapieni (Sudety, Bieszczady, Pieniny, Jura), torfowiska górskie, gatunki tych lasów | M5 | wymagają krajobrazów; M3 nie zmienia terenu [Ź R-eko §2.7] |
+| aleje przydrożne, sady, zieleń wsi, płoty upraw, linie oddziałowe | M5 / M8 | wymagają dróg, działek i wsi |
+| gatunki obce (daglezja, dąb czerwony, robinia, wejmutka, sosna czarna) | M8 | `docs/01` §8 |
+| dynamika lasu (wzrost upraw w czasie, sukcesja, wiatrołomy) | M8 | nowy koszt bez progu [Ź R-wyd §1.8 F] |
+| nowy format kodu siedliska (T1), `ForestBlend` ponad 31 lasów (T2), tabele w JSON | gdy zabraknie miejsc (M4 / M5) | M3 nie dopisuje lasu do `ForestBlend.FORESTS` i potrzebuje 3 z 7 miejsc `Association` |
+| nowe biomy | nie w M3 | nowy biom zmienia klasyfikator i udziały M2 [Ź R-eko §2.2] |
+| fauna nowych drzew poza spisem wiewiórki i sójki | M6 / M7 | |
+
+### 1.3 Opcje (każda osobno, po CP-M3-1, odcinane jako pierwsze)
+
+| Id | Opcja | Dni [S] | Ryzyko |
+|---|---|---|---|
+| DR-O1 | drzewa pomnikowe z pniem 2 × 2 (dęby, lipy, buki, jodły; ≤ 1 na 20–50 chunków lasu naturalnego i skrajów [S]), cel `find monument_tree`; średni koszt prawie zerowy [Ź R-wyd §1.8 D] | 2–3 | high (planer, kolizje, ścinka, wspinaczka wiewiórki) |
+| DR-O2 | gatunki rzadkie: cis (nowy archetyp, LITE drewno), wierzba iwa (bazie jako faza klienta), jabłoń dzika, świetlista dąbrowa z brekinią (czwarte miejsce `Association`, 29 z 32) [Ź R-eko §2.3, §3.2]; najwyżej jeden nowy archetyp | 2,5–3,5 | high |
+| DR-O3 | własne liście i kształty leszczyny, kruszyny i jałowca (tylko na życzenie, M3-24) | 1–1,5 | high (rejestr, klient) |
+
+### 1.4 Lista „Do kroku porządkowego” w M3
+
+Stan: ok. 187 otwartych wpisów, ok. 60 dotyczy kodu drzew [Ź R-tech §5]. Wchodzą tylko wpisy, które blokują krok albo jego testy, oraz tanie wpisy w plikach, których krok i tak dotyka (M3-8 a).
+
+| Krok | Wpisy | Powód |
+|---|---|---|
+| DR0 | DP-11, DP-118, DP-207, DP-137, DP-152, DP-199; sprawdzenie DP-160 | liczniki, karta jako stały test, lasy bez powierzchni |
+| DR1 | DP-15, DP-17, DP-19 (jeśli w tych samych plikach) | `ForestStandMap`, `StandProfile` |
+| DR2 | DP-10 (`SpeciesTraits`), DP-74, DP-75, DP-135 (ścinka), przy okazji DP-40, DP-41, DP-44, DP-188 (nabiegi), DP-57, DP-60, DP-61, DP-86, DP-159 (liście, sadzonki) | pierwszy nowy gatunek |
+| DR3 | DP-31, DP-131 (martwe drewno w lesie gospodarczym), DP-16, DP-32 (pamięć planera), przy okazji DP-26, DP-30, DP-33, DP-35, DP-36, DP-45 | pniaki zrębów, koszt klasy I |
+| przed A/B nr 1 | DP-211, DP-212 (próbnik) | fałszywe alarmy próbnika |
+| DR4 | DP-208, DP-125, DP-120 | W1 z oknem `determinism` i mocniejszym spisem |
+| DR5 | DP-2, DP-138 (planer, gdy grusza dostanie archetyp) | nowy kształt |
+| DR8 | przy okazji DP-40, DP-41, DP-44 (nabiegi deskowate) | `RootPlan` |
+| poza M3 | DP-147, DP-163 (owoce, M4), DP-52 (mech na kłodach, M4), DP-146, DP-149 (kosodrzewina), render (DP-1, 3, 4, 28, 37, 38, 42, 88, 89, 119, M9), kalendarz (DP-20, 56, 58), karta wycinka (DP-9, 12, 148, 153) | nie blokują kroków |
+
+DP-39, DP-134, DP-145 i DP-209 (pomiary) obejmie A/B w dwóch sesjach bez osobnej pracy [Ź R-tech §5].
+
+---
+
+## 2. Zasady
+
+Obowiązują Z1–Z10 (`docs/03` §1), ZW-1 … ZW-11 (`docs/04` §2), zasady pracy A1–A5, B1–B3, P4, P5, decyzje G.36 (bez recenzji wizualnych agentów, lista „Do sprawdzenia w grze” i paczka `.mrpack` po każdym kroku) i G.37 (mapa testów, `find` zamiast współrzędnych) oraz poniższe.
+
+| # | Zasada | Po co |
+|---|---|---|
+| ZM-1 | **Teren bez zmian.** Złote pliki terenu i Tatr bit w bit przez całe M3. W1 nie ma złotego testu: zastępuje go teren okna `determinism` W1 (od DR4) | M3 to drzewa, nie M5 |
+| ZM-2 | **Kolejność i sole bez zmian.** Nowe stałe `Species`, `AgeClass`, `TreeForm`, `Association` tylko na końcu; literały `derive("…")` zostają; nowe pola z nowymi solami (robocze: `feature.stand.composition`, `feature.stand.aspen_clone`, `feature.stand.young`, `feature.stand.thicket`, `feature.plantation.rows`, `feature.offfield.trees`, `feature.association.boreal`); `landscape/m1` nietknięte; migawka rejestru tylko z dopisanymi liniami (PW-11) | zapisy i determinizm |
+| ZM-3 | **Pułapy szans jawne** (M3-20). Profil powyżej pułapu nie przejdzie testu | nowy las lub klasa nie zmienia drzewostanu starych lasów przez maksima globalne [Ź R-tech §1.3–1.4] |
+| ZM-4 | **Test izolacji** (`ForestIsolationTest`, wzór `TatraIsolationTest`): dla każdego lasu, zespołu i typu składu plan drzewostanu poza nim i poza pasem przejścia jest identyczny z wyłączonym i włączonym wariantem; szerokość pasa z `ForestBlend` (45–50 m·k), nie dobierana pod wynik | zastępuje kolejne okna w grze |
+| ZM-5 | **Bramka kosztu w każdym kroku drzewostanu** (§5.3) | brak zapasu normy |
+| ZM-6 | **Zasięgi z rampy** (M3-11): współczynnik zasięgu na chunk z `SpeciesRamp`, nigdy bit w kodzie siedliska ani próg na krawędzi chunka | Z10, niezależność od kolejności chunków |
+| ZM-7 | **Generacja nie stawia bloków sadzonek moda** w uprawach i młodnikach: `SpeciesSaplingBlock` rośnie losowym tickiem w drzewo 12–17 bloków (CP-B), więc uprawa zarosłaby lasem i dołożyła koszt ticków | brak dynamiki lasu (M8) i lagu |
+| ZM-8 | **Dane gatunku w jednym miejscu.** Od DR2 nowa cecha gatunku idzie do `SpeciesTraits`, bez nowych `species == X` poza tabelą (pilnuje test kompletności) | koszt dopisania gatunku [Ź R-tech §2.3] |
+| ZM-9 | **Gęstości bez źródła [S] w jednym miejscu palety** (drzewa pól, kęp, torfowisk, upraw), łatwe do przestrojenia po grze | brak fałszywej precyzji [Ź R-eko §6.5] |
+| ZM-10 | **Mapa testów i strażnik gry** bez zmian: w trakcie kroku `test_plan.py <commit przed krokiem>`, na końcu jeden przebieg `--end`; przed każdym długim przebiegiem sprawdzenie gry użytkownika, czekanie zapisane w raporcie; recenzenci nie uruchamiają gier | G.37, pamięć „tests-lag-user-game” |
+
+---
+
+## 3. Kroki
+
+**Tempo.** Wycinek: 61 kroków w 46 dni kalendarzowych; seria 7–8 kroków F lub FA to 4–5 dni bez przerw, krok F z 1–3 lasami ok. 0,5 dnia kalendarzowego na etap [Ź R-wyd §4.1–4.2]. Szacunki niżej to **dni pracy agentów** z etapem 2 i jedną rundą przeglądu, jak w `docs/04` §3. Gametesty i pomiary idą kolejno na jednej maszynie (ZW-11), więc kalendarz nie jest krótszy niż suma dni pracy (§7). Każdy krok to jedna praca agenta w dwóch etapach; **każdy etap kończy paczka dev `.mrpack` i lista „Do sprawdzenia w grze”** (3–6 punktów, miejsca przez `/polishforests find …`, `here`, `list`). Tier ryzyka według B1: **high** = 2 recenzentów, do 2 rund (generator, klasyfikator, mixiny, rejestr, datagen); low = 1 recenzent, 1 runda.
+
+| Id | Krok | Dni [S] | Tier | Pomiar | Punkt |
+|---|---|---|---|---|---|
+| — | CP-M3-0: akceptacja planu | — | — | — | **CP-M3-0** |
+| DR0 | testy i bramki: karta werdyktami, izolacja, pułapy, uprząż kosztu, kolumny BMśw i LMśw | 2–3 | **high** (generator bez zmiany świata) | baza `StandCostTest` | |
+| DR1 | mozaika lasu gospodarczego: brzeziny, modrzew, sośniny i świerczyny sadzone (D) | 1,5–2 | **high** | bramka ≤ 1,02 | |
+| DR2 | osika (grupy klonalne) i dąb bezszypułkowy | 2–2,5 | **high** | bramka ≤ 1,02 | |
+| DR3 | zręby, uprawy w rzędach, młodniki | 2,5–3,5 | **high** | bramka ≤ 1,00 + przebieg kontrolny `load` | |
+| DR4 | W1: wszystkie lasy moda, drzewa planera na równinach i łąkach | 2,5–3 | **high** | przebieg kontrolny W1 (raport) | |
+| P1 | **A/B nr 1**, dwie sesje (§5.4) | 1–2 noce | — | pełny | |
+| — | CP-M3-1: wieczór gry | 1–4 dni czekania | — | — | **CP-M3-1** |
+| DR-R | (gdy reguła §5.3) OP3: szybszy kształt drzewa bez zmiany świata | 2–3 + ok. 4 h | **high** | bramka + jedna sesja `load` | |
+| DR5 | grusza polna, czereśnia, kwitnienie w kliencie | 2–2,5 | **high** | bramka ≤ 1,02 | |
+| DR6 | drzewa krajobrazu trybu D: pola, kępy, wierzby głowiaste, torfowiska | 2–2,5 | **high** | przebieg kontrolny trybu D (raport) | |
+| DR7 | puszcze NE ze świerkiem, kwaśne dąbrowy, brzoza omszona | 2,5–3 | **high** | bramka ≤ 1,02 | |
+| DR8 | łęgi i grądy: topola biała, klon polny, wiąz z nabiegami deskowatymi, grąd zboczowy | 1,5–2 | **high** | bramka ≤ 1,02 | |
+| DR9 | zamknięcie: przebieg zbiorczy, karta całości, spisy, **A/B nr 2**, FPS, MSPT | 1,5–2 + 2 noce | low | pełny | **CP-M3-2** |
+| **Razem rdzeń** | DR0–DR9 | **20–26** (+ DR-R 2–3) | | | |
+| DR-O1 … DR-O3 | opcje (§1.3) | 5,5–8 | high | bramka | po CP-M3-1 |
+
+### Kryteria wspólne kroków (KD)
+
+Każdy krok zmieniający świat spełnia KD-1 … KD-8 (wzór KF-1 … KF-7 z kroków F i tabeli KM3 planu „fundamenty”). Krok wymienia tylko kryteria dodatkowe.
+
+| # | Kryterium | Dowód |
+|---|---|---|
+| KD-1 | **Drzewostan:** pnie planera według N1 dla klasy wieku i typu składu; 0 kłód i liści wanilii jako pni w głębi lasów moda, oba typy świata | spis `habitats`, `vanilla_forests` |
+| KD-2 | **Karta:** według §6.1; werdykty porównane z kartą przed krokiem (`table.py --compare`), przebieg dzielony według lasów kroku; lasy bez powierzchni jawnie „z symulacji” | `slice -PnormsForests=…`, `StandCensusSimulationTest` |
+| KD-3 | **Zgodność:** złote pliki bit w bit; `determinism` bez paczki i z C2ME: teren identyczny, dekoracja różni się tylko w zakresie kroku (tryb krokowy jak `-PdeterminismStepUnderWood`), nowa referencja z opisem; `ForestIsolationTest` zielony dla lasów, zespołów i typów składu kroku; pułapy szans (ZM-3) bez zmian albo podniesione świadomie; stałe enumów na końcu, nowe sole | JUnit, gametest `determinism` |
+| KD-4 | **Z10:** granice typów składu, klas wieku i zespołów nieregularne; rzędy upraw proste tylko wewnątrz wydzielenia | `ForestBlendTest`, `EcotoneTest`, `ecotones`, `vegetation` |
+| KD-5 | **Bloki:** `checkDatagen`, `checkArt`, lint, `RegistrySnapshotTest` (liczba dopisanych linii w raporcie, 0 zmian istniejących), `WoodSetTest`, test kompletności; nowe gatunki z sadzonką S1 i ścinką G1 (ręcznie, FallingTree, Tree Harvester); zrzuty tylko tablic nowych gatunków (`slice -Psites=samples,leaves,saplings,axe,planks`), bez oceny wyglądu | JUnit, gametest `slice` |
+| KD-6 | **Koszt:** bramka z §5.3 albo przebieg kontrolny (raport); przy porażce kolejność z §5.3 | `StandCostTest` |
+| KD-7 | **Dokumentacja:** „Projekt DR<n>” i „Stan po DR<n>” w tym pliku, `runs.md` według `test_plan.py`, drobne wybory w `docs/00` H (z terminem punktu kontrolnego), 1–2 linie w BRIEF, lista „Do sprawdzenia w grze” 3–6 punktów z `find`, paczka `.mrpack`, czas czekania na grę użytkownika; jeden pełny `run-tests test` na koniec | raport kroku |
+| KD-8 | **Obie skale, oba tryby** (i oba typy świata, gdy krok dotyczy W1 albo lasów obecnych w W1) | gametesty kroku |
+
+### DR0. Testy i bramki (A, 2–3 dni)
+
+- **Cel:** tanie i stałe sprawdzanie wierności, izolacji i kosztu, zanim pierwszy krok zmieni las; świat identyczny co do bloku. W grze nic nowego (jak V0).
+- **Etap 1 (karta i spisy):** (1) karta porównywana werdyktami ✓/✗ (DP-118, DP-207), przebieg dzielony `-PnormsForests=<lasy>` (dziś nie istnieje ani w `build.gradle`, ani w `test_plan.py`), `table.py --compare` liczy nowe i znikłe ✗ według lasu, poprawka komentarza czasu karty w `test_plan.py` (ok. 22 min); (2) `StandCensusSimulationTest` dla każdej kolumny karty porównuje N1–N3 z normą (JUnit); (3) **kolumny `ForestNorms` BMśw i LMśw** (`MIXED_PINE_NATURAL/MANAGED`, `MIXED_FOREST_NATURAL/MANAGED`, liczby R-eko §2.1, tabela §6.2) i powierzchnie `-PfindSlicePlots` w obu skalach, także dla lasów bez powierzchni (M3-18); (4) spis struktury z mapy wydzieleń (JUnit, obszar ok. 50 × 50 km w obu skalach, bez gry): udziały gospodarczy/naturalny, klas wieku i (od DR1) typów składu według trybu; (5) test kompletności gatunku i lasu (każdy gatunek z `SpeciesShape` ma pień, okorowany, nabieg, liście, krzywą, sadzonkę, ficzer, przepis tekstur, tłumaczenia, łup, tagi; każdy las ma profil, normy albo wpis „z symulacji” z powodem, okno `determinism` albo powód) [Ź R-tech §2.3 C]; DP-199, DP-11.
+- **Etap 2 (izolacja, pułapy, koszt):** (6) jawne pułapy szans i rozmiar tablic `gapChanceMax`, `nestChanceMax` z `AgeClass.values().length` (M3-20); (7) `ForestIsolationTest` dla 18 lasów i limbowej świerczyny; (8) okna `determinism` dla grup lasów bez okna: bory F4, jedlina z buczyną karpacką, olszyna z łęgami (jedno okno na grupę, referencja PD1 dla starych okien bez zmian); (9) uprząż `StandCostTest` z zapisem bloków do bufora w pamięci, miejscami wszystkich 18 lasów i miejscem na nowe klasy wieku i zespoły; wynik bazowy na kodzie PD1; (10) próba wykonalności zasięgów Dbb i modrzewia przez `SpeciesRamp` z pól O, P i wysokości chunka (M3-11); jeśli się nie da, zapis i T1 przed DR1; (11) sprawdzenie DP-160 po C1.
+- **Przeniesione do kroków, które ich używają** (żeby DR0 zmieścił się w 2–3 dniach; R-tech §6.2 szacuje pełne T0 na 4–6 dni): `SpeciesTraits` i DP-10 do DR2, DP-16 i DP-32 do DR3, DP-211 i DP-212 przed A/B nr 1.
+- **Pliki:** `worldgen/norms/*`, `tools/norms/table.py`, `tools/dev/test_plan.py`, `build.gradle` (`-PnormsForests`), `worldgen/tree/ForestStandMap`, `feature/plan/TreeStandPlan`, `src/test/.../StandCensusSimulationTest`, `StandCostTest`, nowe `ForestIsolationTest`, `StandStructureCensusTest`, `CompletenessTest` (nazwy robocze), `src/test/resources/slice_plots.txt`, `src/gametest/.../DeterminismClientGameTest`.
+- **Testy:** według `test_plan.py <commit przed DR0>` (obszary `unit`, `generation`, `norms`); karta `slice -Psites=none` raz w całości; `determinism` (stare okna 0 różnic, nowe okna z referencją).
+- **Pomiar:** baza `StandCostTest` (ok. 0,5 h, spokojna maszyna).
+- **Ukończony, gdy:** hasz planów (OP2) identyczny, stare okna `determinism` 0 różnic wobec referencji PD1, złote pliki bit w bit; karta daje te same werdykty dwa razy z rzędu (218 ✗ jak po PD1 plus wynik kolumn BMśw i LMśw); przebieg karty jednego lasu ≤ 5 min [S]; spis struktury podaje udziały D9 85/15 i klas wieku 20/58/22 (V9-b) ±2 p.p.; test kompletności i `ForestIsolationTest` zielone; wiadomo, czy M3-11 jest wykonalne.
+- **Do sprawdzenia w grze:** stary świat z paczki PD1 wczytuje się bez zmian; nowe chunki obok starych bez szwu (`find biome oak_hornbeam_forest`); w raporcie kroku karta BMśw i LMśw (gdzie odbiega od normy).
+- **Dni:** 2–3. **Tier:** high (zmiana `ForestStandMap` i `TreeStandPlan` przy identycznym świecie, chroniona haszem planów i `determinism`).
+
+### DR1. Mozaika lasu gospodarczego (A, 1,5–2 dni)
+
+- **Cel:** idąc przez cztery najczęstsze lasy, gracz mija wydzielenia różnego składu: jasne brzeziny, złote jesienią modrzewie, a w trybie D sośniny na żyznych siedliskach i rzędy sadzonych świerków.
+- **Etap 1:** pole **typu składu wydzielenia gospodarczego** w `ForestStandMap` (nowa sól `feature.stand.composition`, granice jak wydzielenia, ZW-6): podstawowy (ZHL jak dziś), brzezina (Brz 50–80, So 10–30, Św 0–30 NE; 8–10% wydzieleń gospodarczych Bśw, BMśw, LMśw, Bw, BMw [S R-eko §2.6]), w trybie D sośnina na siedlisku lasowym (20–30% gospodarczych LMśw i grądu) i świerczyna sadzona poza flagą świerka (5–10% BMśw i LMśw) [S R-eko §4.4] (M3-12); cel `find stand birch|pine_planted|spruce_planted`.
+- **Etap 2:** **modrzew poza Tatrami** bez nowych bloków: domieszka Md 0–20% okapu gospodarczego BMśw, LMśw, grądu, jedliny i buczyn [Ź R-eko §2.1, §3.2]; w lesie naturalnym tylko w zasięgu `SpeciesRanges.larch` przez `SpeciesRamp` (ZM-6); palety Tatr bez zmian; martwe drewno brzozy (złomy, posusz).
+- **Pliki:** `worldgen/tree/ForestStandMap`, `StandProfile`, `StandMap`, `feature/TreeStandFeature`, `plan/TreeStandPlan`, `plan/SpeciesRamp`, `habitat/SpeciesRanges`, datagen `ModVegetation`, `command/HabitatTargets`.
+- **Testy:** `test_plan.py` (obszary `generation`, `norms`); `StandMapTest` z udziałami typów; spis struktury (typy składu według trybu); karta czterech lasów wycinka i BMśw, LMśw (kolumny z DR0); `habitats`, `ecotones`, `determinism` z nową referencją (zmiana tylko w wydzieleniach gospodarczych z typem innym niż podstawowy i w modrzewiach).
+- **Pomiar:** bramka `StandCostTest` ABBA, lasy pomiaru ≤ 1,02.
+- **Ukończony, gdy:** KD-1 … KD-8; udziały typów w spisie struktury ±2 p.p. od celu; w trybie N 0 sośnin i świerczyn sadzonych; 0 modrzewi w lesie naturalnym poza zasięgiem, granica zasięgu nie biegnie wzdłuż krawędzi chunka (test rampy na kracie); w Tatrach 0 różnic bloków; `ForestIsolationTest` dla każdego typu składu.
+- **Do sprawdzenia w grze:** `find stand birch` w obu skalach; jesienią (X) złote modrzewie w `find biome mixed_pine_forest`, zimą nagie; w trybie D `find stand spruce_planted` i `find stand pine_planted` (`here` pokazuje siedlisko lasowe pod sosnami); szew przy starych chunkach (M3-9).
+- **Dni:** 1,5–2. **Tier:** high (zmienia nowe chunki czterech najczęstszych lasów).
+
+### DR2. Osika i dąb bezszypułkowy (A, 2–2,5 dnia)
+
+- **Cel:** czerwone jesienią grupy osik na skrajach i w lukach, dąb bezszypułkowy w borach mieszanych i lasach mieszanych; pełny skład ZHL najczęstszych siedlisk.
+- **Etap 1:** `SpeciesTraits` w zakresie potrzebnym nowym gatunkom (iglasty, zimozielony, odrośla, marcescencja, złomy) z DP-10 (ZM-8); wpis gatunku w `tools/art` (jeden słownik na gatunek: kora, czoła, okorowany, sadzonka, gałązki; wynik bit w bit) [Ź R-tech §2.3 F]; usunięcie martwego kodu zastępstw M2 (M3-26); **osika** `ASPEN` (stała na końcu `Species`): archetyp SLENDER, wąska wysoka korona, kora zielonkawoszara z ciemną podstawą, jesień żółta do czerwonopomarańczowej, drewno topoli wanilii, sadzonki S1, ścinka G1, martwe drewno (złomy).
+- **Etap 2:** grupy klonalne osiki z odrośli korzeniowych (rozszerzenie mechanizmu odrośli olszy z F2, nowa sól `feature.stand.aspen_clone`), domieszka 1–5% w BMśw, LMśw, LMw, Lśw, pionier skrajów i luk [S R-eko §3.2]; **dąb bezszypułkowy** dla stałej `SESSILE_OAK`: archetyp BROAD (węższa, regularniejsza korona), własna kora i liście z marcescencją jak dąb, drewno dębu wanilii; zasięg `SpeciesRanges.sessileOak` przez `SpeciesRamp`; palety BMśw (So 70 / Dbb 20), LMśw, grądu Galio-C. i buczyny (domieszka) według ZHL [Ź R-eko §2.1, §2.5].
+- **Pliki:** nowy `worldgen/tree/SpeciesTraits`, `habitat/Species`, `SpeciesRanges`, `tree/SpeciesShape`, `block/TreeTrunk`, `StrippedTrunk`, `RootFlare`, `TreeFoliage`, `ModBlocks` (stałe na końcu), `season/FoliageCurve`, `DeadwoodPlan`, `TreeStandFeature` (odrośla), datagen (`ModTrees`, `ModVegetation`, modele, łup, tagi, lang), `tools/art`.
+- **Testy:** KD-5 (`RegistrySnapshotTest` z opisem: ok. +24 bloki [S R-tech §2.1]), karta BMśw, LMśw, grądu, buczyny, `determinism`, `fauna -PfaunaOnly=squirrel` tylko na tablicy prób (wiewiórka na pniach osiki).
+- **Pomiar:** bramka ≤ 1,02 (grąd i buczyna to lasy pomiaru).
+- **Ukończony, gdy:** KD-1 … KD-8; w powierzchniach BMśw w zasięgu Dbb dąb bezszypułkowy to ≥ 1/3 dębów [Ź R-eko §2.1 N3]; grupy osiki ≥ 3 pnie w ≥ 50% wystąpień [S]; karta BMśw i LMśw: Md i Os w N3 w zakresie normy, liczba ✗ nie wyższa niż po DR1; nowe gatunki ścinane w całości.
+- **Do sprawdzenia w grze:** jesienią czerwone kępy osik w `find biome mixed_forest`; dęby o węższej koronie w `find biome mixed_pine_forest` w zachodniej części świata; ścięta osika daje kłody topoli, dąb bezszypułkowy kłody dębu; sadzonki obu w trzech rozmiarach; wiewiórka na osice nie utyka.
+- **Dni:** 2–2,5. **Tier:** high (nowe bloki, rejestr tylko dopisywany, datagen).
+
+### DR3. Zręby, uprawy w rzędach i młodniki (A, 2,5–3,5 dnia)
+
+- **Cel:** najbardziej „polski” widok lasu gospodarczego: zrąb z pniakami i kępą starych drzew, obok uprawa sosny w rzędach, dalej ciemny gęsty młodnik.
+- **Etap 1 (mapa i zręby):** nowe stałe na końcu `AgeClass` (`CLEARCUT`, `PLANTATION`, `THICKET`; robocze); nowa sól `feature.stand.young` wybiera **12% istniejących wydzieleń gospodarczych**, pozostałe wydzielenia identyczne co do bloku (M3-15: 3/4/5/17,6/51/19,4%); świadome włączenie ścieżki `standsVary` tylko dla wybranych wydzieleń [Ź R-tech §1.3]; las naturalny bez zmian; **zrąb**: pniaki w rozstawie poprzedniego drzewostanu (8–10 na chunk [Ź R-eko §4.3]), stosy gałęzi z cienkich pni r 1–2, 1–2 biogrupy starodrzewu (do 5% zrębu), szerokość ≥ 15 bloków, skraj z płaszczem jak skraj lasu (F7); kolumny stref nadwodnych i źródlisk w wybranym wydzieleniu zostają drzewostanem sprzed kroku; w buczynach i jedlinach gniazda zamiast zrębów (bez podnoszenia pułapu gniazd); martwe drewno klasy I (3,6 m³/ha, w 60% pniaki [Ź R-eko §4.3]) z DP-31 i DP-131; cel `find stand clearcut`.
+- **Etap 2 (uprawy i młodniki):** **uprawa** z nowego czystego `tree/PlantationPlan` (ZW-1): drzewka 1–3 bloki z planera (pień r1 i liście), bez korzeni, martwego drewna i terytoriów koron, nigdy bloki sadzonek (ZM-7); rzędy według M3-13, gęstość startowa M3-14 (40–48 na chunk); bruzdy według M3-21; gatunki według typu składu (DR1) i odnowień ZHL; **młodnik**: drzewa 3–8 bloków z `TreeShapePlan` w rozmiarze młodym, zwarcie 80–100%, drugi wzór kandydatów z nową solą `feature.stand.thicket` (wzór M2 bez zmian, ZW-2), bez terytoriów koron i korzeni, gęstość startowa 40–64; DP-16, DP-32; cele `find stand plantation|thicket`.
+- **Pliki:** `tree/AgeClass`, `StandProfile`, `ForestStandMap`, nowy `tree/PlantationPlan`, `TreeShapePlan` (rozmiar młody), `CrownTerritories`, `feature/TreeStandFeature`, `plan/TreeStandPlan`, `DeadwoodPlan`, `DeadwoodFeature`, `ModVegetation`, `ForestNorms` (nowe kolumny §6.2), `HabitatTargets`.
+- **Testy:** `test_plan.py` (`generation`, `norms`); nowe JUnit `PlantationPlanTest` (rozstaw rzędów, brak podstaw na wodzie, niezależność od kolejności chunków), `StandMapTest` i spis struktury (udziały klas ±1 p.p. od M3-15); **test izolacji na mapie**: wydzielenia spoza wybranych 12% identyczne; `determinism` (nowa referencja, zmiany tylko w wybranych wydzieleniach gospodarczych); karta wszystkich lasów z nowymi kolumnami uprawy, młodnika i zrębu (symulacja i gra); `habitats` (N1 według klas), `ecotones`, `vegetation`, `present_day`, `vanilla_forests`.
+- **Pomiar:** bramka ≤ 1,00 w lasach pomiaru (ABBA); **miejsca `StandCostTest` dla uprawy, młodnika i zrębu** z budżetem: plan ≤ 1,46 ms na chunk (REAL grąd po OP2 [Ź R-wyd §1.10]), liście na chunk ≤ grąd (1000–1500 [Ź `docs/04` §8 R1]); przebieg kontrolny `load` (1 sesja, 2 rundy, raport): czy któreś z 16 miejsc pomiaru trafiło na klasę I (zapis, miejsca zostają). Przy porażce kolejność z §5.3.
+- **Ukończony, gdy:** KD-1 … KD-8; wydzielenia spoza 12% bez różnic (test izolacji na mapie); w lasach naturalnych 0 zrębów i upraw; 0 zrębów w strefach nadwodnych; **0 bloków sadzonek w uprawach i młodnikach** (spis); uprawa w zakresie M3-14, młodnik ze zwarciem ≥ 80%, zrąb 8–10 pniaków na chunk (±20%); nowe kolumny bez ✗ w N1, N2, N10; złote pliki bit w bit (bruzdy).
+- **Do sprawdzenia w grze:** `find stand clearcut` (pniaki w regularnym rozstawie, kępa starych drzew), `find stand plantation` (rzędy czytelne z 8–32 bloków), `find stand thicket` (od środka ciemno i gęsto) w obu trybach i skalach; drzewko uprawy ścięte ręką i FallingTree; po kilku dniach gry uprawa nie rośnie (brak sadzonek); wiewiórka na młodniku nie utyka.
+- **Dni:** 2,5–3,5. **Tier:** high (LIGHT młodników, zmiana wydzieleń wszystkich lasów, fauna na nowych kształtach).
+
+### DR4. W1: wszystkie lasy moda i drzewa planera na równinach i łąkach (A, 2,5–3 dni)
+
+- **Cel:** w świecie wanilii z polskimi lasami gracz spotyka wszystkie typy lasu moda i nie widzi już wanilijnych dębów i brzóz obok nich.
+- **Etap 1 (najpierw zabezpieczenie):** **okno W1 w `determinism` (DP-208) jako pierwszy podkrok, z referencją na kodzie przed zmianą** (teren okna zastępuje brakujący złoty test W1, ZM-1); potem brakujące 10 lasów przez typ siedliskowy z map wanilii (wysokość, klimat kolumny C2, odległość od rzek wanilii) zamiast kodu kanonicznego: bory suchy, wilgotny, bagienny i bażynowy, łęgi przy rzekach wanilii, łęg jesionowo-olszowy, jedlina i olszyna górska w górach, kosodrzewina nad granicą lasu; kosodrzewina i część borów wymagają zastąpienia biomów nieleśnych wanilii (szersza zmiana W1-a, lista reguł jako drobne wybory w `docs/00` H); zasięg Dbb w W1 przy O = 0,45 (M3-11: w całym W1).
+- **Etap 2:** drzewa planera w `plains`, `sunflower_plains`, `meadow`: drzewa `SOLITARY` i kępy (wzór F7) zamiast drzew wanilii, przez mixin filtrujący dekorację drzew wanilii w tych biomach; `grove` → świerczyna; dżungle, namorzyny, blady ogród, gaj wiśniowy i sawanny zostają wanilijne; wsie bez zmian; mocniejsze kryterium pni w `vanilla_forests` (DP-125), biom powierzchni na wysokich szczytach (DP-120); 2 miejsca pomiaru W1 (raport, M3-19).
+- **Pliki:** `worldgen/vanilla/VanillaForests`, `VanillaForestWorld`, `mixin/ChunkGeneratorVanillaForestsMixin` i nowy mixin dekoracji, `ModVegetation`, gametesty `DeterminismClientGameTest`, `vanilla_forests`, `ForestPerformance`.
+- **Testy:** `test_plan.py` (`mixins`, `generation`): `vanilla_forests`, `determinism` z oknem W1; `caves` i `cave_biomes` w W1 tylko, gdy mapa je wypisze; „Polska” 0 różnic.
+- **Pomiar:** przebieg kontrolny 2 miejsc W1 wobec świata Default bez moda (raport, bez progu).
+- **Ukończony, gdy:** KD-1 w W1 dla każdego obecnego lasu; każdy z 18 lasów osiągalny przez `find biome` w W1 dla ziarna testowego; teren okna W1 bez różnic wobec referencji sprzed zmiany (poza świadomie zastąpionymi biomami nieleśnymi, opisanymi w raporcie); 0 kłód wanilii jako pni na równinach i łąkach poza strukturami; „Polska” bez zmian.
+- **Do sprawdzenia w grze:** nowy świat W1: `find biome dry_pine_forest`, `find biome elm_ash_forest`, `find biome dwarf_pine_scrub`; równina wanilii z samotnymi drzewami planera; wsie bez drzew w środku zabudowy; brzeg lasu moda bez wanilijnych dębów.
+- **Dni:** 2,5–3. **Tier:** high (mixiny, struktury, brak złotego testu W1, zmiana W1-a).
+
+### DR5. Grusza polna, czereśnia i kwitnienie (A, 2–2,5 dnia)
+
+- **Cel:** dwa gatunki krajobrazu rolniczego i skrajów; wiosną białe kwitnienie przed liśćmi.
+- **Etap 1:** **grusza polna** `WILD_PEAR`: korona kulista, krzywa; grusza leży poza 7 archetypami [Ź R-tech §1.1], więc albo nowy archetyp (najwyżej jeden w kroku, hasz planów starych archetypów bez zmian), albo BROAD z parametrami, jeśli spis kształtu wystarczy; pełny zestaw drewna (M3-4, `WoodSet`); DP-2, DP-138 przy okazji.
+- **Etap 2:** **czereśnia** `WILD_CHERRY` (SLENDER z okółkami, kora czerwonobrązowa w poziome pasy, drewno wiśni wanilii); kwitnienie jako faza modelu klienta (`SeasonalModel`, kafel kwiatów z `tools/art`, bez stanu bloku, ZW-5); miejsca: łąki świeże (reguły `SOLITARY` z F7), skraje lasów, czereśnia 1–3% w grądzie; pola dopiero w DR6.
+- **Pliki:** jak DR2, do tego `tree/TreeShapePlan` (archetyp, jeśli potrzebny), klient `SeasonalModel`, `ClientSeasonModels`, `season/FoliageCurve`.
+- **Testy:** KD-5; testy `*season*` (faza kwitnienia); `determinism`, karta grądu.
+- **Pomiar:** bramka ≤ 1,02 (grąd to las pomiaru).
+- **Ukończony, gdy:** KD-1 … KD-8; kwitnienie widoczne w liczbach stanów modeli klienta (IV–V), bez nowego stanu bloku; czereśnia w N3 grądu ≤ 5% [S].
+- **Do sprawdzenia w grze:** w IV–V kwitnące grusze i czereśnie (`find biome hay_meadow`, skraj `find biome oak_hornbeam_forest`); ścięta grusza daje własne kłody i deski; sadzonki w trzech rozmiarach.
+- **Dni:** 2–2,5. **Tier:** high (pełny zestaw drewna, kształt spoza archetypów, faza klienta).
+
+### DR6. Drzewa krajobrazu trybu D i torfowisk (A, 2–2,5 dnia)
+
+- **Cel:** pojedyncze drzewa i kępy na polach trybu D, wierzby głowiaste przy rowach; uczciwie: na polu średnio jedno drzewo na 20–50 chunków [S], więc pola nadal są otwarte, ale przestają być „wyczyszczone”.
+- **Etap 1:** forma `POLLARD` na końcu `TreeForm`: wierzba biała ogłowiona na 2–3 bloki z głową prostych pędów; `TreeForm` to dziś same mnożniki, więc głowa wymaga nowego kodu w `TreeShapePlan` (hasz planów innych form bez zmian); rzędy co 5–8 bloków przy rowach i ciekach klasy C, na łąkach wilgotnych i w szpalerach `tree_row`.
+- **Etap 2:** pole `arable_land`: samotne drzewa (grusza, dąb, lipa, czereśnia `SOLITARY`) 0,02–0,05 na chunk na płaskim (nachylenie < 5°), kępy śródpolne 10–30 m co 50–100 chunków na wypukłościach i przy oczkach [S R-eko §2.8] (ZM-9); torfowiska i wrzosowiska: wrzosowisko (0,5) i torfowisko wysokie (0,3) mają reguły z F7 [Ź R-eko §1.2], więc tylko doprecyzowanie (rampa gęstości torfowiska wysokiego od kopuły do okrajka, sukcesja brzozy, osiki i sosny płatami na wrzosowisku); torfowisko niskie 0,15–0,3 drzewa na chunk [S], jeśli nie ma reguły z F7.
+- **Pliki:** `tree/TreeForm`, `TreeShapePlan`, datagen `ModTrees.FORMS`, reguły pól w `ModVegetation`, `HabitatTargets` (`find solitary_tree`).
+- **Testy:** `present_day`, `vegetation`, `habitats` (nowy spis drzew poza lasem: drzewa na chunk pola, łąki, torfowiska), `determinism` (okna trybu D); lasy w trybie N 0 różnic.
+- **Pomiar:** przebieg kontrolny miejsca trybu D (raport wobec A/B nr 1); koszt na chunk pola ≤ 0,8 ms [Ź R-wyd §1.8 E]; miejsca normy (tryb N) bez zmian palet lasu.
+- **Ukończony, gdy:** KD-1, KD-3 … KD-8; pole 0,02–0,05 drzewa na chunk (±30%), 0 drzew na wodzie, na nachyleniu ≥ 5° i w strukturach; wierzby głowiaste tylko przy wodzie i w szpalerach.
+- **Do sprawdzenia w grze:** tryb D: `find solitary_tree` i `find biome arable_land` (czy gęstość drzew na polach wygląda dobrze: za mało, dobrze, za dużo; strojenie przy CP-M3-2), `find zone tree_row` (wierzby głowiaste), `find biome raised_bog` (rampa od kopuły), kępa śródpolna.
+- **Dni:** 2–2,5. **Tier:** high (nowy kod formy w planerze, gęstości bez źródła).
+
+### DR7. Puszcze NE ze świerkiem, kwaśne dąbrowy i brzoza omszona (A, 2,5–3 dni)
+
+- **Cel:** inny charakter regionów: na północnym wschodzie ciemne lasy ze świerkiem i brzozą omszoną, na zachodzie i południu jasne dąbrowy.
+- **Etap 1:** trzy nowe wpisy na końcu `Association` (25 → 28 z 32, M3-10): `SPRUCE_OAK` (Querco-Piceetum w LMw, Św 40–70, w zasięgu świerka O < 0,3), `SPRUCE_BOG` (Sphagno-Piceetum na LMb i w borze bagiennym NE, Św 60–90, Brz 10–30), `ACIDOPHILOUS_OAK` (kwaśne dąbrowy w LMśw i LMw na stokach S i wypukłościach w zasięgu Dbb, Dbb 60–90, z Bk przy fladze buka) [Ź R-eko §2.2, §2.4]; Vaccinio-Piceetum jako typ składu BMśw przy fladze świerka (mechanizm DR1); mozaika zespołów z nową solą i pasem przejścia jak zespoły Tatr (TT3).
+- **Etap 2:** **brzoza omszona** `DOWNY_BIRCH` (M3-16) w Bb, BMb, Ol, Bw, zespole `SPRUCE_BOG` i na torfowiskach w miejsce formy `MULTI_STEM` brzozy; martwe drewno świerka (wykroty, posusz) i dębu (posusz, złomy konarów); kolumny karty trzech zespołów (symulacja i powierzchnie, gdzie trafiają); cele `find association spruce_oak|spruce_bog|acidophilous_oak`.
+- **Pliki:** `habitat/Association`, `HabitatClassifier`, `Calibration`, `StandProfile`, `ModVegetation`, `ForestNorms` (zespoły jako `Site`), `HabitatTargets`, pliki gatunku jak DR2.
+- **Testy:** `test_plan.py` (klasyfikator wybierze też złoty test; teren bit w bit), `ForestIsolationTest` (las mieszany i bory poza zespołami bez zmian), `habitats`, `determinism`, karta, KD-5.
+- **Pomiar:** bramka ≤ 1,02 (ols i bór bagienny to lasy pomiaru); koszt planera nowych zespołów ≤ 1,46 ms na chunk.
+- **Ukończony, gdy:** KD-1 … KD-8; udziały zespołów w zasięgu ±5 p.p. od celu (30–50% LMw, ok. 20% LMb, 15–25% LMśw w zasięgu Dbb [S R-eko §2.2, §2.4]); świerczyny NE tylko przy O < 0,3; zajętość `Association` 28 z 32.
+- **Do sprawdzenia w grze:** `find association spruce_oak` (ciemna świerczyna z wykrotami), `find association acidophilous_oak` w obu skalach; przejście dąbrowy w las mieszany bez prostej linii; brzoza omszona w `find biome alder_carr`.
+- **Dni:** 2,5–3. **Tier:** high (klasyfikator, nowe chunki starych światów, nowy gatunek).
+
+### DR8. Łęgi i grądy dokładniej (A, 1,5–2 dni)
+
+- **Cel:** srebrne topole białe w łęgach, złote jesienią klony polne, lipy na stromych zboczach dolin, wiązy z nabiegami deskowatymi.
+- **Etap 1:** **topola biała** `WHITE_POPLAR` (szeroka nieregularna korona, biało-szara kora, jasny spód liści w teksturze, drewno topoli wanilii, kępy z odrośli jak osika; Populetum albae 30–70%); istniejąca `POPLAR` zostaje topolą czarną (bez zmiany id); **klon polny** `FIELD_MAPLE` (a2 łęgu wiązowo-jesionowego i grądów S i W, często wielopniowy, drewno klonu).
+- **Etap 2:** paleta zespołu `SLOPE` (grąd zboczowy: Lp 40–70, Kl, Db, Wz, Gb) [Ź R-eko §2.5], kolumna karty `Site.SLOPE`; wiąz z nabiegami deskowatymi w łęgu wiązowo-jesionowym (forma w `RootPlan`, przy okazji DP-40, DP-41, DP-44).
+- **Pliki:** jak DR2, do tego `RootPlan`, `ForestNorms`.
+- **Testy:** KD-5, `determinism`, karta grądu i łęgów, `ForestIsolationTest` dla `SLOPE`.
+- **Pomiar:** bramka ≤ 1,02 (grąd i `floodplain_1` to miejsca pomiaru).
+- **Ukończony, gdy:** KD-1 … KD-8; topola biała panuje w ≥ 30% pni Populetum albae [Ź R-eko §1.1]; klon polny w N3 grądów ≤ 5% [S]; 0 nowych ✗ w grądzie i łęgach.
+- **Do sprawdzenia w grze:** `find biome willow_poplar_forest` (topole białe), `find biome elm_ash_forest` jesienią i nabiegi wiązów, `find association slope` (lipy na zboczu doliny).
+- **Dni:** 1,5–2. **Tier:** high (nowe bloki, datagen).
+
+### DR9. Zamknięcie M3 (A, 1,5–2 dni i A/B nr 2)
+
+- **Zakres:** przebieg zbiorczy (`test_plan.py <commit przed DR0> --end`, jeden pełny `run-tests test`, `determinism` bez paczki i z C2ME); karta norm całości `docs/m3/karta-norm-m3.md` (wszystkie lasy, obie skale, tryby N i D); spis struktury i **spis gatunków panujących** w trybie D wobec danych LP i GUS (brzoza 5–10% wydzieleń gospodarczych [Ź R-eko §1.4: 7,5%], sosna w udziale borów ±5 p.p.; tam, gdzie dane „dw”, tylko raport) i w trybie N wobec roślinności potencjalnej; **A/B nr 2** w dwóch sesjach z przelotami FPS nad okapem nowych drzewostanów (raport, ≤ +0,5 ms czasu klatki) i MSPT fauny na spokojnej maszynie; spis `fauna -Psites=habitats` dla wiewiórki i sójki na nowych pniach; zbiorcza lista „Do sprawdzenia w grze” na jeden wieczór; stan w tym pliku, BRIEF, `docs/01` §8.
+- **Ukończony, gdy:** testy PASS poza znanymi i opisanymi odstępstwami; werdykty A/B według §5; karta bez nowych ✗ wobec stanu po DR8 poza opisanymi; lista odstępstw z wariantami (B3) i pytania zebrane w jednym miejscu (jak G.72) do CP-M3-2.
+- **Dni:** 1,5–2 (+2 noce). **Tier:** low.
+
+### DR-R. OP3: szybszy kształt drzewa bez zmiany świata (warunkowo, 2–3 dni + ok. 4 h)
+
+- **Kiedy:** według reguły §5.3 (po A/B nr 1) albo wcześniej, gdy bramka DR3 nie przejdzie po zmniejszeniu gęstości.
+- **Zakres:** `TreeShapePlan.columns`, `countLeaves`, `distances`, `hollowAt` (ok. 73% kosztu planera w teście kosztu) [Ź R-wyd §1.10], bez zmiany świata.
+- **Ukończony, gdy:** hasz planów, `determinism` 0 różnic, złote pliki bit w bit; `costTest` ≤ 0,90 × bazy i zysk FEATURES w tej samej sesji ≥ 3%; jedna sesja `load` (norma i tak w dwóch sesjach w DR9).
+- **Do sprawdzenia w grze:** nic nowego (płynność generacji przy locie).
+- **Tier:** high.
+
+---
+
+## 4. Punkty kontrolne
+
+| Punkt | Kiedy [S] | Co użytkownik ogląda | Co rozstrzyga |
+|---|---|---|---|
+| **CP-M3-0** | przed DR0 | ten plan (bez gry) | M3-1 … M3-8; reszta domyślnie |
+| **CP-M3-1** | po DR4 i A/B nr 1, ok. 12.–19. dnia | jeden wieczór gry z paczki dev: „Polska” N i D (brzeziny, modrzewie i osiki jesienią, dąb bezszypułkowy, zręby, uprawy, młodniki, sośniny D), W1 (wszystkie lasy, równiny bez drzew wanilii); zbiorcza lista ≤ 10 punktów; raport A/B nr 1 i karta BMśw i LMśw | gęstość upraw i młodników, częstość zrębów; DR-R według reguły (wynik, nie wybór); opcje DR-O1 … DR-O3; drobne wybory DR0–DR4 (M3-9 … M3-22, M3-24, M3-26, M3-27) |
+| **CP-M3-2** | po DR9, ok. 23.–36. dnia | wieczór gry: tryb D (pola, wierzby głowiaste, kwitnienie), puszcze NE i dąbrowy, łęgi; karta całości, spis gatunków panujących, A/B nr 2 | przyjęcie M3, odstępstwa (B3), gęstości drzew pól (strojenie), progi nowych miejsc pomiaru (M3-19), usunięcie `pl-m2-baseline` (M3-8), następny kamień (M4) |
+
+Kalendarz zależy od gry użytkownika i czekania na decyzje (1–4 dni na punkt) [Ź R-wyd §4.2–4.3]. Między punktami użytkownik dostaje po każdym etapie paczkę dev i krótką listę; nie musi grać po każdym etapie.
+
+---
+
+## 5. Testy i pomiar
+
+### 5.1 Testy
+
+| Rodzaj | Testy |
+|---|---|
+| JUnit (czysta Java) | `StandCensusSimulationTest` dla każdej kolumny; spis struktury mapy wydzieleń (udziały D9, klas wieku, typów składu według trybu); test kompletności; `ForestIsolationTest` (lasy, zespoły, typy składu; w DR3 test izolacji na mapie); test pułapów szans; `PlantationPlanTest`; test rampy zasięgu (granica nie po krawędzi chunka); `TreeShapePlanTest` (hasz planów starych archetypów i form); `RegistrySnapshotTest`, `WoodSetTest`, `ForestNormsTest`, `StandMapTest`, `PlannerPalettesTest` |
+| W grze | `slice -PnormsForests=…` (karta według lasów kroku), tablice nowych gatunków; `determinism` (stare okna, okna grup lasów z DR0, okno W1 z DR4; bloki, nigdy zrzuty); `habitats` (KD-1, spis drzew poza lasem, w DR9 spis gatunków panujących); `vanilla_forests`; `present_day`, `vegetation`, `ecotones`; `fauna` tylko prób wiewiórki na nowych kształtach i raz pełny spis w DR9; `performance` (bramki, A/B) |
+| Zasoby i dane | `checkDatagen`, `checkArt` (piksele RGBA i mcmeta), lint, wpis gatunku w `tools/art` |
+| Bez zmian | złote pliki terenu i Tatr (M3 nie zmienia terenu ani `ColumnSample`), klasyfikator terenu, kopia M1 |
+
+Mapa testów (`docs/mapa-testow.md`): w trakcie kroku tylko to, co wypisze `test_plan.py <commit przed krokiem>`; zmiany w `worldgen/tree/` i `feature/` wybierają `determinism` i kartę (razem ok. 45 min) [Ź R-tech §4]; pełny zestaw 39–44 min, `fastTest` 21–22 min [Ź R-tech §0 pkt 6]; gametest powtarzamy tylko po zmianie kodu jego obszaru. Recenzenci i kontrola biorą wyniki z `handoff/<krok>/results.md`, logów i `run-tests --reuse`.
+
+### 5.2 Progi (bez zmian: CP-D.5, G.78, `PerformanceThresholds`) [Ź R-wyd §1.1]
+
+| Miara | Próg | Gdzie |
+|---|---|---|
+| norma lasu, chunki/s z C2ME bez jaskiń | ≥ 0,70 × M2 (cel 0,75), werdykt z dwóch sesji | 16 miejsc (8 lasów × 2 skale, tryb N) |
+| strażnik z jaskiniami | REAL ≥ 0,40 ×, GAMEPLAY ≥ 0,55 ×; lasy górskie 0,35 / 0,45 | te same 16 miejsc |
+| FEATURES / LIGHT / cały chunk | ≤ 2,0 × i ≤ 10 ms / ≤ 1,75 × i ≤ 12 ms / ≤ 48 ms | 20 obszarów `stages` (+ 6 miejsc F1–F6 jako raport) |
+| FPS z paczką | ≥ 0,8 × M2; nad okapem lasów F1–F6 i nowych drzewostanów raport | przeloty |
+| MSPT fauny | ≤ 0,05 ms na zwierzę i tick | sceny po 40 zwierząt |
+| W1, tryb D, BMśw i LMśw (M3-19) | raport | 2 + 1 + 2 nowe miejsca |
+
+### 5.3 Bramka kosztu, kolejność przy porażce i reguła DR-R
+
+- **Bramka:** `StandCostTest` ABBA przed i po kroku w tej samej sesji, mediana ilorazów par rund (ok. 0,5 h) [Ź R-wyd §2.2]; od DR0 z zapisem bloków (dziś 13% w teście dało w grze ok. 3% FEATURES [Ź „Stan po OP2”]). Lasy pomiaru ≤ 1,02, w DR3 ≤ 1,00; nowy las, zespół albo klasa wieku: plan ≤ 1,46 ms na chunk i liście ≤ grąd (1000–1500). Reguła orientacyjna: +1 ms FEATURES albo LIGHT ≈ −0,03 normy, +10% planera ≈ −0,005 … −0,012 [S R-wyd §1.7].
+- **Kolejność, gdy bramka nie przejdzie poza rozrzutem ABBA** (przedział ilorazów par rund): (1) gęstość młodnika do dolnej granicy M3-14, potem gęstość uprawy; (2) DR-R od razu (przed dalszymi krokami), potem bramka jeszcze raz; (3) odstępstwo z wariantami (B3) dopiero po 2 rundach. Tak przy CP-M3-1 nie zostaje niedookreślona decyzja.
+- **Reguła DR-R po A/B nr 1** (ilościowa, z planu „fundamenty”): DR-R wchodzi, gdy mediana z 12 par rund obu sesji jest < 0,70 w ≥ 1 miejscu albo zapas < 0,01 (iloraz < 0,71) w ≥ 3 miejscach. Opis zapasu według G.78: w wolniejszej sesji OP2 sześć z 16 miejsc miało 0,672–0,699 (mediana wszystkich 0,713), w FA10 i OP1 trzy z 16; rozrzut sesji ok. ±0,03 na miejsce [Ź G.78; R-wyd §1.2]. Przy takich liczbach reguła **najpewniej włączy DR-R już na kodzie bez zmian kosztu**, dlatego DR-R jest w górnej granicy kalendarza (§7), a nie tylko w rezerwie. Wynik DR-R wraca do normy dopiero w A/B nr 2 (dwie sesje).
+
+### 5.4 Kiedy pełne A/B (zasada z 2026-10-27: rzadko)
+
+| Kiedy | Co | Maszyna [S] |
+|---|---|---|
+| DR0 | `StandCostTest` na kodzie PD1 (baza bramek M3) | 0,5 h |
+| każdy krok drzewostanu | bramka ABBA | 0,5 h |
+| DR3 | przebieg kontrolny `load` (1 sesja, 2 rundy, raport) | 1 h |
+| DR4, DR6 | przebieg kontrolny W1, trybu D (raport) | 1 h każdy |
+| **A/B nr 1, po DR4** | dwie sesje: `load` 6 rund ABBA, jaskinie 4, `stages` 4, z nowymi miejscami (raport) | ok. 9–10 h (dwie noce) |
+| DR-R (gdy reguła) | bramka + jedna sesja `load` | ok. 4 h |
+| **A/B nr 2, w DR9** | dwie sesje jak nr 1 + przeloty FPS + MSPT fauny | ok. 10–12 h |
+
+Werdykt z mediany 12 par rund obu sesji; trzecia sesja tylko dla miejsc 0,68–0,72, gdy mediany sesji różnią się o > 0,03, bez powtórek „do skutku” [S R-wyd §2.1]. Przed A/B nr 1: poprawki próbnika DP-211 i DP-212 oraz warunek ciszy (emulator Androida, obciążenie GPU) [Ź R-wyd §2.3].
+
+### 5.5 Spokojna maszyna i baza
+
+Strażnik gry użytkownika przed każdym przebiegiem i co 60 s w trakcie; przerwanie tylko procesów tego repo; druga praca w innym katalogu = brak pomiarów czasu, testy z `-PtimingsReportOnly`; czekanie w raporcie (doliczać 0–1,5 h na sesję [S R-wyd §2.3]). Worktree `pl-m2-baseline` jest bazą A/B do CP-M3-2 (G.78, M3-8); baza M2 nie ma W1 ani Tatr, więc W1 porównujemy ze światem Default z tą samą paczką bez moda, a Tatry tylko opisujemy (KT-6).
+
+---
+
+## 6. Karta norm (miara realizmu)
+
+### 6.1 Zasady karty w M3
+
+1. Każdy nowy las, zespół (`Site`), typ składu i klasa wieku ma kolumnę w `ForestNorms` i wiersz w `table.py` (test kompletności DR0).
+2. Wiążą miary drzew: N1 pnie, N2 piętra, N3 skład, N4 zwarcie, N5 luki, N6 odnowienie, N10 martwe drewno. N7–N9 (podszyt, runo, mchy) to raport do M4.
+3. Werdykt kroku: 0 nowych ✗ w lasach poza zakresem kroku (porównanie werdyktów, nie wartości: DP-118, DP-207); w nowej kolumnie najwyżej 1 ✗ w N1–N4 i N10, każdy z przyczyną i wariantem w raporcie.
+4. Powierzchnie w grze (2 na kolumnę i skalę) dla kolumn ≥ 1% lasu świata; reszta z symulacji, jawnie „sym” w karcie.
+5. Liczby kolumn z R-eko z oznaczeniem [Ź]/[S] w źródle kolumny; tolerancja ±20%, martwe drewno i luki ±30% (jak `docs/04` §6).
+
+### 6.2 Nowe kolumny (wybór liczb)
+
+| Kolumna | N1 pnie na chunk | N2 / N4 | N3 skład a1 | N10 | Krok | Źródło |
+|---|---|---|---|---|---|---|
+| BMśw naturalny / gospodarczy | 9–14 / drągowina 14–16, dojrzały 10–12, starodrzew 8–10 | a1 22–30 bl.; zwarcie 60–80% | So 50–80, Db 10–30 (Dbb ≥ 1/3 w W i S) / So 60–70, Dbb 20, Md 0–10 | ok. 1 obiekt / 0,1–0,25 + 1–2 pniaki | DR0 | [Ź/S R-eko §2.1] |
+| LMśw naturalny / gospodarczy | 10–15 / 13–16, 9–12, 7–10 | a1 25–32 bl.; 70–90% [S] | Db 40–50, So 30–40 / So 40–50, Db 30–40, Md 10–20 | ok. 1,5 / 0,25 + 1–2 pniaki | DR0 | [Ź/S R-eko §2.1] |
+| brzezina gospodarcza | drągowina 15–20, dojrzała 10–14 | 12–17 / 18–25 bl.; 60–80% | Brz 50–80, So 10–30, Św 0–30 NE | 0,25 + 1–2 pniaki | DR1 | [S R-eko §2.6] |
+| uprawa | 40–48 drzewek na start, górna granica 128 (M3-14) | 1–3 bl., zwarcie < 30% [S] | odnowienia ZHL typu siedliska | pniaki poprzedniego drzewostanu | DR3 | [S R-eko §4.2] |
+| młodnik | 40–64, górna granica 80 | 3–8 bl., zwarcie 80–100% | jw. | ~0 | DR3 | [S R-eko §4.2] |
+| zrąb | 0 żywych poza biogrupami (≤ 5% pow.) | — | — | 8–10 pniaków, 3,6 m³/ha (60% pniaki) | DR3 | [Ź R-eko §4.3] |
+| świerczyna NE (Querco-P., Sphagno-P.) | 10–15 [S] | 25–32 bl. / 15–25 bl., 50–70% | Św 40–70 / 60–90 | wykroty i posusz świerka ok. 1,5 obiektu [S] | DR7 | [Ź R-eko §2.4] |
+| kwaśna dąbrowa | 8–13 [S] | 18–28 bl.; 60–80% | Dbb 60–90 (Fago-Q. + Bk 10–30) | posusz, złomy | DR7 | [Ź R-eko §2.2] |
+| grąd zboczowy (`Site.SLOPE`) | jak grąd | jak grąd | Lp 40–70, Kl, Db, Wz, Gb | jak grąd | DR8 | [Ź R-eko §2.5] |
+
+### 6.3 Testy wierności świata
+
+| Test | Co sprawdza | Gdzie | Krok |
+|---|---|---|---|
+| spis struktury (JUnit) | udziały gospodarczy/naturalny, klas wieku (M3-15), typów składu według trybu, z mapy wydzieleń bez gry | `unit` | DR0, DR1, DR3 |
+| skład palet (JUnit, symulacja) | N1–N3 każdej kolumny bez gry | `norms` | DR0 i dalej |
+| izolacja (JUnit) | wariant lasu A nie zmienia bloków lasu B poza pasem przejścia | `unit`, `generation` | DR0 i każdy wariant |
+| spis gatunków panujących | tryb D: udział wydzieleń z panującą sosną, dębem, brzozą, świerkiem, bukiem, olszą wobec danych LP i GUS; tryb N: zgodność z roślinnością potencjalną | `habitats` (rozszerzony) | DR9 (z mapy w JUnit już od DR1) |
+| spis drzew poza lasem | drzewa na chunk według siedliska nieleśnego | `habitats` | DR6 |
+
+---
+
+## 7. Harmonogram, równoległość i plan skrócenia
+
+Jednostka: **dni pracy agentów** (kolumna 3) i **dzień kalendarzowy od CP-M3-0** (kolumna 4). Gametesty i pomiary idą kolejno na jednej maszynie (ZW-11), więc kalendarz = suma dni pracy + czekanie na punkt kontrolny + noce A/B, które nie pokrywają się z czekaniem. Dolna granica bez DR-R, górna z DR-R (reguła §5.3 najpewniej się włączy).
+
+| Odcinek | Kroki | Dni pracy [S] | Dzień kalendarzowy [S] |
+|---|---|---|---|
+| start | CP-M3-0, DR0 | 2–3 | 1–3 |
+| las gospodarczy i kolory | DR1, DR2, DR3 | 6–8 | 3–11 |
+| W1 i pomiar | DR4, A/B nr 1 (2 noce) | 2,5–3 (+1–2) | 9–16 |
+| punkt kontrolny | CP-M3-1 (+ DR-R) | 1–4 czekania (+2–3) | 12–23 |
+| krajobraz D, regiony, łęgi | DR5, DR6, DR7, DR8 | 8–10 | 14–33 |
+| zamknięcie | DR9, A/B nr 2 (2 noce), CP-M3-2 | 1,5–2 (+1) | 23–36 |
+| **rdzeń razem** | DR0–DR9 | **20–26** (+ DR-R 2–3) | **23–36 bez rezerwy** |
+| opcje (jeśli wybrane) | DR-O1 … DR-O3 | 5,5–8 | +6–8 |
+
+Porównanie z R-wyd §4.3: zakres średni to 14–24 dni kalendarzowe plus 1–4 dni na punkt kontrolny; ten plan jest na górnej granicy średniego zakresu, bo ma 7 nowych gatunków, W1 i realne szacunki DR0, DR3, DR4. Tempo kroków F (ok. 1 dzień kalendarzowy na krok [Ź R-wyd §4.1]) daje szansę na dolną granicę. **Rezerwa:** +30–50% na kroki dodane po punktach kontrolnych (w wycinku zakres urósł ok. 3,4 raza [Ź R-wyd §4.2]); realny kalendarz z rezerwą ok. 30–50 dni.
+
+**Równoległość.** Jeden tor świata (gametesty, pomiary). Bez gry i bez Gradle w tle wolno równolegle w osobnym worktree przygotować przepisy `tools/art` następnego gatunku (wynik `generate.py` sprawdzany dopiero w kroku gatunku) i dokumentację; scalanie według ZW-11. Sesje A/B tylko w nocy albo bez gry użytkownika; w czasie sesji żadnych gametestów.
+
+**Plan skrócenia** (gdy kroki przekraczają górne szacunki o ponad 30% albo blokada przetrwa 2 rundy), w tej kolejności:
+1. opcje DR-O1 … DR-O3 nie wchodzą;
+2. DR8 tylko paleta `SLOPE` i klon polny (topola biała i wiąz z nabiegami odpadają; −0,5–1 dnia);
+3. DR7 bez kwaśnych dąbrów (−0,5 dnia);
+4. DR6 bez kęp śródpolnych i doprecyzowania torfowisk (zostają samotne drzewa i wierzby głowiaste; −0,5–1 dnia);
+5. DR5: grusza LITE zamiast pełnego zestawu (−0,5 dnia), czereśnia bez kwitnienia (−0,5 dnia);
+6. DR4 tylko okno W1 i drzewa na równinach i łąkach, brakujące lasy W1 do M5 (−1 dzień).
+
+Nie skracamy DR0, DR1, DR2, DR3 i DR9 (bramki, pomiar, największa zmiana widoczna) ani okna `determinism` W1.
+
+---
+
+## 8. Ryzyka
+
+| # | Ryzyko | Skutek | Zabezpieczenie | Krok |
+|---|---|---|---|---|
+| R-M3-1 | Norma spada pod 0,70 w lasach pomiaru; zapas według G.78: w wolniejszej sesji OP2 6 z 16 miejsc 0,672–0,699 | progi PW-10 niespełnione | kroki kosztowo obojętne, bramka w każdym kroku drzewostanu, A/B nr 1 po DR4, reguła DR-R (§5.3, najpewniej się włączy), DR-R w kalendarzu | DR1–DR8 |
+| R-M3-2 | Młodniki podnoszą LIGHT (gęste małe korony); 8 starych miejsc kosztu może nie trafić w klasę I | ukryty koszt | miejsca `StandCostTest` dla uprawy, młodnika i zrębu z budżetem, niskie gęstości startowe (M3-14), młode drzewa bez terytoriów koron i korzeni, przebieg kontrolny `load` w DR3 | DR3 |
+| R-M3-3 | `standsVary` i maksima globalne (`gapChanceMax`, `nestChanceMax`, `surelyTreeless`) zmieniają las poza zakresem kroku [Ź R-tech §1.3–1.4] | zmiana drzewostanu wszystkich lasów | jawne pułapy (ZM-3), tablice o rozmiarze `AgeClass`, `ForestIsolationTest` (KD-3), wybór 12% nową solą i test izolacji na mapie | DR0, DR1, DR3, DR7, DR8 |
+| R-M3-4 | Szwy drzewostanu w starych światach | widoczna granica chunków sprzed kroku | M3-9 (a), opis w listach; teren bez zmian | wszystkie |
+| R-M3-5 | Bloki sadzonek w uprawach rosłyby losowym tickiem w las 12–17 bloków | uprawa zarasta, lag, dynamika lasu | ZM-7, drzewka z planera, kryterium „0 sadzonek w uprawach” | DR3 |
+| R-M3-6 | W1: mixiny, struktury, wsie, carvery, brak złotego testu, kod kanoniczny | zmiana powierzchni W1 bez dowodu | okno `determinism` W1 jako pierwszy podkrok DR4, teren okna jako zastępczy złoty test, struktury wyłączone ze spisu | DR4 |
+| R-M3-7 | Pełny kod siedliska (32 bity) | brak miejsc na zespoły | 3 z 7 wolnych miejsc `Association`, zasięgi przez `SpeciesRamp`; format v2 jako opisany plan awaryjny (M3-10) | DR7 |
+| R-M3-8 | Zasięg z pól chunka niewykonalny albo z granicą po krawędzi chunka | Z10, zależność od kolejności | próba w DR0, rampa jak `TreeStandFeature`, test rampy; zapas T1 (2–3 dni) | DR0, DR1, DR2 |
+| R-M3-9 | Forma `POLLARD` i grusza wymagają nowego kodu planera | dłuższy krok, zmiana starych kształtów | tier high, osobne kroki DR5 i DR6, hasz planów starych archetypów i form | DR5, DR6 |
+| R-M3-10 | Czas testów rośnie z kartą (85 powierzchni, 22 min) [Ź R-tech §4] | dłuższe kroki | przebieg karty według lasów kroku, symulacja dla lasów < 1% | DR0 i dalej |
+| R-M3-11 | Gra użytkownika przerywa przebiegi i A/B (FA9: 256 min czekania [Ź R-tech §6.1]) | kalendarz dłuższy | strażnik, A/B nocą, rezerwa w kalendarzu | wszystkie |
+| R-M3-12 | Rozrost zakresu po punktach kontrolnych | kalendarz ×2 | 2 punkty z grą, opcje odcinane jako pierwsze, plan skrócenia od startu, prośby po CP jako nowe kroki z dniami | wszystkie |
+| R-M3-13 | Fauna na nowych kształtach (wiewiórka na osikach, drzewkach, nabiegach deskowatych) | utykanie | próby wspinaczki w DR2, DR3, DR8, pełny spis `fauna` w DR9 | DR2, DR3, DR8, DR9 |
+| R-M3-14 | Rejestr: ok. +65 bloków i ok. +3400 stanów [S R-tech §2.1, §6.1] | pamięć, zapisy | mieści się (FerriteCore); migawka z liczbą dopisanych linii w każdym kroku | DR2, DR5, DR7, DR8 |
+| R-M3-15 | Gęstości bez źródła (drzewa pól, kępy, torfowiska, uprawy) [Ź R-eko §6.5] | fałszywa precyzja | oznaczenie [S], jedno miejsce palety (ZM-9), punkt listy „Do sprawdzenia” i strojenie przy CP-M3-2 | DR3, DR6 |
+| R-M3-16 | Bruzdy upraw zmieniają wierzch gleby | złamanie zasady „teren bez zmian” | M3-21: bruzdy ze ściółki i runa nad glebą | DR3 |
+
+---
+
+## 9. Pochodzenie elementów planu
+
+### 9.1 Skąd elementy
+
+| Element | Skąd |
+|---|---|
+| kolejność kroków (las gospodarczy, kolory, W1, A/B nr 1, CP-M3-1, krajobraz D, regiony), trzy punkty kontrolne, typy składu wydzieleń, modrzew bez nowych bloków, zręby z gniazdami w buczynach i jedlinach i bez zrębów nad wodą, uprawy w rzędach z planera, test „0 sadzonek w uprawach”, W1 w rdzeniu, kwitnienie w kliencie, pinetyzacja tylko w D, plan skrócenia z rdzeniem nietykalnym, granice z M4, M5 i M8 | „najpierw gra” (baza) |
+| 12% wydzieleń nową solą i udziały 17,6/51/19,4, zasady karty §6.1, pakiet testów DR0 (werdykty, `-PnormsForests`, symulacja kolumn, spis struktury), spis gatunków panujących, „Dbb ≥ 1/3 dębów”, próba zasięgów z zapasem T1, kolumny BMśw i LMśw w DR0, budżet nowej klasy wieku i przebieg kontrolny `load` w DR3, osika w grupach klonalnych, brzoza omszona jako gatunek, wiąz z nabiegami deskowatymi, gęstości [S] ze strojeniem | „wierność przyrodnicza” |
+| jawne pułapy szans, `ForestIsolationTest`, okna `determinism` dla grup lasów, uprząż `StandCostTest` z zapisem bloków w DR0, tani planer upraw bez korzeni, martwego drewna i terytoriów, reguła DR-R, tabela KD, wpis gatunku w `tools/art`, format v2 jako plan awaryjny, próbnik DP-211 i DP-212, martwy kod zastępstw M2 | „fundamenty techniczne” |
+| realne szacunki DR0, DR3, DR4, kalendarz w jednej jednostce, podział DR5, okno W1 przed zmianą, zasięgi przez `SpeciesRamp`, kolejność przy porażce bramki, gęstości startowe upraw z czytelnymi rzędami (kompromis 40–48), opis zapasu według G.78, bruzdy bez zmiany gleby, poprawka „10 z 18 lasów” | oceny sędziów |
+| odrzucone: nowy format kodu siedliska w M3 (niepotrzebny: 3 z 7 miejsc `Association`, zasięgi z O i P), `ForestBlend` bez limitu 31 (żaden krok nie dopisuje lasu), A/B na świecie bez zmian (powtarza bazę G.78), 8–10 dni bez nowych drzew, własne liście krzewów w rdzeniu (M4), sadzonki S1 w uprawach, przestawienie udziałów 16/52/20 we wszystkich profilach, tolerancja udziałów klas ±20%, W1 na końcu i jako pierwsze cięcie, 11 gatunków w rdzeniu (cis, iwa, jabłoń, brekinia do opcji DR-O2), cztery punkty kontrolne, tor równoległy z gametestami na jednej maszynie | oceny sędziów |
+
+### 9.2 Rozliczenie uwag „must_fix” sędziów
+
+| Uwaga | Sędzia | Gdzie w planie |
+|---|---|---|
+| „11 z 18 lasów moda nie występuje w W1” to błąd (jest 8 lasów moda, brakuje 10) | gracz | §0.3, M3-6, DR4; poprawione też w R-tech §0 pkt 5 i §1.12 (l. 11, 101–102, 196). Projekty `plan-gra-najpierw.md` i `plan-fundamenty.md` zostają bez zmian jako zapis wejścia sędziów |
+| DR0 0,5–1 dnia nierealne | gracz, wykonalność | DR0 2–3 dni; `SpeciesTraits`, DP-10, DP-16, DP-32, DP-211, DP-212 przeniesione do kroków, które ich używają; suma rdzenia i kalendarz przeliczone |
+| kolumny BMśw i LMśw przed DR1 | gracz, wykonalność | DR0 etap 1 |
+| DR3: przestawienie 16/52/20 zamiast wyboru 12% | gracz, wykonalność | DR3 etap 1, M3-15, test izolacji na mapie w kryterium; tablice `gapChanceMax` i `nestChanceMax` o rozmiarze 3 zapisane (M3-20, DR0 etap 2) |
+| drzewka upraw nie mogą być blokami sadzonek | gracz | ZM-7, DR3 etap 2, kryterium „0 bloków sadzonek” |
+| bez migracji kodu siedliska w M3 | gracz | M3-10, §1.2; format v2 jako plan awaryjny |
+| krzewy (DR6 „fundamentów”) to M4 | gracz | M3-24, §1.2; tylko opcja DR-O3 na osobne życzenie |
+| kalendarz krótszy niż dni pracy; DR5 niedoszacowany | gracz, wykonalność | §7 (jedna jednostka, 23–36 dni bez rezerwy, 30–50 z rezerwą); DR5 projektu bazowego podzielony na DR5 (gatunki i kwitnienie) i DR6 (pola, `POLLARD`, torfowiska), oba tier high |
+| zapas normy według G.78 i reguła DR-R | gracz, wykonalność | M3-3, §5.3 (reguła ilościowa i ocena, że najpewniej się włączy), R-M3-1, DR-R w górnej granicy kalendarza |
+| gęstości pól [S], punkt listy, strojenie przy CP-M3-2, łagodniejsza obietnica | gracz | M3-7, DR6 (cel i lista), ZM-9, CP-M3-2 |
+| bruzdy a złote pliki | gracz | M3-21, DR3 kryterium, R-M3-16 |
+| pułapy szans i test izolacji jako kryterium DR1, DR3, DR6, DR7 (projektu bazowego) | wykonalność | ZM-3, ZM-4, KD-3 (każdy krok); w numeracji tego planu DR1, DR3, DR7, DR8 |
+| bramka nowych klas: miejsca kosztu, budżet, niższe gęstości | wykonalność | DR3 pomiar, M3-14, §5.3, §6.2 |
+| `POLLARD` i grusza wymagają kodu planera; torfowiska i wrzosowiska mają reguły z F7 | wykonalność | DR5 etap 1, DR6 etap 1 i 2, R-M3-9 |
+| W1: szacunek, okno przed zmianą, mixin dekoracji, klasyfikacja, brak złotego testu | wykonalność | DR4 (2,5–3 dni, etap 1 zaczyna oknem), ZM-1, R-M3-6 |
+| zasięgi przez `SpeciesRamp`, O stałe w W1 | wykonalność | M3-11, ZM-6, DR1, DR2, DR4 |
+| co robić, gdy bramka DR3 nie przejdzie | wykonalność | §5.3 (kolejność: gęstość, DR-R, B3 po 2 rundach), KD-6 |

@@ -1,6 +1,6 @@
 # Brief projektu „Polish Forests” (dla agentów)
 
-Stan: 2026-11-29. Krótki punkt wejścia: przeczytaj to zamiast całych planów; szczegóły w dokumentach z ostatniej sekcji. Pełna dawna wersja briefu z opisami wszystkich kroków: `docs/historia-stanu.md`.
+Stan: 2026-11-30. Krótki punkt wejścia: przeczytaj to zamiast całych planów; szczegóły w dokumentach z ostatniej sekcji. Pełna dawna wersja briefu z opisami wszystkich kroków: `docs/historia-stanu.md`.
 
 ## Czym jest projekt
 
@@ -49,6 +49,7 @@ Mod Fabric do Minecrafta 26.3 (Java 25, Loom, Gradle 9.7, JDK z `gradle.properti
 - **OP1 zrobione z odstępstwem** (2026-11-27, `docs/04` „Projekt OP1”, „Stan po OP1”, G.75, tabele `docs/wycinek/op1/ab_op1.md`): pamięci generacji (`worldgen/memo`, siatka `ForestBlend`, `SplitMemo`, okna chunka) bez zmiany świata (`determinism` 0 różnic wobec `121dbbf`, złote pliki bit w bit), ale bez mierzalnego zysku (etapy OP1 / FA10 ok. 1,00–1,01); norma lasu bez jaskiń dalej 0,677–0,698 w 3 z 16 miejsc (B3-7 po OP1: rekomendacja OP2 z bramką testu kosztu, do tego czasu (a)), strażnik z jaskiniami 16 z 16 (B3-8 zamknięte pomiarem). Karta norm z gry niepowtarzalna co do wartości między przebiegami (DP-207, nie z OP1).
 - **OP2 zrobione z odstępstwem** (2026-11-27, `docs/04` „Projekt OP2”, „Stan po OP2”, G.77, tabele `docs/wycinek/op2/ab_op2.md`): dokładne optymalizacje planera drzewostanu (OP2-a … OP2-g, DP-210) bez zmiany świata (hasz planów, `determinism` 0 różnic wobec `bf71f3c`, złote pliki bit w bit); test kosztu (`costTest`) 0,866 × bazy, więc pełny A/B: FEATURES OP2 / OP1 w tej samej sesji 0,973, ale norma lasu bez jaskiń w tej (wolniejszej) sesji w 6 z 16 miejsc pod 0,70 (0,672–0,699; B3-7 po OP2: rekomendacja (a), w M3 pomiar dwiema sesjami), strażnik z jaskiniami 16 z 16.
 - **PD1 zrobione z odstępstwami** (2026-11-30, `docs/04` „Projekt PD1”, „Stan po PD1”, G.80, `docs/wycinek/pd1/`; decyzje G.78–G.79, sprawy G.72 zamknięte): `determinism` z C2ME EXIT 0 (limit dekoracji tylko w oknie nad gruntem, znane obszary terenu), `present_day` EXIT 0 (11 kolumn wsi GAMEPLAY nad jaskinią w raporcie, kryterium z planu powierzchni PD1-j), wiewiórka i sójka ×30 (spis ×21,7–29,2, w paśmie), byliny pod drewnem jednoblokowe (4 ✗ N8 łęgu z C3 znikły, karta 218 ✗), zejście zwierząt z liści i próba skrzeku poprawione po spisie (PD1-k, PD1-l); do potwierdzenia PD1-m (§4.6 D GAMEPLAY 56,9%) i PD1-n (dzik W1 ×71,7), rekomendacja: przyjąć. Następny kierunek: M3 i lista „Do kroku porządkowego”.
+- **Plan M3 czeka na CP-M3-0** (2026-11-30, `docs/05-m3-drzewa.md`, `docs/00` H.1): synteza trzech projektów M3 (`docs/research/m3/`) według ocen dwóch sędziów, baza „najpierw gra”; kroki DR0–DR9 (testy i bramki, mozaika lasu gospodarczego, osika i dąb bezszypułkowy, zręby i uprawy, W1, grusza i czereśnia, drzewa trybu D, puszcze NE i dąbrowy, łęgi, zamknięcie), 20–26 dni pracy; do akceptacji kod się nie zmienia.
 
 ## Konwencje
 
@@ -135,6 +136,7 @@ python tools/dev/contact_sheet.py <katalog|glob> [...] --out arkusz.png [--cols 
 
 ## Gdzie szukać szczegółów
 
+- `docs/05-m3-drzewa.md` – plan kamienia M3 (drzewa całej Polski; §0 decyzje M3-x, §3 kroki DR0–DR9); raporty, projekty i oceny w `docs/research/m3/`.
 - `docs/04-pionowy-wycinek.md` – plan wycinka (§3 kroki, §6 karta norm) i sekcje „Stan po V<n>” / „Runda … poprawek” z pomiarami i uwagami dla kolejnych kroków.
 - `docs/00-decyzje-do-podjecia.md` – wszystkie decyzje; G = wycinek (G.5–G.11 drobne wybory kroków), F = sposób pracy.
 - `docs/03-m2-biomy.md` – M2: biomy, siedliska, gleby, dekoracja, Z10 (§8.8), testy (§12).

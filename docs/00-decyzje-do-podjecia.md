@@ -1765,3 +1765,23 @@ Sposób planowania (jak plan wycinka, `docs/04` „Podstawa”):
 - plan wykonawczy `docs/05-m3-drzewa.md` z §0 decyzji dla użytkownika (oznaczenia M3-x; najważniejsze „do CP-M3-0”, reszta domyślnie z rekomendacją).
 
 Do akceptacji planu (punkt kontrolny CP-M3-0) w kodzie nic się nie zmienia i nie ma przebiegów w grze. Worktree `pl-m2-baseline` zostaje (G.78: w M3 norma lasu mierzona w dwóch sesjach). Zasady pracy bez zmian (sole, enumy, `landscape/m1`, PW-11, bez recenzji wizualnej, strażnik gry użytkownika, mapa testów).
+
+## H. Kamień M3 (drzewa)
+
+Plan wykonawczy: `docs/05-m3-drzewa.md` (2026-11-30, synteza trzech projektów M3 według ocen dwóch sędziów; baza „najpierw gra”). Status: projekt, czeka na punkt kontrolny CP-M3-0. Do akceptacji kod, zasoby i testy się nie zmieniają (G.81).
+
+### H.1 Decyzje planu M3 (czekają na CP-M3-0)
+
+Pełne warianty i koszty: `docs/05` §0.1 (do CP-M3-0) i §0.2 (domyślne, do potwierdzenia przy CP-M3-1 albo CP-M3-2).
+
+| # | Pytanie | Rekomendacja | Odsyłacz |
+|---|---|---|---|
+| **M3-1** (do CP-M3-0) | Zakres i czas | (a) rdzeń DR0–DR9: 20–26 dni pracy, ok. 23–36 dni kalendarzowych bez rezerwy (z rezerwą ok. 30–50); opcje DR-O1 … DR-O3 po CP-M3-1 | `docs/05` §0.1, §7 |
+| **M3-2** (do CP-M3-0) | Kolejność kroków | (a) najpierw gra: las gospodarczy i kolory (DR1–DR3), W1 (DR4), A/B nr 1, CP-M3-1, potem tryb D i regiony | `docs/05` §0.1, §3 |
+| **M3-3** (do CP-M3-0) | Wydajność przy normie „na progu” (G.78) | (a) bez OP3 na starcie; bramka `StandCostTest` w każdym kroku drzewostanu; DR-R (OP3) według reguły po A/B nr 1, która przy dzisiejszych liczbach najpewniej się włączy | `docs/05` §0.1, §5.3 |
+| **M3-4** (do CP-M3-0) | Nowe gatunki i drewno | (a) osika, dąb bezszypułkowy, grusza polna (pełne drewno), czereśnia, brzoza omszona, topola biała, klon polny i modrzew poza Tatrami; drewno wanilii albo rodzaju | `docs/05` §0.1 |
+| **M3-5** (do CP-M3-0) | Las gospodarczy: klasa I i zręby | (a) w obu trybach według D9; 12% istniejących wydzieleń gospodarczych nową solą, reszta identyczna co do bloku | `docs/05` §0.1, DR3 |
+| **M3-6** (do CP-M3-0) | Świat W1 | (a) wszystkie 18 lasów moda (dziś 8) i drzewa planera zamiast drzew wanilii na równinach i łąkach; okno `determinism` W1 przed zmianą | `docs/05` §0.1, DR4 |
+| **M3-7** (do CP-M3-0) | Drzewa trybu D poza lasem | (a) w M3: pola (jedno drzewo na 20–50 chunków pola [S]), kępy, wierzby głowiaste, torfowiska; strojenie przy CP-M3-2 | `docs/05` §0.1, DR6 |
+| **M3-8** (do CP-M3-0) | Porządki: lista DP i `pl-m2-baseline` | (a) bez osobnego kroku porządkowego (wpisy DP w krokach); worktree do CP-M3-2, wtedy pytanie o usunięcie | `docs/05` §0.1, §1.4 |
+| M3-9 … M3-27 | drobne wybory planu (szew starych światów, zespoły bez nowego formatu kodu siedliska, zasięgi przez `SpeciesRamp`, gęstości upraw, udziały klas wieku, pułapy szans, bruzdy, krzewy w M4 i inne) | domyślne, do potwierdzenia przy CP-M3-1 albo CP-M3-2 | `docs/05` §0.2 |
