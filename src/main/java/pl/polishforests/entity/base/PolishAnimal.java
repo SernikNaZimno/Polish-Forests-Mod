@@ -769,60 +769,91 @@ public abstract class PolishAnimal<T extends PolishAnimal<T>> extends Animal imp
 	static final int LEAF_DROP = 3;
 
 	/**
+	 * Step PD1: checks ({@value #LEAF_CHECK_INTERVAL} ticks apart) an animal may spend pushed towards a step off the leaves;
+	 * still on them after that, it is put on the step (a push that the leaves or a trunk block never gets it off).
+	 */
+	static final int LEAF_STUCK_CHECKS = 4;
+
+	/** Step PD1: how far (blocks) {@link #stepOffLeaves} looks for ground when none is within 2 blocks. */
+	static final int LEAF_GROUND_REACH = 4;
+
+	/** Step PD1: checks in a row on leaves or above the ground ({@link #stepOffLeaves}); not saved. */
+	private int leafChecks;
+
+	/**
 	 * Step FA2: an animal that ended up on a leaf block (pushed by its group in a thicket, or lifted by a jump the walk
 	 * control made at the edge of a bush; the navigation never plans a step on leaves, {@link ForestGroundNavigation})
 	 * steps off it: towards the nearest column within 2 blocks that is free at its feet and head, has no leaf from its feet
 	 * down to the ground, and ground at most {@value #LEAF_DROP} blocks below its feet where it can stand. An animal stranded
 	 * higher (on a crown that touches a slope) with no such column is put on the nearest ground within 2 blocks where it can
 	 * stand (up to 16 blocks below); it is not walked across the crown.
+	 * <p>
+	 * Step PD1 (census of stage 2: a roe deer 8 blocks and a wild boar 2 blocks over the ground still there 40 ticks later):
+	 * the check also takes an animal standing more than 1.5 blocks over the ground of its column on something that is not
+	 * a leaf (the edge of a branch log or a leaf next to the column under its center, the rule of the census); an animal
+	 * pushed towards a step for {@value #LEAF_STUCK_CHECKS} checks without getting off is put on it; with no step it is put
+	 * on the nearest ground whatever the drop (in a thicket of low shrubs no column within 2 blocks is clear), and the
+	 * ground is looked for up to {@value #LEAF_GROUND_REACH} blocks away when none is within 2 (a crown whose ground within
+	 * 2 blocks has leaves at the head).
 	 */
 	private void stepOffLeaves(ServerLevel level) {
-		if (!onGround() || !level.getBlockState(BlockPos.containing(getX(), getY() - 0.2, getZ())).is(BlockTags.LEAVES)) {
+		if (!onGround()) {
 			return;
 		}
 		BlockPos feet = blockPosition();
+		boolean onLeaf = level.getBlockState(BlockPos.containing(getX(), getY() - 0.2, getZ())).is(BlockTags.LEAVES);
+		if (!onLeaf && getY() <= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ()) + 1.5) {
+			leafChecks = 0;
+			return;
+		}
+		leafChecks++;
 		BlockPos step = null;
 		BlockPos ground = null;
 		int stepDist = Integer.MAX_VALUE;
 		int groundDist = Integer.MAX_VALUE;
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-		for (int dx = -2; dx <= 2; dx++) {
-			for (int dz = -2; dz <= 2; dz++) {
-				int d = dx * dx + dz * dz;
-				if (d == 0 || d >= groundDist && d >= stepDist) {
-					continue;
-				}
-				int x = feet.getX() + dx;
-				int z = feet.getZ() + dz;
-				BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-				if (at.getY() > feet.getY() || !Thicket.standable(level, at)) {
-					continue;
-				}
-				if (d < groundDist && feet.getY() - at.getY() <= 16) {
-					ground = at;
-					groundDist = d;
-				}
-				if (d >= stepDist || feet.getY() - at.getY() > LEAF_DROP) {
-					continue;
-				}
-				boolean clear = true;
-				for (int y = at.getY(); y <= feet.getY() + 1 && clear; y++) {
-					var state = level.getBlockState(p.set(x, y, z));
-					clear = !state.is(BlockTags.LEAVES) && (y < feet.getY() || state.getCollisionShape(level, p).isEmpty());
-				}
-				if (clear) {
-					step = at;
-					stepDist = d;
+		for (int reach = 2; reach <= LEAF_GROUND_REACH && ground == null; reach += 2) {
+			for (int dx = -reach; dx <= reach; dx++) {
+				for (int dz = -reach; dz <= reach; dz++) {
+					int d = dx * dx + dz * dz;
+					boolean inner = Math.abs(dx) <= 2 && Math.abs(dz) <= 2;
+					if (d == 0 || reach > 2 && inner || d >= groundDist && (d >= stepDist || !inner)) {
+						continue;
+					}
+					int x = feet.getX() + dx;
+					int z = feet.getZ() + dz;
+					BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+					if (at.getY() > feet.getY() || !Thicket.standable(level, at)) {
+						continue;
+					}
+					if (d < groundDist && feet.getY() - at.getY() <= 16) {
+						ground = at;
+						groundDist = d;
+					}
+					if (!inner || d >= stepDist || feet.getY() - at.getY() > LEAF_DROP) {
+						continue;
+					}
+					boolean clear = true;
+					for (int y = at.getY(); y <= feet.getY() + 1 && clear; y++) {
+						var state = level.getBlockState(p.set(x, y, z));
+						clear = !state.is(BlockTags.LEAVES) && (y < feet.getY() || state.getCollisionShape(level, p).isEmpty());
+					}
+					if (clear) {
+						step = at;
+						stepDist = d;
+					}
 				}
 			}
 		}
-		if (step != null) {
+		if (step != null && leafChecks < LEAF_STUCK_CHECKS) {
 			getNavigation().stop();
 			Vec3 dir = new Vec3(step.getX() + 0.5 - getX(), 0, step.getZ() + 0.5 - getZ()).normalize().scale(0.3);
 			setDeltaMovement(dir.x, getDeltaMovement().y, dir.z);
-		} else if (ground != null && feet.getY() - ground.getY() > LEAF_DROP) {
+		} else if (step != null || ground != null) {
+			BlockPos to = step != null ? step : ground;
 			getNavigation().stop();
-			teleportTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5);
+			teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+			leafChecks = 0;
 		}
 	}
 

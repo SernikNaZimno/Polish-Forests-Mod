@@ -150,7 +150,8 @@ final class TallHerbBoard {
 	 * Step PD1 (B3-5 (b)): in the row {@code z}, wood coming into the place of the upper half (leaves of a crown, a log, as
 	 * a tree grown from a sapling writes them with neighbor updates) turns the lower half into the one-block form, with
 	 * nothing left in the place of the upper half but the wood; leaves one block higher (over a whole herb, as under the
-	 * crowns of old saves) leave the herb as it is.
+	 * crowns of old saves) leave the herb as it is; leaves written without shape updates (flags 19, a tree grown from a
+	 * sapling, {@code ProceduralTreeFeature}) turn it too (neighbor update, stage 2 of PD1).
 	 */
 	private static void underWood(ServerLevel level, SeasonalTallHerbBlock block, int z, List<String> problems) {
 		String id = block.plant().id();
@@ -181,6 +182,18 @@ final class TallHerbBoard {
 		if (!paired(level, block, whole)) {
 			problems.add(id + ": leaves over the whole herb changed it to " + level.getBlockState(whole) + " / "
 					+ level.getBlockState(whole.above()) + " (step PD1)");
+		}
+		// Stage 2 of PD1: a tree grown from a sapling writes its leaves with the flags of the generation (19: neighbor updates,
+		// but no shape updates, UPDATE_KNOWN_SHAPE), so the lower half turns in neighborChanged.
+		BlockPos grown = new BlockPos(X0 + 3, Y + 1, z);
+		if (!placeWithItem(level, block, grown) || !paired(level, block, grown)) {
+			problems.add(id + ": the item did not place the plant at " + grown.toShortString() + " (step PD1)");
+		} else {
+			level.setBlock(grown.above(), leaves, Block.UPDATE_NEIGHBORS | Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			if (level.getBlockState(grown) != block.oneBlock()) {
+				problems.add(id + ": under leaves written as a grown tree writes them the lower half became " + level.getBlockState(grown)
+						+ " instead of the one-block form (step PD1)");
+			}
 		}
 		// The one-block form stands on the ground of the tall one: the turned herb survives a neighbor update from below.
 		BlockPos turned = new BlockPos(X0, Y + 1, z);

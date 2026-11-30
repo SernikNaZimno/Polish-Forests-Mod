@@ -410,7 +410,20 @@ final class JayTrials {
 			animals.add(animal(level, ModEntities.wildBoar(), jx, jz - ALARM_FAR));
 		});
 		context.waitTicks(40);
-		int heard = sp.getServer().computeOnServer(s -> ((EurasianJay) animals.getFirst()).mind().screech(s.overworld(), s.overworld().getGameTime()));
+		// Step PD1: the distances at the screech (the jay and the animals move in the 40 ticks: in one census run the far
+		// roe deer was within the radius of the screech and heard it), and the animals of the spawners that came in the
+		// 40 ticks removed again (the trial animals stay).
+		double[] distance = new double[animals.size()];
+		int heard = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			EurasianJay j = (EurasianJay) animals.getFirst();
+			level.getEntities((Entity) null, level.players().getFirst().getBoundingBox().inflate(ISOLATION, 64, ISOLATION),
+					e -> e instanceof PolishAnimal<?> && !animals.contains(e)).forEach(Entity::discard);
+			for (int k = 1; k < animals.size(); k++) {
+				distance[k] = animals.get(k).position().distanceTo(j.getEyePosition());
+			}
+			return j.mind().screech(level, level.getGameTime());
+		});
 		boolean[] reacted = new boolean[animals.size()];
 		for (int i = 0; i < 8; i++) {
 			context.waitTicks(5);
@@ -423,11 +436,18 @@ final class JayTrials {
 		}
 		long byKind = ForestAlarm.HEARD_BY_KIND[ForestAlarm.Kind.JAY_BIRD.ordinal()].sum() - heard0;
 		census.line("%s jay screech (direct): heard by %d (JAY_BIRD alarms heard %d); roe deer %d blocks %s, boar %d blocks %s, roe deer %d"
-				+ " blocks %s, boar %d blocks %s", label, heard, byKind, ALARM_NEAR, reacted[1], ALARM_NEAR, reacted[2], ALARM_FAR, reacted[3],
-				ALARM_FAR, reacted[4]);
-		if (!reacted[1] || !reacted[2] || reacted[3] || reacted[4] || byKind < 2) {
-			census.fail("%s jay screech: near deer %s, near boar %s (both must react), far deer %s, far boar %s (neither), heard %d", label,
-					reacted[1], reacted[2], reacted[3], reacted[4], byKind);
+				+ " blocks %s, boar %d blocks %s; at the screech %.1f, %.1f, %.1f and %.1f blocks from the jay (radius %.0f)", label, heard, byKind,
+				ALARM_NEAR, reacted[1], ALARM_NEAR, reacted[2], ALARM_FAR, reacted[3], ALARM_FAR, reacted[4], distance[1], distance[2],
+				distance[3], distance[4], JayMind.ALARM_RADIUS);
+		// Step PD1: an animal placed far that the jay came within the radius of hears the screech by the rules; it is then no
+		// sample of the far side (reported; 2 blocks of margin for the eye heights), and at least one far animal must stay outside.
+		boolean[] outside = new boolean[animals.size()];
+		for (int k = 3; k < animals.size(); k++) {
+			outside[k] = distance[k] > JayMind.ALARM_RADIUS + 2;
+		}
+		if (!reacted[1] || !reacted[2] || outside[3] && reacted[3] || outside[4] && reacted[4] || !outside[3] && !outside[4] || byKind < 2) {
+			census.fail("%s jay screech: near deer %s, near boar %s (both must react), far deer %s, far boar %s (neither, outside the radius"
+					+ " %s and %s), heard %d", label, reacted[1], reacted[2], reacted[3], reacted[4], outside[3], outside[4], byKind);
 		}
 		sp.getServer().runOnServer(s -> animals.forEach(Entity::discard));
 

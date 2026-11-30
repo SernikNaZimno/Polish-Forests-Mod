@@ -3,6 +3,7 @@ package pl.polishforests.gametest;
 import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.StructureTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -42,6 +44,7 @@ import pl.polishforests.worldgen.habitat.Habitat;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
 import pl.polishforests.worldgen.habitat.HabitatClassifier;
 import pl.polishforests.worldgen.landscape.LandscapeModel;
+import pl.polishforests.worldgen.surface.ChunkSurface;
 
 /**
  * The "present-day Poland" mode in the game (step S8, docs/03-m2-biomy.md §3.4 step 6, §4.5, §10.1, decisions M2-12 and
@@ -53,7 +56,7 @@ import pl.polishforests.worldgen.landscape.LandscapeModel;
  * ms; no village starts in a forest biome, M2-17; since round 2 of the S8 review the searches for a taiga village, which
  * cannot start in that mode, end at once, {@link #taigaVillages}); every village found passes the village checks ({@link #villageCheck}:
  * no trunk on a street, no leaves and no plants under the roofs, no floor column of a building hanging 2 or more blocks
- * above the ground open to the sky; since step PD1 those over the air of a cave are reported, B3-2); screenshots of a mosaic of forest, meadows and fields ({@code present_day_mosaic_<scale>}) and of a
+ * above the ground; since step PD1 those over air the caves cut out of the planned ground are reported, B3-2); screenshots of a mosaic of forest, meadows and fields ({@code present_day_mosaic_<scale>}) and of a
  * village from above, from its street at eye level and from the downhill side ({@code present_day_village_<scale>},
  * {@code _street}, {@code _downhill}); after saving and opening the world again the mode and the biome of an arable land
  * column are the same. The same village search and checks run in a world of the natural-vegetation mode (villages also in
@@ -456,9 +459,11 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 	 * a building piece (other than those of the village's decor trees) and plants (moss carpet, grass, ferns, flowers, bushes, petals) on a floor (under a roof, on a block
 	 * that is not soil), and floor columns of a building piece (a solid block in its lowest layer) with 2 or more blocks
 	 * without support below. All must be 0. Step PD1 (B3-2 (a), docs/00 G.79, DP-126): a floor column hanging over the air
-	 * of a cave ({@link #caveAir}: the air under it does not reach the open sky) is vanilla's behavior (its carvers cut under
-	 * villages too) and only reported, with the number of columns and the largest gap; a floor hanging over air open to
-	 * the sky (the ground not raised under the building) still fails.
+	 * of a cave ({@link #caveCut}: the surface plan of the column, the ground without the caves and with the ground of the
+	 * structure pieces, has ground right under the floor, so the caves cut the gap out of it) is vanilla's behavior (its
+	 * carvers cut under villages too) and only reported, with the number of columns, the largest gap and how many of them
+	 * open to the sky within {@value #CAVE_AIR_REACH} blocks ({@link #caveAir}, a cave mouth near the village); a floor
+	 * hanging over air that the plan has no ground in (the ground not raised under the building) still fails.
 	 */
 	static String villageCheck(MinecraftServer server, int[] center) {
 		ServerLevel level = server.overworld();
@@ -497,7 +502,10 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 		int maxGap = 0;
 		int caveHanging = 0;
 		int caveMaxGap = 0;
+		int caveOpen = 0;
 		List<String> caveExamples = new ArrayList<>();
+		PolandChunkGenerator gen = generator(server);
+		Map<Long, ChunkSurface> plans = new HashMap<>();
 		for (BoundingBox b : buildings) {
 			int y0 = b.minY();
 			for (int x = b.minX(); x <= b.maxX(); x++) {
@@ -507,12 +515,14 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 						while (gap < 16 && !support(level.getBlockState(p.set(x, y0 - 1 - gap, z)))) {
 							gap++;
 						}
-						if (gap >= 2 && caveAir(level, x, y0 - 1, z)) {
+						if (gap >= 2 && caveCut(level, gen, plans, x, y0 - 1, z)) {
 							// Step PD1 (B3-2 (a)): over the air of a cave, as in vanilla; a report.
 							caveHanging++;
 							caveMaxGap = Math.max(caveMaxGap, gap);
+							boolean open = !caveAir(level, x, y0 - 1, z);
+							caveOpen += open ? 1 : 0;
 							if (caveExamples.size() < 4) {
-								caveExamples.add(String.format(Locale.ROOT, "(%d, %d, %d) gap %d", x, y0, z, gap));
+								caveExamples.add(String.format(Locale.ROOT, "(%d, %d, %d) gap %d%s", x, y0, z, gap, open ? " open to the sky" : ""));
 							}
 						} else {
 							maxGap = Math.max(maxGap, gap);
@@ -547,14 +557,28 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 			}
 		}
 		String report = String.format(Locale.ROOT, "village checks: %d buildings, trunks on streets %d, leaves under roofs %d (and %d of the "
-				+ "village's own decor trees), plants on floors %d, floor columns hanging >= 2 blocks over air open to the sky %d (largest "
-				+ "gap %d); over the air of a cave (vanilla's behavior, step PD1, report) %d (largest gap %d)%s", buildings.size(),
-				trunksOnPath, leaves, decorLeaves, plants, hanging, maxGap, caveHanging, caveMaxGap,
-				caveExamples.isEmpty() ? "" : ", e.g. " + caveExamples);
+				+ "village's own decor trees), plants on floors %d, floor columns hanging >= 2 blocks over air with no ground in the plan %d "
+				+ "(largest gap %d); over the air of a cave (vanilla's behavior, step PD1, report) %d (largest gap %d; of them the cave open "
+				+ "to the sky within %d blocks %d)%s", buildings.size(), trunksOnPath, leaves, decorLeaves, plants, hanging, maxGap,
+				caveHanging, caveMaxGap, CAVE_AIR_REACH, caveOpen, caveExamples.isEmpty() ? "" : ", e.g. " + caveExamples);
 		if (trunksOnPath + leaves + plants + hanging > 0) {
 			throw new AssertionError("Village at (" + center[0] + ", " + center[1] + "): " + report + "; e.g. " + examples);
 		}
 		return report;
+	}
+
+	/**
+	 * Step PD1 (B3-2 (a), PD1-c): whether the gap under a floor whose top block is {@code (x, y, z)} is air that the caves
+	 * cut: the surface plan of the column ({@link PolandChunkGenerator#surface}, the ground as {@code fill()} plans it
+	 * before the caves, with the ground the structure pieces raise under the buildings) has its top ground block at
+	 * {@code y} or higher, so every block of the gap lies in the planned ground. Without caves the world is the plan, so
+	 * this is exactly the part of the gap that the caves made (with {@code -Pcaves=off} the village has no gap). The plans
+	 * are cached per chunk in {@code plans}.
+	 */
+	static boolean caveCut(ServerLevel level, PolandChunkGenerator gen, Map<Long, ChunkSurface> plans, int x, int y, int z) {
+		ChunkSurface plan = plans.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), k -> gen.surface(new ChunkPos(x >> 4, z >> 4),
+				level.getMinY(), level.getMaxY(), level.getSeed(), null, level.structureManager()));
+		return plan.top((x & 15) * 16 + (z & 15)) >= y;
 	}
 
 	/** Step PD1: how far {@link #caveAir} looks from the gap, horizontally (blocks) and in blocks visited. */
@@ -562,12 +586,13 @@ public final class PresentDayClientGameTest implements FabricClientGameTest {
 	static final int CAVE_AIR_VISITS = 4096;
 
 	/**
-	 * Step PD1 (B3-2 (a)): whether the gap under a floor at {@code (x, y, z)} (its top block) is the air of a cave: the
-	 * blocks without support connected to it (6-connected, never above {@code y}, within {@link #CAVE_AIR_REACH} blocks
+	 * Step PD1 (report only since stage 2): whether the gap under a floor at {@code (x, y, z)} (its top block) stays closed
+	 * under the ground: the blocks without support connected to it (6-connected, never above {@code y}, within {@link #CAVE_AIR_REACH} blocks
 	 * horizontally, at most {@link #CAVE_AIR_VISITS}) reach no block with the open sky above it. A floor on a slope whose
 	 * ground was not raised has air open to the side, which reaches the sky at once; a cave under the floor stays under
-	 * the ground (a cave whose opening lies near the village lower than the floor counts as open, so the check may fail
-	 * where vanilla would not, never the other way).
+	 * the ground. Stage 1 of PD1 used it to tell the cave air; the cave under the GAMEPLAY village at (4089, -3980) opens
+	 * to the sky near the village, so the search counted it as open air: since stage 2 {@link #caveCut} decides and this
+	 * search is only a report (how many of the cave columns open to the sky nearby).
 	 */
 	static boolean caveAir(ServerLevel level, int x, int y, int z) {
 		java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();

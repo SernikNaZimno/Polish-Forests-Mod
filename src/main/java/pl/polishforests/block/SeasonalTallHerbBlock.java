@@ -15,9 +15,11 @@ import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 import pl.polishforests.season.GroundPhases;
 import pl.polishforests.season.SeasonPhase;
 
@@ -89,6 +91,23 @@ public class SeasonalTallHerbBlock extends DoublePlantBlock {
 			return one.canSurvive(level, pos) ? one : Blocks.AIR.defaultBlockState();
 		}
 		return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighbor, random);
+	}
+
+	/**
+	 * Step PD1 (stage 2): a tree grown from a sapling writes its logs and leaves with the flags of the generation (19,
+	 * {@code UPDATE_KNOWN_SHAPE}: neighbor updates, no shape updates), so {@link #updateShape} never sees it; the neighbor
+	 * update turns the lower half the same way (the one-block form, air if it cannot stand, no drop). The generation sends
+	 * no neighbor updates (its post-processing calls {@link #updateShape}), so the floor of new chunks does not change.
+	 */
+	@Override
+	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, @Nullable Orientation orientation,
+			boolean movedByPiston) {
+		if (!level.isClientSide() && state.getValue(HALF) == DoubleBlockHalf.LOWER && woodOver(level.getBlockState(pos.above()))) {
+			BlockState one = oneBlock();
+			level.setBlock(pos, one.canSurvive(level, pos) ? one : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+			return;
+		}
+		super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
 	}
 
 	@Override

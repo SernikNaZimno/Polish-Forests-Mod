@@ -417,8 +417,10 @@ final class FaunaCensus {
 		BlockPos below = BlockPos.containing(d.getX(), d.getY() - 0.2, d.getZ());
 		int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ());
 		if (level.getBlockState(below).is(BlockTags.LEAVES) || d.getY() > ground + 1.5) {
-			return String.format(Locale.ROOT, "%s at %.1f %.1f %.1f on leaves or above the ground (ground Y %d)", d.profile().species(),
-					d.getX(), d.getY(), d.getZ(), ground);
+			// Step PD1: the block under the center and whether the animal stands, for the diagnosis of a failure.
+			return String.format(Locale.ROOT, "%s at %.1f %.1f %.1f on leaves or above the ground (ground Y %d; under it %s, on the ground %s)",
+					d.profile().species(), d.getX(), d.getY(), d.getZ(), ground,
+					BuiltInRegistries.BLOCK.getKey(level.getBlockState(below).getBlock()).getPath(), d.onGround());
 		}
 		return null;
 	}
