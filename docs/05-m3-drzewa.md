@@ -609,7 +609,7 @@ Zestaw bramki (te same miejsca co OP2), REAL / GAME: buczyna niżowa 1,399 / 0,9
 - KD-4: granice bez zmian, bo świat jest identyczny.
 - KD-5: bez nowych bloków i gatunków, więc bez tablic zrzutów; `checkDatagen`, `RegistrySnapshotTest`, `WoodSetTest` i testy kompletności w przebiegach 8 i 9.
 - KD-6: baza zmierzona (wyżej).
-- KD-7: ten opis, `docs/00` H.3 (DR0-a … DR0-m), BRIEF, DP-213 w `docs/04`, czekanie na grę użytkownika 62 min (jeden przebieg przerwany i powtórzony).
+- KD-7: ten opis, `docs/00` H.3 (DR0-a … DR0-m), BRIEF, DP-213 w `docs/04`, czekanie na grę użytkownika 62 min (jeden przebieg przerwany i powtórzony), paczka `Polish-Forests-0.3.0-dev.37.mrpack` (niżej; dopisana w rundzie poprawek 1).
 - KD-8: karta, `determinism`, izolacja i spis struktury w obu skalach i obu trybach.
 
 **Zgodność starych światów (M3-9).** DR0 nie zmienia żadnego bloku (dowody: hasz planów, `determinism`), więc nowe chunki starego świata z paczki PD1 nie mają szwu drzewostanu. Worktree `pl-m2-baseline` zostaje (M3-8). `landscape/m1`, sole i kolejność enumów są nietknięte.
@@ -620,3 +620,14 @@ Zestaw bramki (te same miejsca co OP2), REAL / GAME: buczyna niżowa 1,399 / 0,9
 - DP-213: awaria Serene Seasons przy szybkim zamykaniu świata w karcie dzielonej.
 
 Słabe miejsca testów z etapu 1 zostają opisane: izolacja łęgu wierzbowo-topolowego GAMEPLAY (16 drzew w pasie) i miejsce kosztu kosodrzewiny (prawie bez drzew).
+
+**Paczka** (runda poprawek 1, 2026-12-02): `build/distributions/Polish-Forests-0.3.0-dev.37.mrpack` (3087 KB, sha1 `a8d88ecdfb348983a689b98491af5cc00aecfa7c`; `./gradlew assemble -Pmod_version=0.3.0-dev.37`, `python tools/build_mrpack.py`), zbudowana na końcowym kodzie DR0 (drzewo kodu bez zmian od `2959e9e`) i skopiowana do `.dev-handoff/play/`. Jar różni się od dev.36 z PD1 tylko kodem bez wpływu na świat (ostrzeżenie `[wood]` w `WoodSet`, licznik `SKIPPED_EMPTY` w `TreeStandFeature`). Etap 2 nie zbudował paczki (uwaga recenzji, runda 1).
+
+**Do sprawdzenia w grze** (paczka dev.37):
+- Stary świat z paczki PD1 (dev.36) wczytany w paczce dev.37: oddal się ponad 300 bloków, żeby powstały nowe chunki; na granicy starych i nowych chunków bez szwu i urwanych drzew: `/polishforests find biome oak_hornbeam_forest`.
+- Bór mieszany świeży, oba typy świata („Polska” i „Default + Polish Forests”): wygląd jak przed DR0 (tylko kolumny norm); dębu bezszypułkowego jeszcze nie ma: `/polishforests find biome mixed_pine_forest`.
+- Las mieszany świeży: brak modrzewia poza Tatrami to stan oczekiwany do DR1: `/polishforests find biome mixed_forest`.
+- Olszyna górska GAMEPLAY z paczką z C2ME: las nad potokiem bez dziur i pływających bloków; różnica jaskini z C2ME (DR0-l) leży tylko pod ziemią: `/polishforests find biome gray_alder_forest`.
+- Bór wilgotny i buczyna karpacka (nowe okna `determinism`): tylko miejsca odniesienia, wygląd jak w PD1: `/polishforests find biome moist_pine_forest`, `/polishforests find biome montane_beech_forest`.
+
+**Runda poprawek 1 przeglądu DR0.** Poważna uwaga: brak paczki dev (KD-7, G.36), naprawiona wyżej. Drobne uwagi (bez poprawek, łagodniejszy próg z 2026-10-21) w liście „Do kroku porządkowego” `docs/04`: DP-214 (opis KD-8: izolacja tylko w trybie N), DP-215 (reszta DP-207: werdykt boru nadmorskiego GAMEPLAY 2 dalej się przełącza), DP-216 (mapa testów: baza porównania karty to jeszcze PD1, nie DR0), DP-217 (publiczne tablice pułapów szans). Uwaga do KD-8 wyżej: `ForestIsolationTest` sprawdza obie skale, ale tylko tryb N (DP-214). Runda zmienia tylko dokumentację: `test_plan.py 2959e9e --end` „no tests needed”; pełny `tools/dev/run-tests test` PASS (drzewo `61ae7fc5b494`, zadania Gradle aktualne, bo kod bez zmian od przebiegu 8); czekanie na grę 0 min.
