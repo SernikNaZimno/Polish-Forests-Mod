@@ -1,0 +1,429 @@
+# Wersja 1.0 w tydzień. Plan wykonawczy
+
+Data: 2026-12-02 (wersja 2, po uwagach dwóch sprawdzających: fakty i wykonalność, §9.1). Status: **projekt, czeka na punkt kontrolny CP-1.0-0 (akceptacja użytkownika)**. Prośba użytkownika: `docs/00` I.1. Do akceptacji M3 idzie dalej według `docs/05` (H.2): workflow M3 (łańcuch `make_p16*`) pracuje w `main` nad DR1. Ten łańcuch po DR1 sam przechodzi do DR2, DR3, DR4, DR-R i AB1 i każdy krok pushuje `main` [Ź `make_p16.py`, `_p16b_tmp.js`], więc plan zaczyna się od jego zatrzymania po DR1 (V1-6, §4.1 dzień 0). Plan nie zmienia zakresu całego moda (M4–M9). Wybiera tylko, co wchodzi do pierwszego wydania, a resztę przenosi do wersji 1.x.
+
+**Podstawa.** Plan stoi na trzech raportach z `docs/research/v1/`:
+- **R-zak** = `research-zakres.md`: co działa w grze, co trzeba ukryć lub naprawić, ile zostało w M3, warianty zakresu;
+- **R-wyd** = `research-wydanie.md`: lista gotowości R-1 … R-29, metadane, zgodność, stare światy, Modrinth;
+- **R-tor** = `research-tory.md`: worktree, RAM i procesor, czasy testów, lekki reżim testów, gorące pliki, przeróbka makerów.
+
+Do tego `docs/05` §3 (kroki DR i kryteria KD), §5 (testy, progi, bramka, A/B) i §7 (harmonogram i plan skrócenia). Najważniejszy wniosek wszystkich trzech raportów: **gra jest dziś funkcjonalnie kompletna jak na pierwsze wydanie**. Do 1.0 brakuje głównie higieny, tekstów, testów wydania i jednego wieczoru gry, a nie nowych funkcji [Ź R-zak §0, R-wyd §0]. Wąskie gardło tygodnia to **jedna kolejka maszyny** (jeden klient gry, RAM) i wieczory użytkownika, a nie liczba agentów [Ź R-tor §0].
+
+Oznaczenia:
+- **[Ź]**: liczba ze źródła z odsyłaczem, **[S]**: szacunek planu;
+- **V1-x**: decyzja do CP-1.0-0, **V1-dx**: decyzja domyślna;
+- **CP-1.0-x**: punkt kontrolny użytkownika;
+- **INT, HG, W1, WY, D2**: tory (§3); **P1 … P3**: partie integracji, **P5**: przegląd przed wydaniem (§4);
+- **DR4-lite**: DR4 skrócone według `docs/05` §7 pkt 6 (okno W1 i drzewa na równinach i łąkach, §2.1);
+- **agent-h**: godziny pracy agentów, **maszyna h**: godziny jednej kolejki przebiegów (gametesty, pełny `test`, pomiary).
+
+**Dzień 0** to dzień akceptacji planu (godziny po CP-1.0-0, także wieczór i noc). **Dzień 1** to pierwszy pełny dzień po akceptacji, a 7 dni liczy się od dnia 1. Pory doby: **dzień** 8–17, **wieczór** 17–23 (użytkownik zwykle gra, więc plan nie liczy na maszynę), **noc** 23–8 (długie przebiegi i pomiary).
+
+---
+
+## 0. Decyzje dla użytkownika
+
+Siedem dużych spraw do CP-1.0-0. Pozostałe przechodzą domyślnie (§0.2) z zasadą CP-A: drobne wybory domyślnie, w raporcie.
+
+### 0.1 Decyzje do CP-1.0-0
+
+| # | Pytanie | Warianty (koszt) | Rekomendacja |
+|---|---|---|---|
+| **V1-1** | Zakres 1.0 | (a) **minimum**: stan po DR1 + higiena (HG1, HG2) + teksty + testy wydania + przegląd przed wydaniem + wieczór gry. Koszt: **30–55 agent-h, 24–35 maszyny h**, 3–5 h gry użytkownika. Źródło: 24–42 agent-h i 13–21 maszyny h [Ź R-zak §5.1], do tego [S]: silnik torów `make_v1.py` z suchym przebiegiem (3–6 agent-h), R-10 i R-12 (2–4 agent-h), R-13 … R-15 (1–3 agent-h, 3,5–6 maszyny h), partie po 3–3,5 h zamiast 1,5–2,5 h [Ź R-tor §4] i powtórki DR1 (1–2 maszyny h). Wydanie w dniu 5–6, 1–2 dni zapasu. (b) **pośredni**: minimum + **DR4-lite** (okno W1 w `determinism`, drzewa planera w `plains`, `sunflower_plains` i `meadow` zamiast drzew wanilii, DP-125, DP-120, decyzja `grove`). 10 brakujących lasów W1, podmiana biomów nieleśnych wanilii i zasięg H modrzewia i Dbb w W1 przechodzą do 1.1 (`docs/05` §7 pkt 6). Koszt: **40–70 agent-h, 29–42 maszyny h** [S, §4.3]. Wydanie w dniu 6–7, ok. 1 dzień zapasu. Twarda bramka w dniu 4 o 12:00: jeśli DR4-lite nie jest scalone i zielone, wypada do 1.1 i plan wraca do (a). (c) **rozszerzony**: minimum + DR2, DR3, pełne DR4 i A/B nr 1. Koszt: 85–121 agent-h bez DR-R i 101–145 z DR-R, 40–55 maszyny h (+4 z DR-R) [Ź R-zak §5.2], do tego dodatki planu ok. 6–13 agent-h i 6–9 maszyny h [S]. Zapasu nie ma, szansa zmieszczenia się w 7 dniach to ok. 25–40% [Ź R-zak §5.2]. **Przepustowość maszyny** raporty liczą różnie: ok. 40–55 h w tygodniu [Ź R-zak §5.2] albo 65–75 h [Ź R-tor §4]. Wariant (b) mieści się w obu tylko przy dolnej połowie szacunku, dlatego ma bramkę i stop-listę (§4.4) | **(b) z automatycznym powrotem do (a).** DR4 ma najmniej wspólnych plików z resztą M3 i nie zmienia świata „Polska” (0 różnic), więc nie wymaga A/B przed wydaniem [Ź R-zak §3.3, §5.2]. Wersja lite odcina większą i bardziej ryzykowną część DR4 (podmiana biomów nieleśnych i 10 lasów, ok. 60% DR4 [S]) i zostawia to, co gracz widzi od razu: równiny W1 bez drzew wanilii. Zgodnie z `docs/05` §7 pkt 6. G-3 zostaje bez wyjątków. (c) **nie mieści się uczciwie w tygodniu**: etapy 2 DR2 i DR3 muszą iść po kolei, A/B zajmuje dwie noce, a DR-R „najpewniej się włączy” [Ź `docs/05` §5.3] |
+| **V1-2** | Liczba torów i limit zużycia | (a) **pełny**: 3 tory kodu (HG, W1, D2) + WY + INT, w szczycie 9–10 agentów. (b) **zalecany**: 2 tory kodu (HG, W1) + WY + INT, w szczycie 8 agentów (6, gdy działa gametest, RV-9), zwykle 4–6. (c) **oszczędny**: 1 tor kodu (HG, a potem W1) + WY (1 agent) + INT, 3–4 agentów. DR4-lite zaczyna się wtedy w dniu 3, więc w praktyce wariant V1-1 (a). (d) **minimalny**: wszystko po kolei w `main` sprawdzonym `step()` z `make_p16`, tylko V1-1 (a), 2–3 agentów. Limity planu Claude są nieznane, więc: **punkt decyzji o zużyciu na koniec dnia 1** (20:00, §8 pkt 8) i automatyczne zejście w dół po dwóch pustych wynikach agenta (`null`) z rzędu | **(b)**. Więcej niż 2–3 tory kodu nie przyspieszy wydania, bo kolejka maszyny sprawdzi najwyżej 6–9 kroków dziennie [Ź R-tor §6 pkt 8]. Tor D2 (DR2 na zapas do 1.1) tylko przy V1-2 (a) i wtedy, gdy punkt decyzji z dnia 1 to pozwala (V1-6). Plan B dla nowego silnika torów: V1-2 (d) (stop-lista pkt 0b) |
+| **V1-3** | Reżim testów w tygodniu | (a) **lekki**: tory uruchamiają tylko JUnit z `test_plan.py` i `fastTest -PtestForks=2`. Gametesty zamawiają przez `runs.md`. INT robi partię co 1–2 kroki (jeden pełny `test` i suma obszarów `--end`, 3–3,5 h [Ź R-tor §4]) i raz przegląd przed wydaniem (6–6,5 h [Ź R-tor §4], w dwóch częściach, §5.1). **Odstępstwo od mapy testów:** HG2 zmienia `entity/spawn/FrogSpawner` (S-1) i `sound/ForestAmbience` (S-2), a `test_plan.py` mapuje oba na obszar `fauna`, czyli na pełny spis fauny (276 min [Ź R-tor §3]). W lekkim reżimie **bez pełnego spisu fauny**; zamiast niego `fauna -Psites=sound`, `fauna -Psites=habitats` i `determinism -PdeterminismSpawnMobs` (R-zak §5.1 zakładał `fauna -Psites=census`). Opcja: spis w nocy 5/6 na rc.1 (4,6 h, zjada całą rezerwę tej nocy). (b) **dzisiejszy**: `test_plan.py --end` po każdym kroku, 3–4,5 h maszyny na krok [Ź R-tor §3]. Przy 4–5 krokach to 12–23 h, więc DR4-lite nie zmieści się z zapasem. (c) **ultralekki**: tylko przegląd przed wydaniem. Błąd wychodzi dopiero w dniu 4–5, za późno na poprawki | **(a)**, bez spisu fauny. To czasowa zmiana reguły U-7 (G.37) na tydzień 1.0. Krok zmieniający generację wspólną dla wszystkich lasów idzie w partii sam. Co nie może zniknąć: §5.2 |
+| **V1-4** | Wieczór gry (CP-1.0-1) | (a) **wieczór dnia 5** na paczce `1.0.0-rc.1`, z listą ≤ 10 punktów (w tym własny świat z paczki dev, opcjonalnie serwer dedykowany, zrzuty do galerii i cała paczka, jeśli R-14 wypadło). Dzień 6 na poprawki i `rc.2`, dzień 7 zapas. (b) wieczór dnia 6: więcej czasu na DR4-lite, ale poprawki tylko w dniu 7, bez zapasu. (c) wieczór dnia 4 przy wariancie minimum i wydanie w dniu 5 | **(a)**. Przy V1-1 (a) wieczór może się przesunąć na dzień 4 (wariant c), jeśli przegląd przed wydaniem przejdzie w nocy 3/4 |
+| **V1-5** | Numer wersji i publikacja | (a) **`1.0.0`, kanał *release***. Przed nim lokalne paczki `1.0.0-rc.N` (bez publikacji). Gałąź `release/1.0.0` od commitu po przeglądzie, jak przy alpha.2. Przepływ `Release` uruchamia **tylko użytkownik**, po CP-1.0-2 [Ź R-wyd §2]. (b) `1.0.0-beta.1`, kanał *beta*, a `1.0.0` po zgłoszeniach graczy (+1–2 tygodnie). (c) w tygodniu bez publikacji: „1.0 gotowe do wydania”, a publikacja, kiedy użytkownik zechce | **(a)**. **Od użytkownika w dniach 1–2** (bo moderacja pierwszej wersji nowego projektu ma nieznany czas [Ź R-wyd §0 pkt 2]): czy projekt `polish-forests` na Modrinth istnieje (jeśli nie: założyć i zgłosić), token *Create versions*, sekret `MODRINTH_TOKEN` i zmienna `MODRINTH_PROJECT_ID` w GitHubie, potwierdzenie, że repozytorium jest publiczne, i **pseudonim publiczny**: dziś `fabric.mod.json` ma `authors: ["henke"]`, a `LICENSE` mówi „Copyright (c) 2026 SernikNaZimno”. Który ma być w obu miejscach? Wszystko to robi użytkownik, agent nie zakłada kont i nie wpisuje tokenów |
+| **V1-6** | Reszta M3 i kolejność z `docs/05` | (a) **plan 1.0 zastępuje kolejność `docs/05` na 7 dni.** **Workflow M3 zatrzymuje się po DR1:** główna sesja zatrzymuje go zaraz po kontroli git DR1, zanim ruszy DR2 (jeśli trzeba, wznawia DR1 makerem kończącym się na DR1, wzorem `make_p16b`…`d`) i zapisuje to w `docs/00` I. DR1 kończy jego własny workflow, a INT nic z DR1 nie dubluje. DR4-lite (przy V1-1 b) idzie przed DR2 i DR3. DR2, DR3, reszta DR4, A/B nr 1, CP-M3-1 i ewentualnie DR-R przechodzą do 1.1, DR5–DR6 do 1.2, DR7–DR9, A/B nr 2 i CP-M3-2 do 1.3 (§2.2). Punkty H.4 widoczne dla gracza (DR1-c, DR1-d) i drobne wybory DR4-lite potwierdza wieczór gry CP-1.0-1, a reszta H.3, H.4 zostaje do CP-M3-1. Worktree `pl-m2-baseline` zostaje do CP-M3-2. Opcja: tor D2 robi etap 1 DR2 (bloki osiki, `tools/art`, `SpeciesTraits`, JUnit) na gałęzi `v1/dr2` bez scalania przed wydaniem. Scala się do `main` dopiero po odcięciu `release/1.0.0`. (b) M3 stoi cały tydzień (bez D2). (c) M3 idzie równolegle według `docs/05` (DR2 po DR1, z gametestami). Bierze kolejkę maszyny, której potrzebuje wydanie, i łamie zasadę „nigdy dwa klienty gry” | **(a), D2 tylko przy V1-2 (a)** albo gdy limity pozwalają. Zysk D2: 1.1 startuje ok. 1–1,5 dnia wcześniej [S]. Strata przy limicie: zero, bo D2 odpada pierwszy |
+| **V1-7** | Nowe worktree i ich usunięcie | (a) **trzy nowe worktree** `C:/Users/henke/Desktop/code/pl-v1-hg`, `pl-v1-w1`, `pl-v1-wy` (i `pl-v1-dr2` przy D2), ze sparse-checkout bez `docs/wycinek` i `docs/m2`. Każdy 0,2–0,6 GB, razem 1,5–3 GB [Ź R-tor §1] przy ok. 33 GB wolnego na C: (pomiar 2026-12-02). Zakładane w dniu 0. Zostają po wydaniu, a o usunięcie pytamy przy starcie 1.1. (b) worktree jednorazowe silnika (`isolation`) dla każdego agenta: nie działa dla kroku z 5–9 agentami na tym samym drzewie [Ź R-tor §6 pkt 1]. (c) bez nowych worktree: wszystko po kolei w `main`, tylko V1-1 (a) z V1-2 (d). Osobno: zwolnienie 2–3 GB starych wyników w `build` w `main` (dziś 3,86 GB [Ź R-tor §1]) | **(a)**. Sprzątanie `build` nie jest potrzebne (próg 15 GB jest daleko), więc domyślnie go nie robimy. Istniejące worktree zostają bez zmian. Każde usunięcie tylko za osobną zgodą |
+
+### 0.2 Decyzje domyślne (do potwierdzenia przy CP-1.0-1, chyba że napisano inaczej)
+
+| # | Sprawa | Domyślnie |
+|---|---|---|
+| V1-d1 | Stare światy po 1.0 (M3-9, duża sprawa dla graczy 1.x) | Przyjąć szew drzewostanu w nowych chunkach starych światów przy każdym wydaniu 1.x, które zmienia las. Teren bez zmian, zdanie w CHANGELOG i opisie. Bez ustawienia `forest_version` (+1–1,5 dnia [Ź `docs/05` M3-9]). Potwierdzenie przy CP-1.0-0, jeśli użytkownik chce inaczej |
+| V1-d2 | Zamrożenie zapisu (PW-11) | Na stałe dla całej linii 1.x. Nowe identyfikatory tylko na końcu. Migawka obejmuje też biomy, presety, reguły gry i załącznik `column_climate` (R-12, HG2). Reguła obowiązuje także wtedy, gdy rozszerzenie testu R-12 wypadnie do 1.0.x (stop-lista pkt 7a) |
+| V1-d3 | Przycisk „Alien & Invasive Species” (U-1) | Ukryć przycisk. Pole kodeka `alien_species` zostaje (stare światy). Wraca w M8 |
+| V1-d4 | `/polishforests fauna` (U-3) | `requires(LEVEL_GAMEMASTERS)` jak w `find`. `here` i `list` zostają dla wszystkich |
+| V1-d5 | DP-169 (`find` wskazuje odrzucone miejsca, U-5) | Poprawka w HG1, jeśli zmieści się w 2 agent-h, inaczej znany problem |
+| V1-d6 | DP-20 (gałązki w pierwszych dniach świata, U-7), DP-213 (awaria SS przy wyjściu) | Znane problemy, bez zmiany kodu. DP-213 też zgłosić autorom SS (tekst przygotowuje WY, wysyła użytkownik) |
+| V1-d7 | Distant Horizons i Iris | DH: jeden przebieg (R-15), jeśli da się go dodać przez Gradle z repozytorium Maven jak Sodium. Inaczej punkt listy wieczoru gry albo „niesprawdzone”. Iris: „niesprawdzone” (nie ma go w paczce, a pobieranie spoza Gradle jest zabronione) |
+| V1-d8 | Serwer dedykowany (R-17) | Test robi użytkownik w wieczór gry, w swoim katalogu i z własną akceptacją EULA. Agent nigdy nie akceptuje EULA. Bez testu: „niesprawdzone” w znanych problemach |
+| V1-d9 | Metadane (R-1, R-3) | `fabric-api >=0.161.0`, Tree Harvester w `suggests` i w opcjonalnych zależnościach `release.yml`, nowy jednozdaniowy `description` |
+| V1-d10 | Numery paczek w tygodniu | Paczki po partiach dalej jako `0.3.0-dev.N`, licznik od ostatniej paczki workflow M3 + 1 (dziś ostatnia to `0.3.0-dev.37` w `build/distributions`; INT-0 czyta stan po DR1). Paczki do gry jako `1.0.0-rc.N` |
+| V1-d11 | Zamrożenie zakresu i napisów | Koniec dnia 4 (23:00). Potem tylko poprawki usterek, bez nowych kluczy językowych poza poprawkami tekstu |
+| V1-d12 | Galeria Modrinth | Agent przygotowuje listę 8–10 miejsc z `/polishforests find …` i porą roku, a zrzuty robi albo wybiera użytkownik (G.36). Bez zrzutów użytkownika usuwamy z opisu zrzuty M2 z drzewami wanilii, a w galerii zostaje logo |
+| V1-d13 | `ModLanguageProvider` | Bez podziału na dzień 0. Każdy tor dopisuje klucze w swoim bloku na końcu metody, a INT scala |
+| V1-d14 | Osobny projekt modpacka na Modrinth | W 1.x (decyzja użytkownika później) |
+| V1-d15 | Kontrola R-13 (stare światy) | W dniu 2 INT tylko przygotowuje zapisy: buduje alpha.2 Gradle'em w istniejącym worktree `release-a2` (bez pobierania jaru) i tworzy świat w `0.3.0-dev.37` i w `0.2.0-alpha.2`. Właściwe otwarcie obu światów w buildzie RC idzie w przeglądzie (noc 4/5, 0,5 h), a po `rc.2` z poprawkami zapisu lub rejestru jeszcze raz (dzień 6, 0,5 h). Jeśli automatyzacja nie powstanie w 3 h, punkt przechodzi na listę wieczoru gry (własny świat użytkownika z paczki dev) |
+| V1-d16 | Strażnik gry a nowe worktree | Strażnik pomija dziś procesy java z `Przyrodniczo zgodne lasy`, `pl-pre-`, `GradleDaemon` i `gradle-wrapper` w linii poleceń. Robotnicy testów i `runDatagen` w `pl-v1-*` mają w linii poleceń ścieżkę worktree, a klient alpha.2 ścieżkę `release-a2`, więc strażnik wziąłby je za grę użytkownika. Domyślnie INT-0 dopisuje do wykluczeń `pl-v1-` i `release-a2` i raz sprawdza strażnika w trakcie `fastTest` toru (strażnik ma wtedy zwrócić pustą listę). Wzorzec dla gier użytkownika (`steamapps`, `Epic Games` …) bez zmian |
+| V1-d17 | Próba przepływu `Release` | Przepływ nie ma trybu próbnego (wejścia: wersja i kanał), a każde uruchomienie publikuje. Domyślnie: lokalna kontrola dokładnie jak w CI (RV-7) w dniu 3 i w dniu 6. Opcja dla użytkownika: WY dopisuje w dniach 1–2 wejście `dry_run` (pomija kroki publikacji), a użytkownik sam uruchamia próbę w dniu 3 |
+
+---
+
+## 1. Cel i definicja „1.0 gotowe”
+
+**Cel:** w 7 dni kalendarzowych od CP-1.0-0 wydać `1.0.0` z dzisiejszej gry (stan po DR1), uporządkowanej i opisanej, a przy V1-1 (b) także z DR4-lite. Wydanie ma przejść te same bramki jakości co kroki wycinka.
+
+**1.0 jest gotowe, gdy wszystkie punkty są spełnione:**
+
+| # | Punkt | Dowód |
+|---|---|---|
+| G-1 | Commit wydania na `release/1.0.0` jest **zamkniętym krokiem**, nie WIP. DR1 zamknięty albo cofnięty (`git revert`, §7) | `git log`, „Stan po DR1” w `docs/05` |
+| G-2 | Przegląd przed wydaniem (§5.1, obie części) PASS na commicie RC, w tym jeden pełny `tools/dev/run-tests test`, `checkDatagen`, `checkArt`, `checkSound` | `handoff/V1-RC/results.md` |
+| G-3 | `determinism` bez paczki i z C2ME: teren identyczny (także w oknie W1), dekoracja tylko w zakresie zmian 1.0 (DR1, DR4-lite). Złote pliki terenu bit w bit. DR4-lite nie zastępuje biomów nieleśnych, więc G-3 nie ma wyjątków | logi gametestu |
+| G-4 | `RegistrySnapshotTest` zielony. Migawka od `release/0.2.0-alpha.2` ma same dopisane wiersze (−0) i obejmuje biomy, presety, reguły gry i załącznik chunka (R-12), chyba że R-12 wypadło do 1.0.x według stop-listy pkt 7a | `git diff --stat`, JUnit |
+| G-5 | Koszt: bramka DR1 `StandCostTest` ≤ 1,02 wobec DR0 (workflow DR1). Na commicie RC `costTest` z bramką wobec bazy DR0 bez nowych przekroczeń. Przy DR4-lite przebieg kontrolny 2 miejsc W1 (raport) | raport przeglądu |
+| G-6 | Higiena widoczna dla gracza: U-1 … U-4 zrobione, U-5 zrobione albo w znanych problemach. Test parzystości kluczy `en_us`/`pl_pl` zielony (z jednym dozwolonym wyjątkiem, R-10) | JUnit, gametest `ui` |
+| G-7 | Zapis i serwer: S-1 (DP-185), S-2 (DP-186), S-3 (DP-175) poprawione albo opisane. Jar wydania bez klas gametestów (S-9) | JUnit, lista plików jaru |
+| G-8 | Stary świat z `0.3.0-dev.37` i z `0.2.0-alpha.2` otwiera się **w buildzie RC** bez błędów rejestru w logu (R-13 w przeglądzie, po `rc.2` powtórka albo punkt wieczoru gry) | log, lista z wieczoru |
+| G-9 | Wieczór gry na `1.0.0-rc.N` zrobiony. Lista ≤ 10 punktów odhaczona, żadna usterka blokująca nie jest otwarta | odpowiedź użytkownika (CP-1.0-1) |
+| G-10 | Materiały: `mod_version=1.0.0`, `fabric.mod.json` (R-1), `CHANGELOG.md` `## [1.0.0]` ze znanymi problemami (sekcję wycina awk z `release.yml`, sprawdzone lokalnie), opis i krótki opis Modrinth bez „Alpha” i ze zgodnymi liczbami (38 biomów, 18 typów lasu, 15 gatunków, **4 nowe zwierzęta i żaba trawna (wanilia) ze spawnerem moda**), `README.md` | `git diff`, skrypt kontroli liczb (liczy zwierzęta tak samo) |
+| G-11 | Zgoda użytkownika na publikację (CP-1.0-2) zapisana w `docs/00` I. Przepływ `Release` uruchomiony przez użytkownika. Bez zgody stan to „1.0 gotowe do wydania” | `docs/00` I, tag `v1.0.0` |
+| G-12 | `release/1.0.0` scalona z powrotem do `main` (`--no-ff`, bez force). BRIEF i `docs/01` §8 uaktualnia główna sesja | `git log` |
+
+Moderacja Modrinth nie jest częścią definicji, bo nie mamy na nią wpływu. Jeśli wersja czeka w moderacji, 1.0 jest wydane na GitHub Releases.
+
+---
+
+## 2. Zakres
+
+### 2.1 W 1.0
+
+| Część | Treść | Wariant |
+|---|---|---|
+| Gra dziś | oba typy świata „Polska” w obu skalach i trybach N/D, 38 biomów, jaskinie i biomy jaskiniowe wanilii, Tatry, 18 typów lasu z drzewostanem planera, 15 gatunków z pełnym drewnem, runo, mchy, martwe drewno, pory roku, 4 nowe zwierzęta (sójka, wiewiórka, sarna, dzik) i żaba trawna (wanilia) ze spawnerem moda, wszystkie z dźwiękiem, mrowiska, W1 z 8 lasami moda [Ź R-zak §1; migawka rejestru] | (a), (b) |
+| DR1 | typy składu wydzieleń gospodarczych (brzezina, sośnina i świerczyna sadzona w trybie D), modrzew poza Tatrami, `find stand`. Kończy go jego własny workflow M3: przebiegi etapu 2, bramka ABBA, pełny `run-tests`, recenzja, poprawki, kontrola git [Ź `docs/05` „Projekt DR1”] | (a), (b) |
+| HG1 (higiena gracza) | U-1 przycisk gatunków obcych, U-2 podpowiedź suwaka lasów gospodarczych, U-3 uprawnienia `fauna`, U-4 DP-196, U-5 DP-169 (V1-d5), S-7 lista dozwolonych ostrzeżeń w logu (z logu `ui` INT, §6), S-9 jar bez gametestów [Ź R-zak §2] | (a), (b) |
+| HG2 (zapis, serwer, testy wydania) | S-1 DP-185 żaby w zapisie (`entity/spawn/FrogSpawner`), S-2 DP-186 słuchacze pejzażu (`sound/ForestAmbience`), S-3 DP-175 ThreadLocal, R-10 test parzystości języków, R-12 rozszerzenie migawki. **Źródła R-12** (dziś `RegistrySnapshot.lines()` czyta tylko `BuiltInRegistries.BLOCK`, `ITEM` i `ENTITY_TYPE`, a biomy i presety to dane datapacka): biomy z listy plików `src/main/generated/data/polishforests/worldgen/biome` (38 plików), presety z `src/main/resources/data/polishforests/worldgen/world_preset` (`poland`, `default_polish_forests`), reguły gry `polishforests:*` z rejestracji (`FaunaRules` i inne), załącznik `column_climate` z `ColumnClimates`. R-12 to tier high z 1 h rezerwy [Ź R-zak §2.2, R-wyd §11; kod] | (a), (b) |
+| WY (teksty) | R-1, R-3 … R-9, R-11: metadane, CHANGELOG `[1.0.0]`, opis Modrinth, README, znane problemy ZP-1 … ZP-11, lista galerii, `docs/02` „Testy zgodności”, `docs/modrinth/README.md` [Ź R-wyd §5, §6] | (a), (b) |
+| Testy wydania | R-13 stare światy (w buildzie RC), R-14 cała paczka, R-15 DH (V1-d7), R-17 serwer (V1-d8), R-18 przegląd przed wydaniem, R-19 koszt [Ź R-wyd §11] | (a), (b) |
+| DR4-lite | DR4a: okno W1 w `determinism` (DP-208) z referencją na `main` z DR1. Potem drzewa planera w `plains`, `sunflower_plains`, `meadow` (`SOLITARY` i kępy, mixin filtrujący dekorację drzew wanilii), decyzja `grove` (domyślnie zamienić na świerczynę), mocniejsze kryterium pni w `vanilla_forests` (DP-125), biom powierzchni na wysokich szczytach (DP-120), przebieg kontrolny 2 miejsc W1 [Ź `docs/05` DR4, §7 pkt 6] | tylko (b) |
+
+**Nie wchodzi do 1.0:** DR2, DR3, z DR4: 10 brakujących lasów W1, podmiana biomów nieleśnych wanilii i zasięg H modrzewia i Dbb w W1 (DR1-c w W1), DR5–DR9, DR-R, A/B nr 1 i nr 2, opcje DR-O1 … DR-O3, render z listy porządkowej, Iris, ekran „Dostosuj” w W1, osobny projekt modpacka, pełny spis fauny (V1-3).
+
+### 2.2 Po 1.0 (zakres moda bez zmian)
+
+| Wersja | Zakres | Kamień | Uwagi |
+|---|---|---|---|
+| 1.0.x | poprawki po zgłoszeniach, tanie wpisy listy porządkowej (DP), DP-213 po odpowiedzi SS, R-12, jeśli wypadło (stop-lista pkt 7a) | — | bez zmian generacji, jeśli się da |
+| **1.1** | DR2 (osika, dąb bezszypułkowy; etap 1 może być gotowy z toru D2), DR3 (zręby, uprawy, młodniki), reszta DR4 (10 lasów W1, biomy nieleśne, H modrzewia i Dbb; albo do M5 według `docs/05` §7 pkt 6, decyzja przy CP-M3-1), całe DR4, jeśli wypadło z 1.0, DP-211 i DP-212, **A/B nr 1**, **CP-M3-1**, DR-R według reguły `docs/05` §5.3 | M3 | szew w nowych chunkach (V1-d1); ok. 7–12 dni [S z Ź `docs/05` §7] |
+| **1.2** | DR5 (grusza, czereśnia, kwitnienie), DR6 (drzewa pól trybu D, wierzby głowiaste, torfowiska) | M3 | nowe bloki tylko dopisywane (V1-d2) |
+| **1.3** | DR7 (puszcze NE, kwaśne dąbrowy, brzoza omszona), DR8 (łęgi i grądy), DR9, **A/B nr 2**, **CP-M3-2**, pytanie o usunięcie `pl-m2-baseline` | M3 (koniec) | |
+| 1.4 | piętra lasu: podszyt, krzewy, owoce, grzyby, fenologia | M4 | |
+| 1.5 | pełna lista krajobrazów: Sudety, Bieszczady, Jura, reszta ok. 30 typów | M5 | |
+| 1.6 | fauna: rdzeń (format gatunku, kolejne gatunki T1) | M6 | |
+| 1.7 | fauna: rozbudowa (ptaki w trzech warstwach, T2) | M7 | |
+| 1.8 | tryby świata i dynamika: rolnictwo, infrastruktura leśna, gatunki obce (wraca U-1), dynamika lasu | M8 | |
+| 1.9 | dopracowanie: wydajność, render z listy porządkowej, Distant Horizons, Iris, balans | M9 | |
+
+Numery 1.4+ są orientacyjne. Kolejność M4–M9 ustali użytkownik po 1.3.
+
+---
+
+## 3. Tory pracy
+
+**Zasady wspólne** [Ź R-tor §5]:
+- Tylko **INT** scala do `main`. Tylko INT używa klienta gry, pełnego `test` i pomiarów. To jedyny dysponent kolejki maszyny.
+- Tory pracują na gałęziach `v1/<tor>` w swoich worktree. Na początku kroku robią `git merge main`. Bez rebase, bez force, pushują tylko swoją gałąź.
+- **Każdy krok toru kończy się commitem zapisanym w propozycji** (`docs/research/v1/tory/<tor>/<krok>.md`, pole `commit: <sha>`). Partia scala dokładnie ten commit (`git merge --no-ff <sha>`), nie czubek gałęzi. W jednym worktree pisze naraz tylko jeden agent: poprawki po recenzji kroku N robi agent kroku N+1 po commicie swojego etapu (albo krótko żyjący worktree tego toru); recenzenci tylko czytają.
+- **Pliki tylko INT:** `docs/BRIEF.md`, `docs/00`, `docs/04`, `docs/05`, `docs/06`, `docs/mapa-testow.md`, `tools/dev/test_plan.py`, `build.gradle`, `gradle.properties`, `src/test/resources/registry_snapshot.txt` i `src/main/generated/**` (tylko regeneracja). Tory składają propozycje w `docs/research/v1/tory/<tor>/<krok>.md`: stan kroku, commit, drobne wybory, wpisy mapy testów, zamówione gametesty, linia BRIEF.
+- Tor nie commituje `src/main/generated`. Wolno mu zrobić **lokalny `runDatagen`** (ciężki slot, nigdy obok gametestu, strażnik gry przed startem), żeby jego JUnit widziały nowe klucze i palety (R-10, `SpeciesCompletenessTest`, `WoodSetTest`, `BiomeJsonTest`). Przed commitem kroku tor przywraca `src/main/generated` do stanu gałęzi. INT robi `runDatagen` i `checkDatagen` w commicie scalenia.
+- Sole tylko nowe, stałe enumów tylko na końcu, `landscape/m1` nietknięte, rejestr tylko dopisywany.
+
+| Tor | Zakres | Pliki własne | Worktree / gałąź | Agenci (naraz, model, wysiłek) | Zależności |
+|---|---|---|---|---|---|
+| **INT** integracja | krok INT-0 (dzień 0: sloty, strażnik, licznik paczek); partie P1 … P3 i przegląd P5; R-2, R-13, R-14, R-15, R-18, R-19, R-20; paczki; gałąź `release/1.0.0`; dokumentacja z propozycji torów. **DR1 kończy jego własny workflow M3; INT nic z DR1 nie dubluje** | pliki tylko INT (wyżej), `CHANGELOG.md` przy scalaniu, gametesty świata (`DeterminismClientGameTest` poza oknem W1, `HabitatsClientGameTest`) | `main` (główny katalog), gałąź `main` | 1–2 naraz: integrator (Opus, high), uruchamiacz przebiegów (Sonnet, medium), kontrola git (Sonnet, low) | **warunek startu kolejki:** workflow M3 zatrzymany po kontroli git DR1, `tools/dev/kill-stale-gametest --list` pusty, brak procesów Gradle tego repo (nigdy dwa klienty gry) |
+| **HG** higiena kodu | HG1 (tier low): U-1 … U-5, S-7, S-9. HG2 (tier high: spawner, rejestr): S-1, S-2, S-3, R-10, kod testu R-12. Potem poprawki z przeglądu i wieczoru gry | `client/screen/PolandWorldOptionsScreen`, `command/` (`FaunaCommand`, `HabitatTargets`), `client/datagen/ModLanguageProvider` (właściciel w tygodniu), `entity/spawn/FrogSpawner`, `sound/ForestAmbience`, `block/RegistrySnapshot` i nowe testy JUnit | `pl-v1-hg`, `v1/hg` | 2–3 naraz: wykonawca (Opus; HG1 medium, HG2 high), recenzent (Opus, medium; HG2: 2 recenzentów), poprawki (Sonnet, medium) | HG2 po scaleniu HG1 (P1), bo oba dotykają `ModLanguageProvider` |
+| **W1** krok DR4-lite | DR4a: okno W1 w `determinism` (pierwszy podkrok). DR4-lite: mixin drzew w `plains`, `sunflower_plains`, `meadow`, decyzja `grove`, DP-120, DP-125 | `worldgen/vanilla/*` (`VanillaForests`, `VanillaForestWorld`), nowy mixin dekoracji, `mixin/ChunkGeneratorVanillaForestsMixin`, **własny blok na końcu `client/datagen/ModVegetation`**, **`gametest/VanillaForestsClientGameTest` (DP-125)**, `gametest/ForestPerformance` (2 miejsca W1), okno W1 w `DeterminismClientGameTest` (wyjątek, tylko DR4a); klucze językowe w swoim bloku | `pl-v1-w1`, `v1/w1` | 2–3 naraz: wykonawca (Opus, high), 2 recenzentów (Opus, high), poprawki (Sonnet, medium) | po zamknięciu DR1 (`git merge main`); referencja okna W1 liczona przez INT w P1 na `main` z DR1, przed zmianą drzew W1 |
+| **WY** wydanie (bez Gradle) | R-1, R-3 … R-9, R-11: CHANGELOG, opis i krótki opis Modrinth, README, ZP-1 … ZP-11, lista galerii, `docs/02` „Testy zgodności”, `docs/modrinth/README.md`, tekst zgłoszenia DP-213 dla SS; opcjonalnie wejście `dry_run` w `release.yml` (V1-d17) | `CHANGELOG.md` (szkic i treść), `docs/modrinth/*`, `README.md`, `CREDITS.md`, `.github/workflows/release.yml`, `src/main/resources/fabric.mod.json`, `docs/02` (sekcja zgodności) | `pl-v1-wy` (sparse), `v1/wy` | 2–3 naraz w dniach 1–3 (każdy agent ma inne pliki): pisarze (Sonnet, medium), 1 sprawdzający fakty i liczby wobec kodu i „Stan po …” (Opus, medium); w dniach 4–6 1 agent | bez Gradle; końcowa sekcja znanych problemów po zamrożeniu zakresu (dzień 4) i po wieczorze gry |
+| **D2** (opcja, V1-6) | etap 1 DR2: `SpeciesTraits`, `ASPEN` z pełnym zestawem bloków, wpis w `tools/art`, Dbb z korą i liśćmi, JUnit. Bez gametestów, bez scalania przed odcięciem `release/1.0.0` | `block/*` (dopisy na końcu `ModBlocks`; przedmioty rejestruje `ModBlocks`, byty `ModEntities`), `tools/art/`, `worldgen/habitat/Species*`, `worldgen/tree/SpeciesShape`; do `ModVegetation` dopisuje dopiero po odcięciu `release/1.0.0` | `pl-v1-dr2`, `v1/dr2` | 1–2 naraz: wykonawca (Opus, high), recenzent (Opus, medium) | od dnia 3, tylko przy V1-2 (a) i zgodzie punktu decyzji z dnia 1; odpada jako pierwszy |
+
+**Agenci naraz w zalecanym trybie V1-2 (b):** INT 1–2, HG 2–3, W1 2–3, WY 2–3, czyli w szczycie 8 (semafor `MAXAGENTS = 8`), a gdy działa gametest, 6 (RV-9). Zwykle 4–6. Priorytet przy semaforze: INT > W1 > HG > WY > D2. Limit silnika to min(16, CPU−2) = 10.
+
+**Gradle w torach:** naraz najwyżej 1 lekki przebieg obok gametestu (kompilacja, wybrane klasy z `-PtestForks=1`). Bez gametestu 1 ciężki i 1 lekki albo 2 × `fastTest -PtestForks=2`. W czasie pomiaru zero Gradle w torach [Ź R-tor §2]. Pilnują tego sloty plikowe z §8. **Przed każdym `fastTest -PtestForks=2` i lokalnym `runDatagen` tor uruchamia strażnika gry** (to długi przebieg, 22–30 min) i przy grze czeka jak INT. Do zamknięcia DR1 workflow M3 nie bierze slotów, więc tory nie uruchamiają wtedy Gradle w nocy (23–8, bramka ABBA DR1), a w dzień tylko lekki przebieg, gdy `kill-stale-gametest --list` pokazuje gametest.
+
+---
+
+## 4. Harmonogram dzień po dniu (wariant zalecany V1-1 b)
+
+### 4.1 Tabela torów
+
+| Dzień | INT (maszyna) | HG | W1 | WY | Użytkownik |
+|---|---|---|---|---|---|
+| **0** (dzień akceptacji, po CP-1.0-0) | workflow M3 kończy DR1 w `main` (etap 2, bramka, recenzja, poprawki, kontrola git); **główna sesja zatrzymuje go po kontroli git DR1** (wpis w `docs/00` I); pisze `make_v1.py` i robi suchy przebieg (§8 pkt 0); INT-0 (sloty, strażnik V1-d16, licznik paczek); worktree (V1-7) i pierwsze kompilacje po kolei jako lekki przebieg | — | — | — | CP-1.0-0 (V1-1 … V1-7) |
+| **1** dzień | jeśli DR1 trwa: czeka (DR1 robi jego workflow); kolejka startuje po spełnieniu warunku startu (§3); pierwsze kompilacje worktree, jeśli nie skończyły się w dniu 0 | HG1: kod, JUnit, recenzja | DR4a (okno W1 w `determinism`, sam kod gametestu); „Projekt DR4-lite” | 3 pisarzy: CHANGELOG (szkic z „Stan po …”), opis Modrinth, README z metadanymi (R-1, R-3); opcjonalnie `dry_run` | V1-5: Modrinth, token, sekrety, pseudonim, repozytorium publiczne |
+| 1, 20:00 | **punkt decyzji o zużyciu** (§8 pkt 8): wariant (b) zostaje albo od razu (a) i V1-2 (c) | — | — | sprawdzanie faktów | gra (testy czekają) |
+| 1 noc | workflow DR1: bramka ABBA, pełny `run-tests`, powtórki po rundach recenzji (cisza, tory bez Gradle) | — | — | — | — |
+| **2**, 08:00 | **bramka DR1**: DR1 zamknięty? Nie → stop-lista pkt 0 (wariant a) | | | | |
+| **2** dzień | **P1**: HG1 + DR4a, referencja okna W1 na `main` z DR1 (`determinism` ×2), `ui` (log do S-7), paczka dev; po P1 pierwsze `vanilla_forests` dla W1 (priorytet 1); R-13: tylko przygotowanie zapisów (V1-d15) | HG2: kod i JUnit (spawner, migawka, parzystość) | DR4-lite etap 1 (mixin równin) z liczbami `vanilla_forests` z P1 | opis Modrinth gotowy, lista galerii, ZP-1 … ZP-11, `docs/modrinth/README.md` | — |
+| 2 wieczór | — (maszyna nie liczona) | recenzja HG2 (2 osoby, bez maszyny) | etap 1 dalej | — | gra |
+| 2 noc | R-14 cała paczka (1–2 h), R-15 DH (1–1,5 h) | — | — | — | — |
+| **3** dzień | krótkie `vanilla_forests` dla etapu 2 W1 rano (priorytet 1); poprawki HG2 do 12:00; **P2 najpóźniej o 13:00**: HG2 + WY (metadane, README), migawka przegenerowana (tylko dopisy), pełny `test`, `determinism` bez paczki i `-PdeterminismSpawnMobs`, `fauna -Psites=sound`, `ui`; paczka dev. Lokalna kontrola wydania (RV-7) | poprawki HG2; S-7 potwierdzone przez INT | DR4-lite etap 2 (DP-125, DP-120, `grove`), commit do 17:00; recenzja (2) wieczorem; poprawki do 22:00 | CHANGELOG pełny szkic; `docs/02` szkic | opcjonalnie próba `Release` z `dry_run` (V1-d17) |
+| 3 noc | **P3**: DR4-lite (pełny `test`, `determinism` ×2 z oknem W1, `vanilla_forests`, `caves`, `cave_biomes` w W1, `checkDatagen`) z rezerwą na powtórkę obszaru | — | — | — | — |
+| **4** dzień | wyniki P3; jedna runda poprawek i powtórka obszarów W1 (0,5–1,5 h); **bramka DR4 o 12:00**; potem **przegląd cz. 1** (obszary niezależne od DR4, §5.1, 2,5–3 h) | poprawki z P2 i przeglądu cz. 1 | poprawki z P3 | znane problemy według zakresu | — |
+| 4, 23:00 | zamrożenie zakresu i napisów (V1-d11) | — | — | — | gra |
+| 4 noc | **przegląd cz. 2** (§5.1): pełny `test`, `determinism` w obu wersjach, karta, obszary W1, R-13 w buildzie RC (0,5 h), na końcu w ciszy przebieg kontrolny W1 (1 h), MSPT i `costTest` z bramką wobec DR0 | — | — | — | — |
+| **5** dzień | wyniki przeglądu; powtórki tylko zmienionych obszarów (0,5–2 h, do 14:00); **paczka `1.0.0-rc.1` o 16:00 z tego, co przeszło** i lista „Do sprawdzenia w grze” ≤ 10 punktów | poprawki z przeglądu | poprawki z przeglądu | CHANGELOG `[1.0.0]` prawie gotowy; lista galerii z komendami | — |
+| 5 wieczór | nic (użytkownik gra) | — | — | — | **CP-1.0-1: wieczór gry** na rc.1 (2–3 h): lista, własny świat z dev, opcjonalnie serwer (V1-d8) i zrzuty |
+| 5 noc | rezerwa (albo spis fauny przy wyborze opcji w V1-3) | — | — | — | — |
+| **6** dzień | obszary zmienione po wieczorze i pełny `test` (1–3 h); `rc.2`, jeśli były poprawki; R-13 jeszcze raz, jeśli poprawki dotknęły zapisu lub rejestru; lokalna kontrola wydania (RV-7) na wersji `1.0.0`; gałąź `release/1.0.0` | poprawki z wieczoru (2–6 agent-h) | poprawki z wieczoru | znane problemy ostatecznie; `docs/02` z wynikami R-13 … R-17 | **CP-1.0-2**: zgoda na publikację |
+| **7** | zapas; po zgodzie scalenie `release/1.0.0` do `main` | — | — | — | uruchamia przepływ `Release` (wersja `1.0.0`, kanał *release*) |
+
+**Reguła rc.1:** `rc.1` powstaje o 16:00 dnia 5 z tego, co przeszło. Usterki nieblokujące idą do znanych problemów. Przy usterce blokującej w DR4-lite DR4 wypada przez `git revert -m 1` scalenia P3 (i powtórka `determinism` ×2, ok. 1 h) jeszcze w dniu 5, zanim wieczór gry przesunąłby się na dzień 6.
+
+**P2 bez HG2:** jeśli poprawki HG2 nie są gotowe o 13:00 dnia 3, P2 idzie bez HG2 (WY i dokumenty), a HG2 wchodzi do P3 w nocy (wspólna partia, +0,5–1 h). Jeśli i wtedy nie jest gotowe, S-1 albo S-3 przechodzi do znanych problemów (stop-lista pkt 7), a R-12 do 1.0.x (pkt 7a).
+
+Tor D2 (opcja) pracuje w dniach 3–6 bez maszyny i scala się do `main` dopiero po odcięciu `release/1.0.0`.
+
+**Wariant minimum (V1-1 a):** bez kolumny W1, bez P3 i bez okna W1 w P1. Przegląd w nocy 3/4 (cz. 1 w dzień 3 po P2, cz. 2 w nocy), rc.1 w dniu 4, wieczór gry w dniu 4 (albo 5), wydanie w dniu 5–6, dni 6–7 to zapas.
+
+### 4.2 Ścieżka krytyczna
+
+Zatrzymanie workflow M3 po DR1 (dzień 0) → DR1 zamknięty (najpóźniej dzień 2, 08:00) → P1 z referencją okna W1 (dzień 2) → DR4-lite z 2 recenzentami (dni 2–3) → P3 (noc 3/4) → bramka DR4 (dzień 4, 12:00) → przegląd cz. 1 (dzień 4) i cz. 2 (noc 4/5) → rc.1 (dzień 5, 16:00) → wieczór gry (5) → poprawki i rc.2 (6) → CP-1.0-2 → `Release` (6–7).
+
+Teksty (WY), HG i testy wydania R-13 … R-15 leżą poza ścieżką krytyczną: mają 1–2 dni luzu. Bez DR4-lite ścieżka skraca się o ok. 1 dzień.
+
+### 4.3 Kolejka maszyny (jeden klient gry)
+
+Partia liczona na 3–3,5 h czystego czasu [Ź R-tor §4] i 0,5–1 h rezerwy na powtórkę obszaru po poprawce. Wieczory mają **0 h**: strażnik zatrzymuje gametesty, gdy użytkownik gra, a plan zakłada, że gra co wieczór. Krótkie zamówienia torów idą w dzień z priorytetem 1.
+
+| Doba | Dzień 8–17 | Wieczór 17–23 | Noc 23–8 | Razem maszyny h [S] |
+|---|---|---|---|---|
+| 0–1 | DR1 (własny workflow M3) 3–4 | 0 | DR1: bramka ABBA i powtórki po recenzji 1–2 | 4–6 |
+| 2 | P1 3–3,5 + rezerwa 0,5–1, R-13 przygotowanie 1–1,5, krótkie W1 0,3 | 0 | R-14 1–2, R-15 1–1,5 | 6,8–9,8 |
+| 3 | krótkie W1 0,3, P2 3–3,5 + rezerwa 0,5–1, kontrola wydania 0,5 | 0 | P3 3–3,5 + rezerwa 0,5–1 | 7,8–9,8 |
+| 4 | powtórki po P3 0,5–1,5, przegląd cz. 1 2,5–3 | 0 | przegląd cz. 2 3–3,5, R-13 w RC 0,5, w ciszy: kontrolny W1 1, MSPT 0,2, `costTest` 0,5 | 8,2–10,2 |
+| 5 | powtórki 0,5–2, rc.1 0,3 | 0 (wieczór gry) | rezerwa 0–2 | 0,8–2,3 (+ rezerwa) |
+| 6 | obszary zmienione i `test` 1–3, rc.2 0,3, R-13 0–0,5, kontrola wydania 0,5 | 0 | rezerwa 0–2 | 1,8–4,3 (+ rezerwa) |
+| 7 | rezerwa 0–4 | 0 | — | 0 (+ rezerwa) |
+| **Razem** | | | | **29–42 h pracy + 0–8 h rezerwy** |
+
+Najcięższe doby to 3 i 4: 8–10 h czystego czasu, czyli z przerwami między agentami (20–30% [Ź R-tor §4]) 10–13 h z 17 h dnia i nocy. Każda noc ma więc co najmniej 1,5–2,5 h luzu (noc 4/5 najmniej) na jedno przerwanie przez grę (zanotowane 42–112 min [Ź R-tor §4]). Pomiary są tylko w nocy 4/5, a bramka DR4 zapada w dzień 4, nie w tej samej nocy.
+
+**Przepustowość:** 65–75 h w tygodniu według R-tor §4, ok. 40–55 h według R-zak §5.2. Plan (b) zajmuje 29–42 h: ok. 40–65% przepustowości z R-tor, a przy dolnym szacunku R-zak (40 h) górna granica planu już go przekracza. Dlatego bramka DR4 i stop-lista (§4.4) są twarde. Wariant (a) potrzebuje 24–35 h i mieści się w obu szacunkach. Wariant (c) potrzebowałby 46–68 h [S, V1-1], czyli więcej niż dolny szacunek i 70–100% górnego.
+
+**Ciężki slot poza kolejką:** pierwsze kompilacje 3 worktree (4 z D2) po 5–10 min po kolei (blokady cache Loom) i pierwszy `fastTest` w torze (30–40 min) przy jego pierwszym kroku [Ź R-tor §1]. Razem 1,5–2,5 h ciężkiego slotu w dniach 0–1, poza maszyną h.
+
+**Zasady kolejki:**
+- długie przebiegi (`determinism`, przegląd, R-14, R-15, kontrolny W1) w nocy i do południa;
+- krótkie zamówienia (≤ 10 min: `ui`, `vanilla_forests`, karta jednego lasu) w dzień, z priorytetem 1;
+- wieczorem przebieg tylko wtedy, gdy strażnik nie widzi gry, i tylko ≤ 10 min (bonus, nie plan);
+- pomiary (`costTest`, kontrolny W1, MSPT w przeglądzie) tylko w nocy i tylko bez Gradle w torach (slot `quiet`, §8); bramkę ABBA DR1 robi workflow M3;
+- strażnik gry użytkownika przed każdym przebiegiem i co 60 s, czekanie w raporcie.
+
+### 4.4 Stop-lista (co wycinamy najpierw, gdy dzień się opóźnia)
+
+Kolejność jest stała. Decyzję podejmuje integrator i zapisuje ją w „Stan po partii”.
+
+| # | Co wypada | Kiedy | Zysk [S] |
+|---|---|---|---|
+| 0 | DR4-lite do 1.1 od razu (wariant a); W1 zostawia DR4a na gałęzi `v1/w1` na 1.1 | DR1 niezamknięty w dniu 2 o 08:00 | 1 dzień |
+| 0b | silnik torów: powrót do sprawdzonego `step()` z `make_p16` kolejno w `main`, wariant (a), V1-2 (d); WY dalej jako zwykli agenci bez kolejki maszyny | silnik torów zawodzi w dniu 1 (np. dwa klienty gry, dwóch agentów w jednym worktree, żaden krok toru nie zamknięty do 17:00) | dzień 1 uratowany |
+| 1 | tor D2 | punkt decyzji z dnia 1, pierwsze ostrzeżenie o zużyciu albo `MAXLANES` < 4 | agenci, 0 maszyny |
+| 2 | DR4-lite bez `grove` i DP-120 | recenzja DR4-lite nie zielona o 22:00 dnia 3 | 2–3 agent-h, P3 zostaje w nocy 3/4 |
+| 3 | całe DR4-lite do 1.1 (`git revert -m 1` scalenia P3, bez resetu i force; okno W1 z DR4a zostaje jako zabezpieczenie) | P3 czerwona po 1 rundzie poprawek albo bramka DR4 o 12:00 dnia 4 nie zielona | 0,5–1 dnia |
+| 4 | R-15 DH → „niesprawdzone” | noc 2 zajęta przez powtórkę | 1–1,5 h |
+| 4a | odchudzony przegląd: bez `tatra` (Tatry i ich okna w `determinism` sprawdza i tak `determinism`), `fauna -Psites=habitats` zastąpione samym `sound` (S-1 dotyka tylko wczytywania żab), karta 31 min tylko przy zmianie świata „Polska” po DR1 | przegląd cz. 1 albo cz. 2 nie mieści się w swojej porze | 1,5–2 h |
+| 5 | R-13 dla alpha.2 (dev.37 zostaje; awaryjnie punkt wieczoru gry) | R-13 trwa > 3 h | 1,5 h |
+| 6 | U-5 (DP-169) i S-7 → znane problemy | HG1 przekracza 6 agent-h | 2–3 agent-h |
+| 7 | S-1 (DP-185) albo S-3 → znany problem z opisem | B3 w HG2 po 1 rundzie albo HG2 nie gotowe na P3 | 3 agent-h, 0,5 h maszyny |
+| 7a | rozszerzenie migawki R-12 → 1.0.x; reguła V1-d2 obowiązuje bez rozszerzenia testu | R-12 przekracza swoją rezerwę 1 h albo HG2 nie gotowe na P3 | 2–4 agent-h |
+| 8 | serwer dedykowany i galeria → „niesprawdzone” i logo | brak czasu użytkownika | czas użytkownika |
+| 8a | R-14 łączy się z wieczorem gry (użytkownik gra na pełnej paczce) | noc 2 zajęta przez powtórkę albo R-14 czerwone bez poprawki do dnia 4 | 1–2 h |
+
+**Nigdy nie wycinamy:** zamknięcia (albo cofnięcia) DR1, przeglądu przed wydaniem z pełnym `test` i `determinism` w obu wersjach, `RegistrySnapshotTest` z dzisiejszym zakresem, wieczoru gry, CHANGELOG i opisu Modrinth, zgody CP-1.0-2.
+
+---
+
+## 5. Testy
+
+### 5.1 Lekki reżim (V1-3 a)
+
+| Kiedy | Co | Kto | Czas [S] |
+|---|---|---|---|
+| **Po kroku w torze** | kompilacja; z `python tools/dev/test_plan.py <baza kroku>` tylko JUnit (wybrane klasy: `stand`, `vanilla_world`, `RegistrySnapshotTest`, `MixinTargetsTest` i klasy kroku), `checkArt` i lint przy `tools/art`; przy nowych kluczach lub paletach lokalny `runDatagen` (§3); na koniec kroku `fastTest -PtestForks=2` przez `run-tests` (w wolnym slocie ciężkim, po strażniku gry). Gametesty z planu jako zamówienie w `runs.md` | tor | 15–35 min Gradle |
+| **Krótkie zamówienie toru** | jeden gametest ≤ 10 min, gdy krok potrzebuje liczby z gry do iteracji (np. `vanilla_forests` dla DR4-lite, pierwsze już w dniu 2 po P1) | INT (kolejka, w dzień) | ≤ 10 min |
+| **Partia INT (P1 … P3), co 1–2 kroki** | scalenie zapisanych commitów w stałej kolejności (HG → W1 → WY); `runDatagen` i `checkDatagen`; migawka przez `-PwriteRegistrySnapshot` tylko z dopisami; **jeden** pełny `run-tests test`; suma obszarów z `test_plan.py <main przed partią> --end` (`determinism` bez paczki i z C2ME przy zmianie świata, także z oknem W1 od P1, `vanilla_forests`, `caves`/`cave_biomes` W1 przy DR4-lite, `ui` przy HG1, `fauna -Psites=sound` i `-PdeterminismSpawnMobs` przy S-1 zamiast spisu fauny, V1-3); paczka `0.3.0-dev.N` | INT | 3–3,5 h + 0,5–1 rezerwy |
+| **Przegląd cz. 1 (dzień 4, po bramce DR4)** | obszary niezależne od DR4: `tatra` 42; `fauna -Psites=habitats` 48 i `sound` 26; `habitats` 21; `ecotones` 6; `present_day` 6,5; `probes` 3,5; `ui` 1,7 [Ź R-tor §3, §4] | INT | 2,5–3 h |
+| **Przegląd cz. 2 (noc 4/5, commit RC)** | pełny `test` 45; `determinism` bez paczki 35 i z C2ME 25, `SpawnMobs` 24; karta `slice -Psites=none` 31; `vanilla_forests` 2,5; `vegetation` 7; `caves` 8,5 i `cave_biomes` 3,5; `checkDatagen`, `checkArt`, `checkSound` 6; R-13 w buildzie RC 30; na końcu w ciszy: przebieg kontrolny W1 60, MSPT 11, `costTest` z bramką wobec DR0 32 [Ź R-tor §3, §4] | INT | ok. 5,3 h (3,1 h bez R-13 i pomiarów) |
+| **Po wieczorze gry** | tylko obszary zmienione przez poprawki (`test_plan.py <rc.1> --end`) i jeden pełny `test`; R-13 jeszcze raz, jeśli poprawki dotknęły zapisu lub rejestru | INT | 1–3 h |
+
+Recenzenci i kontrola git nie uruchamiają gier: biorą wyniki z `handoff/<krok>/results.md`, logów i `run-tests --reuse` (bez zmian wobec U-7). Zrzuty tylko przy zmianach renderu: w tygodniu 1.0 żaden krok ich nie wymaga. Pełny spis fauny (276 min) nie wchodzi: to jawne odstępstwo z V1-3 (S-1 i S-2 leżą w obszarze `fauna` według `test_plan.py`). Zamiast niego `fauna -Psites=sound`, `fauna -Psites=habitats` i `determinism -PdeterminismSpawnMobs`. Opcja: spis w nocy 5/6 na rc.1.
+
+### 5.2 Co nie może zniknąć
+
+1. **Determinizm:** `determinism` bez paczki i z C2ME w każdej partii, która zmienia świat, i w przeglądzie. Bloki, nigdy zrzuty. Złoty test terenu (`GoldenTerrainTest`) w każdym pełnym `test`. Okno W1 dostaje referencję na kodzie przed zmianą drzew W1 (DR4a w P1).
+2. **Stare światy:** `RegistrySnapshotTest` z samymi dopisami (G-4); R-13 w buildzie RC albo punkt wieczoru gry (G-8); zasada „brak pola = dawne znaczenie” w `PolandSettings` bez zmian.
+3. **Bramka kosztu:** bramka DR1 ABBA ≤ 1,02 (workflow DR1). Na commicie RC `costTest` z bramką wobec bazy DR0 (mediana 1,107 ms na chunk [Ź R-wyd §9]). Przy DR4-lite przebieg kontrolny W1 (raport, bez progu, `docs/05` §5.4).
+4. **Strażnik gry użytkownika** (z wykluczeniami V1-d16) i `-PtimingsReportOnly`, gdy maszyna nie jest spokojna.
+5. **Jeden pełny `run-tests test`** na koniec każdej partii i w przeglądzie.
+
+### 5.3 Pomiar wydajności
+
+W tygodniu 1.0 **nie ma pełnego A/B**. Ani DR1, ani DR4-lite, ani higiena nie dodaje nowej warstwy w lasach pomiaru: DR4-lite nie zmienia świata „Polska”, a DR1 ma bramkę [Ź R-wyd §9, R-zak §5.2]. Pomiary w tygodniu:
+- bramka DR1 (0,5 h, workflow M3, noc 1 albo wcześniej);
+- przebieg kontrolny W1 (1 h, noc 4/5, raport);
+- `costTest` z bramką i MSPT fauny w przeglądzie (ok. 45 min, noc 4/5).
+
+Norma lasu zostaje „na progu” według G.78 i trafia do znanych problemów (ZP-3). A/B nr 1 przechodzi do 1.1, po DR3 i po DR4 (reszcie DR4 albo całym DR4, jeśli wypadło z 1.0) według `docs/05` §5.4 („A/B nr 1, po DR4”). Pomiary tylko na spokojnej maszynie, bez drugiej pracy użytkownika. Jeśli druga praca trwa całą noc, pomiar idzie z `-PtimingsReportOnly` jako raport, a werdykt kosztu przesuwa się na noc 5/6.
+
+---
+
+## 6. Lista kontrolna wydania
+
+Na podstawie R-wyd §11, uzupełniona o higienę z R-zak §2. Właściciel to tor odpowiedzialny za punkt.
+
+| # | Punkt | Właściciel | Kiedy |
+|---|---|---|---|
+| R-1 | `fabric.mod.json`: opis, `fabric-api >=0.161.0`, Tree Harvester w `suggests`, `authors` według V1-5 (dziś `henke` wobec `SernikNaZimno` w `LICENSE`) | WY | dzień 1–2 |
+| R-2 | `gradle.properties` `mod_version=1.0.0` | INT | P2 |
+| R-3 | `release.yml`: opcjonalne zależności FallingTree i Tree Harvester, kanał *release*; opcjonalnie wejście `dry_run` (V1-d17) | WY | dzień 1–2 |
+| R-4 | `CHANGELOG.md` `## [1.0.0]` ze znanymi problemami i zdaniem o starych światach | WY (treść), INT (scalenie) | szkic dzień 3, koniec dzień 6 |
+| R-5 | opis Modrinth, krótki opis, kategorie, sekcja „Settings, game rules and commands”; zwierzęta jako „4 nowe zwierzęta i żaba trawna (wanilia) ze spawnerem moda” | WY | dzień 1–2 |
+| R-6 | lista 8–10 miejsc do galerii (`find`, pora roku); zrzuty | WY; użytkownik | dzień 2–5 |
+| R-7 | `README.md`: stan i sekcja dla gracza | WY | dzień 1–2 |
+| R-8 | znane problemy ZP-1 … ZP-11 (i wynik R-15 … R-17) | WY | dzień 4, 6 |
+| R-9 | `docs/02` „Testy zgodności” | WY (z wyników INT) | dzień 6 |
+| R-10 | test parzystości kluczy `en_us`/`pl_pl`. Dziś `en_us` ma 878 kluczy, `pl_pl` 879; **dozwolony wyjątek (jedyny):** `modmenu.descriptionTranslation.polishforests` tylko w `pl_pl` | HG (HG2) | P2 |
+| R-11 | zamrożenie napisów i kontrola tłumaczeń nowych kluczy | INT (skrypt z R-wyd §4) | dzień 4, 23:00 |
+| R-12 | PW-11 na stałe (V1-d2) i migawka biomów, presetów, reguł gry, załącznika `column_climate` (źródła: §2.1 HG2); tier high, 1 h rezerwy | HG (test), INT (migawka) | P2 |
+| R-13 | stare światy (dev.37, alpha.2): zapisy w dniu 2, otwarcie w buildzie RC | INT; awaryjnie użytkownik | dzień 2 (przygotowanie), noc 4/5 (RC), dzień 6 (rc.2, jeśli trzeba) |
+| R-14 | cała paczka (`-Poptimization` + SS + FallingTree), trzy typy świata, log bez wyjątków | INT | noc 2 |
+| R-15 | Distant Horizons (V1-d7) | INT | noc 2 |
+| R-16 | Iris: wpis „niesprawdzone” | WY | dzień 4 |
+| R-17 | serwer dedykowany (V1-d8) | użytkownik; INT czyta log | wieczór 5 |
+| R-18 | przegląd przed wydaniem (§5.1, cz. 1 i 2) | INT | dzień 4, noc 4/5 |
+| R-19 | kontrola kosztu wobec DR0 | INT | noc 4/5 |
+| R-20 | paczka `1.0.0-rc.N` i lista „Do sprawdzenia w grze” | INT | dzień 5 (rc.1), 6 (rc.2) |
+| R-21 | wieczór gry i poprawki | użytkownik; HG, W1 | wieczór 5, dzień 6 |
+| R-22 | Modrinth: projekt, token, sekret, zmienna, moderacja | użytkownik | dzień 1–2 |
+| R-23 | gałąź `release/1.0.0`, przepływ `Release`, scalenie do `main` | INT (gałąź, scalenie); użytkownik (uruchomienie) | dzień 6–7 |
+| R-24 | repozytorium publiczne, zielony przepływ `Tests` na commicie wydania | użytkownik; INT sprawdza | dzień 6 |
+| R-25 … R-27 | licencje, tłumaczenia, zgodność Sodium, Lithium, C2ME, SS, ModMenu, FallingTree, Tree Harvester | gotowe; INT potwierdza w przeglądzie | noc 4/5 |
+| R-28 | progi wydajności | INT (§5.3) | noc 4/5 |
+| R-29 | wersje modów paczki zamrożone na tydzień | INT | cały tydzień |
+| U-1 … U-5, S-9 | higiena gracza, jar | HG (HG1) | P1 |
+| S-7 | lista dozwolonych ostrzeżeń w logu: HG1 buduje ją z logu `ui` z ostatniego `handoff/<krok>` (tor nie uruchamia gier), INT potwierdza na logu `ui` z P1 | HG (HG1), INT | P1 |
+| S-1 … S-3 | DP-185, DP-186, DP-175 | HG (HG2) | P2 |
+| M-7 | paczka `.mrpack` 1.0.0 (lokalna, nie publikowana) | INT | dzień 6 |
+
+---
+
+## 7. Ryzyka i plan B
+
+| # | Ryzyko | Skutek | Plan B |
+|---|---|---|---|
+| RV-1 | **Brak limitu zużycia** (agenci zwracają `null`) | tory stają, krok może zostać przerwany w połowie | punkt decyzji na koniec dnia 1 (§8 pkt 8) i automatyczne zejście `MAXLANES`. Kolejność cięcia: D2 → W1 (DR4-lite do 1.1, wariant minimum) → WY do 1 agenta → HG po kolei w INT. Wariant minimum działa przy 2–3 agentach [Ź R-zak §5.1]. Po wyniku `null` agent wznawia krok od ostatniego commitu kroku; niezatwierdzone zmiany w worktree toru zostają nietknięte (bez stash i resetu) do decyzji integratora. Przy całkowitym braku limitu workflow czeka i wznawia od ostatniego zamkniętego kroku (`handoff/<krok>`) |
+| RV-2 | **Poważna usterka w dniu 5–6** (wieczór gry albo przegląd) | wydanie zagrożone | (1) poprawka w torze właściciela, partia tylko obszarów zmienionych i `rc.2`; (2) jeśli to DR4-lite, `git revert -m 1` scaleń DR4-lite i przegląd tylko obszarów W1 (1–2 h); (3) jeśli to DR1, cofnięcie DR1 (`git revert` commitów DR1, baza DR0 `d9bb7c2`) i przegląd w nocy 6/7; (4) jeśli usterka jest w kodzie sprzed tygodnia i nie ma poprawki w 1 dzień: znany problem albo przesunięcie wydania o 1–2 dni, o czym decyduje użytkownik przy CP-1.0-2 |
+| RV-3 | **Konflikt scalania** | ręczne scalanie, błędy | właściciel pliku (§3), pliki tylko INT, `src/main/generated` tylko regenerowane, propozycje torów zamiast edycji docs, scalanie zapisanych commitów kroków; konflikt w kodzie rozwiązuje integrator. Gdy dotyka logiki, wraca do toru jako poprawka (`git merge main` w torze). Nigdy rebase ani force-push |
+| RV-4 | **Brak miejsca na dysku** | przebiegi padają | plan potrzebuje 1,5–3 GB + przebiegi (do 3,5 GB na `main`) przy ok. 33 GB wolnego (2026-12-02) [Ź R-tor §1; df]. INT-0 sprawdza ≥ 15 GB zapasu przed każdą partią. Przy < 15 GB: stop partii i pytanie użytkownika o zgodę na zwolnienie starych wyników w `build` (2–3 GB) albo usunięcie worktree. Nic nie usuwamy bez zgody |
+| RV-5 | DR1 trafia na B3 po 2 rundach | brak zamkniętego commitu do wydania | 1.0 z DR0: `git revert` commitów DR1 na `main` (bez resetu), DR1 do 1.1. Koszt: przegląd bez zmian, −0,5 dnia pracy |
+| RV-6 | Moderacja Modrinth trwa dłużej niż tydzień | wersja niewidoczna na Modrinth | R-22 w dniach 1–2. Wydanie na GitHub Releases liczy się jako 1.0 (G-11) |
+| RV-7 | Przepływ `Release` nigdy nie był uruchomiony [Ź R-wyd §0 pkt 2] i nie ma trybu próbnego | błąd przy pierwszym uruchomieniu w dniu 7, czyli w jedynym zapasie | **w dniu 3** (i ponownie w dniu 6) lokalnie dokładnie to, co CI: `./gradlew fastTest build -x test -PtestForks=2 -Pmod_version=1.0.0` oraz awk z kroku „Changelog of this version” na sekcji `## [1.0.0]` (wynik niepusty); sprawdzenie, że przepływ `Tests` jest zielony. Opcjonalnie próba z `dry_run` przez użytkownika (V1-d17). Przy błędzie w CI poprawka `release.yml` i ponowne uruchomienie przez użytkownika |
+| RV-8 | Użytkownik gra dłużej albo w dzień (druga praca, Unreal, emulator) | mniej godzin maszyny, brak ciszy do pomiarów | wieczory mają w planie 0 h, a noce 1,5–2,5 h luzu (§4.3). Pomiary w nocy, w dzień `-PtimingsReportOnly`; gdy noc 4/5 nie jest cicha, werdykt kosztu przechodzi na noc 5/6 |
+| RV-9 | RAM: gametest, JUnit i agenci naraz, fałszywe zawieszenia (DP-212) | przebieg zwalnia albo pada (`-PgametestStall=120`) | sloty `machine`, `heavy`, `quiet` (§8); obok gry tylko `-PtestForks=1`. Sesje agentów to ok. 0,7 GB każda [Ź R-tor §2], przy 8 agentach 3–5 GB [S], a tło 12–13 GB, klient 9 GB i lekki Gradle 5 GB dają już 26–27 GB z 32. Dlatego: gdy działa gametest, `MAXAGENTS = 6` (recenzenci czekają), a slot `machine` startuje tylko przy ≥ 4 GB wolnego RAM. Powtórka przebiegu z zawieszeniem raz, potem wpis w raporcie |
+| RV-10 | DR4-lite (tier high: mixin dekoracji, brak złotego testu W1) [Ź `docs/05` R-M3-6] | zmiana W1 bez dowodu, B3 | okno W1 z referencją przed zmianą (DR4a w P1), stop-lista pkt 2 i 3, bramka o 12:00 dnia 4 |
+| RV-11 | **Workflow M3 nie zatrzymuje się po DR1** albo DR1 trwa dłużej (DR0: ok. 45 h zegarowych od akceptacji do zamknięcia przy planie 2–3 dni [Ź git: 2026-11-30 21:50 → 2026-12-02 19:25]) | DR2 ląduje w `main` wbrew V1-6, dwa klienty gry albo INT czeka bez końca | główna sesja zatrzymuje workflow M3 zaraz po kontroli git DR1 (dzień 0, wpis w `docs/00` I); INT startuje kolejkę dopiero przy warunku startu z §3. Tory bez maszyny (HG, W1, WY) startują od razu. DR1 niezamknięty w dniu 2 o 08:00 → stop-lista pkt 0 (wariant a). DR1 niezamknięty w dniu 3 o 08:00 → pytanie do użytkownika: czekać dalej czy cofnąć DR1 (RV-5) |
+| RV-12 | Rozrost zakresu po wieczorze gry | wydanie odsuwa się | po zamrożeniu (dzień 4) nowe prośby idą do 1.0.x albo 1.1. Wyjątek: usterki blokujące |
+| RV-13 | **Nowy silnik torów** (`make_v1.py`: równoległe tory, `onMachine`, sloty, semafor) nigdy nie działał; dotychczasowe workflow szły kolejno w `main` | dwa klienty gry przez złe sloty, kolizja agentów w worktree, stracony dzień 1 | suchy przebieg w dniu 0 (agenci-zaślepki, sloty na `echo`, zero Gradle); stop-lista pkt 0b: powrót do `step()` z `make_p16` kolejno w `main` i wariant (a) |
+| RV-14 | Strażnik gry bierze przebieg toru za grę użytkownika | tor czeka bez końca albo INT zabija własny przebieg | wykluczenia `pl-v1-` i `release-a2` (V1-d16), sprawdzone raz w trakcie `fastTest` toru w dniu 1 |
+
+---
+
+## 8. Wykonanie przez workflow
+
+**Generator.** Nowy skrypt `.dev-handoff/slice2/make_v1.py` na prefiksie `make_p15.py` (`RULES`, `RUNGUARD`, `baseFor`, `commitsFor`) i z `step()` z `make_p16*.py`. Obiekt toru ma już `root` i `branch` [Ź R-tor §6]. Makery i narzędzia tygodnia leżą w `.dev-handoff/` (wykluczone przez `.git/info/exclude`), więc nie wymagają commitu i nie wchodzą w drogę kontroli git DR1. Zmiany [S z Ź R-tor §6]:
+
+0. **Dzień 0: silnik i suchy przebieg** (główna sesja albo agent Opus, high; 3–6 agent-h [S], wliczone w V1-1):
+   - zatrzymanie workflow M3 po kontroli git DR1 (V1-6; jeśli DR1 jeszcze trwa, wznowienie DR1 makerem kończącym się na DR1) i wpis w `docs/00` I;
+   - `make_v1.py` z punktami 1–9 niżej;
+   - suchy przebieg: agenci-zaślepki, sloty z `echo` zamiast Gradle, zero gier; sprawdza, że `onMachine` puszcza naraz jeden przebieg, że w jednym worktree pisze jeden agent i że `integrate()` scala zapisany commit kroku;
+   - plan B: stop-lista pkt 0b.
+1. **Krok INT-0 (dzień 0, tier low, Sonnet):**
+   - narzędzie slotów `.dev-handoff/slice2/v1/slot.sh` (blokady `mkdir` w `%TEMP%/polishforests-slots/{machine,heavy1,heavy2,quiet}`), wołane bezwzględną ścieżką ze wszystkich worktree; śledzone `tools/dev/run-tests` bez zmian w tygodniu;
+   - branie slotu idzie do promptu uruchamiacza (`RUNGUARD`) i do promptów torów jako owijka wywołań `run-tests`, `runDatagen` i Gradle (`slot.sh run heavy -- tools/dev/run-tests …`), **nie** do `run_gt.sh`: ten skrypt pisze uruchamiacz osobno dla każdego kroku w `handoff/<krok>/`;
+   - gametest bierze `machine` (przy ≥ 4 GB wolnego RAM, RV-9); `run-tests` z 3 forkami bierze `heavy*`, a przy zajętym `machine` przechodzi na `-PtestForks=1`; `machine` liczy się też jako zajęty, gdy `kill-stale-gametest --list` coś pokazuje (dopóki workflow DR1 działa bez slotów);
+   - pomiar bierze `quiet` i wtedy tory nie uruchamiają Gradle;
+   - strażnik gry: wykluczenia `pl-v1-` i `release-a2` (V1-d16), sprawdzenie raz w trakcie `fastTest` toru w dniu 1;
+   - licznik paczek: ostatni `0.3.0-dev.N` z `build/distributions` albo z dziennika workflow M3 po DR1, maker v1 startuje od N+1 (V1-d10);
+   - pomiar wolnego miejsca (≥ 15 GB, RV-4).
+2. **Worktree:** agent przygotowania (Sonnet, low), za zgodą z V1-7, w dniu 0:
+   - `git worktree add "C:/Users/henke/Desktop/code/pl-v1-<tor>" -b v1/<tor> main`, sparse-checkout bez `docs/wycinek` i `docs/m2`;
+   - pierwsze kompilacje (`compileJava compileTestJava`) po kolei, 5–10 min każda [Ź R-tor §1], jako lekki przebieg (obok gametestu DR1 dozwolony), nigdy dwie naraz; pierwszy `fastTest` toru dopiero przy jego pierwszym kroku;
+   - sprawdzenie ≥ 15 GB wolnego.
+3. **Tory równolegle:**
+   - `const LANES = [{id:'HG', root, branch:'v1/hg', steps:[HG1, HG2]}, {id:'W1', …, steps:[DR4a, DR4L]}, {id:'WY', …}, {id:'D2', …}]`;
+   - `await parallel(LANES.slice(0, MAXLANES).map(l => () => laneLoop(l)))`, z `MAXLANES = 3` w trybie V1-2 (b);
+   - eskalacja (B3) zatrzymuje tylko swój tor (`halted(l)`).
+4. **Krok w torze:**
+   - etapy 1 i 2 łączą się w jednego agenta, gdy krok nie potrzebuje liczb z gry (HG1, HG2, WY, DR4a);
+   - DR4-lite zostaje dwuetapowy, a liczby do etapu 2 dają krótkie zamówienia w kolejce (w dzień, od dnia 2);
+   - agent `przebiegi` w torze uruchamia tylko JUnit, `checkArt` i lokalny `runDatagen` (sloty, strażnik);
+   - recenzja: tier low 1 recenzent i 1 runda, tier high 2 recenzentów i do 2 rund, ponowna recenzja na Sonnecie;
+   - recenzja kroku N może iść równolegle z etapem 1 kroku N+1 tego samego toru (recenzent czyta `git diff base..<commit kroku N>` i nic nie pisze); poprawki po recenzji robi agent kroku N+1 po commicie swojego etapu albo krótko żyjący worktree, nigdy drugi piszący agent w tym samym drzewie;
+   - krok kończy się commitem zapisanym w propozycji (`commit: <sha>`), i to ten commit scala partia.
+5. **Kolejka maszyny:**
+   - mutex w JS: `let machine = Promise.resolve(); const onMachine = f => (machine = machine.then(f, f))` i do tego sloty plikowe (agent sam uruchamia Bash);
+   - przez `onMachine` idą tylko: zamówienia krótkie torów (priorytet 1, w dzień), partie INT (2), testy wydania R-13 … R-15 (3), nocne pomiary i przegląd cz. 2 (4, okno 23–7);
+   - start kolejki dopiero przy warunku startu INT (§3);
+   - uruchamiacz to zawsze Sonnet, medium, ze strażnikiem gry;
+   - przerwany przebieg wraca na początek kolejki po zniknięciu gry.
+6. **`integrate(batch)`** (Opus, high, w `main`, przez `onMachine`):
+   - `git merge --no-ff <zapisany commit kroku>` w stałej kolejności (HG → W1 → WY);
+   - `runDatagen`, `checkDatagen`, migawka (tylko dopisy, liczba w opisie commita);
+   - przeniesienie propozycji torów do `docs/06` („Stan po partii Pn”), `docs/05` (DR4-lite), `docs/04` (DP), `docs/00` I (drobne wybory V1-d), BRIEF (1–2 linie);
+   - suma `test_plan.py <main przed partią> --end`, jedna runda poprawek na `main` (w rezerwie 0,5–1 h partii) albo zwrot do toru (`git revert -m 1` scalenia, gdy już wypchnięte);
+   - `pack()` i kontrola git (Sonnet, low).
+7. **`pack()` tylko po partii:** paczki `0.3.0-dev.N` od licznika z INT-0 (V1-d10), RC jako `1.0.0-rc.N`, wynik w `build/distributions/`, z listą „Do sprawdzenia w grze” z partii (miejsca przez `/polishforests find …`, `list`, `here`, nigdy stałe współrzędne).
+8. **Agenci naraz i zużycie:** semafor `MAXAGENTS = 8` (V1-2 b; 10 przy V1-2 a), 6 w czasie gametestu (RV-9), priorytet INT > W1 > HG > WY > D2.
+   - **Punkt decyzji na koniec dnia 1 (20:00):** główna sesja odczytuje zużycie z dnia 1 (`get_usage` albo raport sesji) i mnoży przez 7 wobec okna planu. Prognoza powyżej limitu → od razu wariant (a) i V1-2 (c). Zużycie nieznane → jedno krótkie pytanie do użytkownika; bez odpowiedzi do 08:00 dnia 2 → wariant (a). D2 rusza tylko przy wyraźnym zapasie.
+   - **Zejście w dół:** dwa wyniki `null` z rzędu dają przerwę 30 min, `MAXLANES − 1` i cięcie według RV-1. Przerwany agent: krok wznawia się od ostatniego commitu kroku, niezatwierdzone zmiany zostają w worktree bez stash i resetu do decyzji integratora. Kroki zatrzymanego toru przechodzą do kolejki pozostałych (kolejność w `LANES[].steps`).
+9. **Punkty zatrzymania** (workflow kończy turę i czeka na odpowiedź użytkownika, bez odpytywania):
+   - **CP-1.0-0**: akceptacja tego planu i odpowiedzi V1-1 … V1-7 (przed generowaniem skryptu);
+   - **bramka DR4** (12:00 dnia 4): decyzja automatyczna według §4.4, tylko zapis w raporcie;
+   - **CP-1.0-1**: po zbudowaniu `rc.1` workflow zatrzymuje się i czeka na listę z wieczoru gry;
+   - **CP-1.0-2**: po `rc.2` (albo rc.1 bez poprawek) i odcięciu `release/1.0.0` workflow zatrzymuje się. Publikację uruchamia tylko użytkownik, a agent niczego nie publikuje;
+   - poza tym zatrzymuje się na: B3 w DR1, DR1 niezamkniętym w dniu 3 o 08:00 (RV-11), nieznanym zużyciu w punkcie decyzji z dnia 1, braku miejsca na dysku (RV-4) i każdej sprawie wymagającej zgody (worktree, usuwanie, EULA: tę zawsze robi użytkownik).
+10. **Czego workflow nie robi:** nie akceptuje EULA, nie zakłada kont i nie wpisuje tokenów, nie publikuje, nie usuwa worktree ani wyników bez zgody, nie robi force-push ani amend opublikowanych commitów, nie zmienia soli, kolejności enumów ani `landscape/m1`, nie ocenia wyglądu ze zrzutów (G.36).
+
+---
+
+## 9. Pochodzenie elementów planu
+
+| Element | Źródło |
+|---|---|
+| warianty zakresu (minimum, pośredni, rozszerzony), koszty i szansa wariantu (c) | R-zak §5.1, §5.2; dodatki planu [S] w V1-1 |
+| DR4-lite (okno W1 i drzewa na równinach, lasy W1 później) | `docs/05` §7 pkt 6, DR4 |
+| lista higieny U-1 … U-7, S-1 … S-9, M-1 … M-7 | R-zak §2 |
+| macierz plików DR1–DR4 i równoległość DR4 | R-zak §3.3; `docs/05` DR4 „Pliki” |
+| polityka starych światów (V1-d1), plan 1.1–1.3 | R-zak §4.1, §5.3; `docs/05` M3-9 |
+| lista kontrolna R-1 … R-29, znane problemy ZP-1 … ZP-11 | R-wyd §6, §11 |
+| schemat wersji `1.0.0` z `rc.N` i gałęzią `release/1.0.0` | R-wyd §2 |
+| ryzyko moderacji i nieużywanego przepływu `Release`, lokalna kontrola jak w CI | R-wyd §0 pkt 2; `.github/workflows/release.yml` |
+| PW-11 na stałe i migawka biomów (V1-d2, R-12), źródła migawki | R-wyd §8; `RegistrySnapshot.java`, `ColumnClimates`, pliki `worldgen` |
+| zgodność (DH, Iris, serwer, cała paczka) | R-wyd §7 |
+| progi i rezygnacja z pełnego A/B w tygodniu | R-wyd §9; `docs/05` §5.2–§5.4 |
+| koszt worktree i dysk (V1-7, RV-4) | R-tor §1; `df` 2026-12-02 |
+| budżet RAM, sloty i przebiegi, które muszą iść same | R-tor §2 |
+| czasy testów i przegląd przed wydaniem 6–6,5 h, partia 3–3,5 h | R-tor §3, §4 |
+| lekki reżim testów (V1-3) i przepustowość 65–75 h (R-tor) albo 40–55 h (R-zak) | R-tor §4; R-zak §5.2 |
+| obszar `fauna` dla `entity/` i `sound/` | `tools/dev/test_plan.py` |
+| łańcuch workflow M3 po DR1 (DR2, DR3, DR4, DR-R, AB1, push `main`) | `.dev-handoff/slice2/make_p16.py`, `_p16b_tmp.js` |
+| własność plików, pliki tylko INT, regeneracja datagenu | R-tor §5 |
+| przeróbka makerów (`laneLoop`, `onMachine`, `integrate`, `pack` po partii, tryby agentów) | R-tor §6 |
+| kryteria KD, kroki DR4 i DR2, plan skrócenia | `docs/05` §3, §7 |
+| podział na tory (INT, HG, W1, WY, D2), harmonogram, kolejka doby, stop-lista, definicja „1.0 gotowe” | synteza tego planu [S] |
+
+### 9.1 Uwagi sprawdzających (wersja 2)
+
+Wszystkie uwagi sprawdzono w kodzie, raportach i `docs/05`. Przyjęte (z miejscem poprawki): łańcuch M3 po DR1 (V1-6, §4.1 dzień 0, RV-11, §8 pkt 0); strażnik gry a worktree (V1-d16, §3, RV-14); R-13 w buildzie RC (V1-d15, G-8, §6); spis fauny jako jawne odstępstwo (V1-3, §5.1); własność `VanillaForestsClientGameTest` i `ModVegetation` (§3); ścieżki klas i `run_gt.sh` (§3, §8 pkt 1); liczby ze źródeł i rozbieżność przepustowości (V1-1, §4.3); A/B nr 1 po DR4 (§5.3); 33 GB (V1-7, RV-4); komenda z `release.yml` (RV-7); 4 zwierzęta i żaba (G-10, §2.1, R-5); wyjątek parzystości (R-10); lokalny `runDatagen` (§3); S-7 z logu INT (§6); źródła R-12 (§2.1); pseudonim (V1-5); licznik paczek (V1-d10); doba 4 i bramka DR4 (§4.1, §4.3); dzień 0 i suchy przebieg (§8 pkt 0, RV-13); DR4-lite według `docs/05` §7 pkt 6 (V1-1, §2.1); G-3 bez wyjątków (G-3); wieczory 0 h (§4.3); partie 3–3,5 h (§4.3, §5.1); jedna reguła DR1 (§3, RV-11, stop-lista pkt 0); commit kroku i jeden piszący agent (§3, §8 pkt 4); nowe pozycje stop-listy (§4.4); punkt decyzji o zużyciu i `null` (§8 pkt 8, RV-1); RAM agentów (RV-9); P2 najpóźniej 13:00 (§4.1); ciężki slot w dniach 0–1 (§4.3); kontrola wydania w dniu 3 (RV-7).
+
+Przyjęte ze zmianą albo odrzucone w części:
+- **INT-0 na gałęzi `v1/int` w osobnym worktree:** zamiast tego narzędzie slotów leży w `.dev-handoff/` (nieśledzone), a `tools/dev/run-tests` się nie zmienia. Kontrola git DR1 nie widzi więc żadnych plików INT-0, a dodatkowy worktree nie jest potrzebny.
+- **„40–50 h maszyny w (b)”:** liczba zakładała pełne DR4 z P4. Przy DR4-lite P4 znika i rachunek od dołu daje 29–42 h + 0–8 h rezerwy [S, §4.3]. Długość partii 3–3,5 h przyjęta.
+- **„Zegar 7 dni startuje w dniu zamknięcia DR1”:** odrzucone, bo celem użytkownika jest 7 dni od akceptacji. Zamiast tego DR1 jest liczony jawnie w dniach 0–2 (§4.3) z twardą datą w stop-liście (pkt 0).
+- **„Zużycie nieznane → od razu wariant (a)”:** limity są z założenia nieznane, więc ta reguła zawsze zabijałaby (b). Przy braku danych najpierw jedno pytanie do użytkownika, a wariant (a) dopiero bez odpowiedzi do 08:00 dnia 2.
+- **Próbne uruchomienie `Release` w dniach 2–3:** przepływ nie ma trybu próbnego ani szkicu (wejścia `version` i `channel`), więc każde uruchomienie publikuje. Zostaje lokalna kontrola jak w CI w dniu 3 i opcjonalne wejście `dry_run` (V1-d17).
+- **Przegląd bez `tatra` i bez `fauna -Psites=habitats`:** dodane jako pozycja 4a stop-listy, nie jako stan domyślny. Pełny przegląd zostaje, dopóki mieści się w swojej porze.
+- **Bramka DR4 „na noc 3/4”:** P3 idzie w nocy 3/4, a decyzja zapada w dzień 4 o 12:00, po jednej możliwej rundzie poprawek. Przegląd dzieli się na cz. 1 (dzień 4) i cz. 2 (noc 4/5), a nie na noce 3/4 i 4/5, bo noc 3/4 zajmuje P3.
