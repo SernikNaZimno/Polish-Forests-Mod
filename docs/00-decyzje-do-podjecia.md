@@ -1831,3 +1831,9 @@ Krok: `docs/05` „Projekt DR1”. Każdy wybór ma rekomendację przyjętą dom
 | **DR1-k** | Martwe drewno brzezin | 65% złomów, posuszu i pniaków wydzielenia brzeziny to brzozy (środek Brz 50–80%), forma zwykła | martwe drewno według palety okapu typu (wymaga palety martwego drewna typów, DR3) |
 | **DR1-l** | BMw w liście brzezin | Planer nie ma osobnego lasu BMw (bór mieszany wilgotny wchodzi w Bw i BMśw), więc brzezina rośnie w Bśw, BMśw, LMśw i Bw | osobny las BMw (nowy biom, krok typu F) |
 | **DR1-m** | Nowe „tolerance” w symulacji | Bez strojenia: sosna LMśw gospodarczego 38,4–39,6% wobec 40–50 (modrzew bierze część okapu), jodła jedliny z BMG gospodarczej w drągowinie 49,6 wobec 50–90, a1 starodrzewu brzeziny 26,0 wobec 18–25 i świerczyny 31,4 wobec 22–30, N1 drągowiny brzeziny 14,9 wobec 15–20. Żadna komórka nie wypadła poza tolerancję; trzy wiersze „out” LMśw (modrzew) zniknęły | wagi sosny okapu LMśw podniesione o udział modrzewia (zmiana palety, nowa karta) |
+
+## I. Wersja 1.0
+
+### I.1 Decyzja użytkownika: plan „1.0 w tydzień” (2026-12-02)
+
+Użytkownik zapytał, jak skończyć prace w tydzień, i poprosił o dokładny plan wersji 1.0 w tydzień, z subagentami i pracą równoległą. Plan powstaje w `docs/06-wersja-1-0.md` (badania w `docs/research/v1/`) i czeka na akceptację użytkownika (punkt kontrolny CP-1.0-0). Do akceptacji M3 idzie dalej według planu `docs/05` (H.2): workflow wykonuje DR1 (stan 2026-12-02: etap 1 DR1 zrobiony). Zakres całego moda (M4–M9) się nie zmienia; plan 1.0 wybiera, co wchodzi do pierwszego wydania, a resztę przenosi do wersji 1.x.
