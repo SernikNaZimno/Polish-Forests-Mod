@@ -1,6 +1,6 @@
 # Wersja 1.0 w tydzień. Plan wykonawczy
 
-Data: 2026-12-02 (wersja 2, po uwagach dwóch sprawdzających: fakty i wykonalność, §9.1). Status: **projekt, czeka na punkt kontrolny CP-1.0-0 (akceptacja użytkownika)**. Prośba użytkownika: `docs/00` I.1. Do akceptacji M3 idzie dalej według `docs/05` (H.2): workflow M3 (łańcuch `make_p16*`) pracuje w `main` nad DR1. Ten łańcuch po DR1 sam przechodzi do DR2, DR3, DR4, DR-R i AB1 i każdy krok pushuje `main` [Ź `make_p16.py`, `_p16b_tmp.js`], więc plan zaczyna się od jego zatrzymania po DR1 (V1-6, §4.1 dzień 0). Plan nie zmienia zakresu całego moda (M4–M9). Wybiera tylko, co wchodzi do pierwszego wydania, a resztę przenosi do wersji 1.x.
+Data: 2026-12-02 (wersja 2, po uwagach dwóch sprawdzających: fakty i wykonalność, §9.1). Status: **zaakceptowany 2026-12-02 (CP-1.0-0, wszystkie rekomendacje; `docs/00` I.2)**. Prośba użytkownika: `docs/00` I.1. Do akceptacji M3 idzie dalej według `docs/05` (H.2): workflow M3 (łańcuch `make_p16*`) pracuje w `main` nad DR1. Ten łańcuch po DR1 sam przechodzi do DR2, DR3, DR4, DR-R i AB1 i każdy krok pushuje `main` [Ź `make_p16.py`, `_p16b_tmp.js`], więc plan zaczyna się od jego zatrzymania po DR1 (V1-6, §4.1 dzień 0). Plan nie zmienia zakresu całego moda (M4–M9). Wybiera tylko, co wchodzi do pierwszego wydania, a resztę przenosi do wersji 1.x.
 
 **Podstawa.** Plan stoi na trzech raportach z `docs/research/v1/`:
 - **R-zak** = `research-zakres.md`: co działa w grze, co trzeba ukryć lub naprawić, ile zostało w M3, warianty zakresu;
