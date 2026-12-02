@@ -131,6 +131,14 @@ class TerrainBlocksTest {
 		int spruceLimit = TerrainBlocks.terrainLimit("realistic natural " + spruce, names);
 		assertTrue(diff(23).withinTolerance(spruceLimit));
 		assertFalse(diff(50).withinTolerance(spruceLimit));
+		// Step DR0 (DR0-l): the cave under the gray alder area of GAMEPLAY, 16 824 blocks pass, a clearly larger count fails;
+		// the gray alder area of REAL keeps the limit of J1-q.
+		int alder = List.of(names).indexOf("gray_alder");
+		int alderLimit = TerrainBlocks.terrainLimit("gameplay present_day " + alder, names);
+		assertEquals(alderLimit, TerrainBlocks.terrainLimit("gameplay natural " + alder, names));
+		assertTrue(diff(16_824).withinTolerance(alderLimit));
+		assertFalse(diff(16_824 * 13 / 10).withinTolerance(alderLimit));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("realistic natural " + alder, names));
 		// The same names in the other scale, any other area and a key that is not an area keep the limit of J1-q.
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("realistic natural " + beech, names));
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural " + spruce, names));

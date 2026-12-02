@@ -74,7 +74,11 @@ public final class TerrainBlocks {
 	static final List<KnownTerrain> KNOWN_TERRAIN = List.of(
 			new KnownTerrain("gameplay", "lowland_beech", 3259,
 					"DP-128: another cave under the lowland beech forest, Y -32 ... -24, 833 columns"),
-			new KnownTerrain("realistic", "montane_spruce", 23, "DP-144: single cave blocks under the massif, 23 columns"));
+			new KnownTerrain("realistic", "montane_spruce", 23, "DP-144: single cave blocks under the massif, 23 columns"),
+			// Step DR0 (docs/00 H.3 DR0-l): the area of the gray alder forest appended by DR0, first compared in DR0.
+			new KnownTerrain("gameplay", "gray_alder", 16_824,
+					"DR0-l: another cave and aquifer under the gray alder area, Y -14 ... 54, 2752 columns, none in the surface"
+							+ " window"));
 	private static final String AREA = "area ";
 
 	private TerrainBlocks() {

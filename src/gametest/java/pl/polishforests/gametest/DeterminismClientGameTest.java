@@ -98,7 +98,8 @@ import pl.polishforests.worldgen.chunk.PolandScale;
  * blocks ({@link TerrainBlocks}): it counts the differing terrain blocks from the block-by-block files
  * {@code <label>_terrain.txt.gz}, which every run writes next to its hashes. Step PD1 (B3-1, {@code docs/00} G.79): the
  * areas of {@link TerrainBlocks#KNOWN_TERRAIN} (another cave under the lowland beech forest of GAMEPLAY, DP-128; single
- * cave blocks under the montane spruce forest of REAL, DP-144) have their own terrain limit, every other area the one of
+ * cave blocks under the montane spruce forest of REAL, DP-144; step DR0, DR0-l: another cave and aquifer under the gray
+ * alder area of GAMEPLAY) have their own terrain limit, every other area the one of
  * J1-q; the limit of differing decorated columns holds in the surface window of each column
  * ({@link TerrainBlocks#surfaceWindowBottom}: 8 blocks under its lowest surface before the decoration, up to the top of
  * the world, hashed into the {@code surface} lines), and the columns that differ only under it (sculk, ores, a trial

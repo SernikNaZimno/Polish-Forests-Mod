@@ -532,3 +532,91 @@ Krok DR0 „Testy i bramki” (§3) według KD-1 … KD-8. Świat ma pozostać i
 - baza `StandCostTest -PstandCostSet=all`;
 - pełny `run-tests test`;
 - „Stan po DR0”.
+
+## Stan po DR0 (2026-12-02, etap 2: przebiegi w grze, karta, baza kosztu, bez recenzji wizualnej)
+
+Przebiegi według `python tools/dev/test_plan.py a25e8ba --end` (obszary unit, generation, norms, stand, norms_tools, vanilla_world, blocks, mixins, gametest_code) na kodzie etapu 1 (`e65cf2e`). Jedyna zmiana kodu w etapie 2 to wpis DR0-l w `TerrainBlocks.KNOWN_TERRAIN` (gametest i jego test jednostkowy; świat bez zmian). Strażnik gry użytkownika działał przed każdym przebiegiem i co 60 s w trakcie (`build/fa9_waits.log`): pierwsza powtórka `determinism` z C2ME po DR0-l została przerwana po 5 min, bo użytkownik uruchomił grę (War Thunder, 2026-12-01 18:19), i powtórzona po **62 min czekania**; pozostałe przebiegi 0 min, razem **62 min czekania** i jeden przebieg przerwany. Przerwany agent etapu 2 (koniec sesji) zostawił zmiany niezatwierdzone; wznowienie 2026-12-02 nie zastało wiszących procesów gry ani Gradle. Pliki: `docs/wycinek/dr0/` (karta, baza kosztu); referencja `determinism` bez paczki z 17 obszarami: `handoff/DR0/determinism_plain/plain.txt`.
+
+**Wyniki przebiegów**
+
+| # | Przebieg | Wynik |
+|---|---|---|
+| 1 | JUnit etapu 1 | `fastTest` PASS (645 testów, 0 błędów), `ForestIsolationTest` (38 przypadków, 0 różnic), `StandCensusVerdictTest` (501 wierszy, 13 poza tolerancją, 0 zmian), `SlicePlotsTest`; po DR0-l `TerrainBlocksTest` i `DeterminismWindowsTest` PASS |
+| 2 | `determinism` bez paczki wobec referencji PD1 | EXIT 0: 48 porównań starych obszarów (12 obszarów × 2 skale × 2 tryby) „identical” w terenie i dekoracji, 0 DIFFERENT. Nowe obszary 12–16 nie mają wpisu w referencji PD1 i przeszły sprawdzenia kolejności w przebiegu (stała kolejność: 0 różnic). Nowa referencja: 17 obszarów, 272 linie |
+| 3 | `determinism` z C2ME wobec referencji DR0 | Pierwszy przebieg: EXIT 1 (32 min 35 s). Wszystkie obszary mieściły się w limitach poza nowym `gray_alder` GAMEPLAY: 16 824 bloki w 2752 kolumnach, Y −14 … 54, w obu trybach; w oknie nad gruntem 0 kolumn. Stąd DR0-l (B3, `docs/00` H.3). Powtórka po DR0-l (`build/fa9_dr0_det_c2me3.out`): **EXIT 0** (19 min). Teren różni się w 48 z 68 obszarów, poza znanymi obszarami najwyżej 9 bloków na obszar (limit 16); znane obszary: buczyna GAMEPLAY 3259 (limit 3910), świerczyna REAL 23 (limit 39), olszyna GAMEPLAY 16 824 (limit 20 188), czyli dokładnie ta sama liczba co w pierwszym przebiegu (różnica jaskini jest powtarzalna, nie losowa). Dekoracja w oknie nad gruntem najwyżej 1 kolumna na obszar (limit 32) |
+| 4 | karta `slice -Psites=none` dwa razy | EXIT 0 i EXIT 0 (11 134 komórki). Karta 1 wobec PD1: 254 ✗, w tym 36 nowych, wszystkie na nowych powierzchniach BMśw (24) i LMśw (12). Na starych powierzchniach 218 ✗ jak po PD1, 0 nowych, 0 znikłych. Zmieniony werdykt: 1 z 9706 wspólnych komórek (niżej). Karta 2 wobec karty 1: 0 nowych, 0 znikłych, 0 zmienionych werdyktów z 11 134; różni się 101 wartości (DP-207) |
+| 5 | karta jednego lasu (`-PnormsForests=mixed_pine_forest`) | EXIT 0 w **210 s** (cel ≤ 300 s, ze startem Gradle i czterema światami). 816 komórek; wobec karty 1: 0 nowych, 0 znikłych, 0 zmian. Pierwsza próba skończyła się awarią klienta po 1 min 35 s w Serene Seasons przy zamykaniu świata (DP-213), a nie wynikiem karty |
+| 6 | `vanilla_forests` | EXIT 0 |
+| 7 | baza `StandCostTest` (spokojna maszyna: bez gry, CPU 6%, GPU 2%) | zestaw `all` (36 miejsc) i zestaw bramki (8 miejsc): EXIT 0, tabela niżej |
+| 8 | pełny `tools/dev/run-tests test` | PASS w 2316 s (791 testów w 153 klasach, 6 pominiętych, 0 błędów; drzewo `31106efdf4d9` z DR0-l, przebieg 2026-12-02; wcześniejszy PASS na `e65cf2e` w 3033 s) |
+| 9 | `checkDatagen` | EXIT 0: `runDatagen` zostawił wszystkie 4638 plików `src/main/generated` bez zmian |
+
+**Zmieniony werdykt na starej powierzchni** (przebieg 4). Chodzi o `N10.volume` boru nadmorskiego gospodarczego GAMEPLAY N, powierzchnia 2: w PD1 2,92 (≈), w DR0 4,10 (✓). To ta sama para liczb co w „Stan po OP2” (DP-207). W PD1 tryb N miał 2,92, a tryb D 4,10; w obu kartach DR0 oba tryby mają 4,10. To rozrzut przypisania powierzchni przy spisie, nie zmiana świata: stare obszary `determinism` są identyczne, a hasz planów bez zmian. Żaden ✗ nie powstał ani nie zniknął.
+
+**Karta BMśw i LMśw** (karta 1, obie skale i oba tryby; normy §6.2, tolerancja ±20%, martwe drewno ±30%). Szczegóły i warianty: DR0-m.
+
+| Kolumna | Powierzchnie | ✗ | Miary poza tolerancją |
+|---|---|---|---|
+| BMśw naturalny | 2 × 2 skale × 2 tryby | 14 | `N2.a1_height` REAL 15,3 / 15,9 bl. (norma 22–30; powierzchnie leżą w drągowinie, jak przewidziała symulacja); `N10.objects_per_chunk` 1,41–1,56 (norma 1); `N10.volume` REAL nat2 105,9 (norma 30–80, tolerancja do 104) |
+| BMśw gospodarczy | 2 × 2 × 2 | 10 | `N3.oak` GAMEPLAY 16,0 / 29,9 / 30,0 (norma 20; Dbb liczony jako dąb, DR0-b); `N10.volume` 9,4–11,2 (norma 3–7); `N10.pieces_per_chunk` REAL D 0,33 (norma 0,1–0,25) |
+| LMśw naturalny | REAL 2 × 2 tryby; GAMEPLAY tylko symulacja | 0 | — |
+| LMśw gospodarczy | 2 × 2 × 2 | 12 | `N3.larch` 0 we wszystkich 8 komórkach (norma 10–20; modrzew poza Tatrami dopiero w DR1); `N10.volume` GAMEPLAY 17,1 / 18,2 i REAL 5,4 / 4,9 (norma 8–12) |
+
+Symulacja z etapu 1 przewidziała `N2.a1_height` drągowiny naturalnej i `N3.larch`. Karta z gry dokłada martwe drewno (N10) i udział dębu na powierzchniach GAMEPLAY. Zgodnie z planem DR0 tylko raportuje, bo świat ma zostać bez zmian. §6.1 pkt 3 („najwyżej 1 ✗ w nowej kolumnie”) wymaga więc pracy kroków DR1–DR3 (DR0-m).
+
+**Baza kosztu drzewostanu** (`StandCostTest` z uprzężą DR0 i zapisem bloków; 7 rund po 2 rozgrzewkowych, 9 × 9 chunków na miejsce, 1 wątek). W tabeli: mediana ms na chunk oraz drzewa planera, bloki drewna i bloki liści na chunk. Pliki: `docs/wycinek/dr0/koszt-bazowy-all.txt` i `koszt-bazowy-gate.txt`. Mediana wszystkich 36 miejsc zestawu `all` to **1,107 ms** [1,085–1,188], zestawu bramki (8 miejsc OP2) **1,251 ms** [1,218–1,284]. Zapis bloków zajmuje 1–5% czasu drzewostanu. Baza mierzona na kodzie etapu 1 (`e65cf2e`): plan §3 mówi o „kodzie PD1”, ale uprząż z zapisem bloków i miejscami 18 lasów powstała dopiero w DR0, a planer i świat są te same co w PD1 (hasz planów bez zmian), więc to ta sama baza.
+
+| Las | REAL ms | REAL drzewa / drewno / liście | GAME ms | GAME drzewa / drewno / liście |
+|---|---|---|---|---|
+| bór świeży | 1,115 | 12,95 / 397 / 755 | 0,924 | 13,06 / 331 / 437 |
+| bór mieszany (BMśw) | 0,987 | 14,68 / 336 / 530 | 0,922 | 12,68 / 296 / 541 |
+| las mieszany (LMśw) | 1,341 | 11,90 / 509 / 1057 | 1,269 | 10,69 / 438 / 981 |
+| grąd | 1,480 | 16,43 / 501 / 1693 | 1,463 | 15,19 / 485 / 1606 |
+| buczyna niżowa | 1,448 | 10,06 / 490 / 2158 | 1,034 | 13,62 / 311 / 980 |
+| ols | 1,095 | 9,53 / 377 / 1055 | 0,985 | 8,05 / 378 / 874 |
+| łęg jesionowo-olszowy | 1,195 | 12,23 / 402 / 1207 | 1,336 | 11,65 / 466 / 1345 |
+| jedlina | 1,524 | 12,44 / 758 / 1439 | 1,336 | 13,00 / 632 / 1181 |
+| buczyna karpacka | 1,368 | 11,41 / 506 / 1674 | 1,472 | 10,83 / 527 / 1944 |
+| bór suchy | 0,750 | 7,91 / 218 / 306 | 0,987 | 8,80 / 333 / 522 |
+| bór wilgotny | 1,115 | 10,33 / 462 / 976 | 1,180 | 12,73 / 422 / 800 |
+| bór bagienny | 0,749 | 9,85 / 210 / 337 | 0,922 | 7,84 / 272 / 712 |
+| bór nadmorski | 0,877 | 8,65 / 331 / 571 | 0,927 | 8,46 / 354 / 590 |
+| łęg wiązowo-jesionowy | 1,145 | 10,42 / 353 / 1192 | 1,089 | 8,63 / 369 / 890 |
+| łęg wierzbowo-topolowy | 0,993 | 10,05 / 317 / 915 | 0,968 | 8,60 / 352 / 591 |
+| świerczyna górska | 1,562 | 11,53 / 656 / 1521 | 1,421 | 11,30 / 647 / 1033 |
+| olszyna górska | 0,841 | 8,49 / 305 / 598 | 1,306 | 10,84 / 455 / 1184 |
+| kosodrzewina | 0,130 | 0,32 / 7 / 12 | 0,062 | 0,10 / 2 / 3 |
+
+Zestaw bramki (te same miejsca co OP2), REAL / GAME: buczyna niżowa 1,399 / 0,982 ms, grąd 1,463 / 1,412, ols 1,039 / 0,914, świerczyna górska 1,285 / 1,312; zapis bloków 0,034–0,072 ms (3,3–5,1%). Kosodrzewina ma 0,32 / 0,10 drzewa planera na chunk, więc jej miejsce mierzy praktycznie sam plan drzewostanu (raport, nie bramka). Próg §5.3 dla nowego lasu, zespołu albo klasy wieku („plan ≤ 1,46 ms na chunk”) leży między grądem REAL (1,480) a buczyną niżową REAL (1,448). DR0 nie ma bramki ABBA, bo to pomiar bazy, więc nie ma też reguły DR-R.
+
+**„Ukończony, gdy” (§3 DR0)**
+
+| Warunek | Stan |
+|---|---|
+| hasz planów (OP2) identyczny | tak (`StandPlanHashTest`, hasze z `bf71f3c`) |
+| stare okna `determinism` 0 różnic wobec PD1 | tak (48 × „identical”) |
+| złote pliki bit w bit | tak (`GoldenTerrainTest` w pełnym zestawie, przebieg 8) |
+| karta: te same werdykty dwa razy, 218 ✗ jak po PD1 plus BMśw/LMśw | tak (0 zmian werdyktu między kartami; 218 ✗ na starych powierzchniach; 36 ✗ BMśw/LMśw, DR0-m) |
+| karta jednego lasu ≤ 5 min | tak (210 s) |
+| spis struktury D9 85/15 i klasy wieku ±2 p.p. | tak (REAL 14,8% naturalnych, 19,4/58,8/21,7%; GAMEPLAY 15,1%, 19,9/58,2/21,9%) |
+| test kompletności i `ForestIsolationTest` zielone | tak |
+| wiadomo, czy M3-11 jest wykonalne | tak, wykonalne przez `SpeciesRamp` (DR0-g) |
+
+**KD-1 … KD-8**
+- KD-1: świat bez zmian, `vanilla_forests` EXIT 0. `habitats` niepotrzebny, bo `test_plan.py` go nie wypisał.
+- KD-2: karta porównywana werdyktami, przebieg dzielony działa (210 s), lasy bez powierzchni jawnie „z symulacji” (LMśw naturalny GAMEPLAY).
+- KD-3: złote pliki, hasz planów i stare okna bez paczki identyczne; z C2ME EXIT 0 (stare okna w limitach PD1, nowe okna poza olszyną GAMEPLAY najwyżej 9 bloków terenu, olszyna GAMEPLAY jako znany obszar DR0-l); `ForestIsolationTest` zielony; pułapy szans jawne (`ChanceCeilingTest`). Nowe stałe tylko na końcu `ForestNorms.Forest`, bez nowych soli; migawka rejestru bez zmian (0 dopisanych linii).
+- KD-4: granice bez zmian, bo świat jest identyczny.
+- KD-5: bez nowych bloków i gatunków, więc bez tablic zrzutów; `checkDatagen`, `RegistrySnapshotTest`, `WoodSetTest` i testy kompletności w przebiegach 8 i 9.
+- KD-6: baza zmierzona (wyżej).
+- KD-7: ten opis, `docs/00` H.3 (DR0-a … DR0-m), BRIEF, DP-213 w `docs/04`, czekanie na grę użytkownika 62 min (jeden przebieg przerwany i powtórzony).
+- KD-8: karta, `determinism`, izolacja i spis struktury w obu skalach i obu trybach.
+
+**Zgodność starych światów (M3-9).** DR0 nie zmienia żadnego bloku (dowody: hasz planów, `determinism`), więc nowe chunki starego świata z paczki PD1 nie mają szwu drzewostanu. Worktree `pl-m2-baseline` zostaje (M3-8). `landscape/m1`, sole i kolejność enumów są nietknięte.
+
+**Odstępstwa i sprawy do CP-M3-1:**
+- DR0-l: nowe okno olszyny górskiej GAMEPLAY jako znany obszar terenu z C2ME.
+- DR0-m: nowe kolumny BMśw i LMśw nie spełniają §6.1 pkt 3, dopóki nie przejdą DR1–DR3.
+- DP-213: awaria Serene Seasons przy szybkim zamykaniu świata w karcie dzielonej.
+
+Słabe miejsca testów z etapu 1 zostają opisane: izolacja łęgu wierzbowo-topolowego GAMEPLAY (16 drzew w pasie) i miejsce kosztu kosodrzewiny (prawie bez drzew).
