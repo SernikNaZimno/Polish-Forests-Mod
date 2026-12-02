@@ -1,0 +1,1 @@
+Procedural Poland at 1:1 or gameplay scale: lowlands, rivers, the Baltic coast, the Beskids and the Tatras, with 38 habitat biomes and forests of trees with real trunks, ground flora, deadwood, seasons and animals.
