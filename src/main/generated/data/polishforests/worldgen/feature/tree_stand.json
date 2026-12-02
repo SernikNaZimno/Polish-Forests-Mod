@@ -1079,6 +1079,32 @@
         "fresh_pine_forest"
       ],
       "stand": {
+        "compositions": [
+          {
+            "type": "birch",
+            "canopy": [
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 650
+              },
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 250
+              },
+              {
+                "alternative": {
+                  "species": "birch",
+                  "tree": "polishforests:tree/birch"
+                },
+                "species": "spruce",
+                "tree": "polishforests:tree/spruce",
+                "weight": 100
+              }
+            ]
+          }
+        ],
         "gap_chance": 0.6,
         "gap_regeneration": [
           {
@@ -1281,6 +1307,32 @@
         "moist_pine_forest"
       ],
       "stand": {
+        "compositions": [
+          {
+            "type": "birch",
+            "canopy": [
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 650
+              },
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 250
+              },
+              {
+                "alternative": {
+                  "species": "birch",
+                  "tree": "polishforests:tree/birch"
+                },
+                "species": "spruce",
+                "tree": "polishforests:tree/spruce",
+                "weight": 100
+              }
+            ]
+          }
+        ],
         "gap_chance": 0.6,
         "gap_regeneration": [
           {
@@ -1487,6 +1539,70 @@
         "mixed_pine_forest"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.1,
+          "natural_share": 0.1,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
+        "compositions": [
+          {
+            "type": "birch",
+            "canopy": [
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 620
+              },
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 230
+              },
+              {
+                "alternative": {
+                  "species": "birch",
+                  "tree": "polishforests:tree/birch"
+                },
+                "species": "spruce",
+                "tree": "polishforests:tree/spruce",
+                "weight": 100
+              },
+              {
+                "species": "oak",
+                "tree": "polishforests:tree/oak",
+                "weight": 50
+              }
+            ]
+          },
+          {
+            "type": "spruce_planted",
+            "canopy": [
+              {
+                "range_ramp": false,
+                "species": "spruce",
+                "tree": "polishforests:tree/spruce",
+                "weight": 850
+              },
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 100
+              },
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 50
+              }
+            ]
+          }
+        ],
         "gap_chance": 0.7,
         "gap_regeneration": [
           {
@@ -1636,6 +1752,95 @@
         "mixed_forest"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.2,
+          "natural_share": 0.15,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
+        "compositions": [
+          {
+            "type": "birch",
+            "canopy": [
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 600
+              },
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 200
+              },
+              {
+                "species": "oak",
+                "tree": "polishforests:tree/oak",
+                "weight": 100
+              },
+              {
+                "alternative": {
+                  "species": "birch",
+                  "tree": "polishforests:tree/birch"
+                },
+                "species": "spruce",
+                "tree": "polishforests:tree/spruce",
+                "weight": 100
+              }
+            ]
+          },
+          {
+            "type": "pine_planted",
+            "canopy": [
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 880
+              },
+              {
+                "species": "oak",
+                "tree": "polishforests:tree/oak",
+                "weight": 60
+              },
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 60
+              }
+            ]
+          },
+          {
+            "type": "spruce_planted",
+            "canopy": [
+              {
+                "range_ramp": false,
+                "species": "spruce",
+                "tree": "polishforests:tree/spruce",
+                "weight": 850
+              },
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 80
+              },
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 40
+              },
+              {
+                "species": "oak",
+                "tree": "polishforests:tree/oak",
+                "weight": 30
+              }
+            ]
+          }
+        ],
         "gap_chance": 0.8,
         "gap_regeneration": [
           {
@@ -1811,6 +2016,40 @@
         "oak_hornbeam_forest"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.08,
+          "natural_share": 0.06,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
+        "compositions": [
+          {
+            "type": "pine_planted",
+            "canopy": [
+              {
+                "species": "scots_pine",
+                "tree": "polishforests:tree/scots_pine",
+                "weight": 850
+              },
+              {
+                "species": "oak",
+                "tree": "polishforests:tree/oak",
+                "weight": 100
+              },
+              {
+                "species": "birch",
+                "tree": "polishforests:tree/birch",
+                "weight": 50
+              }
+            ]
+          }
+        ],
         "gap_chance": 0.9,
         "gap_regeneration": [
           {
@@ -1979,6 +2218,18 @@
         "fresh_mixed_broadleaved"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.05,
+          "natural_share": 0.04,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
         "gap_chance": 0.8,
         "gap_regeneration": [
           {
@@ -2103,6 +2354,18 @@
         "lowland_beech_forest"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.05,
+          "natural_share": 0.04,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
         "gap_chance": 0.8,
         "gap_regeneration": [
           {
@@ -2920,6 +3183,18 @@
         "upland_mixed_coniferous"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.1,
+          "natural_share": 0.12,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
         "gap_chance": 0.9,
         "gap_regeneration": [
           {
@@ -3065,6 +3340,18 @@
         "upland_fir_forest"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.1,
+          "natural_share": 0.12,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
         "gap_chance": 0.9,
         "gap_regeneration": [
           {
@@ -3369,6 +3656,18 @@
         "montane_beech_forest"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.06,
+          "natural_share": 0.06,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
         "gap_chance": 0.8,
         "gap_regeneration": [
           {
@@ -3516,6 +3815,18 @@
         "montane_beech_forest"
       ],
       "stand": {
+        "admixture": {
+          "managed_share": 0.06,
+          "natural_share": 0.06,
+          "range": "larch",
+          "trees": [
+            {
+              "species": "larch",
+              "tree": "polishforests:tree/larch",
+              "weight": 1000
+            }
+          ]
+        },
         "gap_chance": 0.8,
         "gap_regeneration": [
           {

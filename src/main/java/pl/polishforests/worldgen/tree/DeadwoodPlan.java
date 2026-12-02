@@ -1053,4 +1053,18 @@ public final class DeadwoodPlan {
 					Arrays.copyOf(coverWood, covers));
 		}
 	}
+
+	/** Step DR1: share of the dead trees and stumps of a birch stand that are birches (birch 50–80% of the stand [S]). */
+	public static final double BIRCH_STAND_SHARE = 0.65;
+	/** Step DR1: salt of the draw of a birch in a birch stand (a new field, a new salt). */
+	private static final long BIRCH_SALT = 0x4B1E_C0DE_77A3L;
+
+	/**
+	 * Step DR1: whether the birch draw of column (x, z) is below {@link #BIRCH_STAND_SHARE} ({@code DeadwoodFeature} in a
+	 * birch stand, and the simulation of the card).
+	 */
+	public static boolean birchDraw(long seed, int x, int z) {
+		long h = Noise.mix(seed ^ Noise.mix(((long) x << 32 | z & 0xFFFF_FFFFL) ^ BIRCH_SALT));
+		return (h >>> 11) * 0x1.0p-53 < BIRCH_STAND_SHARE;
+	}
 }

@@ -103,6 +103,8 @@ public final class PolandChunkGenerator extends ChunkGenerator implements Forest
 		this.vertical = settings.scale().vertical();
 	}
 
+	/** The vertical scale of the settings (step DR1: also for the ranges of the species by elevation). */
+	@Override
 	public VerticalScale vertical() {
 		return vertical;
 	}
@@ -155,6 +157,8 @@ public final class PolandChunkGenerator extends ChunkGenerator implements Forest
 		}
 		// Step F1: the stand profiles by forest from the world's blend lattice (a pure function of the world).
 		m = new pl.polishforests.worldgen.tree.ForestStandMap(seed, k, managed, forestBlend(seed).standProfiles());
+		// Step DR1: the composition types of the present-day mode grow in its managed stands.
+		m.withPresentDay(settings.agriculture());
 		// Step TT3: the Tatras are a national park, their stands all natural (no change without the Tatras).
 		LandscapeModel model = model(seed);
 		if (model.hasTatra()) {

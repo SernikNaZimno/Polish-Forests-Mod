@@ -46,6 +46,7 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
 import pl.polishforests.worldgen.habitat.Soil;
 import pl.polishforests.worldgen.habitat.Species;
 import pl.polishforests.worldgen.tree.SpeciesShape;
+import pl.polishforests.worldgen.tree.StandComposition;
 import pl.polishforests.worldgen.tree.TreeForm;
 import pl.polishforests.worldgen.habitat.Zone;
 
@@ -327,7 +328,9 @@ final class ModVegetation {
 				.regeneration().alt(Species.SPRUCE, 300, Species.OAK).add(Species.OAK, 300).add(Species.ROWAN, 250)
 				.add(Species.BIRCH, 150)
 				.gapRegeneration().add(Species.SCOTS_PINE, 600).add(Species.BIRCH, 400)
-				.chances(new float[] {0.93F, 0.70F, 0.60F}, new float[] {0.80F, 0.80F, 0.80F}, 0.6F);
+				.chances(new float[] {0.93F, 0.70F, 0.60F}, new float[] {0.80F, 0.80F, 0.80F}, 0.6F)
+				.composition(StandComposition.BIRCH).add(Species.BIRCH, 650).add(Species.SCOTS_PINE, 250)
+				.alt(Species.SPRUCE, 100, Species.BIRCH);
 		// Step F4: the coastal pine forest behind the wind belt (pine 70-90% with birch), the moist pine forest (Molinio-
 		// Pinetum: pine 70-90%, downy birch 10-30%, spruce in the north-east by its range flag, else birch; the alder
 		// buckthorn in the shrub layer and the regeneration) and the pine bog woodland (Vaccinio uliginosi-Pinetum: low,
@@ -345,7 +348,9 @@ final class ModVegetation {
 				.regeneration().add(Species.ALDER_BUCKTHORN, 350).add(Species.BIRCH, 250).alt(Species.SPRUCE, 250, Species.BIRCH)
 				.add(Species.ROWAN, 150)
 				.gapRegeneration().add(Species.SCOTS_PINE, 500).add(Species.BIRCH, 500)
-				.chances(new float[] {0.92F, 0.70F, 0.60F}, new float[] {0.80F, 0.80F, 0.80F}, 0.6F).subcanopyChance(0.6F);
+				.chances(new float[] {0.92F, 0.70F, 0.60F}, new float[] {0.80F, 0.80F, 0.80F}, 0.6F).subcanopyChance(0.6F)
+				.composition(StandComposition.BIRCH).add(Species.BIRCH, 650).add(Species.SCOTS_PINE, 250)
+				.alt(Species.SPRUCE, 100, Species.BIRCH);
 		t.planned(HabitatCondition.biomes(BOG_WOODLAND), 6).form(Species.SCOTS_PINE, TreeForm.Kind.STUNTED, 780)
 				.form(Species.BIRCH, TreeForm.Kind.STUNTED, 220)
 				.managed().form(Species.SCOTS_PINE, TreeForm.Kind.STUNTED, 820).form(Species.BIRCH, TreeForm.Kind.STUNTED, 180)
@@ -354,6 +359,11 @@ final class ModVegetation {
 				.gapRegeneration().add(Species.SCOTS_PINE, 600).add(Species.BIRCH, 400)
 				.chances(new float[] {0.75F, 0.60F, 0.50F}, new float[] {0.65F, 0.65F, 0.65F}, 0.5F).subcanopyChance(0.3F);
 		// The belt between them (PW-3): mixed pine-oak and mixed forest with the trees of the slice.
+		// Step DR1 of docs/05-m3-drzewa.md (M3-12, rule ZM-9): the composition types of the managed stands (birch stands in
+		// the pine and mixed forests, in the present-day mode pine stands on the broadleaved sites and planted spruce stands
+		// outside the spruce range; the shares in StandComposition) and the larch as an admixture of the basic canopy of the
+		// mixed, oak-hornbeam, beech and fir forests (managed stands everywhere, natural ones within the larch range through
+		// the range ramp, M3-11) [S R-eko §2.1, §2.6, §3.2, §4.4].
 		t.planned(HabitatCondition.biomes(MIXED_PINE_FOREST), 10).add(Species.SCOTS_PINE, 550).add(Species.OAK, 250)
 				.add(Species.BIRCH, 100).alt(Species.BEECH, 100, Species.SPRUCE)
 				.managed().add(Species.SCOTS_PINE, 650).add(Species.OAK, 200).add(Species.BIRCH, 80).alt(Species.BEECH, 70, Species.SPRUCE)
@@ -362,7 +372,12 @@ final class ModVegetation {
 				.regeneration().add(Species.OAK, 300).alt(Species.SPRUCE, 300, Species.OAK).add(Species.ROWAN, 200)
 				.add(Species.BIRCH, 100).add(Species.HAZEL, 100)
 				.gapRegeneration().add(Species.SCOTS_PINE, 400).add(Species.BIRCH, 300).add(Species.OAK, 300)
-				.chances(new float[] {0.90F, 0.68F, 0.58F}, new float[] {0.85F, 0.85F, 0.85F}, 0.7F);
+				.chances(new float[] {0.90F, 0.68F, 0.58F}, new float[] {0.85F, 0.85F, 0.85F}, 0.7F)
+				.composition(StandComposition.BIRCH).add(Species.BIRCH, 620).add(Species.SCOTS_PINE, 230)
+				.alt(Species.SPRUCE, 100, Species.BIRCH).add(Species.OAK, 50)
+				.composition(StandComposition.SPRUCE_PLANTED).full(Species.SPRUCE, 850).add(Species.SCOTS_PINE, 100)
+				.add(Species.BIRCH, 50)
+				.admixture(0.10F, 0.10F).add(Species.LARCH, 1000);
 		t.planned(HabitatCondition.biomes(MIXED_FOREST), 9).add(Species.OAK, 400).add(Species.SCOTS_PINE, 300)
 				.alt(Species.BEECH, 150, Species.SPRUCE).alt(Species.HORNBEAM, 100, Species.LINDEN).add(Species.BIRCH, 50)
 				.managed().add(Species.OAK, 350).add(Species.SCOTS_PINE, 400).alt(Species.BEECH, 120, Species.SPRUCE)
@@ -372,7 +387,13 @@ final class ModVegetation {
 				.regeneration().alt(Species.HORNBEAM, 400, Species.LINDEN).add(Species.ROWAN, 150).add(Species.HAZEL, 250)
 				.alt(Species.SPRUCE, 200, Species.LINDEN)
 				.gapRegeneration().add(Species.OAK, 250).add(Species.SCOTS_PINE, 200).add(Species.BIRCH, 250).add(Species.HAZEL, 300)
-				.chances(new float[] {0.88F, 0.70F, 0.60F}, new float[] {0.92F, 0.92F, 0.92F}, 0.8F);
+				.chances(new float[] {0.88F, 0.70F, 0.60F}, new float[] {0.92F, 0.92F, 0.92F}, 0.8F)
+				.composition(StandComposition.BIRCH).add(Species.BIRCH, 600).add(Species.SCOTS_PINE, 200).add(Species.OAK, 100)
+				.alt(Species.SPRUCE, 100, Species.BIRCH)
+				.composition(StandComposition.PINE_PLANTED).add(Species.SCOTS_PINE, 880).add(Species.OAK, 60).add(Species.BIRCH, 60)
+				.composition(StandComposition.SPRUCE_PLANTED).full(Species.SPRUCE, 850).add(Species.SCOTS_PINE, 80)
+				.add(Species.BIRCH, 40).add(Species.OAK, 30)
+				.admixture(0.20F, 0.15F).add(Species.LARCH, 1000);
 		// Oak-hornbeam forest: natural stands two-storied (a1 oak, linden, hornbeam (review of V9, round 1: the name-giving
 		// tree of Tilio-Carpinetum, about a fifth of the a1 trunks), maple and ash, beech in the west and spruce in the
 		// north-east by their range flags; a2 hornbeam with linden), managed ones dominated by oak; regeneration of hornbeam
@@ -387,7 +408,9 @@ final class ModVegetation {
 				.add(Species.HAZEL, 100)
 				.gapRegeneration().alt(Species.HORNBEAM, 350, Species.LINDEN).add(Species.LINDEN, 250).add(Species.NORWAY_MAPLE, 100)
 				.add(Species.ASH, 100).add(Species.HAZEL, 150)
-				.chances(new float[] {0.85F, 0.72F, 0.62F}, new float[] {1.0F, 1.0F, 1.0F}, 0.9F);
+				.chances(new float[] {0.85F, 0.72F, 0.62F}, new float[] {1.0F, 1.0F, 1.0F}, 0.9F)
+				.composition(StandComposition.PINE_PLANTED).add(Species.SCOTS_PINE, 850).add(Species.OAK, 100).add(Species.BIRCH, 50)
+				.admixture(0.08F, 0.06F).add(Species.LARCH, 1000);
 		// Lowland beech forest (step F1, docs/04 §6 card of the beech forest, research/06 §4.3): a1 beech 70–100% (the
 		// biome already lies within the beech range, O and P, so beech keeps its full weight there; with the ramp a beech
 		// forest at the range edge had 40% oak, S7 review), a weak a2 (the subcanopy at a third of the chance: the beech
@@ -405,7 +428,8 @@ final class ModVegetation {
 				.subcanopy().full(Species.BEECH, 800).alt(Species.HORNBEAM, 100, Species.BIRCH).add(Species.BIRCH, 100)
 				.regeneration().full(Species.BEECH, 850).add(Species.ROWAN, 150)
 				.gapRegeneration().full(Species.BEECH, 650).add(Species.BIRCH, 150).add(Species.ROWAN, 100).add(Species.OAK, 100)
-				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.35F);
+				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.35F)
+				.admixture(0.05F, 0.04F).add(Species.LARCH, 1000);
 		t.planned(HabitatCondition.biomes(LOWLAND_BEECH_FOREST), 12)
 				.full(Species.BEECH, 800).add(Species.OAK, 70).add(Species.ASH, 40).add(Species.NORWAY_MAPLE, 45)
 				.add(Species.LINDEN, 45).add(Species.SYCAMORE_MAPLE, 30)
@@ -416,7 +440,8 @@ final class ModVegetation {
 				.add(Species.SYCAMORE_MAPLE, 40)
 				.gapRegeneration().full(Species.BEECH, 650).add(Species.ASH, 100).add(Species.NORWAY_MAPLE, 100)
 				.add(Species.HAZEL, 150).add(Species.SYCAMORE_MAPLE, 50)
-				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.35F);
+				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.35F)
+				.admixture(0.05F, 0.04F).add(Species.LARCH, 1000);
 		// Step F2 (docs/04 "Projekt F2", research/06 §4.5-4.6, research 08). Alder carr (Ribeso nigri-Alnetum on the
 		// eutrophic peat, Ol): a1 black alder 80-100% with birch and some ash on the drier tussocks, a weak a2 of alder and
 		// birch, an open canopy (N4 60-80%), the alder regenerating on the tussocks and in the gaps with birch and alder
@@ -499,7 +524,8 @@ final class ModVegetation {
 				.regeneration().full(Species.FIR, 750).alt(Species.SPRUCE, 100, Species.FIR).add(Species.ROWAN, 150)
 				.gapRegeneration().full(Species.FIR, 550).add(Species.SCOTS_PINE, 150).add(Species.BIRCH, 150)
 				.add(Species.ROWAN, 150)
-				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.9F).subcanopyChance(0.7F);
+				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.9F).subcanopyChance(0.7F)
+				.admixture(0.10F, 0.12F).add(Species.LARCH, 1000);
 		t.planned(HabitatCondition.biomes(UPLAND_FIR_FOREST), 11)
 				.full(Species.FIR, 720).alt(Species.BEECH, 120, Species.FIR).alt(Species.SPRUCE, 70, Species.FIR)
 				.add(Species.SCOTS_PINE, 50).add(Species.OAK, 40)
@@ -509,7 +535,8 @@ final class ModVegetation {
 				.regeneration().full(Species.FIR, 800).alt(Species.BEECH, 150, Species.FIR).add(Species.HAZEL, 50)
 				.gapRegeneration().full(Species.FIR, 600).alt(Species.BEECH, 150, Species.FIR).add(Species.BIRCH, 100)
 				.add(Species.ROWAN, 100).add(Species.HAZEL, 50)
-				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.9F).subcanopyChance(0.7F);
+				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.9F).subcanopyChance(0.7F)
+				.admixture(0.10F, 0.12F).add(Species.LARCH, 1000);
 		// Carpathian beech forest of the lower montane belt: a1 beech 50-90% with fir 10-40%, spruce 0-20% (by its range
 		// flag, else fir) and sycamore 5-15%; a weaker a2 of beech and fir, the regeneration of beech and fir under the
 		// canopy (the understory 5-30%), the gaps of the fallen beeches and firs in the natural stands. The fertile Dentario
@@ -532,7 +559,8 @@ final class ModVegetation {
 				.regeneration().full(Species.BEECH, 500).full(Species.FIR, 400).add(Species.ROWAN, 100)
 				.gapRegeneration().full(Species.BEECH, 450).full(Species.FIR, 250).add(Species.ROWAN, 150).add(Species.BIRCH, 100)
 				.add(Species.SYCAMORE_MAPLE, 50)
-				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.45F);
+				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.45F)
+				.admixture(0.06F, 0.06F).add(Species.LARCH, 1000);
 		t.planned(HabitatCondition.biomes(MONTANE_BEECH_FOREST), 11)
 				.full(Species.BEECH, 650).full(Species.FIR, 220).alt(Species.SPRUCE, 50, Species.FIR).add(Species.SYCAMORE_MAPLE, 80)
 				.managed().full(Species.BEECH, 640).full(Species.FIR, 180).alt(Species.SPRUCE, 120, Species.FIR)
@@ -542,7 +570,8 @@ final class ModVegetation {
 				.add(Species.ROWAN, 50)
 				.gapRegeneration().full(Species.BEECH, 450).full(Species.FIR, 200).add(Species.SYCAMORE_MAPLE, 200)
 				.add(Species.ROWAN, 100).add(Species.HAZEL, 50)
-				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.45F);
+				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.45F)
+				.admixture(0.06F, 0.06F).add(Species.LARCH, 1000);
 		// Step F6 (docs/04 "Projekt F6", research/06 §3.5, §4.4). The montane spruce forest (Plagiothecio-Piceetum, the
 		// upper montane belt): a1 the narrow candle spruce of the mountains 90-100% in clumps (the "rotten" structure of the
 		// high stands, closure 50-80%: the stand map's montane spruce profile with frequent clustered windthrow gaps), a few
@@ -630,6 +659,11 @@ final class ModVegetation {
 		private List<TreePalette.Entry> subcanopy;
 		private List<TreePalette.Entry> regeneration;
 		private List<TreePalette.Entry> gapRegeneration;
+		/** Step DR1: the canopies of the composition types and the admixture of a planned rule. */
+		private List<TreePalette.CompositionCanopy> compositions;
+		private List<TreePalette.Entry> admixtureTrees;
+		private float admixtureManaged;
+		private float admixtureNatural;
 		private List<TreePalette.Entry> target;
 		private float[] managedChance;
 		private float[] naturalChance;
@@ -654,6 +688,8 @@ final class ModVegetation {
 			rule(condition, perChunk);
 			planned = true;
 			subcanopyChance = 1;
+			compositions = new ArrayList<>();
+			admixtureTrees = null;
 			managed = new ArrayList<>();
 			subcanopy = new ArrayList<>();
 			regeneration = new ArrayList<>();
@@ -678,6 +714,26 @@ final class ModVegetation {
 
 		Trees gapRegeneration() {
 			target = gapRegeneration;
+			return this;
+		}
+
+		/** Step DR1: the canopy of the managed stands of a composition type (after the layers of a planned rule). */
+		Trees composition(StandComposition type) {
+			List<TreePalette.Entry> canopy = new ArrayList<>();
+			compositions.add(new TreePalette.CompositionCanopy(type, canopy));
+			target = canopy;
+			return this;
+		}
+
+		/**
+		 * Step DR1: the admixture of the basic canopy (the larch outside the Tatras): its largest share in the managed stands
+		 * and in the natural ones within the larch range (TreePalette.Admixture).
+		 */
+		Trees admixture(float managedShare, float naturalShare) {
+			admixtureTrees = new ArrayList<>();
+			admixtureManaged = managedShare;
+			admixtureNatural = naturalShare;
+			target = admixtureTrees;
 			return this;
 		}
 
@@ -748,8 +804,14 @@ final class ModVegetation {
 			if (condition != null) {
 				Optional<TreePalette.Stand> stand = Optional.empty();
 				if (planned) {
+					List<TreePalette.CompositionCanopy> types = compositions.stream()
+							.map(c -> new TreePalette.CompositionCanopy(c.type(), List.copyOf(c.canopy()))).toList();
+					Optional<TreePalette.Admixture> admixture = admixtureTrees == null ? Optional.empty()
+							: Optional.of(new TreePalette.Admixture(List.copyOf(admixtureTrees), admixtureManaged, admixtureNatural,
+									TreePalette.Admixture.Range.LARCH));
 					stand = Optional.of(new TreePalette.Stand(List.copyOf(managed), List.copyOf(subcanopy), List.copyOf(regeneration),
-							List.copyOf(gapRegeneration), floats(managedChance), floats(naturalChance), gapChance, subcanopyChance));
+							List.copyOf(gapRegeneration), floats(managedChance), floats(naturalChance), gapChance, subcanopyChance,
+							types, admixture));
 				}
 				rules.add(new TreePalette.Rule(condition, perChunk, List.copyOf(entries), stand));
 				condition = null;

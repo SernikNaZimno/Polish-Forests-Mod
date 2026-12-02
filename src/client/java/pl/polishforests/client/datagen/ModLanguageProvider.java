@@ -500,6 +500,19 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("polishforests.command.no_tatra", "This world has no Tatras (the Tatras option was off when it was created)");
 		b.add("polishforests.command.here_tatra", "Tatras: %s, rock: %s, %s m above sea level (Y %s)");
 		b.add("polishforests.command.here_belt", "Belt: %s (profile: %s)");
+		// Step DR1 of docs/05-m3-drzewa.md: the stand of the column and find stand.
+		b.add("polishforests.command.here_stand", "Stand: %s, %s, composition: %s");
+		b.add("polishforests.stand.managed", "managed");
+		b.add("polishforests.stand.natural", "natural");
+		b.add("polishforests.age.pole_stage", "pole stage");
+		b.add("polishforests.age.mature", "mature");
+		b.add("polishforests.age.old_growth", "old growth");
+		b.add("polishforests.composition.basic", "of the site");
+		b.add("polishforests.composition.birch", "birch stand");
+		b.add("polishforests.composition.pine_planted", "pine stand on a broadleaved site");
+		b.add("polishforests.composition.spruce_planted", "planted spruce stand");
+		b.add("polishforests.command.unknown_stand", "Unknown stand type: %s (birch, pine_planted, spruce_planted)");
+		b.add("polishforests.command.vanilla_no_stands", "In this world type find stand is not available yet");
 		b.add("polishforests.command.here_detail", "Tatra detail nearby: %s, %s blocks away (%s, %s)");
 		b.add("polishforests.belt.none", "none");
 		b.add("polishforests.belt.foothills", "foothills");
@@ -659,6 +672,18 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("polishforests.command.no_tatra", "Ten świat nie ma Tatr (opcja Tatry była wyłączona przy jego tworzeniu)");
 		b.add("polishforests.command.here_tatra", "Tatry: %s, skała: %s, %s m n.p.m. (Y %s)");
 		b.add("polishforests.command.here_belt", "Piętro: %s (profil: %s)");
+		b.add("polishforests.command.here_stand", "Drzewostan: %s, %s, skład: %s");
+		b.add("polishforests.stand.managed", "gospodarczy");
+		b.add("polishforests.stand.natural", "naturalny");
+		b.add("polishforests.age.pole_stage", "drągowina");
+		b.add("polishforests.age.mature", "dojrzały");
+		b.add("polishforests.age.old_growth", "starodrzew");
+		b.add("polishforests.composition.basic", "zgodny z siedliskiem");
+		b.add("polishforests.composition.birch", "brzezina");
+		b.add("polishforests.composition.pine_planted", "sośnina na siedlisku lasowym");
+		b.add("polishforests.composition.spruce_planted", "świerczyna sadzona");
+		b.add("polishforests.command.unknown_stand", "Nieznany typ drzewostanu: %s (birch, pine_planted, spruce_planted)");
+		b.add("polishforests.command.vanilla_no_stands", "W tym typie świata find stand nie jest jeszcze dostępne");
 		b.add("polishforests.command.here_detail", "Szczegół Tatr w pobliżu: %s, %s bloków stąd (%s, %s)");
 		b.add("polishforests.belt.none", "brak");
 		b.add("polishforests.belt.foothills", "pogórze");

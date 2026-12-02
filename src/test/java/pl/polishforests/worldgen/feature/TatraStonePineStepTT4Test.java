@@ -142,18 +142,26 @@ class TatraStonePineStepTT4Test {
 	}
 
 	/**
-	 * The palettes (trees and dead wood) with a stone pine or a larch match only the Tatra associations, so neither grows
-	 * outside the Tatras; and every Tatra association has a tree palette of its own with the species.
+	 * The palettes (trees and dead wood) with a stone pine or a larch match only the Tatra associations, so the stone pine
+	 * grows nowhere else and the larch outside the Tatras only as the admixture of the canopy (step DR1 of
+	 * docs/05-m3-drzewa.md: the "admixture" of a stand, its range in {@code SpeciesRampLarchTest}); and every Tatra
+	 * association has a tree palette of its own with the species.
 	 */
 	@Test
 	void tatraSpeciesOnlyInTheTatraPalettes() throws IOException {
 		int found = 0;
+		int admixtures = 0;
 		for (String palette : new String[] {"tree_stand", "deadwood"}) {
 			for (JsonElement e : rules(palette)) {
-				JsonObject r = e.getAsJsonObject();
+				JsonObject r = e.getAsJsonObject().deepCopy();
+				if (r.has("stand") && r.getAsJsonObject("stand").has("admixture")) {
+					JsonObject a = r.getAsJsonObject("stand").remove("admixture").getAsJsonObject();
+					assertTrue(a.toString().contains("polishforests:tree/larch") && !a.toString().contains("stone_pine"), a.toString());
+					admixtures++;
+				}
 				String text = r.toString();
 				boolean tatra = false;
-				for (Species s : SpeciesRanges.TATRA_ONLY) {
+				for (Species s : new Species[] {Species.STONE_PINE, Species.LARCH}) {
 					tatra |= text.contains("polishforests:tree/" + s.id()) || text.contains("polishforests:deadwood/" + s.id())
 							|| text.contains("polishforests:stump/" + s.id());
 				}
@@ -169,7 +177,8 @@ class TatraStonePineStepTT4Test {
 			}
 		}
 		assertTrue(found >= 6, "palettes with the Tatra species: " + found);
-		assertTrue(SpeciesRanges.tatraOnly(Species.STONE_PINE) && SpeciesRanges.tatraOnly(Species.LARCH)
+		assertTrue(admixtures >= 6, "palettes with the larch admixture: " + admixtures);
+		assertTrue(SpeciesRanges.tatraOnly(Species.STONE_PINE) && !SpeciesRanges.tatraOnly(Species.LARCH)
 				&& !SpeciesRanges.tatraOnly(Species.SPRUCE));
 	}
 

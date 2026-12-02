@@ -55,12 +55,13 @@ public final class SpeciesRanges {
 	}
 
 	/**
-	 * Step TT4: the species of the Tatras only: the Swiss stone pine (its whole Polish range) and, for now, the European
-	 * larch (its range of the fir forests of the uplands, {@link #larch}, comes with those forests). Their trees grow only
-	 * in the palettes of the Tatra associations ({@link #TATRA_ASSOCIATIONS}), which the classifier gives only on the Tatra
-	 * granite and gneiss, so none of them grows outside the Tatras.
+	 * Step TT4: the species of the Tatras only: the Swiss stone pine (its whole Polish range). Its trees grow only in the
+	 * palettes of the Tatra associations ({@link #TATRA_ASSOCIATIONS}), which the classifier gives only on the Tatra granite
+	 * and gneiss, so it grows nowhere else. Step DR1 of docs/05-m3-drzewa.md: the European larch is no longer here: outside
+	 * the Tatra associations it grows as the admixture of the managed canopy (everywhere) and of the natural stands within
+	 * its range ({@link #larch}, ramped by {@code SpeciesRamp.larch} and {@code larchHeight}); its own stands stay Tatra ones.
 	 */
-	public static final java.util.Set<Species> TATRA_ONLY = java.util.EnumSet.of(Species.STONE_PINE, Species.LARCH);
+	public static final java.util.Set<Species> TATRA_ONLY = java.util.EnumSet.of(Species.STONE_PINE);
 	/** Step TT4: the associations of the stone pine and the larch, given only on the Tatra granite and gneiss. */
 	public static final java.util.Set<Association> TATRA_ASSOCIATIONS = java.util.EnumSet.of(Association.PINO_CEMBRAE_PICEETUM,
 			Association.LARCH_SLOPE);

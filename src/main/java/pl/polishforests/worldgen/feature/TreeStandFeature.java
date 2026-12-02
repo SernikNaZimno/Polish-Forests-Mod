@@ -162,6 +162,20 @@ public final class TreeStandFeature implements Feature {
 						rule(r.condition().match(), r.treesPerChunk(), st.regeneration()),
 						rule(r.condition().match(), r.treesPerChunk(), st.gapRegeneration()),
 						chances(st.managedChance()), chances(st.naturalChance()), st.gapChance(), st.subcanopyChance()));
+				// Step DR1: the canopies of the composition types and the admixture of the basic canopy.
+				TreeStandPlan.Rule[] compositions = null;
+				for (TreePalette.CompositionCanopy c : st.compositions()) {
+					if (compositions == null) {
+						compositions = new TreeStandPlan.Rule[pl.polishforests.worldgen.tree.StandComposition.values().length];
+					}
+					compositions[c.type().ordinal()] = rule(r.condition().match(), r.treesPerChunk(), c.canopy());
+				}
+				TreeStandPlan.Admixture admixture = st.admixture().map(a -> new TreeStandPlan.Admixture(
+						rule(r.condition().match(), r.treesPerChunk(), a.trees()), a.managedShare(), a.naturalShare(),
+						a.range() == TreePalette.Admixture.Range.LARCH)).orElse(null);
+				if (compositions != null || admixture != null) {
+					rule = rule.withLayers(rule.layers().with(compositions, admixture));
+				}
 			}
 			rules.add(rule);
 		}
@@ -332,6 +346,15 @@ public final class TreeStandFeature implements Feature {
 				world != null ? world.forestBlend(level.getSeed()) : null);
 		int[] codes = ecotones.trees();
 		TreeStandPlan.Stand stand = new TreeStandPlan.Stand(ramp, n.gaps(), k, n.stands(), n.crowns());
+		// Step DR1 (M3-11): the range of the larch in the natural stands, the chunk's O and P part times the H part by column;
+		// none in a world without its own elevation model (W1, DR4).
+		pl.polishforests.worldgen.chunk.VerticalScale vertical = world != null ? world.vertical() : null;
+		if (vertical != null) {
+			double part = SpeciesRamp.larch(habitats.mountainInfluence(), n.ramp().at(pos.getMiddleBlockX(), pos.getMiddleBlockZ(),
+					SpeciesRamp.WAVELENGTH * k));
+			stand = stand.withLarchRange(SpeciesRamp.larchField(part, habitats.top(), vertical::metersAboveSea, pos.getMinBlockX(),
+					pos.getMinBlockZ()));
+		}
 		int[] planned = TreeStandPlan.of(codes, VegetationColumns.waterDepth(habitats), plan, level.getSeed(), pos.x(), pos.z(),
 				stand);
 		if (planned.length == 0) {

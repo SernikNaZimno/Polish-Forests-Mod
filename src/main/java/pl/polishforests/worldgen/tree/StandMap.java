@@ -27,6 +27,23 @@ public interface StandMap {
 		return canopyGap(x, z) ? 1 : 0;
 	}
 
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: the composition type of the stand at column (x, z) under the habitat code of the
+	 * column ({@link StandComposition}; a natural stand and a forest without types: {@link StandComposition#BASIC}). By
+	 * default basic everywhere (tree previews, tests).
+	 */
+	default StandComposition composition(int x, int z, int code) {
+		return StandComposition.BASIC;
+	}
+
+	/**
+	 * Step DR1: the admixture draw of the stand at column (x, z) in [0, 1): the share of an admixture of the palette
+	 * (the larch) in the stand is {@code share · (1 + draw) / 2}, so the stands differ in it. By default one half.
+	 */
+	default double admixtureDraw(int x, int z) {
+		return 0.5;
+	}
+
 	/** One stand everywhere, without gaps (tree previews, tests). */
 	static StandMap uniform(AgeClass age, boolean natural) {
 		return new StandMap() {

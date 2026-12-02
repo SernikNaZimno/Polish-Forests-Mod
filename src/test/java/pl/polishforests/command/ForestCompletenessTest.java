@@ -15,6 +15,7 @@ import pl.polishforests.worldgen.feature.plan.StandCensusSimulationTest;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
 import pl.polishforests.worldgen.landscape.LandscapeScale;
 import pl.polishforests.worldgen.norms.ForestNorms;
+import pl.polishforests.worldgen.tree.StandComposition;
 import pl.polishforests.worldgen.tree.StandProfile;
 
 /**
@@ -25,7 +26,9 @@ import pl.polishforests.worldgen.tree.StandProfile;
  * or {@link #SIMULATION_ONLY}), and an area of the determinism test of its group or the reason ({@link #WINDOWS},
  * {@link #NO_WINDOW}). Every site variant of the card ({@link ForestNorms.Site}) is in the simulation (DP-137: the sycamore
  * ravine forest has no plot in the game, its norms are checked by the simulation only). A forest, a column or a site
- * variant of steps DR1-DR8 fails here until it has all of these.
+ * variant of steps DR1-DR8 fails here until it has all of these. Step DR1: every composition type of the managed stands
+ * ({@link StandComposition}) has a column of the card ({@link ForestNorms.Forest#of(HabitatBiome, boolean,
+ * StandComposition)}), simulated, with plots in the game or the reason ({@link #COMPOSITION_SIMULATION_ONLY}).
  */
 class ForestCompletenessTest {
 	/** Forests without a managed column, with the reason. */
@@ -52,6 +55,15 @@ class ForestCompletenessTest {
 					+ "its own area with its composition types (DR2, DR3)",
 			HabitatBiome.MIXED_FOREST, "the M2 palette of the slice transect (the path of the fresh_pine and oak_hornbeam areas); "
 					+ "its own area with its composition types (DR2, DR3)");
+
+	/**
+	 * Step DR1 (decision DR1-h of docs/00 H.4): the composition types whose card comes from the simulation only, with the
+	 * reason; the plots of their own wait for the search by stand type of the slice plots (CP-M3-1).
+	 */
+	static final Map<StandComposition, String> COMPOSITION_SIMULATION_ONLY = Map.of(
+			StandComposition.BIRCH, "the plots of slice_plots.txt are chosen by biome, not by stand type (DR1-h, CP-M3-1)",
+			StandComposition.PINE_PLANTED, "present-day mode only; the slice plots are of the natural mode (DR1-h, CP-M3-1)",
+			StandComposition.SPRUCE_PLANTED, "present-day mode only; the slice plots are of the natural mode (DR1-h, CP-M3-1)");
 
 	@Test
 	void everyForestIsCompleteInTheTests() throws IOException {
@@ -102,6 +114,35 @@ class ForestCompletenessTest {
 			}
 			if (window != null && !names.contains(window)) {
 				problems.add(b.id() + ": the area " + window + " is not an area of the determinism test");
+			}
+		}
+		// Step DR1: the composition types of the managed stands.
+		for (StandComposition type : StandComposition.values()) {
+			if (type == StandComposition.BASIC) {
+				continue;
+			}
+			ForestNorms.Forest column = null;
+			for (HabitatBiome b : ForestBlend.FORESTS) {
+				if (StandComposition.share(b, type) > 0) {
+					ForestNorms.Forest c = ForestNorms.Forest.of(b, false, type);
+					if (c == null || c.composition() != type) {
+						problems.add(b.id() + " " + type.id() + ": no column of the norms card");
+					}
+					column = c;
+				}
+			}
+			if (column == null) {
+				problems.add(type.id() + ": grows in no forest of the tree stand");
+				continue;
+			}
+			if (!simulated.contains(column)) {
+				problems.add(type.id() + ": the column is not in StandCensusSimulationTest");
+			}
+			String reason = COMPOSITION_SIMULATION_ONLY.get(type);
+			report.append(String.format(java.util.Locale.ROOT, "%n    %-48s %s", "stand " + type.id(), reason != null ? "simulation only"
+					: "NONE"));
+			if (reason == null) {
+				problems.add(type.id() + ": no plot of the card and no reason (COMPOSITION_SIMULATION_ONLY)");
 			}
 		}
 		for (ForestNorms.Site site : ForestNorms.Site.values()) {

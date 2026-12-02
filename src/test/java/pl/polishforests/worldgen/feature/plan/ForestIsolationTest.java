@@ -7,14 +7,17 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.IntPredicate;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import pl.polishforests.worldgen.chunk.PolandScale;
 import pl.polishforests.worldgen.habitat.Association;
 import pl.polishforests.worldgen.habitat.Habitat;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
+import pl.polishforests.worldgen.habitat.HabitatClassifier;
+import pl.polishforests.worldgen.norms.ForestNorms;
 import pl.polishforests.worldgen.tree.CrownTerritories;
+import pl.polishforests.worldgen.tree.ForestStandMap;
+import pl.polishforests.worldgen.tree.StandComposition;
 
 /**
  * Step DR0 of docs/05-m3-drzewa.md (rule ZM-4, after {@code TatraIsolationTest}): a forest switched off changes no tree
@@ -30,7 +33,10 @@ import pl.polishforests.worldgen.tree.CrownTerritories;
  * of a crown territory ({@link CrownTerritories#MAX_REACH}: a tree's crown asks the vacancies of the candidates within
  * it), plus the step of the lattice on which the forest's columns are found. The test guards the global couplings of the
  * stands: the highest chances of the palette (the ceilings of {@code ChanceCeilingTest}, M3-20), the stand map and the
- * memo tables shared by the forests. Steps DR1-DR8 add their composition types and associations here.
+ * memo tables shared by the forests. Steps DR1-DR8 add their composition types and associations here. Step DR1: each
+ * composition type of the managed stands ({@link StandComposition}) switched off (its canopy dropped from every rule, so
+ * its stands grow the basic canopy) changes no tree beyond the margin from its stands; the present-day types in a world of
+ * the present-day mode.
  */
 @Tag("slow")
 class ForestIsolationTest {
@@ -54,7 +60,12 @@ class ForestIsolationTest {
 	private static final int[][] STONE_PINE = {{1_161_343, 99_681}, {-23_268, 87_636}};
 
 	/** A forest or association switched off: its name, the test of its columns and the palette without it. */
-	record Variant(String name, IntPredicate columns, TreeStandPlan.Palette palette) {
+	record Variant(String name, Columns columns, TreeStandPlan.Palette palette) {
+	}
+
+	/** Step DR1: the test of a column of the switched-off part (block x, z and the habitat code). */
+	interface Columns {
+		boolean test(int x, int z, int code);
 	}
 
 	static Variant variant(HabitatBiome forest) {
@@ -70,7 +81,7 @@ class ForestIsolationTest {
 			}
 			rules.add(r);
 		}
-		return new Variant(forest.id(), code -> Habitat.biome(code) == forest, new TreeStandPlan.Palette(rules));
+		return new Variant(forest.id(), (x, z, code) -> Habitat.biome(code) == forest, new TreeStandPlan.Palette(rules));
 	}
 
 	static Variant variant(Association association) {
@@ -86,8 +97,30 @@ class ForestIsolationTest {
 			}
 			rules.add(r);
 		}
-		return new Variant(association.name().toLowerCase(Locale.ROOT), code -> Habitat.association(code) == association,
+		return new Variant(association.name().toLowerCase(Locale.ROOT), (x, z, code) -> Habitat.association(code) == association,
 				new TreeStandPlan.Palette(rules));
+	}
+
+	/**
+	 * Step DR1: a composition type switched off: every rule loses the type's canopy (its stands grow the basic canopy of
+	 * the forest); its columns are those of the world's stand map where the type grows.
+	 */
+	static Variant variant(StandComposition type, StandCostHarness.World w) {
+		List<TreeStandPlan.Rule> rules = new ArrayList<>();
+		boolean any = false;
+		for (TreeStandPlan.Rule r : GENERATED.palette.rules()) {
+			TreeStandPlan.Layers l = r.layers();
+			if (l != null && l.compositions() != null && l.compositions()[type.ordinal()] != null) {
+				TreeStandPlan.Rule[] c = l.compositions().clone();
+				c[type.ordinal()] = null;
+				r = r.withLayers(l.with(c, l.admixture()));
+				any = true;
+			}
+			rules.add(r);
+		}
+		assertTrue(any, "no rule has the canopy of " + type.id());
+		ForestStandMap stands = new StandCostHarness.Fields(w, StandCostHarness.StandSeed.POLAND).stands;
+		return new Variant("stand " + type.id(), (x, z, code) -> stands.composition(x, z, code) == type, new TreeStandPlan.Palette(rules));
 	}
 
 	private static TreeStandPlan.Rule with(TreeStandPlan.Rule r, HabitatMatch match) {
@@ -105,14 +138,24 @@ class ForestIsolationTest {
 		List<String> report = Collections.synchronizedList(new ArrayList<>());
 		for (PolandScale scale : PolandScale.values()) {
 			StandCostHarness.World w = new StandCostHarness.World(scale);
+			StandCostHarness.World present = new StandCostHarness.World(scale, HabitatClassifier.Mode.PRESENT_DAY);
 			List<Object[]> cases = new ArrayList<>();
 			for (HabitatBiome f : ForestBlend.FORESTS) {
 				ForestAnchors.Anchor a = ForestAnchors.of(f, scale);
-				cases.add(new Object[] {variant(f), new int[] {a.x(), a.z()}});
+				cases.add(new Object[] {variant(f), new int[] {a.x(), a.z()}, w});
 			}
-			cases.add(new Object[] {variant(Association.PINO_CEMBRAE_PICEETUM), STONE_PINE[scale.ordinal()]});
+			cases.add(new Object[] {variant(Association.PINO_CEMBRAE_PICEETUM), STONE_PINE[scale.ordinal()], w});
+			// Step DR1: the composition types at the anchor of the forest of their column of the card.
+			for (StandComposition type : StandComposition.values()) {
+				if (type == StandComposition.BASIC) {
+					continue;
+				}
+				StandCostHarness.World tw = type.presentDayOnly() ? present : w;
+				ForestAnchors.Anchor a = ForestAnchors.of(ForestNorms.Forest.of(HabitatBiome.MIXED_FOREST, false, type).biome(), scale);
+				cases.add(new Object[] {variant(type, tw), new int[] {a.x(), a.z()}, tw});
+			}
 			cases.parallelStream().forEach(c -> {
-				String line = check(w, scale, (Variant) c[0], (int[]) c[1], failures);
+				String line = check((StandCostHarness.World) c[2], scale, (Variant) c[0], (int[]) c[1], failures);
 				report.add(line);
 			});
 		}
@@ -137,7 +180,7 @@ class ForestIsolationTest {
 			for (int j = 0; j < n; j++) {
 				int x = x0 + i * LATTICE;
 				int z = z0 + j * LATTICE;
-				in[i * n + j] = v.columns().test(w.classifier.classify(w.model.sample(x, z), x, z));
+				in[i * n + j] = v.columns().test(x, z, w.classifier.classify(w.model.sample(x, z), x, z));
 				inCount += in[i * n + j] ? 1 : 0;
 			}
 		}
@@ -226,7 +269,7 @@ class ForestIsolationTest {
 	 * blocks (the forest's edge, most of the square beyond the belt) and other forests on at least {@value #OTHER_FORESTS}:
 	 * the nearest such chunk in rings of 2 chunks, else the one nearest to both.
 	 */
-	private static int[] edge(StandCostHarness.World w, IntPredicate columns, int[] anchor) {
+	private static int[] edge(StandCostHarness.World w, Columns columns, int[] anchor) {
 		int half = SIDE / 2 * 16;
 		int[] best = anchor;
 		double bestScore = -1;
@@ -244,7 +287,7 @@ class ForestIsolationTest {
 					for (int x = cx - half; x <= cx + half; x += 32) {
 						for (int z = cz - half; z <= cz + half; z += 32) {
 							int code = w.classifier.classify(w.model.sample(x, z), x, z);
-							boolean in = columns.test(code);
+							boolean in = columns.test(x, z, code);
 							hit += in ? 1 : 0;
 							other += !in && Habitat.biome(code).group() == HabitatBiome.Group.FOREST ? 1 : 0;
 							all++;

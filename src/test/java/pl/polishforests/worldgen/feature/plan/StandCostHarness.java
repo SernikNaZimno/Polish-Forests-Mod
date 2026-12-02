@@ -125,10 +125,15 @@ final class StandCostHarness {
 		private final ConcurrentHashMap<Long, ChunkHabitats> habitats = new ConcurrentHashMap<>();
 
 		World(PolandScale scale) {
+			this(scale, HabitatClassifier.Mode.NATURAL);
+		}
+
+		/** Step DR1: the landscape of a scale in a vegetation mode (the present-day composition types of the stands). */
+		World(PolandScale scale, HabitatClassifier.Mode mode) {
 			this.scale = scale;
 			this.k = scale.landscape().local();
 			this.model = new LandscapeModel(SEED, scale.landscape(), 1.0, true);
-			this.classifier = new HabitatClassifier(SEED, model, HabitatClassifier.Mode.NATURAL);
+			this.classifier = new HabitatClassifier(SEED, model, mode);
 			this.surface = new SurfaceBuilder(SEED, scale.vertical(), true, LooseCover.THIN, false);
 			this.blend = new ForestBlend(SEED, k, (x, z) -> classifier.classify(model.sample(x, z), x, z));
 		}
@@ -358,14 +363,19 @@ final class StandCostHarness {
 		final Noise gaps;
 		final ForestStandMap stands;
 		final CrownTerritories crowns;
+		/** Step DR1: the world type of the stand map (the range of the larch only in a "Poland" world). */
+		final StandSeed standSeed;
 
 		Fields(World world, StandSeed seed) {
 			this.world = world;
+			this.standSeed = seed;
 			Noise root = new Noise(SEED);
 			this.ramp = root.derive(RAMP_SALT);
 			this.gaps = root.derive(GAP_SALT);
 			long standSeed = seed == StandSeed.POLAND ? SEED : root.derive(VANILLA_STAND_SALT).seed();
 			ForestStandMap m = new ForestStandMap(standSeed, world.k, 0.85, world.blend.standProfiles());
+			// Step DR1: the composition types of the present-day mode (as PolandChunkGenerator.standMap).
+			m.withPresentDay(world.classifier.mode() == HabitatClassifier.Mode.PRESENT_DAY);
 			if (seed == StandSeed.POLAND && world.model.hasTatra()) {
 				m.withPark(world.model::tatraPark);
 			}
@@ -421,6 +431,13 @@ final class StandCostHarness {
 		Ecotone.Region region = Ecotone.Region.of(cx, cz, around, k).withBlend(w.blend);
 		int[] codes = Ecotone.effective(region, Ecotone.Layer.TREES, SEED, Ecotone.TREES_SALT, 1);
 		TreeStandPlan.Stand stand = new TreeStandPlan.Stand(ramp, f.gaps, k, f.stands, f.crowns);
+		if (f.standSeed == StandSeed.POLAND) {
+			// Step DR1: the range of the larch in the natural stands, as TreeStandFeature.plant (none in W1).
+			double part = pl.polishforests.worldgen.feature.plan.SpeciesRamp.larch(habitats.mountainInfluence(),
+					f.ramp.at((cx << 4) + 8, (cz << 4) + 8, pl.polishforests.worldgen.feature.plan.SpeciesRamp.WAVELENGTH * k));
+			stand = stand.withLarchRange(pl.polishforests.worldgen.feature.plan.SpeciesRamp.larchField(part, habitats.top(),
+					w.scale.vertical()::metersAboveSea, cx << 4, cz << 4));
+		}
 		int[] depth = new int[256];
 		for (int i = 0; i < 256; i++) {
 			depth[i] = habitats.hasWater(i) ? habitats.water()[i] - habitats.top()[i] : 0;
@@ -654,6 +671,11 @@ final class StandCostHarness {
 	 * in the order of the chunks (independent of the threads).
 	 */
 	static long run(World w, List<Site> sites, int side, StandSeed seed, int threads, Timers t) {
+		return run(w, sites, side, seed, threads, t, GENERATED.palette);
+	}
+
+	/** Step DR1: {@link #run(World, List, int, StandSeed, int, Timers)} with a palette of choice. */
+	static long run(World w, List<Site> sites, int side, StandSeed seed, int threads, Timers t, TreeStandPlan.Palette palette) {
 		Fields f = new Fields(w, seed);
 		List<int[]> order = new ArrayList<>();
 		for (Site site : sites) {
@@ -665,7 +687,7 @@ final class StandCostHarness {
 		if (threads <= 1) {
 			Session s = new Session(f);
 			for (int i = 0; i < order.size(); i++) {
-				hashes[i] = plant(f, s, order.get(i)[0], order.get(i)[1], t);
+				hashes[i] = plant(f, s, order.get(i)[0], order.get(i)[1], t, palette, null);
 			}
 		} else {
 			AtomicInteger next = new AtomicInteger();
@@ -674,7 +696,7 @@ final class StandCostHarness {
 				Thread th = new Thread(() -> {
 					Session s = new Session(f);
 					for (int i = next.getAndIncrement(); i < order.size(); i = next.getAndIncrement()) {
-						hashes[i] = plant(f, s, order.get(i)[0], order.get(i)[1], t);
+						hashes[i] = plant(f, s, order.get(i)[0], order.get(i)[1], t, palette, null);
 					}
 				});
 				pool.add(th);

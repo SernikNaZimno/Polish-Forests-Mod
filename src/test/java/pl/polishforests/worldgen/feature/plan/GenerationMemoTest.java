@@ -54,6 +54,11 @@ class GenerationMemoTest {
 	private static final float[] RAMP = {1, 1, 1, 1};
 	/** Hashes of {@link #plans} for k = 1 and k = 0.5 on the base commit of step OP1 (121dbbf). */
 	private static final long[] BEFORE_OP1 = {-7238326904233756416L, -3410524577272307493L};
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: the palette of the plans, without the composition types and the larch admixture
+	 * (they change the species of some trees on purpose; {@code StandPlanHashTest} guards them).
+	 */
+	private static final TreeStandPlan.Palette PALETTE = StandPlanHashTest.withoutDr1();
 
 	/** A planned tree: its request (for a second plan) and the hash of its voxels. */
 	private record Planned(TreeRequest request, long hash) {
@@ -106,9 +111,9 @@ class GenerationMemoTest {
 			CrownTerritories.Session session = crowns.session();
 			for (int a = c0[f]; a < c0[f] + 6; a++) {
 				for (int b = c0[f]; b < c0[f] + 6; b++) {
-					int[] plan = TreeStandPlan.of(codes, new int[256], GENERATED.palette, SEED, a, b, stand);
+					int[] plan = TreeStandPlan.of(codes, new int[256], PALETTE, SEED, a, b, stand);
 					Ecotone.Region r = new Ecotone.Region(a, b, region, k);
-					StandVacancies v = new StandVacancies(a, b, plan, r, GENERATED.palette, stand, new StandVacancies.Neighbors() {
+					StandVacancies v = new StandVacancies(a, b, plan, r, PALETTE, stand, new StandVacancies.Neighbors() {
 						@Override
 						public int waterDepth(int x, int z) {
 							return 0;

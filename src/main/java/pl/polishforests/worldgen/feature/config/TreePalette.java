@@ -40,6 +40,9 @@ public record TreePalette(List<Rule> rules) {
 				entries.addAll(st.subcanopy());
 				entries.addAll(st.regeneration());
 				entries.addAll(st.gapRegeneration());
+				// Step DR1: the canopies of the composition types and the admixture.
+				st.compositions().forEach(c -> entries.addAll(c.canopy()));
+				st.admixture().ifPresent(a -> entries.addAll(a.trees()));
 			});
 			for (Entry e : entries) {
 				Species s = e.species();
@@ -128,9 +131,12 @@ public record TreePalette(List<Rule> rules) {
 	 * @param gapChance       chance in a canopy gap
 	 * @param subcanopyChance factor on the chance of a candidate of the subcanopy (step F1: a weak a2 layer, the lowland
 	 *                        beech forest; 1, the default, leaves the field out of the JSON)
+	 * @param compositions    step DR1: the canopies of the composition types of the managed stands (empty: none)
+	 * @param admixture       step DR1: the admixture of the canopy (the larch), or empty
 	 */
 	public record Stand(List<Entry> managedCanopy, List<Entry> subcanopy, List<Entry> regeneration, List<Entry> gapRegeneration,
-			List<Float> managedChance, List<Float> naturalChance, float gapChance, float subcanopyChance) {
+			List<Float> managedChance, List<Float> naturalChance, float gapChance, float subcanopyChance,
+			List<CompositionCanopy> compositions, Optional<Admixture> admixture) {
 		private static final Codec<List<Float>> CHANCES = Codec.floatRange(0, 1).listOf(3, 3);
 		public static final Codec<Stand> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Entry.CODEC.listOf().optionalFieldOf("managed_canopy", List.of()).forGetter(Stand::managedCanopy),
@@ -140,8 +146,75 @@ public record TreePalette(List<Rule> rules) {
 				CHANCES.fieldOf("managed_chance").forGetter(Stand::managedChance),
 				CHANCES.fieldOf("natural_chance").forGetter(Stand::naturalChance),
 				Codec.floatRange(0, 1).fieldOf("gap_chance").forGetter(Stand::gapChance),
-				Codec.floatRange(0, 1).optionalFieldOf("subcanopy_chance", 1.0F).forGetter(Stand::subcanopyChance)
+				Codec.floatRange(0, 1).optionalFieldOf("subcanopy_chance", 1.0F).forGetter(Stand::subcanopyChance),
+				// Step DR1 of docs/05-m3-drzewa.md: the canopies of the composition types and the admixture (optional, so the
+				// palettes before DR1 and the rules without them read as before).
+				CompositionCanopy.CODEC.listOf().optionalFieldOf("compositions", List.of()).forGetter(Stand::compositions),
+				Admixture.CODEC.optionalFieldOf("admixture").forGetter(Stand::admixture)
 		).apply(i, Stand::new));
+
+		/** A stand without composition types and admixture (every stand before step DR1). */
+		public Stand(List<Entry> managedCanopy, List<Entry> subcanopy, List<Entry> regeneration, List<Entry> gapRegeneration,
+				List<Float> managedChance, List<Float> naturalChance, float gapChance, float subcanopyChance) {
+			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managedChance, naturalChance, gapChance, subcanopyChance,
+					List.of(), Optional.empty());
+		}
+	}
+
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: the canopy of the managed stands of a composition type ({@code StandComposition}):
+	 * in a managed stand of the type the canopy takes these species instead of the managed canopy (the subcanopy and the
+	 * regeneration stay the forest's). A type without a canopy in a rule grows its basic canopy there.
+	 *
+	 * @param type   the composition type (not {@code basic})
+	 * @param canopy the canopy species of its managed stands
+	 */
+	public record CompositionCanopy(pl.polishforests.worldgen.tree.StandComposition type, List<Entry> canopy) {
+		private static final Codec<pl.polishforests.worldgen.tree.StandComposition> TYPE = Codec.STRING.comapFlatMap(id -> {
+			pl.polishforests.worldgen.tree.StandComposition c = pl.polishforests.worldgen.tree.StandComposition.byId(id);
+			return c == null || c == pl.polishforests.worldgen.tree.StandComposition.BASIC
+					? DataResult.error(() -> "Unknown composition type: " + id) : DataResult.success(c);
+		}, pl.polishforests.worldgen.tree.StandComposition::id);
+		public static final Codec<CompositionCanopy> CODEC = RecordCodecBuilder.create(i -> i.group(
+				TYPE.fieldOf("type").forGetter(CompositionCanopy::type),
+				Entry.CODEC.listOf().fieldOf("canopy").forGetter(CompositionCanopy::canopy)
+		).apply(i, CompositionCanopy::new));
+	}
+
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: an admixture of the canopy of the basic stands (the larch outside the Tatras): a
+	 * canopy tree of a managed stand becomes one of {@code trees} with the share {@code managed_share · (1 + d) / 2}, of a
+	 * natural stand with {@code natural_share · (1 + d) / 2} times the range factor of {@code range}, where d is the stand's
+	 * admixture draw (so the stands differ in the admixture). A tree drawn for the admixture keeps its place (the
+	 * admixture changes the species of a tree, never whether it grows).
+	 *
+	 * @param trees        the species of the admixture
+	 * @param managedShare largest share in the canopy of a managed stand
+	 * @param naturalShare largest share in the canopy of a natural stand, within the range
+	 * @param range        the range of the admixture in the natural stands ({@code none}: everywhere, {@code larch}: the
+	 *                     range of the larch, {@code SpeciesRanges.larch} through the range ramp, rule ZM-6)
+	 */
+	public record Admixture(List<Entry> trees, float managedShare, float naturalShare, Range range) {
+		public static final Codec<Admixture> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Entry.CODEC.listOf().fieldOf("trees").forGetter(Admixture::trees),
+				Codec.floatRange(0, 1).fieldOf("managed_share").forGetter(Admixture::managedShare),
+				Codec.floatRange(0, 1).optionalFieldOf("natural_share", 0.0F).forGetter(Admixture::naturalShare),
+				Range.CODEC.optionalFieldOf("range", Range.NONE).forGetter(Admixture::range)
+		).apply(i, Admixture::new));
+
+		/** The range of an admixture in the natural stands. */
+		public enum Range {
+			NONE("none"), LARCH("larch");
+
+			public static final Codec<Range> CODEC = Codec.STRING.comapFlatMap(id -> Arrays.stream(values())
+					.filter(r -> r.id.equals(id)).findFirst().map(DataResult::success)
+					.orElseGet(() -> DataResult.error(() -> "Unknown admixture range: " + id)), r -> r.id);
+			private final String id;
+
+			Range(String id) {
+				this.id = id;
+			}
+		}
 	}
 
 	/**

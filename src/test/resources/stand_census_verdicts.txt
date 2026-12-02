@@ -35,15 +35,15 @@ oak_hornbeam_forest natural | old_growth | N3.maple_ash | in | 14.54 | 6/49 | no
 oak_hornbeam_forest natural | old_growth | N3.hornbeam | in | 22.19 | 0/49 | norm 10–30
 oak_hornbeam_forest natural | old_growth | N3.beech | in | 0 | 0/49 | norm 0–30
 oak_hornbeam_forest natural | old_growth | N3.spruce | in | 0 | 0/49 | norm 0–30
-oak_hornbeam_forest managed | pole_stage | N1.trees_per_chunk | tolerance | 14.03 | 0/49 | norm 9–14
-oak_hornbeam_forest managed | pole_stage | N2.a1_height | in | 16.43 | 0/49 | norm 12–18
-oak_hornbeam_forest managed | pole_stage | N3.oak | in | 76.6 | 0/49 | norm 50–80
+oak_hornbeam_forest managed | pole_stage | N1.trees_per_chunk | tolerance | 14.04 | 0/49 | norm 9–14
+oak_hornbeam_forest managed | pole_stage | N2.a1_height | in | 16.4 | 0/49 | norm 12–18
+oak_hornbeam_forest managed | pole_stage | N3.oak | in | 71.51 | 0/49 | norm 50–80
 oak_hornbeam_forest managed | mature | N1.trees_per_chunk | in | 11.12 | 0/49 | norm 9–14
-oak_hornbeam_forest managed | mature | N2.a1_height | in | 26.48 | 0/49 | norm 22–30
-oak_hornbeam_forest managed | mature | N3.oak | in | 76.45 | 0/49 | norm 50–80
-oak_hornbeam_forest managed | old_growth | N1.trees_per_chunk | tolerance | 8.95 | 0/49 | norm 9–14
-oak_hornbeam_forest managed | old_growth | N2.a1_height | in | 29.46 | 0/49 | norm 22–30
-oak_hornbeam_forest managed | old_growth | N3.oak | in | 76.04 | 0/49 | norm 50–80
+oak_hornbeam_forest managed | mature | N2.a1_height | in | 26.63 | 0/49 | norm 22–30
+oak_hornbeam_forest managed | mature | N3.oak | in | 71.43 | 0/49 | norm 50–80
+oak_hornbeam_forest managed | old_growth | N1.trees_per_chunk | tolerance | 8.96 | 0/49 | norm 9–14
+oak_hornbeam_forest managed | old_growth | N2.a1_height | in | 29.69 | 0/49 | norm 22–30
+oak_hornbeam_forest managed | old_growth | N3.oak | in | 70.96 | 0/49 | norm 50–80
 fresh_pine_forest managed | pole_stage | N1.trees_per_chunk | in | 15.3 | 0/49 | norm 15–16
 fresh_pine_forest managed | pole_stage | N2.a1_height | in | 14.91 | 0/49 | norm 11–17
 fresh_pine_forest managed | pole_stage | N2.a2_share | in | 4.6 | 0/49 | norm 0–20
@@ -80,18 +80,18 @@ lowland_beech_forest fresh_mixed_broadleaved natural | mature | N1.trees_per_chu
 lowland_beech_forest fresh_mixed_broadleaved natural | mature | N3.beech | in | 81.75 | 0/49 | norm 70–100
 lowland_beech_forest fresh_mixed_broadleaved natural | old_growth | N1.trees_per_chunk | in | 7.04 | 0/49 | norm 6–12
 lowland_beech_forest fresh_mixed_broadleaved natural | old_growth | N3.beech | in | 81.97 | 0/49 | norm 70–100
-lowland_beech_forest fresh_broadleaved managed | pole_stage | N1.trees_per_chunk | in | 14.33 | 0/49 | norm 12–15
-lowland_beech_forest fresh_broadleaved managed | pole_stage | N3.beech | in | 84.5 | 0/49 | norm 70–100
+lowland_beech_forest fresh_broadleaved managed | pole_stage | N1.trees_per_chunk | in | 14.34 | 0/49 | norm 12–15
+lowland_beech_forest fresh_broadleaved managed | pole_stage | N3.beech | in | 81.22 | 0/49 | norm 70–100
 lowland_beech_forest fresh_broadleaved managed | mature | N1.trees_per_chunk | in | 9.92 | 0/49 | norm 9–12
-lowland_beech_forest fresh_broadleaved managed | mature | N3.beech | in | 84.98 | 0/49 | norm 70–100
-lowland_beech_forest fresh_broadleaved managed | old_growth | N1.trees_per_chunk | in | 7.93 | 0/49 | norm 7–10
-lowland_beech_forest fresh_broadleaved managed | old_growth | N3.beech | in | 85.41 | 0/49 | norm 70–100
-lowland_beech_forest fresh_mixed_broadleaved managed | pole_stage | N1.trees_per_chunk | in | 14.38 | 0/49 | norm 12–15
-lowland_beech_forest fresh_mixed_broadleaved managed | pole_stage | N3.beech | in | 87.14 | 0/49 | norm 70–100
+lowland_beech_forest fresh_broadleaved managed | mature | N3.beech | in | 81.65 | 0/49 | norm 70–100
+lowland_beech_forest fresh_broadleaved managed | old_growth | N1.trees_per_chunk | in | 7.94 | 0/49 | norm 7–10
+lowland_beech_forest fresh_broadleaved managed | old_growth | N3.beech | in | 82.15 | 0/49 | norm 70–100
+lowland_beech_forest fresh_mixed_broadleaved managed | pole_stage | N1.trees_per_chunk | in | 14.4 | 0/49 | norm 12–15
+lowland_beech_forest fresh_mixed_broadleaved managed | pole_stage | N3.beech | in | 83.77 | 0/49 | norm 70–100
 lowland_beech_forest fresh_mixed_broadleaved managed | mature | N1.trees_per_chunk | in | 9.89 | 0/49 | norm 9–12
-lowland_beech_forest fresh_mixed_broadleaved managed | mature | N3.beech | in | 88.15 | 0/49 | norm 70–100
-lowland_beech_forest fresh_mixed_broadleaved managed | old_growth | N1.trees_per_chunk | in | 7.91 | 0/49 | norm 7–10
-lowland_beech_forest fresh_mixed_broadleaved managed | old_growth | N3.beech | in | 88.72 | 0/49 | norm 70–100
+lowland_beech_forest fresh_mixed_broadleaved managed | mature | N3.beech | in | 84.7 | 0/49 | norm 70–100
+lowland_beech_forest fresh_mixed_broadleaved managed | old_growth | N1.trees_per_chunk | in | 7.92 | 0/49 | norm 7–10
+lowland_beech_forest fresh_mixed_broadleaved managed | old_growth | N3.beech | in | 85.31 | 0/49 | norm 70–100
 alder_carr alder_swamp natural | pole_stage | N1.trees_per_chunk | in | 13.23 | 0/49 | norm 8–16
 alder_carr alder_swamp natural | pole_stage | N3.black_alder | in | 88.7 | 0/49 | norm 80–100
 alder_carr alder_swamp natural | mature | N1.trees_per_chunk | in | 10.38 | 0/49 | norm 8–16
@@ -147,17 +147,17 @@ upland_fir_forest upland_mixed_broadleaved natural | mature | N3.fir | in | 70.8
 upland_fir_forest upland_mixed_broadleaved natural | old_growth | N1.trees_per_chunk | in | 9.96 | 0/49 | norm 8–18
 upland_fir_forest upland_mixed_broadleaved natural | old_growth | N3.fir | in | 71.19 | 0/49 | norm 50–90
 upland_fir_forest upland_mixed_coniferous managed | pole_stage | N1.trees_per_chunk | in | 14.65 | 0/49 | norm 8–18
-upland_fir_forest upland_mixed_coniferous managed | pole_stage | N3.fir | in | 53.93 | 0/49 | norm 50–90
+upland_fir_forest upland_mixed_coniferous managed | pole_stage | N3.fir | tolerance | 49.62 | 0/49 | norm 50–90
 upland_fir_forest upland_mixed_coniferous managed | mature | N1.trees_per_chunk | in | 10.41 | 0/49 | norm 8–18
-upland_fir_forest upland_mixed_coniferous managed | mature | N3.fir | in | 54.75 | 0/49 | norm 50–90
+upland_fir_forest upland_mixed_coniferous managed | mature | N3.fir | in | 50.37 | 0/49 | norm 50–90
 upland_fir_forest upland_mixed_coniferous managed | old_growth | N1.trees_per_chunk | in | 8.47 | 0/49 | norm 8–18
-upland_fir_forest upland_mixed_coniferous managed | old_growth | N3.fir | in | 55.12 | 0/49 | norm 50–90
+upland_fir_forest upland_mixed_coniferous managed | old_growth | N3.fir | in | 50.77 | 0/49 | norm 50–90
 upland_fir_forest upland_mixed_broadleaved managed | pole_stage | N1.trees_per_chunk | in | 14.65 | 0/49 | norm 8–18
-upland_fir_forest upland_mixed_broadleaved managed | pole_stage | N3.fir | in | 68.05 | 0/49 | norm 50–90
+upland_fir_forest upland_mixed_broadleaved managed | pole_stage | N3.fir | in | 62.46 | 0/49 | norm 50–90
 upland_fir_forest upland_mixed_broadleaved managed | mature | N1.trees_per_chunk | in | 10.41 | 0/49 | norm 8–18
-upland_fir_forest upland_mixed_broadleaved managed | mature | N3.fir | in | 68.94 | 0/49 | norm 50–90
+upland_fir_forest upland_mixed_broadleaved managed | mature | N3.fir | in | 63.37 | 0/49 | norm 50–90
 upland_fir_forest upland_mixed_broadleaved managed | old_growth | N1.trees_per_chunk | in | 8.46 | 0/49 | norm 8–18
-upland_fir_forest upland_mixed_broadleaved managed | old_growth | N3.fir | in | 69.36 | 0/49 | norm 50–90
+upland_fir_forest upland_mixed_broadleaved managed | old_growth | N3.fir | in | 63.79 | 0/49 | norm 50–90
 montane_beech_forest mountain_broadleaved natural | pole_stage | N1.trees_per_chunk | tolerance | 12.58 | 0/49 | norm 6–12
 montane_beech_forest mountain_broadleaved natural | pole_stage | N3.maple_ash | in | 7.58 | 0/49 | norm 5–15
 montane_beech_forest mountain_broadleaved natural | pole_stage | N3.beech | in | 65.16 | 0/49 | norm 50–90
@@ -195,29 +195,29 @@ montane_beech_forest mountain_broadleaved sycamore_ravine_forest natural | old_g
 montane_beech_forest mountain_broadleaved sycamore_ravine_forest natural | old_growth | N3.beech | in | 17.15 | 0/49 | norm 5–40
 montane_beech_forest mountain_broadleaved sycamore_ravine_forest natural | old_growth | N3.fir | in | 8.08 | 0/49 | norm 0–20
 montane_beech_forest mountain_broadleaved managed | pole_stage | N1.trees_per_chunk | in | 14.48 | 0/49 | norm 7–15
-montane_beech_forest mountain_broadleaved managed | pole_stage | N3.maple_ash | in | 6.14 | 2/49 | norm 5–15
-montane_beech_forest mountain_broadleaved managed | pole_stage | N3.beech | in | 64.19 | 0/49 | norm 50–90
-montane_beech_forest mountain_broadleaved managed | pole_stage | N3.fir | in | 17.97 | 0/49 | norm 10–40
+montane_beech_forest mountain_broadleaved managed | pole_stage | N3.maple_ash | in | 5.72 | 2/49 | norm 5–15
+montane_beech_forest mountain_broadleaved managed | pole_stage | N3.beech | in | 61.13 | 0/49 | norm 50–90
+montane_beech_forest mountain_broadleaved managed | pole_stage | N3.fir | in | 17.06 | 0/49 | norm 10–40
 montane_beech_forest mountain_broadleaved managed | mature | N1.trees_per_chunk | in | 10.1 | 0/49 | norm 7–15
-montane_beech_forest mountain_broadleaved managed | mature | N3.maple_ash | in | 6.12 | 2/49 | norm 5–15
-montane_beech_forest mountain_broadleaved managed | mature | N3.beech | in | 64.97 | 0/49 | norm 50–90
-montane_beech_forest mountain_broadleaved managed | mature | N3.fir | in | 17.35 | 0/49 | norm 10–40
-montane_beech_forest mountain_broadleaved managed | old_growth | N1.trees_per_chunk | in | 8.04 | 0/49 | norm 7–15
-montane_beech_forest mountain_broadleaved managed | old_growth | N3.maple_ash | in | 5.94 | 2/49 | norm 5–15
-montane_beech_forest mountain_broadleaved managed | old_growth | N3.beech | in | 65.46 | 0/49 | norm 50–90
-montane_beech_forest mountain_broadleaved managed | old_growth | N3.fir | in | 17.06 | 0/49 | norm 10–40
+montane_beech_forest mountain_broadleaved managed | mature | N3.maple_ash | in | 5.81 | 4/49 | norm 5–15
+montane_beech_forest mountain_broadleaved managed | mature | N3.beech | in | 61.92 | 0/49 | norm 50–90
+montane_beech_forest mountain_broadleaved managed | mature | N3.fir | in | 16.44 | 0/49 | norm 10–40
+montane_beech_forest mountain_broadleaved managed | old_growth | N1.trees_per_chunk | in | 8.05 | 0/49 | norm 7–15
+montane_beech_forest mountain_broadleaved managed | old_growth | N3.maple_ash | in | 5.65 | 4/49 | norm 5–15
+montane_beech_forest mountain_broadleaved managed | old_growth | N3.beech | in | 62.4 | 0/49 | norm 50–90
+montane_beech_forest mountain_broadleaved managed | old_growth | N3.fir | in | 16.24 | 0/49 | norm 10–40
 montane_beech_forest mountain_mixed_broadleaved acidophilous managed | pole_stage | N1.trees_per_chunk | in | 14.48 | 0/49 | norm 7–15
 montane_beech_forest mountain_mixed_broadleaved acidophilous managed | pole_stage | N3.maple_ash | in | 0 | 0/49 | norm 0–15
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | pole_stage | N3.beech | in | 62.76 | 0/49 | norm 50–90
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | pole_stage | N3.fir | in | 22.36 | 0/49 | norm 10–40
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | mature | N1.trees_per_chunk | in | 9.99 | 0/49 | norm 7–15
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | pole_stage | N3.beech | in | 59.66 | 0/49 | norm 50–90
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | pole_stage | N3.fir | in | 21.3 | 0/49 | norm 10–40
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | mature | N1.trees_per_chunk | in | 10 | 0/49 | norm 7–15
 montane_beech_forest mountain_mixed_broadleaved acidophilous managed | mature | N3.maple_ash | in | 0 | 0/49 | norm 0–15
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | mature | N3.beech | in | 63.5 | 0/49 | norm 50–90
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | mature | N3.fir | in | 22.08 | 0/49 | norm 10–40
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | old_growth | N1.trees_per_chunk | in | 7.96 | 0/49 | norm 7–15
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | mature | N3.beech | in | 60.4 | 0/49 | norm 50–90
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | mature | N3.fir | in | 21.06 | 0/49 | norm 10–40
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | old_growth | N1.trees_per_chunk | in | 7.98 | 0/49 | norm 7–15
 montane_beech_forest mountain_mixed_broadleaved acidophilous managed | old_growth | N3.maple_ash | in | 0 | 0/49 | norm 0–15
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | old_growth | N3.beech | in | 63.97 | 0/49 | norm 50–90
-montane_beech_forest mountain_mixed_broadleaved acidophilous managed | old_growth | N3.fir | in | 21.78 | 0/49 | norm 10–40
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | old_growth | N3.beech | in | 60.88 | 0/49 | norm 50–90
+montane_beech_forest mountain_mixed_broadleaved acidophilous managed | old_growth | N3.fir | in | 20.85 | 0/49 | norm 10–40
 montane_beech_forest mountain_broadleaved sycamore_ravine_forest managed | pole_stage | N1.trees_per_chunk | in | 14.03 | 0/49 | norm 7–15
 montane_beech_forest mountain_broadleaved sycamore_ravine_forest managed | pole_stage | N3.maple_ash | in | 69.59 | 0/49 | norm 55–95
 montane_beech_forest mountain_broadleaved sycamore_ravine_forest managed | pole_stage | N3.beech | in | 22.63 | 0/49 | norm 5–40
@@ -462,20 +462,20 @@ mixed_pine_forest natural | old_growth | N3.oak | in | 26.48 | 0/49 | norm 10–
 mixed_pine_forest natural | old_growth | N3.scots_pine | in | 62.78 | 0/49 | norm 50–80
 mixed_pine_forest natural | old_growth | N3.birch | in | 10.74 | 0/49 | norm 5–15
 mixed_pine_forest managed | pole_stage | N1.trees_per_chunk | in | 14.86 | 0/49 | norm 14–16
-mixed_pine_forest managed | pole_stage | N2.a1_height | in | 15.25 | 0/49 | norm 11–17
-mixed_pine_forest managed | pole_stage | N3.oak | tolerance | 21.69 | 1/49 | norm 20
-mixed_pine_forest managed | pole_stage | N3.scots_pine | in | 69.79 | 0/49 | norm 60–70
-mixed_pine_forest managed | pole_stage | N3.larch | in | 0 | 0/49 | norm 0–10
-mixed_pine_forest managed | mature | N1.trees_per_chunk | in | 10.7 | 0/49 | norm 10–12
-mixed_pine_forest managed | mature | N2.a1_height | in | 24.29 | 0/49 | norm 22–30
-mixed_pine_forest managed | mature | N3.oak | tolerance | 20.26 | 1/49 | norm 20
-mixed_pine_forest managed | mature | N3.scots_pine | tolerance | 70.99 | 0/49 | norm 60–70
-mixed_pine_forest managed | mature | N3.larch | in | 0 | 0/49 | norm 0–10
+mixed_pine_forest managed | pole_stage | N2.a1_height | in | 15.31 | 0/49 | norm 11–17
+mixed_pine_forest managed | pole_stage | N3.oak | tolerance | 19.98 | 0/49 | norm 20
+mixed_pine_forest managed | pole_stage | N3.scots_pine | in | 64.09 | 0/49 | norm 60–70
+mixed_pine_forest managed | pole_stage | N3.larch | in | 8.13 | 0/49 | norm 0–10
+mixed_pine_forest managed | mature | N1.trees_per_chunk | in | 10.57 | 0/49 | norm 10–12
+mixed_pine_forest managed | mature | N2.a1_height | in | 24.64 | 0/49 | norm 22–30
+mixed_pine_forest managed | mature | N3.oak | tolerance | 19 | 5/49 | norm 20
+mixed_pine_forest managed | mature | N3.scots_pine | in | 65.41 | 0/49 | norm 60–70
+mixed_pine_forest managed | mature | N3.larch | in | 7.49 | 0/49 | norm 0–10
 mixed_pine_forest managed | old_growth | N1.trees_per_chunk | in | 8.53 | 0/49 | norm 8–10
-mixed_pine_forest managed | old_growth | N2.a1_height | in | 28.13 | 0/49 | norm 22–30
-mixed_pine_forest managed | old_growth | N3.oak | tolerance | 19.42 | 1/49 | norm 20
-mixed_pine_forest managed | old_growth | N3.scots_pine | tolerance | 71.8 | 0/49 | norm 60–70
-mixed_pine_forest managed | old_growth | N3.larch | in | 0 | 0/49 | norm 0–10
+mixed_pine_forest managed | old_growth | N2.a1_height | in | 28.49 | 0/49 | norm 22–30
+mixed_pine_forest managed | old_growth | N3.oak | tolerance | 18.15 | 5/49 | norm 20
+mixed_pine_forest managed | old_growth | N3.scots_pine | in | 66.19 | 0/49 | norm 60–70
+mixed_pine_forest managed | old_growth | N3.larch | in | 7.59 | 0/49 | norm 0–10
 mixed_forest natural | pole_stage | N1.trees_per_chunk | in | 13.99 | 0/49 | norm 10–15
 mixed_forest natural | pole_stage | N2.a1_height | out | 15.55 | 49/49 | norm 25–32
 mixed_forest natural | pole_stage | N3.oak | in | 47.15 | 0/49 | norm 40–50
@@ -489,17 +489,47 @@ mixed_forest natural | old_growth | N2.a1_height | in | 28.8 | 0/49 | norm 25–
 mixed_forest natural | old_growth | N3.oak | in | 47.71 | 0/49 | norm 40–50
 mixed_forest natural | old_growth | N3.scots_pine | in | 33.86 | 0/49 | norm 30–40
 mixed_forest managed | pole_stage | N1.trees_per_chunk | in | 14.49 | 0/49 | norm 13–16
-mixed_forest managed | pole_stage | N2.a1_height | in | 15.46 | 0/49 | norm 11–17
-mixed_forest managed | pole_stage | N3.oak | tolerance | 40.21 | 0/49 | norm 30–40
-mixed_forest managed | pole_stage | N3.scots_pine | in | 45.31 | 0/49 | norm 40–50
-mixed_forest managed | pole_stage | N3.larch | out | 0 | 49/49 | norm 10–20
+mixed_forest managed | pole_stage | N2.a1_height | in | 15.54 | 0/49 | norm 11–17
+mixed_forest managed | pole_stage | N3.oak | in | 34.46 | 0/49 | norm 30–40
+mixed_forest managed | pole_stage | N3.scots_pine | tolerance | 38.37 | 0/49 | norm 40–50
+mixed_forest managed | pole_stage | N3.larch | in | 14.98 | 0/49 | norm 10–20
 mixed_forest managed | mature | N1.trees_per_chunk | in | 10.86 | 0/49 | norm 9–12
-mixed_forest managed | mature | N2.a1_height | tolerance | 24.8 | 0/49 | norm 25–30
-mixed_forest managed | mature | N3.oak | tolerance | 40.62 | 0/49 | norm 30–40
-mixed_forest managed | mature | N3.scots_pine | in | 45.08 | 0/49 | norm 40–50
-mixed_forest managed | mature | N3.larch | out | 0 | 49/49 | norm 10–20
-mixed_forest managed | old_growth | N1.trees_per_chunk | in | 8.79 | 0/49 | norm 7–10
-mixed_forest managed | old_growth | N2.a1_height | in | 28.12 | 0/49 | norm 25–30
-mixed_forest managed | old_growth | N3.oak | in | 39.58 | 0/49 | norm 30–40
-mixed_forest managed | old_growth | N3.scots_pine | in | 46.15 | 0/49 | norm 40–50
-mixed_forest managed | old_growth | N3.larch | out | 0 | 49/49 | norm 10–20
+mixed_forest managed | mature | N2.a1_height | in | 25.41 | 0/49 | norm 25–30
+mixed_forest managed | mature | N3.oak | in | 34.77 | 0/49 | norm 30–40
+mixed_forest managed | mature | N3.scots_pine | tolerance | 38.73 | 0/49 | norm 40–50
+mixed_forest managed | mature | N3.larch | in | 14.52 | 0/49 | norm 10–20
+mixed_forest managed | old_growth | N1.trees_per_chunk | in | 8.81 | 0/49 | norm 7–10
+mixed_forest managed | old_growth | N2.a1_height | in | 28.83 | 0/49 | norm 25–30
+mixed_forest managed | old_growth | N3.oak | in | 33.94 | 0/49 | norm 30–40
+mixed_forest managed | old_growth | N3.scots_pine | tolerance | 39.57 | 0/49 | norm 40–50
+mixed_forest managed | old_growth | N3.larch | in | 14.53 | 0/49 | norm 10–20
+mixed_pine_forest birch managed | pole_stage | N1.trees_per_chunk | tolerance | 14.86 | 0/49 | norm 15–20
+mixed_pine_forest birch managed | pole_stage | N2.a1_height | in | 14.37 | 0/49 | norm 12–17
+mixed_pine_forest birch managed | pole_stage | N3.scots_pine | in | 23.11 | 0/49 | norm 10–30
+mixed_pine_forest birch managed | pole_stage | N3.birch | in | 71.73 | 0/49 | norm 50–80
+mixed_pine_forest birch managed | mature | N1.trees_per_chunk | in | 10.72 | 0/49 | norm 10–14
+mixed_pine_forest birch managed | mature | N2.a1_height | in | 22.7 | 0/49 | norm 18–25
+mixed_pine_forest birch managed | mature | N3.scots_pine | in | 22.75 | 0/49 | norm 10–30
+mixed_pine_forest birch managed | mature | N3.birch | in | 72.17 | 0/49 | norm 50–80
+mixed_pine_forest birch managed | old_growth | N1.trees_per_chunk | in | 8.63 | 0/49 | norm 8–12
+mixed_pine_forest birch managed | old_growth | N2.a1_height | tolerance | 26.01 | 0/49 | norm 18–25
+mixed_pine_forest birch managed | old_growth | N3.scots_pine | in | 22.46 | 0/49 | norm 10–30
+mixed_pine_forest birch managed | old_growth | N3.birch | in | 72.87 | 0/49 | norm 50–80
+mixed_forest pine_planted managed | pole_stage | N1.trees_per_chunk | in | 14.49 | 0/49 | norm 13–16
+mixed_forest pine_planted managed | pole_stage | N2.a1_height | in | 15.04 | 0/49 | norm 11–17
+mixed_forest pine_planted managed | pole_stage | N3.scots_pine | in | 88.2 | 0/49 | norm 80–95
+mixed_forest pine_planted managed | mature | N1.trees_per_chunk | in | 10.98 | 0/49 | norm 9–12
+mixed_forest pine_planted managed | mature | N2.a1_height | in | 24 | 0/49 | norm 22–30
+mixed_forest pine_planted managed | mature | N3.scots_pine | in | 88.24 | 0/49 | norm 80–95
+mixed_forest pine_planted managed | old_growth | N1.trees_per_chunk | in | 8.92 | 0/49 | norm 7–10
+mixed_forest pine_planted managed | old_growth | N2.a1_height | in | 28.04 | 0/49 | norm 22–30
+mixed_forest pine_planted managed | old_growth | N3.scots_pine | in | 88.71 | 0/49 | norm 80–95
+mixed_forest spruce_planted managed | pole_stage | N1.trees_per_chunk | in | 14.49 | 0/49 | norm 13–16
+mixed_forest spruce_planted managed | pole_stage | N2.a1_height | in | 15.86 | 0/49 | norm 11–17
+mixed_forest spruce_planted managed | pole_stage | N3.spruce | in | 85.36 | 0/49 | norm 80–95
+mixed_forest spruce_planted managed | mature | N1.trees_per_chunk | in | 10.87 | 0/49 | norm 9–12
+mixed_forest spruce_planted managed | mature | N2.a1_height | in | 27.4 | 0/49 | norm 22–30
+mixed_forest spruce_planted managed | mature | N3.spruce | in | 85.63 | 0/49 | norm 80–95
+mixed_forest spruce_planted managed | old_growth | N1.trees_per_chunk | in | 8.76 | 0/49 | norm 7–10
+mixed_forest spruce_planted managed | old_growth | N2.a1_height | tolerance | 31.41 | 0/49 | norm 22–30
+mixed_forest spruce_planted managed | old_growth | N3.spruce | in | 86.02 | 0/49 | norm 80–95

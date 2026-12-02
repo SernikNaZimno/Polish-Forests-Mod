@@ -50,6 +50,7 @@ import pl.polishforests.worldgen.landscape.Landform;
 import pl.polishforests.worldgen.landscape.Substrate;
 import pl.polishforests.worldgen.landscape.TatraPart;
 import pl.polishforests.worldgen.landscape.WaterKind;
+import pl.polishforests.worldgen.tree.StandComposition;
 
 /**
  * Diagnostic commands of the "Poland" world:
@@ -227,6 +228,11 @@ public final class PolishForestsCommands {
 								.then(Commands.argument("zone", StringArgumentType.word())
 										.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(zoneIds(), builder))
 										.executes(PolishForestsCommands::findZone)))
+						// Step DR1 of docs/05-m3-drzewa.md: the composition types of the managed stands.
+						.then(Commands.literal("stand")
+								.then(Commands.argument("stand", StringArgumentType.word())
+										.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(standIds(), builder))
+										.executes(PolishForestsCommands::findStand)))
 						.then(Commands.argument("target", StringArgumentType.word())
 								.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
 										Arrays.stream(Target.values()).map(Target::id), builder))
@@ -372,6 +378,22 @@ public final class PolishForestsCommands {
 				source.sendSuccess(() -> Component.translatable("polishforests.command.here_belt",
 						Component.translatable("polishforests.belt." + belt.id()),
 						Component.translatable("polishforests.belt_profile." + profile)), false);
+			}
+		}
+		// Step DR1: the stand of the column (managed or natural, the age class, the composition type of a managed stand).
+		{
+			int bx = (int) Math.floor(pos.x);
+			int bz = (int) Math.floor(pos.z);
+			HabitatClassifier classifier = generator(source).classifier(source.getLevel().getSeed());
+			int code = classifier.classify(s, pos.x, pos.z);
+			if (pl.polishforests.worldgen.habitat.Habitat.biome(code).group() == pl.polishforests.worldgen.habitat.HabitatBiome.Group.FOREST) {
+				pl.polishforests.worldgen.tree.ForestStandMap stands = generator(source).standMap(source.getLevel().getSeed());
+				pl.polishforests.worldgen.tree.ForestStandMap.Stand stand = stands.stand(bx, bz);
+				StandComposition type = stands.composition(bx, bz, code);
+				source.sendSuccess(() -> Component.translatable("polishforests.command.here_stand",
+						Component.translatable(stand.natural() ? "polishforests.stand.natural" : "polishforests.stand.managed"),
+						Component.translatable("polishforests.age." + stand.age().name().toLowerCase(Locale.ROOT)),
+						Component.translatable("polishforests.composition." + type.id())), false);
 			}
 		}
 		// Step S9: the second line, the habitat of the column (biome, STL, association, zone, soil, DGW, O, P, T and the
@@ -572,6 +594,45 @@ public final class PolishForestsCommands {
 		source.sendSuccess(() -> Component.translatable("polishforests.command.searching", name), false);
 		runSearch(source, origin, cancelled -> HabitatTargets.locate(world, zone, origin.x, origin.z, cancelled),
 				HabitatTargets.radius(world, zone), name);
+		return 1;
+	}
+
+	/** Step DR1: the composition types of {@code find stand} (every type but the basic one). */
+	static Stream<String> standIds() {
+		return Arrays.stream(StandComposition.values()).filter(c -> c != StandComposition.BASIC).map(StandComposition::id);
+	}
+
+	/**
+	 * Step DR1: {@code find stand <type>}: the nearest managed stand of a composition type (a birch stand, in the
+	 * present-day mode a pine stand on a broadleaved site or a planted spruce stand), from the world's stand map and the
+	 * habitat codes, as the tree stand plants it.
+	 */
+	private static int findStand(CommandContext<CommandSourceStack> ctx) {
+		CommandSourceStack source = ctx.getSource();
+		if (VanillaTargets.of(source.getLevel()) != null) {
+			source.sendFailure(Component.translatable("polishforests.command.vanilla_no_stands"));
+			return 0;
+		}
+		HabitatTargets.World world = requireWorld(source);
+		if (world == null) {
+			return 0;
+		}
+		String arg = StringArgumentType.getString(ctx, "stand").toLowerCase(Locale.ROOT);
+		StandComposition type = StandComposition.byId(arg);
+		if (type == null || type == StandComposition.BASIC) {
+			source.sendFailure(Component.translatable("polishforests.command.unknown_stand", arg));
+			return 0;
+		}
+		Component name = Component.translatable("polishforests.composition." + type.id());
+		if (type.presentDayOnly() && world.classifier().mode() != HabitatClassifier.Mode.PRESENT_DAY) {
+			source.sendFailure(Component.translatable("polishforests.command.not_in_mode", name, modeName(world)));
+			return 0;
+		}
+		pl.polishforests.worldgen.tree.ForestStandMap stands = generator(source).standMap(source.getLevel().getSeed());
+		Vec3 origin = source.getPosition();
+		source.sendSuccess(() -> Component.translatable("polishforests.command.searching", name), false);
+		runSearch(source, origin, cancelled -> HabitatTargets.locate(world, stands, type, origin.x, origin.z, cancelled),
+				HabitatTargets.radius(world, type), name);
 		return 1;
 	}
 

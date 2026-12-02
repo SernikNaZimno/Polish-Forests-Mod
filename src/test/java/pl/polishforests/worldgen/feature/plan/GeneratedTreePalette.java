@@ -38,6 +38,26 @@ final class GeneratedTreePalette {
 						rule(match, perChunk, s.getAsJsonArray("gap_regeneration")), chances(s.getAsJsonArray("managed_chance")),
 						chances(s.getAsJsonArray("natural_chance")), s.get("gap_chance").getAsFloat(),
 						s.has("subcanopy_chance") ? s.get("subcanopy_chance").getAsFloat() : 1));
+				// Step DR1: the canopies of the composition types and the admixture, as TreeStandFeature reads them.
+				TreeStandPlan.Rule[] compositions = null;
+				if (s.has("compositions")) {
+					compositions = new TreeStandPlan.Rule[pl.polishforests.worldgen.tree.StandComposition.values().length];
+					for (JsonElement c : s.getAsJsonArray("compositions")) {
+						JsonObject o = c.getAsJsonObject();
+						compositions[pl.polishforests.worldgen.tree.StandComposition.byId(o.get("type").getAsString()).ordinal()] =
+								rule(match, perChunk, o.getAsJsonArray("canopy"));
+					}
+				}
+				TreeStandPlan.Admixture admixture = null;
+				if (s.has("admixture")) {
+					JsonObject a = s.getAsJsonObject("admixture");
+					admixture = new TreeStandPlan.Admixture(rule(match, perChunk, a.getAsJsonArray("trees")),
+							a.get("managed_share").getAsFloat(), a.has("natural_share") ? a.get("natural_share").getAsFloat() : 0,
+							a.has("range") && a.get("range").getAsString().equals("larch"));
+				}
+				if (compositions != null || admixture != null) {
+					rule = rule.withLayers(rule.layers().with(compositions, admixture));
+				}
 			}
 			rules.add(rule);
 		}

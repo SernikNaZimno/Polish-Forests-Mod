@@ -15,6 +15,7 @@ import pl.polishforests.worldgen.tree.CrownLayer;
 import pl.polishforests.worldgen.tree.CrownTerritories;
 import pl.polishforests.worldgen.tree.CrownTerritory;
 import pl.polishforests.worldgen.tree.ForestStandMap;
+import pl.polishforests.worldgen.tree.StandComposition;
 import pl.polishforests.worldgen.tree.StandMap;
 import pl.polishforests.worldgen.tree.StandProfile;
 import pl.polishforests.worldgen.tree.TreeRequest;
@@ -55,8 +56,18 @@ final class SimulatedStands {
 	 * map when natural, the regeneration nests of the profile when managed.
 	 */
 	static StandMap stand(StandProfile profile, AgeClass age, boolean natural) {
+		return stand(profile, age, natural, StandComposition.BASIC);
+	}
+
+	/** Step DR1: {@link #stand(StandProfile, AgeClass, boolean)} of one composition type everywhere (managed stands). */
+	static StandMap stand(StandProfile profile, AgeClass age, boolean natural, StandComposition composition) {
 		ForestStandMap world = new ForestStandMap(SEED, 1, 0.85);
 		return new StandMap() {
+			@Override
+			public StandComposition composition(int x, int z, int code) {
+				return natural ? StandComposition.BASIC : composition;
+			}
+
 			@Override
 			public AgeClass ageClass(int x, int z) {
 				return age;
@@ -99,11 +110,17 @@ final class SimulatedStands {
 	 */
 	static void plant(HabitatBiome biome, ForestSiteType site, Association association, boolean natural, AgeClass age, int chunks,
 			Sink sink) {
+		plant(biome, site, association, natural, age, StandComposition.BASIC, chunks, sink);
+	}
+
+	/** Step DR1: as above in the stands of a composition type (the managed stands of the type's column of the card). */
+	static void plant(HabitatBiome biome, ForestSiteType site, Association association, boolean natural, AgeClass age,
+			StandComposition composition, int chunks, Sink sink) {
 		boolean mountain = biome == HabitatBiome.UPLAND_FIR_FOREST || biome == HabitatBiome.MONTANE_BEECH_FOREST
 				|| biome == HabitatBiome.MONTANE_SPRUCE_FOREST || biome == HabitatBiome.GRAY_ALDER_FOREST || biome == HabitatBiome.DWARF_PINE_SCRUB;
 		int ranges = Species.FLAG_HORNBEAM | (biome == HabitatBiome.LOWLAND_BEECH_FOREST ? Species.FLAG_BEECH : 0)
 				| (mountain ? Species.FLAG_BEECH | Species.FLAG_FIR | Species.FLAG_SPRUCE : 0);
-		plant(biome, site, association, natural, age, chunks, ranges, (x, z) -> GROUND, sink);
+		plant(biome, site, association, natural, age, composition, chunks, ranges, (x, z) -> GROUND, sink);
 	}
 
 	/** Rolling ground: {@link #GROUND} ± amplitude blocks, a wavelength of 40 blocks. */
@@ -128,10 +145,15 @@ final class SimulatedStands {
 
 	static void plant(HabitatBiome biome, ForestSiteType site, Association association, boolean natural, AgeClass age, int chunks,
 			int ranges, TreeShapePlan.Ground ground, Sink sink) {
+		plant(biome, site, association, natural, age, StandComposition.BASIC, chunks, ranges, ground, sink);
+	}
+
+	static void plant(HabitatBiome biome, ForestSiteType site, Association association, boolean natural, AgeClass age,
+			StandComposition composition, int chunks, int ranges, TreeShapePlan.Ground ground, Sink sink) {
 		int code = Habitat.pack(biome, Zone.NONE, site, association, LandCover.forBiome(biome),
 				ranges, Soil.forBiome(biome, Zone.NONE));
 		// Step TT4: the stand profile of the stone pine forest variant.
-		StandMap map = stand(StandProfile.of(biome, association), age, natural);
+		StandMap map = stand(StandProfile.of(biome, association), age, natural, composition);
 		CrownTerritories crowns = new CrownTerritories(SEED, map);
 		TreeStandPlan.Stand stand = new TreeStandPlan.Stand(RAMP, new Noise(SEED).derive("feature.tree_stand.gaps"), 1, map, crowns);
 		int[] codes = new int[256];

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import pl.polishforests.season.SubSeason;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
 import pl.polishforests.worldgen.tree.AgeClass;
+import pl.polishforests.worldgen.tree.StandComposition;
 
 /**
  * The norms card of the vertical slice (docs/04-pionowy-wycinek.md §6): what a sample plot of 1 ha (100 × 100 blocks,
@@ -91,16 +92,36 @@ public final class ForestNorms {
 		MIXED_PINE_NATURAL("bór mieszany naturalny", HabitatBiome.MIXED_PINE_FOREST, true),
 		MIXED_PINE_MANAGED("bór mieszany gospodarczy", HabitatBiome.MIXED_PINE_FOREST, false),
 		MIXED_FOREST_NATURAL("las mieszany naturalny", HabitatBiome.MIXED_FOREST, true),
-		MIXED_FOREST_MANAGED("las mieszany gospodarczy", HabitatBiome.MIXED_FOREST, false);
+		MIXED_FOREST_MANAGED("las mieszany gospodarczy", HabitatBiome.MIXED_FOREST, false),
+		/**
+		 * Step DR1 of docs/05-m3-drzewa.md (§6.1 point 1, §6.2): the composition types of the managed stands, one column each
+		 * (the biome is the forest of the type's simulation and plots: the birch stand of the mixed pine-oak forest, the pine
+		 * and the planted spruce stand of the mixed forest; the type grows in more forests, {@link StandComposition#share}).
+		 * {@link #of(HabitatBiome, boolean)} never gives them: a plot of the basic stands keeps its forest's column.
+		 */
+		BIRCH_MANAGED("brzezina gospodarcza", HabitatBiome.MIXED_PINE_FOREST, false, StandComposition.BIRCH),
+		PINE_PLANTED_MANAGED("sośnina na siedlisku lasowym (D)", HabitatBiome.MIXED_FOREST, false, StandComposition.PINE_PLANTED),
+		SPRUCE_PLANTED_MANAGED("świerczyna sadzona (D)", HabitatBiome.MIXED_FOREST, false, StandComposition.SPRUCE_PLANTED);
 
 		private final String polishName;
 		private final HabitatBiome biome;
 		private final boolean natural;
+		private final StandComposition composition;
 
 		Forest(String polishName, HabitatBiome biome, boolean natural) {
+			this(polishName, biome, natural, StandComposition.BASIC);
+		}
+
+		Forest(String polishName, HabitatBiome biome, boolean natural, StandComposition composition) {
 			this.polishName = polishName;
 			this.biome = biome;
 			this.natural = natural;
+			this.composition = composition;
+		}
+
+		/** Step DR1: the composition type of the column's stands ({@link StandComposition#BASIC} for a forest's own columns). */
+		public StandComposition composition() {
+			return composition;
 		}
 
 		/** The column name of the card in docs/04 §6. */
@@ -130,6 +151,9 @@ public final class ForestNorms {
 		public static @Nullable Forest of(HabitatBiome biome, boolean natural) {
 			Forest any = null;
 			for (Forest f : values()) {
+				if (f.composition != StandComposition.BASIC) {
+					continue;
+				}
 				if (f.biome == biome && f.natural == natural) {
 					return f;
 				}
@@ -138,6 +162,22 @@ public final class ForestNorms {
 				}
 			}
 			return any != null && biome.group() != HabitatBiome.Group.FOREST ? any : null;
+		}
+
+		/**
+		 * Step DR1: the column of a forest, stand and composition type: {@link #of(HabitatBiome, boolean)} for the basic
+		 * stands, else the type's column (managed stands only), or null.
+		 */
+		public static @Nullable Forest of(HabitatBiome biome, boolean natural, StandComposition composition) {
+			if (composition == StandComposition.BASIC || natural) {
+				return of(biome, natural);
+			}
+			for (Forest f : values()) {
+				if (f.composition == composition) {
+					return f;
+				}
+			}
+			return null;
 		}
 	}
 
@@ -521,6 +561,7 @@ public final class ForestNorms {
 		montaneSpruceCard();
 		stonePineCard();
 		mixedCard();
+		compositionCard();
 		// N15 transect: the same for every forest of the transect (the transect crosses all four).
 		for (Forest f : Forest.values()) {
 			if (!f.transect()) {
@@ -980,6 +1021,45 @@ public final class ForestNorms {
 		}
 		wide(DEADWOOD_VOLUME, bm, 3, 7, deadwood);
 		wide(DEADWOOD_VOLUME, lm, 8, 12, deadwood);
+	}
+
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md (§6.2): the composition types of the managed stands. The birch stand [S R-eko M3
+	 * §2.6]: N1 15–20 trees per chunk in the pole stage, 10–14 in the mature stand (8–12 in the old growth [S]); N2 a1 12–17
+	 * blocks in the pole stage and 18–25 later; N3 birch 50–80%, pine 10–30% (spruce 0–30% in the north-east, no norm
+	 * outside it); N4 60–80%; N10 0.1–0.25 pieces and 1–2 stumps per chunk (as the managed pine forests). The pine stand on
+	 * a broadleaved site and the planted spruce stand (present-day mode) [S R-eko M3 §4.4]: N1 and N2 as the managed mixed
+	 * forest; N3 pine 80–95% and spruce 80–95%; N4 70–90%; N10 as the managed pine forests.
+	 */
+	private static void compositionCard() {
+		String birch = "[S R-eko M3 §2.6]";
+		String planted = "[S R-eko M3 §4.4]";
+		String deadwood = "[Ź L 06 §4.3; R-eko M3 §2.1; S]";
+		Forest b = Forest.BIRCH_MANAGED;
+		Forest p = Forest.PINE_PLANTED_MANAGED;
+		Forest s = Forest.SPRUCE_PLANTED_MANAGED;
+		norm(TREES_PER_CHUNK, b, AgeClass.POLE_STAGE, 15, 20, birch);
+		norm(TREES_PER_CHUNK, b, AgeClass.MATURE, 10, 14, birch);
+		norm(TREES_PER_CHUNK, b, AgeClass.OLD_GROWTH, 8, 12, birch + " [S]");
+		norm(A1_HEIGHT, b, AgeClass.POLE_STAGE, 12, 17, birch);
+		norm(A1_HEIGHT, b, 18, 25, birch);
+		norm(COMPOSITION + "birch", b, 50, 80, birch);
+		norm(COMPOSITION + "scots_pine", b, 10, 30, birch);
+		norm(CANOPY, b, 60, 80, birch);
+		for (Forest f : new Forest[] {p, s}) {
+			norm(TREES_PER_CHUNK, f, AgeClass.POLE_STAGE, 13, 16, planted);
+			norm(TREES_PER_CHUNK, f, AgeClass.MATURE, 9, 12, planted);
+			norm(TREES_PER_CHUNK, f, AgeClass.OLD_GROWTH, 7, 10, planted);
+			norm(A1_HEIGHT, f, AgeClass.POLE_STAGE, 11, 17, planted);
+			norm(A1_HEIGHT, f, 22, 30, planted);
+			norm(CANOPY, f, 70, 90, planted);
+		}
+		norm(COMPOSITION + "scots_pine", p, 80, 95, planted);
+		norm(COMPOSITION + "spruce", s, 80, 95, planted);
+		for (Forest f : new Forest[] {b, p, s}) {
+			wide(PIECES_PER_CHUNK, f, 0.1, 0.25, deadwood);
+			wide(STUMPS_PER_CHUNK, f, 1, 2, deadwood);
+		}
 	}
 
 	/**

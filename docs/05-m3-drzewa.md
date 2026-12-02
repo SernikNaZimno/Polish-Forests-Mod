@@ -631,3 +631,83 @@ Słabe miejsca testów z etapu 1 zostają opisane: izolacja łęgu wierzbowo-top
 - Bór wilgotny i buczyna karpacka (nowe okna `determinism`): tylko miejsca odniesienia, wygląd jak w PD1: `/polishforests find biome moist_pine_forest`, `/polishforests find biome montane_beech_forest`.
 
 **Runda poprawek 1 przeglądu DR0.** Poważna uwaga: brak paczki dev (KD-7, G.36), naprawiona wyżej. Drobne uwagi (bez poprawek, łagodniejszy próg z 2026-10-21) w liście „Do kroku porządkowego” `docs/04`: DP-214 (opis KD-8: izolacja tylko w trybie N), DP-215 (reszta DP-207: werdykt boru nadmorskiego GAMEPLAY 2 dalej się przełącza), DP-216 (mapa testów: baza porównania karty to jeszcze PD1, nie DR0), DP-217 (publiczne tablice pułapów szans). Uwaga do KD-8 wyżej: `ForestIsolationTest` sprawdza obie skale, ale tylko tryb N (DP-214). Runda zmienia tylko dokumentację: `test_plan.py 2959e9e --end` „no tests needed”; pełny `tools/dev/run-tests test` PASS (drzewo `61ae7fc5b494`, zadania Gradle aktualne, bo kod bez zmian od przebiegu 8); czekanie na grę 0 min.
+
+## Projekt DR1 (2026-12-02, etap 1)
+
+Krok DR1 „Mozaika lasu gospodarczego” (§3) według KD-1 … KD-8. Świat zmienia się celowo, ale tylko w wydzieleniach gospodarczych z typem składu innym niż podstawowy, w modrzewiach domieszki i w martwym drewnie brzezin. Typ składu i domieszka zmieniają wyłącznie gatunek drzewa, nigdy to, czy drzewo rośnie. Dlatego wakaty, terytoria koron i decyzje sąsiadów są takie jak przed krokiem. Dowód: paleta bez typów i domieszki planuje dokładnie jak baza OP2 (`StandPlanHashTest`, `GenerationMemoTest`). Drobne wybory: `docs/00` H.4 (DR1-a … DR1-m, termin CP-M3-1). Etap 1 objął kod, dane, testy jednostkowe i `fastTest`. Przebiegi w grze i bramka kosztu należą do etapu 2.
+
+**Kod i dane**
+
+1. **Typ składu wydzielenia (M3-12).** Nowy enum `tree/StandComposition`: `BASIC`, `BIRCH`, `PINE_PLANTED` (tylko tryb D), `SPRUCE_PLANTED` (tylko tryb D i tylko poza flagą świerka). Udziały w wydzieleniach gospodarczych (ZM-9, w jednym miejscu, `share`):
+   - brzezina 9% w Bśw, BMśw, LMśw i Bw;
+   - sośnina 25% w LMśw i grądzie;
+   - świerczyna sadzona 8% w BMśw i LMśw.
+
+   `ForestStandMap` losuje jedną liczbę na wydzielenie (nowa sól `feature.stand.composition`, indeks 1; `compositionDraw`). Każdy typ zajmuje swoje pasmo losu w kolejności stałych. Pasma typu, który w danej kolumnie nie rośnie (tryb N, zasięg świerka), nie przechodzą na inny typ: wydzielenie zostaje podstawowe. Udział brzeziny jest więc ten sam w obu trybach, a wydzielenie podstawowe tam, gdzie nie wypadł żaden typ, jest takie jak przed DR1. Naturalne wydzielenia są zawsze podstawowe. Tryb D ustawia `PolandChunkGenerator.standMap` (`withPresentDay(settings.agriculture())`). Granice typów są granicami wydzieleń, z rampą kolumna po kolumnie (ZW-6).
+2. **Paleta.** `TreePalette.Stand` ma dwa nowe pola, oba opcjonalne w JSON. Stare palety czytają się bez zmian.
+   - `compositions`: lista kanop typów; typ `basic` jest odrzucany.
+   - `admixture`: `trees`, `managed_share`, `natural_share`, `range` `none|larch`.
+
+   `TreeStandPlan.Layers` dostał tablicę reguł typów (`composition(type)`) i `Admixture`. W warstwie okapu wydzielenia gospodarczego z typem kanopa typu zastępuje listę gatunków okapu. Podszyt, odnowienie i szanse zostają lasu. Datagen `ModVegetation` dopisuje:
+   - Bśw i Bw: brzezina (Brz 650, So 250, Św/Brz 100);
+   - BMśw: brzezina (Brz 620, So 230, Św/Brz 100, Db 50), świerczyna sadzona (Św 850, So 100, Brz 50) i domieszka modrzewia 0,10/0,10;
+   - LMśw: brzezina, sośnina (So 880, Db 60, Brz 60), świerczyna sadzona i modrzew 0,20/0,15;
+   - grąd: sośnina (So 850, Db 100, Brz 50) i modrzew 0,08/0,06;
+   - buczyna niżowa 0,05/0,04, jedlina 0,10/0,12, buczyna karpacka kwaśna i żyzna 0,06/0,06 (bez jaworzyny).
+
+   Plik `tree_stand.json` ma 311 linii więcej. Palety Tatr są bez zmian.
+3. **Modrzew poza Tatrami (M3-4, M3-11, ZM-6).** Domieszka podmienia gatunek drzewa okapu podstawowego. Udział: `share·(1+d)/2`, gdzie d to los domieszki wydzielenia (`admixtureDraw`, indeks 2 tej samej soli), więc udział w wydzieleniu wynosi od 0 do `share`. Nowe sole `ADMIXTURE_SALT` i `ADMIXTURE_PICK_SALT`.
+   - Wydzielenia gospodarcze: wszędzie.
+   - Wydzielenia naturalne: tylko w zasięgu `SpeciesRanges.larch`, przez `TreeStandPlan.Stand#larchRange`. Część O/P idzie raz na chunk (`SpeciesRamp.larch`, P 0,50–0,80, rampa i szum jak flagi gatunków). Część H idzie na kolumnę (`SpeciesRamp.larchHeight`, rampa 100 m wokół 250 i 650 m, z wierzchu gruntu przez `VerticalScale.metersAboveSea`; `SpeciesRamp.larchField`).
+   - Wydzielenia z typem składu nie mają domieszki.
+   - W świecie W1 nie ma naturalnego modrzewia (`ForestWorld.vertical()` zwraca null), aż do DR4 (DR1-c).
+
+   `SpeciesRanges.TATRA_ONLY` zawiera teraz tylko limbę. Modrzew poza zespołami Tatr rośnie jedynie jako domieszka (`TatraStonePineStepTT4Test`).
+4. **Martwe drewno brzezin.** `DeadwoodFeature`: w wydzieleniu brzeziny 65% złomów, posuszu i pniaków to brzozy (`DeadwoodPlan.BIRCH_STAND_SHARE`, `birchDraw`, nowa sól). Typ wydzielenia liczy się z kodu siedliska chunka dekorowanego.
+5. **Komendy.** `/polishforests find stand birch|pine_planted|spruce_planted` szuka na szerokiej kracie najbliższej kolumny wydzielenia danego typu (`HabitatTargets.locate`).
+   - W trybie N typy trybu D dają komunikat `not_in_mode`.
+   - W świecie W1 komenda jest niedostępna: `vanilla_no_stands` (DR1-d).
+
+   `here` pokazuje w lesie wiersz „Drzewostan: gospodarczy/naturalny, klasa wieku, skład”. Nowe klucze en_us i pl_pl: 12.
+6. **Karta norm.** Trzy kolumny dopisane na końcu `ForestNorms.Forest`: `BIRCH_MANAGED` (BMśw), `PINE_PLANTED_MANAGED` i `SPRUCE_PLANTED_MANAGED` (LMśw). Normy z §6.2 (`compositionCard`). `Forest.of(biome, natural)` nigdy ich nie zwraca: powierzchnia wydzieleń podstawowych zostaje w kolumnie swojego lasu (DR1-g).
+
+**Testy (etap 1)**
+
+- `StandCompositionDr1Test` (nowy):
+  - pasma typów i ich udziały na równym losie;
+  - wydzielenia na obszarze 40 × 40 km: jeden typ na wydzielenie, udziały ±2 p.p., w trybie N 0 sośnin i świerczyn, w zasięgu świerka 0 świerczyn sadzonych, naturalne zawsze podstawowe;
+  - w planie LMśw (`TreeStandPlan.of`): modrzew okapu gospodarczego 14,1% (cel 0,20 · 0,75 przy d = 0,5), las naturalny poza zasięgiem 0%, bez pola zasięgu (W1) 0%, w zasięgu 11,1%; brzezina ma 69,9% brzozy w okapie i 0% modrzewia.
+- `StandStructureCensusTest`: nowy test typów składu według trybu i skali (powierzchnia wydzieleń gospodarczych, ±2 p.p., wszystkie zielone: brzezina 9,0%, sośnina 24,5%, świerczyna 7,8–8,2%; w trybie N i w zasięgu świerka 0). Raport kolumn leśnych świata w obu trybach, na przykład REAL D: LMśw brzezina 8,5%, sośnina 26,2%, świerczyna 8,3%; grąd sośnina 23,2%.
+- `SpeciesRangeRampFeasibilityTest` liczy na funkcjach produkcyjnych. Dochodzi krata kolumn wokół jedliny i buczyny karpackiej (12 × 12 chunków): 0% skoków > 0,5. Największy skok na krawędzi chunka to 0,000 w REAL i 0,068 w GAMEPLAY (próg 0,10). Kontur części O/P leży na krawędziach chunków, ale skokami niewidocznymi (DR1-e).
+- `ForestIsolationTest`: trzy nowe przypadki na skalę, po jednym na typ składu (paleta bez kanopy typu; kolumny według mapy wydzieleń; sośnina i świerczyna w świecie trybu D). Wszystkie 44 przypadki mają 0 różnic poza pasem. W typach składu porównanych drzew jest od 109 (świerczyna GAMEPLAY) do 2865, a w pasie zmieniło się od 377 do 527 drzew.
+- `ForestCompletenessTest`: każdy typ ma kolumnę karty i jest w symulacji. Powierzchnie z gry ma tylko „z symulacji” (`COMPOSITION_SIMULATION_ONLY`, DR1-h).
+- `StandPlanHashTest`: paleta bez typów i domieszki (`withoutDr1`) daje hasze bazy OP2. Pełna paleta ma hasze DR1. Miejsca ziarna „Polska” nie losują ani typu, ani modrzewia, więc ich hasz się nie zmienia; ziarno wydzieleń W1 zmienia hasz.
+- `GenerationMemoTest` porównuje z bazą OP1 na palecie bez DR1.
+- `StandCensusVerdictTest`: plik werdyktów zapisany świadomie (`-PwriteStandCensus`). Przybyło 30 wierszy kolumn typów: 27 „in” i 3 „tolerance” (N1 drągowiny brzeziny 14,9 wobec 15–20, a1 starodrzewu brzeziny 26,0 wobec 18–25 i świerczyny 31,4 wobec 22–30). Zmieniło się 12 werdyktów:
+  - `N3.larch` LMśw gospodarczego „out → in” we wszystkich trzech klasach wieku (14,5–15,0% wobec 10–20; DR0-m);
+  - sosna BMśw gospodarczego dwa razy „tolerance → in”;
+  - dąb LMśw dwa razy „tolerance → in”, a1 LMśw raz „tolerance → in”;
+  - sosna LMśw trzy razy „in → tolerance” (38,4–39,6 wobec 40–50, bo modrzew bierze część okapu);
+  - jodła jedliny z BMG gospodarczej w drągowinie „in → tolerance” (49,6 wobec 50–90).
+
+  Nowe „tolerance” przyjęte bez strojenia (DR1-m).
+
+  Wartości innych 56 wierszy zmieniły się przy tych samych werdyktach, tylko w kolumnach gospodarczych lasów z domieszką lub typami. Wierszy „out” jest teraz 10 zamiast 13.
+- Pełny `fastTest`: wynik w raporcie etapu.
+
+**Pliki:**
+- kod: `StandComposition` (nowy), `ForestStandMap`, `StandMap`, `TreeStandPlan`, `SpeciesRamp`, `SpeciesRanges`, `TreePalette`, `TreeStandFeature`, `DeadwoodFeature`, `DeadwoodPlan`, `ForestWorld`, `PolandChunkGenerator`, `ForestNorms`, `HabitatTargets`, `PolishForestsCommands`;
+- datagen: `ModVegetation`, `ModLanguageProvider`;
+- testy i dane testów: `SimulatedStands`, `StandCensusSimulationTest`, `GeneratedTreePalette`, `StandCostHarness`, `stand_census_verdicts.txt`, `tools/dev/test_plan.py`, `docs/mapa-testow.md`.
+
+Nie ma nowych bloków, więc migawka rejestru jest bez zmian (0 dopisanych linii) i nie ma tablic zrzutów (KD-5).
+
+**DP-15, DP-17, DP-19** (przypisane DR1 „jeśli w tych samych plikach”) nie zostały wzięte. Leżą w `ForestBlend.takeover`, `TransectPalettes` i `NormsCensus`, których DR1 nie zmienia. Adnotacja jest w `docs/04`.
+
+**Do etapu 2** (komendy w `handoff/DR1/runs.md`):
+- `determinism` z nową referencją: zmiany tylko w wydzieleniach z typem i w modrzewiach, okna Tatr 0 różnic;
+- karta pełna i karta lasów kroku, porównane werdyktami z kartą DR0;
+- `habitats`, `ecotones`, `vegetation`, `present_day`, `vanilla_forests`, `ui`;
+- bramka `StandCostTest` ABBA ≤ 1,02 na spokojnej maszynie;
+- `checkDatagen` i pełny `run-tests test`;
+- „Stan po DR1”, BRIEF, `docs/00` H.4.

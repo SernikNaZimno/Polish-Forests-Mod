@@ -9,6 +9,7 @@ import pl.polishforests.worldgen.memo.MemoTable;
 import pl.polishforests.worldgen.tree.AgeClass;
 import pl.polishforests.worldgen.tree.CrownLayer;
 import pl.polishforests.worldgen.tree.CrownTerritories;
+import pl.polishforests.worldgen.tree.StandComposition;
 import pl.polishforests.worldgen.tree.StandMap;
 
 /**
@@ -168,7 +169,7 @@ public final class TreeStandPlan {
 	 *                        forests of the slice)
 	 */
 	public record Layers(@Nullable Rule managedCanopy, Rule subcanopy, Rule regeneration, Rule gapRegeneration, double[] managed,
-			double[] natural, double gap, double subcanopyFactor) {
+			double[] natural, double gap, double subcanopyFactor, @Nullable Rule[] compositions, @Nullable Admixture admixture) {
 		public Layers {
 			if (managed.length != 3 || natural.length != 3) {
 				throw new IllegalArgumentException("one chance per age class");
@@ -176,12 +177,32 @@ public final class TreeStandPlan {
 			if (!(subcanopyFactor >= 0 && subcanopyFactor <= 1)) {
 				throw new IllegalArgumentException("subcanopy factor " + subcanopyFactor);
 			}
+			if (compositions != null && compositions.length != StandComposition.values().length) {
+				throw new IllegalArgumentException("one canopy per composition type");
+			}
+		}
+
+		/** Layers without composition types and admixture (every stand before step DR1). */
+		public Layers(@Nullable Rule managedCanopy, Rule subcanopy, Rule regeneration, Rule gapRegeneration, double[] managed,
+				double[] natural, double gap, double subcanopyFactor) {
+			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, subcanopyFactor, null, null);
 		}
 
 		/** Layers with the full chance of the subcanopy. */
 		public Layers(@Nullable Rule managedCanopy, Rule subcanopy, Rule regeneration, Rule gapRegeneration, double[] managed,
 				double[] natural, double gap) {
 			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, 1);
+		}
+
+		/** Step DR1: the same layers with the canopies of the composition types (by ordinal, null: basic) and an admixture. */
+		public Layers with(@Nullable Rule[] compositions, @Nullable Admixture admixture) {
+			return new Layers(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, subcanopyFactor,
+					compositions, admixture);
+		}
+
+		/** Step DR1: the canopy of the managed stands of a composition type, or null for the basic canopy. */
+		@Nullable Rule composition(StandComposition type) {
+			return compositions == null || type == StandComposition.BASIC ? null : compositions[type.ordinal()];
 		}
 
 		/** Chance of a candidate of a stand (or in a canopy gap) to grow a tree. */
@@ -197,6 +218,27 @@ public final class TreeStandPlan {
 			}
 			return h;
 		}
+	}
+
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: an admixture of the canopy of the basic stands ({@code TreePalette.Admixture}): a
+	 * canopy tree becomes one of {@code trees} (a rule used as a list) with the share {@code managed * (1 + d) / 2} in a
+	 * managed stand and {@code natural * (1 + d) / 2} times the range factor ({@link Stand#larchRange}, when
+	 * {@code larchRange}) in a natural one, d the admixture draw of the stand ({@link StandMap#admixtureDraw}). The tree keeps
+	 * its place: only a candidate that grows a tree of the basic canopy can take the admixture.
+	 */
+	public record Admixture(Rule trees, double managed, double natural, boolean larchRange) {
+		public Admixture {
+			if (!(managed >= 0 && managed <= 1 && natural >= 0 && natural <= 1)) {
+				throw new IllegalArgumentException("admixture shares " + managed + ", " + natural);
+			}
+		}
+	}
+
+	/** Step DR1: a factor in [0, 1] by world column (the range of the larch, {@link Stand#larchRange}). */
+	@FunctionalInterface
+	public interface RangeField {
+		double at(int x, int z);
 	}
 
 	/** Rules in order: the first rule that matches a column applies; a column without a rule gets no tree. */
@@ -361,18 +403,34 @@ public final class TreeStandPlan {
 	 * @param gaps      gap noise, or null
 	 * @param gapScale  horizontal scale of the gap noise (k of the landscape scale)
 	 */
-	public record Stand(float[] ramp, Noise gaps, double gapScale, @Nullable StandMap map, @Nullable CrownTerritories crowns) {
+	public record Stand(float[] ramp, Noise gaps, double gapScale, @Nullable StandMap map, @Nullable CrownTerritories crowns,
+			@Nullable RangeField larchRange) {
 		/** Full weights everywhere and no gaps. */
 		public static final Stand PLAIN = new Stand(new float[] {1, 1, 1, 1}, null, 1);
 
 		/** Conditions without the stand map (the M2 stand). */
 		public Stand(float[] ramp, Noise gaps, double gapScale) {
-			this(ramp, gaps, gapScale, null, null);
+			this(ramp, gaps, gapScale, null, null, null);
+		}
+
+		/** Conditions without the range of the larch (step DR1: no larch in the natural stands). */
+		public Stand(float[] ramp, Noise gaps, double gapScale, @Nullable StandMap map, @Nullable CrownTerritories crowns) {
+			this(ramp, gaps, gapScale, map, crowns, null);
 		}
 
 		/** The same conditions with the range ramp of another chunk. */
 		public Stand withRamp(float[] ramp) {
-			return new Stand(ramp, gaps, gapScale, map, crowns);
+			return new Stand(ramp, gaps, gapScale, map, crowns, larchRange);
+		}
+
+		/** Step DR1: the same conditions with the range factor of the larch by column (null: none). */
+		public Stand withLarchRange(@Nullable RangeField larchRange) {
+			return new Stand(ramp, gaps, gapScale, map, crowns, larchRange);
+		}
+
+		/** Step DR1: the range factor of the larch at a world column (0 without the field). */
+		double larch(int x, int z) {
+			return larchRange == null ? 0 : larchRange.at(x, z);
 		}
 
 		boolean gap(int x, int z) {
@@ -549,17 +607,53 @@ public final class TreeStandPlan {
 			if (pattern.rank(gx, gz, h) >= chance) {
 				return -1;
 			}
+			Rule composed = null;
+			if (layer == CrownLayer.CANOPY && !natural && layers.compositions() != null && stand.map() != null) {
+				// Step DR1: the canopy of the stand's composition type (birch, planted pine or spruce stands).
+				composed = layers.composition(stand.map().composition(x, z, code));
+			}
 			list = switch (layer) {
-				case CANOPY -> natural || layers.managedCanopy() == null ? rule : layers.managedCanopy();
+				case CANOPY -> composed != null ? composed : natural || layers.managedCanopy() == null ? rule : layers.managedCanopy();
 				case SUBCANOPY -> layers.subcanopy();
 				case REGENERATION -> gap && site.gapDepth() >= GAP_INTERIOR ? layers.gapRegeneration() : layers.regeneration();
 			};
+			if (layer == CrownLayer.CANOPY && composed == null && layers.admixture() != null) {
+				int flags = pl.polishforests.worldgen.habitat.Habitat.flags(code);
+				int tree = pickTree(list, flags, depth, stand.ramp(), unit(Noise.mix(h2)));
+				if (tree < 0) {
+					return -1;
+				}
+				tree = admixture(layers.admixture(), tree, natural, h2, x, z, flags, depth, stand);
+				return site == null ? tree : site.layer().ordinal() << LAYER_SHIFT | tree;
+			}
 		}
 		int tree = pickTree(list, pl.polishforests.worldgen.habitat.Habitat.flags(code), depth, stand.ramp(), unit(Noise.mix(h2)));
 		if (tree < 0) {
 			return -1;
 		}
 		return site == null ? tree : site.layer().ordinal() << LAYER_SHIFT | tree;
+	}
+
+	/** Salt of a canopy tree's admixture draw and of the pick of its species (step DR1: new fields, new salts). */
+	private static final long ADMIXTURE_SALT = 0x3C6E_F372_FE94L;
+	private static final long ADMIXTURE_PICK_SALT = 0x1F83_D9AB_5BE0L;
+
+	/**
+	 * Step DR1: the tree of a canopy candidate of the basic canopy ({@code tree}, already picked) with the admixture: one of
+	 * the admixture's trees with its share in the stand ({@link Admixture}), else {@code tree}. The candidate's own draws
+	 * (new salts), so the trees that do not take the admixture keep their species.
+	 */
+	private static int admixture(Admixture a, int tree, boolean natural, long h2, int x, int z, int flags, int depth, Stand stand) {
+		double share = natural ? a.natural() * (a.larchRange() ? stand.larch(x, z) : 1) : a.managed();
+		if (share <= 0) {
+			return tree;
+		}
+		double draw = stand.map() != null ? stand.map().admixtureDraw(x, z) : 0.5;
+		if (unit(Noise.mix(h2 ^ ADMIXTURE_SALT)) >= share * (1 + draw) / 2) {
+			return tree;
+		}
+		int t = pickTree(a.trees(), flags, depth, stand.ramp(), unit(Noise.mix(h2 ^ ADMIXTURE_PICK_SALT)));
+		return t >= 0 ? t : tree;
 	}
 
 	/** Kept candidates of the chunk (local columns {@code x * 16 + z}), for tests: the pattern before biome thinning. */

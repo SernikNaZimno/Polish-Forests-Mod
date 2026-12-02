@@ -120,6 +120,14 @@ public record DeadwoodFeature(Species species, boolean stump, TreeForm.Kind form
 			SKIPPED_BASE.increment();
 			return false;
 		}
+		// Step DR1 of docs/05-m3-drzewa.md: the dead trees and stumps of a birch stand are mostly birches (snags and broken
+		// birches), whatever species the forest's palette picked.
+		Species species = this.species;
+		TreeForm.Kind form = this.form;
+		if (species != Species.BIRCH && birch(seed, stands, ground, x, z)) {
+			species = Species.BIRCH;
+			form = TreeForm.Kind.NORMAL;
+		}
 		DeadwoodPlan.Request request = DeadwoodPlan.request(seed, species, form, stump, stands, x, origin.getY(), z, ground);
 		if (request == null) {
 			NOT_KEPT.increment();
@@ -137,6 +145,18 @@ public record DeadwoodFeature(Species species, boolean stump, TreeForm.Kind form
 		PLACED.get(request.kind()).increment();
 		ModFeatures.deadwoodPlaced(origin, v);
 		return true;
+	}
+
+	/**
+	 * Step DR1: whether the dead wood at column (x, z) is a birch of a birch stand: the column's managed stand has the birch
+	 * composition type (under the habitat code of the decorated chunk) and its draw is below
+	 * {@link DeadwoodPlan#BIRCH_STAND_SHARE}.
+	 */
+	static boolean birch(long seed, StandMap stands, Ground ground, int x, int z) {
+		if (!ground.known(x, z) || stands.composition(x, z, ground.code(x, z)) != pl.polishforests.worldgen.tree.StandComposition.BIRCH) {
+			return false;
+		}
+		return DeadwoodPlan.birchDraw(seed, x, z);
 	}
 
 	/**
@@ -275,6 +295,16 @@ public record DeadwoodFeature(Species species, boolean stump, TreeForm.Kind form
 							: level.getChunk(chunkX + dx, chunkZ + dz).getAttached(ModFeatures.CHUNK_HABITATS);
 				}
 			}
+		}
+
+		/** Step DR1: whether column (x, z) lies in the decorated chunk with its habitats ({@link #code}). */
+		boolean known(int x, int z) {
+			return habitats[4] != null && (x >> 4) == chunkX && (z >> 4) == chunkZ;
+		}
+
+		/** Step DR1: the habitat code of a column of the decorated chunk ({@link #known}). */
+		int code(int x, int z) {
+			return java.util.Objects.requireNonNull(habitats[4]).code(x & 15, z & 15);
 		}
 
 		@Override

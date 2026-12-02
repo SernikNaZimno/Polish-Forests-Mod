@@ -43,8 +43,9 @@ import pl.polishforests.worldgen.memo.MemoTable;
  * <p>Salts (rule ZW-2): {@value #CELLS_SALT} (sites, weights, meander, ramp), {@value #AGE_SALT}, {@value #NATURAL_SALT}
  * and {@value #GAP_SALT} (the regular gap grid of V9 under {@code feature.stand.canopy_gaps} is gone; its salt is not
  * reused); step C1: {@value #SCATTERED_SALT} (the scattered gaps of a profile, {@link StandProfile#scattered}, read only in
- * the gap cells of such a profile, so the gaps of the other forests do not change). Thread-safe; the only state is the
- * cache of {@link #stand} (step O1), which never changes an answer.
+ * the gap cells of such a profile, so the gaps of the other forests do not change); step DR1: {@value #COMPOSITION_SALT}
+ * (the composition type and the admixture share of a managed stand, {@link StandComposition}). Thread-safe; the only state
+ * is the cache of {@link #stand} (step O1), which never changes an answer.
  */
 public final class ForestStandMap implements StandMap {
 	public static final String CELLS_SALT = "feature.stand.cells";
@@ -53,6 +54,13 @@ public final class ForestStandMap implements StandMap {
 	public static final String GAP_SALT = "feature.stand.gap_clusters";
 	/** Step C1: the salt of the scattered gaps (a new field). */
 	public static final String SCATTERED_SALT = "feature.stand.scattered_gaps";
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: the salt of the composition field of the stands (a new field): the composition
+	 * draw ({@link #compositionDraw}) and the admixture draw ({@link #admixtureDraw}) of a stand, two hashes of its site.
+	 */
+	public static final String COMPOSITION_SALT = "feature.stand.composition";
+	private static final long COMPOSITION = 1;
+	private static final long ADMIXTURE = 2;
 	/** Step C1: most scattered gaps of a gap cell. */
 	public static final int SCATTERED_MAX = 4;
 	/** Step C1: distance of a scattered gap's center from the cell's gap center (m), from–to. */
@@ -119,6 +127,9 @@ public final class ForestStandMap implements StandMap {
 	private final Noise naturals;
 	private final Noise gaps;
 	private final Noise scatteredGaps;
+	private final Noise compositions;
+	/** Step DR1: whether the world is in the present-day mode (the composition types of that mode grow). */
+	private boolean presentDay;
 	private final double k;
 	private final double spacing;
 	private final double naturalShare;
@@ -159,6 +170,7 @@ public final class ForestStandMap implements StandMap {
 		this.naturals = root.derive(NATURAL_SALT);
 		this.gaps = root.derive(GAP_SALT);
 		this.scatteredGaps = root.derive(SCATTERED_SALT);
+		this.compositions = root.derive(COMPOSITION_SALT);
 		this.k = k;
 		this.spacing = SPACING * k;
 		this.naturalShare = 1 - Math.clamp(managedShare, 0, 1);
@@ -459,6 +471,51 @@ public final class ForestStandMap implements StandMap {
 		double u = ages.unit(i, j, natural ? 2 : 1);
 		AgeClass age = u < shares[0] ? AgeClass.POLE_STAGE : u < shares[0] + shares[1] ? AgeClass.MATURE : AgeClass.OLD_GROWTH;
 		return new Stand(i, j, age, natural);
+	}
+
+	/**
+	 * Step DR1: this map in the present-day mode (true: the composition types of that mode, {@link
+	 * StandComposition#presentDayOnly}, grow in the managed stands) or the natural mode (false, the default). The stands
+	 * themselves do not change. Returns this map.
+	 */
+	public ForestStandMap withPresentDay(boolean presentDay) {
+		this.presentDay = presentDay;
+		return this;
+	}
+
+	/** Step DR1: whether the map is in the present-day mode ({@link #withPresentDay}). */
+	public boolean presentDay() {
+		return presentDay;
+	}
+
+	/**
+	 * Step DR1: the composition draw in [0, 1) of the stand at column (x, z) (a hash of its site, salt
+	 * {@value #COMPOSITION_SALT}), so every column of a stand, also across chunk borders, has the same draw; at a border
+	 * the age ramp mixes the stands column by column, and their draws with them.
+	 */
+	public double compositionDraw(int x, int z) {
+		Stand s = stand(x, z);
+		return compositions.unit(s.siteX(), s.siteZ(), COMPOSITION);
+	}
+
+	@Override
+	public double admixtureDraw(int x, int z) {
+		Stand s = stand(x, z);
+		return compositions.unit(s.siteX(), s.siteZ(), ADMIXTURE);
+	}
+
+	@Override
+	public StandComposition composition(int x, int z, int code) {
+		Stand s = stand(x, z);
+		if (s.natural()) {
+			return StandComposition.BASIC;
+		}
+		pl.polishforests.worldgen.habitat.HabitatBiome forest = pl.polishforests.worldgen.habitat.Habitat.biome(code);
+		if (!StandComposition.any(forest)) {
+			return StandComposition.BASIC;
+		}
+		return StandComposition.of(compositions.unit(s.siteX(), s.siteZ(), COMPOSITION), forest, presentDay,
+				pl.polishforests.worldgen.habitat.Habitat.has(code, pl.polishforests.worldgen.habitat.Species.SPRUCE));
 	}
 
 	/** The spacing of the stand sites in blocks (SPACING · k). */

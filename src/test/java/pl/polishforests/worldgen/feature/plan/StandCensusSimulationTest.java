@@ -54,7 +54,9 @@ public class StandCensusSimulationTest {
 	public record Variant(ForestNorms.Forest forest, ForestSiteType site, Association association) {
 		public String name() {
 			HabitatBiome biome = forest.biome();
-			return biome.id() + (site == ForestSiteType.NONE ? "" : " " + site.name().toLowerCase(Locale.ROOT))
+			return biome.id() + (forest.composition() == pl.polishforests.worldgen.tree.StandComposition.BASIC ? ""
+					: " " + forest.composition().id())
+					+ (site == ForestSiteType.NONE ? "" : " " + site.name().toLowerCase(Locale.ROOT))
 					+ (association == Association.TYPICAL ? "" : " " + association.name().toLowerCase(Locale.ROOT)) + " "
 					+ (forest.natural() ? "natural" : "managed");
 		}
@@ -71,6 +73,11 @@ public class StandCensusSimulationTest {
 			boolean natural = forest.natural();
 			if (biome.group() != HabitatBiome.Group.FOREST) {
 				// Step F5: the osier scrub is no stand of the planner (its shrubs are a plant layer).
+				continue;
+			}
+			if (forest.composition() != pl.polishforests.worldgen.tree.StandComposition.BASIC) {
+				// Step DR1: a composition type in the typical form of its forest.
+				out.add(new Variant(forest, ForestSiteType.NONE, Association.TYPICAL));
 				continue;
 			}
 			// Step F2: the alder carr in its eutrophic and its sphagnum form (Ol and LMb).
@@ -143,10 +150,11 @@ public class StandCensusSimulationTest {
 				grid.setGround(x, z, GROUND, "minecraft:grass_block");
 			}
 		}
-		SimulatedStands.plant(biome, v.site(), v.association(), natural, age, CHUNKS, (vox, species, layer) -> write(grid, vox, species));
+		SimulatedStands.plant(biome, v.site(), v.association(), natural, age, v.forest().composition(), CHUNKS,
+				(vox, species, layer) -> write(grid, vox, species));
 		// Step V11: the dead wood of the generated palette, as the dead wood layer and DeadwoodFeature place it.
 		deadwood(grid, biome, v.association(), SimulatedStands.stand(pl.polishforests.worldgen.tree.StandProfile.of(biome,
-				v.association()), age, natural), side);
+				v.association()), age, natural, v.forest().composition()), side);
 		ForestCensus.Census census = ForestCensus.of(grid);
 		Map<String, List<Double>> values = new LinkedHashMap<>();
 		for (int px = 16; px + 100 <= side - 16; px += 40) {
@@ -249,6 +257,12 @@ public class StandCensusSimulationTest {
 				pl.polishforests.worldgen.tree.TreeForm.Kind form = parts.length > 1
 						? pl.polishforests.worldgen.tree.TreeForm.Kind.valueOf(parts[1].toUpperCase(Locale.ROOT))
 						: pl.polishforests.worldgen.tree.TreeForm.Kind.NORMAL;
+				// Step DR1: the birches of a birch stand, as DeadwoodFeature.
+				if (species != Species.BIRCH && stands.composition(x, z, 0) == pl.polishforests.worldgen.tree.StandComposition.BIRCH
+						&& pl.polishforests.worldgen.tree.DeadwoodPlan.birchDraw(SimulatedStands.SEED, x, z)) {
+					species = Species.BIRCH;
+					form = pl.polishforests.worldgen.tree.TreeForm.Kind.NORMAL;
+				}
 				DeadwoodPlan.Request r = DeadwoodPlan.request(SimulatedStands.SEED, species, form, stump, stands, x, GROUND + 1, z, ground);
 				if (r != null) {
 					DeadwoodGrid.write(grid, DeadwoodPlan.plan(r));

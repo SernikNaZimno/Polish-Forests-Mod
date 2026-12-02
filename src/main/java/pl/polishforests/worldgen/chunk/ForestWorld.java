@@ -44,6 +44,15 @@ public interface ForestWorld {
 	}
 
 	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: the vertical scale of the world (the elevation of a block, for the ranges of the
+	 * species by elevation: the larch), or null where the world has no elevation model of its own (the world type
+	 * "Default + Polish Forests": the ranges by elevation there come with step DR4).
+	 */
+	default @Nullable VerticalScale vertical() {
+		return null;
+	}
+
+	/**
 	 * Whether this is the world type "Default + Polish Forests": the chunk habitats come from the vanilla terrain, the
 	 * dispatchers run from a forest column ({@code TopOfWorldPlacement}) and missing habitats are not recomputed.
 	 */

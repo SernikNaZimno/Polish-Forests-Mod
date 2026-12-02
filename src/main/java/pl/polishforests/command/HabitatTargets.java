@@ -174,6 +174,27 @@ public final class HabitatTargets {
 		return locate(world, plan(zone), highFrom(zone), test, ox, oz, cancelled);
 	}
 
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: the nearest column of a managed stand of a composition type from (ox, oz), {x, z},
+	 * or null within {@link #radius(World, StandComposition)}: the wide lattice, a column of the type under its habitat code
+	 * and the world's stand map ({@link pl.polishforests.worldgen.tree.ForestStandMap#composition}).
+	 */
+	public static double[] locate(World world, pl.polishforests.worldgen.tree.ForestStandMap stands,
+			pl.polishforests.worldgen.tree.StandComposition type, double ox, double oz, BooleanSupplier cancelled) {
+		return GridSearch.nearest(cell(world), widePhases(world), 0, p -> {
+			int code = world.code(p[0], p[1]);
+			if (!pl.polishforests.worldgen.tree.StandComposition.any(Habitat.biome(code))) {
+				return null;
+			}
+			return stands.composition((int) Math.floor(p[0]), (int) Math.floor(p[1]), code) == type ? p : null;
+		}, ox, oz, cancelled);
+	}
+
+	/** Step DR1: search radius of {@code find stand} (m). */
+	public static double radius(World world, pl.polishforests.worldgen.tree.StandComposition type) {
+		return radius(world, Plan.WIDE);
+	}
+
 	/** Search radius of a plan (m), for the "not found" message. */
 	public static double radius(World world, HabitatBiome biome) {
 		return radius(world, plan(biome));
