@@ -1154,6 +1154,11 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				String area = key.substring(SURFACE.length());
 				String wholeOurs = ours.get("decorated " + area);
 				String wholeTheirs = ref.get("decorated " + area);
+				if (W1Windows.isW1(area) && (other == null || wholeTheirs == null)) {
+					// Step DR4a: a reference written before the W1 windows has no entries for them; a warning, as within one mod set.
+					PolishForests.LOG.warn("[determinism] reference {} has no entry {} (written before step DR4a?)", file, key);
+					continue;
+				}
 				if (other == null || wholeOurs == null || wholeTheirs == null) {
 					failures.add(label + " vs " + refName + ": " + key + " has no surface window hashes in the reference (written "
 							+ "before step PD1?); write the reference with this build");
