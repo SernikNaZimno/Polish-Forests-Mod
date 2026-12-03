@@ -214,7 +214,12 @@ public final class PolishForestsCommands {
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> register(dispatcher));
 	}
 
-	private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+	/**
+	 * The command tree. Step HG1 of docs/06-wersja-1-0.md (V1-d4): {@code find}, {@code elevation}, {@code highest} and
+	 * {@code fauna} need the game master level, {@code list} and {@code here} stay open to every player
+	 * ({@code CommandPermissionsTest}).
+	 */
+	static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("polishforests")
 				.then(Commands.literal("find")
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
