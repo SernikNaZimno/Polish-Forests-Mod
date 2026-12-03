@@ -20,7 +20,10 @@ import pl.polishforests.worldgen.chunk.PolandScale;
 /** World generation options screen for "Poland". */
 public final class PolandWorldOptionsScreen extends Screen {
 	private static final int WIDGET_WIDTH = 310;
-	/** Row spacing of the options column (4 since step J1: seven rows of 20 px fit in 164 GUI px). */
+	/**
+	 * Row spacing of the options column (4 since step J1, when seven rows of 20 px had to fit in 164 GUI px; six rows since
+	 * step HG1 of docs/06-wersja-1-0.md).
+	 */
 	private static final int SPACING = 4;
 
 	private final Screen parent;
@@ -33,7 +36,11 @@ public final class PolandWorldOptionsScreen extends Screen {
 	private ValueSlider regionSlider;
 	private boolean agriculture;
 	private double managedShare;
-	private boolean alienSpecies;
+	/**
+	 * Step HG1 (V1-d3): the "Alien & Invasive Species" button is hidden until it does something (M8); the value of the
+	 * world's settings passes through unchanged, so the codec field {@code alien_species} keeps its value in old worlds.
+	 */
+	private final boolean alienSpecies;
 	private final int version;
 	private final boolean coverInBlocks;
 	private LooseCover looseCover;
@@ -63,7 +70,7 @@ public final class PolandWorldOptionsScreen extends Screen {
 		// The column does not scroll, so every explanation lives in a tooltip: seven 20-px rows 4 px apart (164 GUI px) fit
 		// between the header and the footer down to a GUI height of 230, and the automatic GUI scale never goes below 240
 		// (step K1, review round 1: the former note under the buttons pushed the Scale button off the top at 854x480;
-		// step J1 added the caves switch).
+		// step J1 added the caves switch; step HG1 hid the alien species row, six rows remain).
 		column = layout.addToContents(LinearLayout.vertical().spacing(SPACING));
 		column.defaultCellSetting().alignHorizontallyCenter();
 
@@ -116,11 +123,6 @@ public final class PolandWorldOptionsScreen extends Screen {
 						: "polishforests.options.tatra.off.tooltip")))
 				.create(0, 0, WIDGET_WIDTH - SPACING - half, 20, Component.translatable("polishforests.options.tatra"),
 						(button, value) -> tatra = value));
-
-		column.addChild(CycleButton.onOffBuilder(alienSpecies)
-				.withTooltip(v -> Tooltip.create(Component.translatable("polishforests.options.alien_species.tooltip")))
-				.create(0, 0, WIDGET_WIDTH, 20, Component.translatable("polishforests.options.alien_species"),
-						(button, value) -> alienSpecies = value));
 
 		LinearLayout footer = layout.addToFooter(LinearLayout.horizontal().spacing(8));
 		footer.addChild(Button.builder(CommonComponents.GUI_DONE, b -> {
