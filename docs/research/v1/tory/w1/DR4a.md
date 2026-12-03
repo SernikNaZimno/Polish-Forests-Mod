@@ -2,7 +2,7 @@
 
 Propozycja toru W1 dla INT (plan `docs/06` §2.1, §3; `docs/05` DR4 „Etap 1 (najpierw zabezpieczenie)”). Plików tylko INT tor nie zmieniał; poniżej wpisy do przeniesienia.
 
-- **commit:** zob. pole `commit` w ostatnim commicie tego pliku (commit kroku z kodem i tą propozycją; sha dopisany osobnym commitem tylko z tą linią)
+- **commit:** `6c586e8` (commit kroku: kod, test i ta propozycja; partia scala ten commit; ta linia dopisana osobnym commitem)
 - **baza kroku:** `3144ab4` (`main` z DR1 po `git merge origin/main`)
 - **gałąź:** `v1/w1`
 
