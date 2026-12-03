@@ -783,6 +783,12 @@ tasks.named('runClientGameTest') {
 	if (project.hasProperty('determinismStepUnderWood')) {
 		jvmArgs '-Dpolishforests.determinism.stepUnderWood=true'
 	}
+	// Step DR1 (KD-3 of docs/05-m3-drzewa.md): with -PdeterminismStepZones, -PdeterminismStepStands lets the decorated columns
+	// differ from the reference of the build before the step only in the forests with composition types or the larch admixture,
+	// their blend belts and the reach of their crowns (zone S).
+	if (project.hasProperty('determinismStepStands')) {
+		jvmArgs '-Dpolishforests.determinism.stepStands=true'
+	}
 	// Review of FA9, round 1 (DP-178): -PdeterminismSpawnMobs keeps the rule spawn_mobs on (boar_rooting off) and compares
 	// the animals placed at generation per area (fixed order exactly), written to build/determinism/<label>_fauna.txt.
 	if (project.hasProperty('determinismSpawnMobs')) {

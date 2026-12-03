@@ -353,6 +353,18 @@ final class NormsCensus {
 	}
 
 	/**
+	 * Step DR1 of docs/05-m3-drzewa.md: the column of the card for a place in a stand of a composition type (the type's
+	 * column for a managed stand of a type, else {@link #forest(String, boolean)}).
+	 */
+	static Forest forest(String biome, boolean natural, pl.polishforests.worldgen.tree.StandComposition composition) {
+		Forest f = Forest.of(pl.polishforests.worldgen.habitat.HabitatBiome.byId(biome), natural, composition);
+		if (f == null) {
+			throw new AssertionError("No column of the card for " + biome + " " + composition.id());
+		}
+		return f;
+	}
+
+	/**
 	 * The site variant of a plot for the norms that differ by it (step F1: the fertile and the acid beech forest, N8): by
 	 * the forest site type of the habitat code at the plot's center (null: unknown, the norm without a site); step F3: the
 	 * fertile and the acid Carpathian beech forest (LG and LMG), its sycamore ravine forest by the association; step F4: the

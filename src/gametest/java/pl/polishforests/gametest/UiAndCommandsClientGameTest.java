@@ -180,10 +180,13 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 				problems.add("list: " + list.size() + " lines instead of " + expectedLines);
 			}
 			List<Component> here = run(context, server[0], "polishforests here", 2);
-			if (here.size() != 2 || !key(here.get(1)).equals("polishforests.command.here_habitat")) {
+			// Step DR1: in a forest column the stand line (managed or natural, age class, composition type) comes before the
+			// habitat line.
+			int habitat = here.size() > 2 && key(here.get(1)).equals("polishforests.command.here_stand") ? 2 : 1;
+			if (here.size() != habitat + 1 || !key(here.get(habitat)).equals("polishforests.command.here_habitat")) {
 				problems.add("here: no habitat line: " + here.stream().map(Component::getString).toList());
 			} else {
-				PolishForests.LOG.info("[ui] here: {} / {}", here.get(0).getString(), here.get(1).getString());
+				PolishForests.LOG.info("[ui] here: {}", here.stream().map(Component::getString).toList());
 			}
 			List<String> commands = new ArrayList<>();
 			for (PolishForestsCommands.Target target : PolishForestsCommands.Target.values()) {
@@ -197,11 +200,18 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 					commands.add("polishforests find zone " + z.id());
 				}
 			}
+			// Step DR1: the composition types of the managed stands (the pine and planted spruce stands only in mode D).
+			for (pl.polishforests.worldgen.tree.StandComposition type : pl.polishforests.worldgen.tree.StandComposition.values()) {
+				if (type != pl.polishforests.worldgen.tree.StandComposition.BASIC) {
+					commands.add("polishforests find stand " + type.id());
+				}
+			}
 			commands.add("polishforests elevation 300 500");
 			commands.add("polishforests highest 5");
 			for (String command : commands) {
 				boolean presentDayOnly = command.endsWith(" wet_meadow") || command.endsWith(" hay_meadow")
 						|| command.endsWith(" arable_land") || command.endsWith(" tree_row")
+						|| command.endsWith(" pine_planted") || command.endsWith(" spruce_planted")
 						// Step TT6: the huts of the Tatras are built only in the present-day mode.
 						|| command.endsWith(" shepherd_hut");
 				String expected = presentDayOnly ? "polishforests.command.not_in_mode"
@@ -216,7 +226,7 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 			sp.getServer().runOnServer(s -> server[0] = s);
 			for (String command : List.of("polishforests find biome wet_meadow", "polishforests find biome hay_meadow",
 					"polishforests find biome arable_land", "polishforests find zone tree_row", "polishforests find peatland",
-					"polishforests find shepherd_hut")) {
+					"polishforests find shepherd_hut", "polishforests find stand pine_planted", "polishforests find stand spruce_planted")) {
 				search(context, server[0], command, "polishforests.command.found", problems);
 			}
 		}

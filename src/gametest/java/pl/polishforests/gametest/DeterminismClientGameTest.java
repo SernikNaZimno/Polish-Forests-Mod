@@ -366,6 +366,10 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 									char[] zone = zones[a];
 									sp.getServer().runOnServer(s -> underWoodZones(s.overworld(), ox, oz, worlds[0][ai], zone));
 								}
+								if (STEP_STANDS) {
+									char[] zone = zones[a];
+									sp.getServer().runOnServer(s -> standZones(s.overworld(), ox, oz, worlds[0][ai], zone));
+								}
 							}
 							if (full != null) {
 								sp.getServer().runOnServer(s -> writeTerrain(s.overworld(), ox, oz, areaKey, 0, full));
@@ -1087,20 +1091,24 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				String zone = zones.get(key.substring("decorated ".length()));
 				PolishForests.LOG.info("[determinism] {} vs {}: {} differences by zone of the steps F: {}", label, refName, key,
 						zoneReport(oursHash, theirs, zone));
-				if ((STEP_HERBS || STEP_ANTHILLS || STEP_UNDER_WOOD) && Boolean.getBoolean("polishforests.determinism.stepZones")
+				if ((STEP_HERBS || STEP_ANTHILLS || STEP_UNDER_WOOD || STEP_STANDS) && Boolean.getBoolean("polishforests.determinism.stepZones")
 						&& !otherSet) {
 					// Step C3 (KC-3): against the build before the step the decoration may differ only in the columns whose
 					// planned plant is the nettle or the yellow iris (zone N), in the forests of the steps F as anywhere else.
 					// Step FA8: with -PdeterminismStepAnthills only in the columns of the sited anthills (zone A). Step PD1
 					// (B3-5 (b)): with -PdeterminismStepUnderWood only where a one-block nettle or iris stands under leaves or
 					// a log (zone U).
-					char allowed = STEP_UNDER_WOOD ? 'U' : STEP_ANTHILLS ? 'A' : 'N';
+					// Step DR1 (KD-3, -PdeterminismStepStands): only in the forests whose tree stand palette has composition types
+					// or the larch admixture, their blend belts and the reach of their crowns (zone S).
+					char allowed = STEP_STANDS ? 'S' : STEP_UNDER_WOOD ? 'U' : STEP_ANTHILLS ? 'A' : 'N';
 					int away = 0;
 					for (int c = 0; c < oursHash.length && c < zone.length(); c++) {
 						away += zone.charAt(c) != allowed && oursHash[c] != theirs[c] ? 1 : 0;
 					}
 					if (away > 0) {
-						failures.add(label + " vs " + refName + ": " + key + " differs in " + away + (STEP_UNDER_WOOD
+						failures.add(label + " vs " + refName + ": " + key + " differs in " + away + (STEP_STANDS
+								? " columns away from the forests with composition types or the larch admixture (KD-3 of step DR1)"
+								: STEP_UNDER_WOOD
 								? " columns away from the one-block nettle and iris under leaves or a log (step PD1)"
 								: STEP_ANTHILLS ? " columns away from the anthill columns (step FA8)"
 								: " columns away from the nettle and iris columns (KC-3 of step C3)"));
@@ -1226,6 +1234,24 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 */
 	private static final boolean STEP_UNDER_WOOD = Boolean.getBoolean("polishforests.determinism.stepUnderWood");
 	/**
+	 * Step DR1 of docs/05-m3-drzewa.md (KD-3): {@code -PdeterminismStepStands} (with {@code -PdeterminismStepZones}) marks as
+	 * zone {@code S} (over any other zone) the columns of the forests whose tree stand palette has composition types of the
+	 * managed stands or the larch admixture ({@link #STEP_STANDS_FORESTS}), of their blend belts, and within
+	 * {@value #STEP_REACH} blocks of them; against the reference of the build before the step only those columns may differ.
+	 */
+	private static final boolean STEP_STANDS = Boolean.getBoolean("polishforests.determinism.stepStands");
+	/**
+	 * Step DR1: the forests whose rules of the generated {@code tree_stand} palette have {@code compositions} or an
+	 * {@code admixture} (the birch stands of the fresh, mixed and moist pine forest and of the mixed forest, the pine and
+	 * planted spruce stands of mode D, the larch of the mixed pine, mixed, oak-hornbeam, lowland beech, upland fir and
+	 * Carpathian beech forests).
+	 */
+	private static final pl.polishforests.worldgen.habitat.HabitatBiome[] STEP_STANDS_FORESTS = {
+			pl.polishforests.worldgen.habitat.HabitatBiome.FRESH_PINE_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.MOIST_PINE_FOREST,
+			pl.polishforests.worldgen.habitat.HabitatBiome.MIXED_PINE_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.MIXED_FOREST,
+			pl.polishforests.worldgen.habitat.HabitatBiome.OAK_HORNBEAM_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.LOWLAND_BEECH_FOREST,
+			pl.polishforests.worldgen.habitat.HabitatBiome.UPLAND_FIR_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.MONTANE_BEECH_FOREST};
+	/**
 	 * Step PD1 (B3-1 (b)): prefix of the lines of the surface window hashes of the decorated columns (world 1), compared
 	 * only between two mod sets ({@link TerrainBlocks#splitDecoration}).
 	 */
@@ -1256,6 +1282,61 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 							below = here;
 						}
 					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Step DR1 (KD-3): marks as zone {@code S} (over any other zone) the columns of an area in a forest of
+	 * {@link #STEP_STANDS_FORESTS} or in its blend belt, and within {@value #STEP_REACH} blocks (Chebyshev) of them.
+	 */
+	private static void standZones(ServerLevel level, int ox, int oz, Area area, char[] zone) {
+		if (!(level.getChunkSource().getGenerator() instanceof PolandChunkGenerator gen)) {
+			return;
+		}
+		ForestBlend blend = gen.forestBlend(level.getSeed());
+		int[] indices = new int[STEP_STANDS_FORESTS.length];
+		for (int f = 0; f < indices.length; f++) {
+			indices[f] = java.util.Arrays.asList(ForestBlend.FORESTS).indexOf(STEP_STANDS_FORESTS[f]);
+		}
+		int side = SIZE * 16;
+		float[] s = new float[ForestBlend.FORESTS.length + 1];
+		boolean[] flagged = new boolean[side * side];
+		for (int cx = 0; cx < SIZE; cx++) {
+			for (int cz = 0; cz < SIZE; cz++) {
+				ForestBlend.Field field = blend.field(ox + cx, oz + cz);
+				for (int x = 0; x < 16; x++) {
+					for (int z = 0; z < 16; z++) {
+						int i = (cx * SIZE + cz) * 256 + x * 16 + z;
+						int wx = ((ox + cx) << 4) + x;
+						int wz = ((oz + cz) << 4) + z;
+						var biome = level.getBiome(new net.minecraft.core.BlockPos(wx, area.ground()[i], wz));
+						field.at(wx, wz, s);
+						boolean hit = false;
+						for (int f = 0; f < indices.length && !hit; f++) {
+							hit = biome.is(pl.polishforests.worldgen.chunk.ModBiomeKeys.key(STEP_STANDS_FORESTS[f])) || s[indices[f]] > 0;
+						}
+						flagged[(cx * 16 + x) * side + cz * 16 + z] = hit;
+					}
+				}
+			}
+		}
+		int w = side + 1;
+		int[] sum = new int[w * w];
+		for (int x = 0; x < side; x++) {
+			for (int z = 0; z < side; z++) {
+				sum[(x + 1) * w + z + 1] = (flagged[x * side + z] ? 1 : 0) + sum[x * w + z + 1] + sum[(x + 1) * w + z] - sum[x * w + z];
+			}
+		}
+		for (int x = 0; x < side; x++) {
+			for (int z = 0; z < side; z++) {
+				int x0 = Math.max(0, x - STEP_REACH);
+				int z0 = Math.max(0, z - STEP_REACH);
+				int x1 = Math.min(side, x + STEP_REACH + 1);
+				int z1 = Math.min(side, z + STEP_REACH + 1);
+				if (sum[x1 * w + z1] - sum[x0 * w + z1] - sum[x1 * w + z0] + sum[x0 * w + z0] > 0) {
+					zone[((x >> 4) * SIZE + (z >> 4)) * 256 + (x & 15) * 16 + (z & 15)] = 'S';
 				}
 			}
 		}
@@ -1425,12 +1506,12 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 * step F4 and their reach, in the slice forests, outside the forest of step F7, elsewhere).
 	 */
 	private static String zoneReport(long[] ours, long[] theirs, String zones) {
-		int[] differ = new int[10];
-		int[] columns = new int[10];
+		int[] differ = new int[11];
+		int[] columns = new int[11];
 		for (int i = 0; i < ours.length && i < zones.length(); i++) {
 			char c = zones.charAt(i);
 			int z = c == 'F' ? 0 : c == 'B' ? 1 : c == 'H' ? 2 : c == 'R' ? 4 : c == 'M' ? 5 : c == 'T' ? 6 : c == 'N' ? 7 : c == 'A' ? 8
-					: c == 'U' ? 9 : 3;
+					: c == 'U' ? 9 : c == 'S' ? 10 : 3;
 			columns[z]++;
 			differ[z] += ours[i] != theirs[i] ? 1 : 0;
 		}
@@ -1440,9 +1521,10 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				+ "%d of %d, in the influence of a Tatra complex (step TT1) %d of %d, elsewhere %d of %d, nettle and iris columns (step "
 				+ "C3, zone N, with -PdeterminismStepHerbs) %d of %d, anthill columns (step FA8, zone A, with "
 				+ "-PdeterminismStepAnthills) %d of %d, one-block nettle and iris under leaves or a log (step PD1, zone U, with "
-				+ "-PdeterminismStepUnderWood) %d of %d", differ[0], columns[0],
+				+ "-PdeterminismStepUnderWood) %d of %d, forests with composition types or the larch admixture and their reach (step "
+				+ "DR1, zone S, with -PdeterminismStepStands) %d of %d", differ[0], columns[0],
 				differ[1], columns[1], differ[2], columns[2], differ[4], columns[4], differ[5], columns[5], differ[6], columns[6],
-				differ[3], columns[3], differ[7], columns[7], differ[8], columns[8], differ[9], columns[9]);
+				differ[3], columns[3], differ[7], columns[7], differ[8], columns[8], differ[9], columns[9], differ[10], columns[10]);
 	}
 
 	/** Differing blocks against the block-by-block file next to the reference; empty if that file is missing. */
