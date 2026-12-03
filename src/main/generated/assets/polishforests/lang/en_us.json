@@ -667,7 +667,7 @@
   "polishforests.options.loose_cover.thin": "Thin (Gameplay)",
   "polishforests.options.loose_cover.thin.tooltip": "In the lowlands only 4–10 blocks of soil, sand, clay or mud lie on the stone, so stone and ores are close to the surface. Foothills and mountains are the same in both settings.",
   "polishforests.options.managed_share": "Managed Forests: %s%%",
-  "polishforests.options.managed_share.tooltip": "The share of managed stands in the oak-hornbeam and pine forests; the rest grow as natural forest.",
+  "polishforests.options.managed_share.tooltip": "The share of managed stands in the forests of every habitat; the rest grow as natural forest.",
   "polishforests.options.region_scale": "Region Size: %s%% (about %s km)",
   "polishforests.options.scale": "Scale",
   "polishforests.options.scale.gameplay": "Gameplay-Friendly",

@@ -427,3 +427,48 @@ Przyjęte ze zmianą albo odrzucone w części:
 - **Próbne uruchomienie `Release` w dniach 2–3:** przepływ nie ma trybu próbnego ani szkicu (wejścia `version` i `channel`), więc każde uruchomienie publikuje. Zostaje lokalna kontrola jak w CI w dniu 3 i opcjonalne wejście `dry_run` (V1-d17).
 - **Przegląd bez `tatra` i bez `fauna -Psites=habitats`:** dodane jako pozycja 4a stop-listy, nie jako stan domyślny. Pełny przegląd zostaje, dopóki mieści się w swojej porze.
 - **Bramka DR4 „na noc 3/4”:** P3 idzie w nocy 3/4, a decyzja zapada w dzień 4 o 12:00, po jednej możliwej rundzie poprawek. Przegląd dzieli się na cz. 1 (dzień 4) i cz. 2 (noc 4/5), a nie na noce 3/4 i 4/5, bo noc 3/4 zajmuje P3.
+
+---
+
+## Stan po partii P1 (szkic, 2026-12-03; etap 1 INT: scalenie i przygotowanie przebiegów)
+
+**Baza partii:** `3144ab4` (`main` z DR1; paczka DR1 `.dev-handoff/sprawdz/DR1.md`, `0.3.0-dev.38`). Partia ruszyła wieczorem dnia 1 (21:13), przed planowanym dniem 2, bo DR1 był zamknięty, a kolejka maszyny pusta.
+
+**Scalone** (`git merge --no-ff`, kolejność HG → W1, oba bez konfliktów):
+
+| Krok | Tor | Commit | Propozycja | Co wnosi |
+|---|---|---|---|---|
+| HG1 | HG | `d2f8c1a` | `docs/research/v1/tory/hg/HG1.md` | U-1 przycisk „Alien & Invasive Species” ukryty (pole kodeka `alien_species` zachowuje wartość starego świata); U-2 podpowiedź suwaka „Managed Forests” o lasach wszystkich siedlisk; U-3 `/polishforests fauna` tylko dla mistrza gry (`CommandPermissionsTest`); U-4 DP-196; U-5 DP-169 jako znany problem (V1-d5); S-7 `tools/dev/log-allowlist.txt` i `release_check.py log`, ostrzeżenie `flower_amount` usunięte w `ModBlockModels`; S-9 jar bez gametestów, `release_check.py jar` |
+| DR4a | W1 | `4cc7355` | `docs/research/v1/tory/w1/DR4a.md` | okno W1 w `determinism` (5 światów „Default + Polish Forests”, 4 okna, `W1Windows`, linie `w1window`), strefy W1, `-PdeterminismStepW1`, `-Pscales=w1`, `W1WindowsTest`; DP-208 zamknięty |
+
+Oba kroki mają w propozycji wyniki lekkiego reżimu (kompilacja, klasy kroku, `fastTest -PtestForks=2` przez `run-tests`) i ostatni commit kroku; pola „stan: zamknięty” propozycje nie mają (format sprzed reguły), więc za zamknięcie uznano zapisany commit kroku z kompletem wyników.
+
+**W scaleniu (INT):**
+- `runDatagen` (slot heavy, strażnik gry pusty): 17 plików `blockstates` kwiatów sezonowych bez członu `flower_amount 1|2|3|4` w modelu 1 i 2 + 1 linie `en_us`/`pl_pl` (U-2, U-4), dokładnie jak w propozycji HG1; `checkDatagen`: 4638 plików bez zmian po ponownym `runDatagen`.
+- Migawka rejestru bez zmian (partia nie dodaje bloków ani przedmiotów; `RegistrySnapshotTest` 6/6).
+- `build.gradle`: flaga `-PdeterminismStepW1` z propozycji DR4a.
+- Dokumenty: `docs/05` „Stan po DR4a” i „Projekt DR4-lite (szkic)”; `docs/04` DP-196 i DP-208 zamknięte, DP-169 jako znany problem 1.0; `docs/00` I.3 (HG1-a … HG1-e, V1-d5) i I.4 (DR4a-a … DR4a-f); BRIEF; `docs/mapa-testow.md` pkt 3 (okna W1); `tools/dev/test_plan.py` (`W1Windows` i `W1WindowsTest` w obszarze `vanilla_world`, tam też `determinism -Pscales=w1`).
+- Nie przeniesione: tekst znanego problemu DP-169 do `CHANGELOG.md` `[1.0.0]` — sekcję `[1.0.0]` z „Known issues” pisze tor WY (`v1/wy`), więc tekst z propozycji HG1 idzie do WY przy scaleniu WY w P2, żeby nie robić konfliktu w `CHANGELOG.md`. Pozycja „release” w `test_plan.py` (propozycja HG1, opcjonalna) nie weszła: `release_check.py jar` należy do listy wydania (G-7, RV-7), nie do mapy testów.
+- Lekki przebieg INT po scaleniu (slot light): kompilacja `main`, `client`, `gametest`, `test`; `CommandPermissionsTest` 1/1, `W1WindowsTest` 8/8, `RegistrySnapshotTest` 6/6, `PolandSettingsTest` 7/7, `DeterminismWindowsTest` 3 (1 pominięty), `MixinTargetsTest` 2/2.
+- `PerformanceThresholdsTest` w torach: 3 błędy `NoSuchFileException: docs/wycinek/f7/ab_f7.md` przez sparse checkout worktree torów (obie propozycje). Znany skutek (zasady 1.0); w głównym katalogu sprawdza go pełny `test` partii. Bez zmiany sparse checkout w tygodniu.
+
+**Przebiegi partii** (kolejka INT, polecenia w `handoff/v1/INT/P1/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s):
+
+| # | Przebieg | Slot | Oczekiwane | Wynik |
+|---|---|---|---|---|
+| 1 | `ui` + `release_check.py log` (S-7) | machine | EXIT 0; ekran opcji z 6 wierszami; 0 niedozwolonych wpisów logu (bez `flower_amount`) | — |
+| 2 | `determinism` bez paczki wobec referencji „Polska” DR1 (`handoff/DR1/determinism_step/plain.txt`) | machine | EXIT 0; 68 obszarów „Polska” 0 różnic; 4 okna W1 znalezione, 0 różnic terenu i dekoracji stałej kolejności; ostrzeżenia „no entry w1window” (referencja sprzed DR4a); kopia = **referencja okna W1** `handoff/v1/INT/P1/determinism_w1/` | — |
+| 3 | `determinism -Poptimization` wobec referencji z pkt 2 | machine | EXIT 0; raport zestawów modów także dla `w1 default <i>` (teren W1 ≤ 16 bloków J1-q albo wpis `KNOWN_TERRAIN`, DR4a-e); `w1window … as in the reference` | — |
+| 4 | `vanilla_forests` (pierwsze krótkie dla toru W1, priorytet 1) | machine | EXIT 0; liczby pni na 1000 kolumn lasów i drzew na równinach i łąkach jako baza gęstości DR4-lite | — |
+| 5 | pełny `tools/dev/run-tests test` | machine | PASS (w tym `PerformanceThresholdsTest`, `GoldenTerrainTest`) | — |
+| 6 | R-13 przygotowanie (V1-d15): światy „Polska” z `ui` w buildzie P1 (świat równoważny `0.3.0-dev.38`: `git diff 3144ab4` w `src/main` to tylko komendy, rejestr i generacja bez zmian) i w `0.2.0-alpha.2` (worktree `release-a2`, przywrócenie usuniętych plików roboczych `git restore .`, `assemble`, `ui`) | heavy + machine | zapisy w `handoff/v1/INT/P1/r13/`; limit 3 h, potem punkt wieczoru gry | — |
+
+Suma obszarów `test_plan.py 3144ab4 --end` (lekki reżim): `unit` (pełny `test`, pkt 5), `vanilla_world` (JUnit w pełnym `test`, `vanilla_forests` pkt 4, `determinism -Pscales=w1` pokrywa pkt 2), `blocks`/`datagen` (`checkDatagen` i `RegistrySnapshotTest` zrobione w scaleniu; gametest mechaniki zbędny: modele te same, inny tylko zapis warunku), `ui` (pkt 1), `mixins` (`MixinTargetsTest` zrobiony; `probes` tylko dla mixinów renderu — nie dotyczy), `render` (bez zrzutów, HG1: render bez zmian), `gametest_code` (kompilacja zrobiona, `PerformanceThresholdsTest` w pkt 5).
+
+**Do sprawdzenia w grze (P1, z propozycji):**
+1. Nowy świat → typ „Polska” → „Dostosuj”: brak przycisku „Gatunki obce i inwazyjne”, sześć wierszy mieści się na ekranie; podpowiedź suwaka „Lasy gospodarcze” mówi o lasach wszystkich siedlisk.
+2. Świat bez kodów (albo gracz bez operatora): `/polishforests fauna` niedostępne, `/polishforests here` i `/polishforests list` działają; z kodami `fauna` działa jak dotąd.
+3. `/polishforests find biome oak_hornbeam_forest`, potem `/polishforests fauna`: stan sójki po polsku „siedzi w koronie”.
+4. Po wczytaniu świata w `latest.log` nie ma ostrzeżeń „flower_amount … is always true”; kwiaty runa wiosną (`/polishforests find biome oak_hornbeam_forest`) wyglądają jak wcześniej.
+
+**Wynik `vanilla_forests` dla toru W1:** — (po przebiegu 4).

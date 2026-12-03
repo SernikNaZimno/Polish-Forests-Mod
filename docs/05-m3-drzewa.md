@@ -794,3 +794,38 @@ Lasy poza zakresem kroku: 0 nowych ✗ (§6.1 pkt 3). Karta drugiej serii wobec 
 **Do sprawdzenia w grze:** lista w raporcie kroku (pole checklist), miejsca przez `/polishforests find stand …`, `find biome …` i `here`.
 
 Po DR1 łańcuch M3 się zatrzymuje (plan 1.0, `docs/00` I.2, V1-6); DR2 i dalej przechodzą do wersji 1.1.
+
+
+## Stan po DR4a (plan 1.0, tor W1, scalone w partii P1 2026-12-03)
+
+Pierwszy podkrok DR4 („Etap 1 (najpierw zabezpieczenie)”), wykonany w planie 1.0 (`docs/06` §2.1, §3) jako DR4a; propozycja toru `docs/research/v1/tory/w1/DR4a.md`, commit `4cc7355`, drobne wybory `docs/00` I.4 (DR4a-a … DR4a-f).
+
+- `DeterminismClientGameTest`: po światach „Polska” zestaw pięciu światów „Default + Polish Forests” z 4 oknami 8 × 8 chunków (`w1 default <i>`: `forest_edge`, `plains`, `meadow`, `grove`), porównania jak w obszarach „Polska” (teren dokładnie, dekoracja stałej kolejności dokładnie, swobodna i odwrócona z limitami udziału, referencja: ten sam zestaw modów dokładnie, drugi raport J1-q). Obszary „Polska” liczone i zapisywane jak przedtem.
+- `gametest/W1Windows` (czysta Java): tabela okien, wyszukiwanie biomu wanilii w owiniętym źródle, odstęp i ponowienia, klucze; narożniki w liniach `w1window`. JUnit `W1WindowsTest` (8 testów).
+- Strefy okien W1 (`F`, `W`, `f`, `E`, `B`, `.`) i flaga `-PdeterminismStepW1` dla DR4-lite (dekoracja może się różnić tylko w `W`, `E`, `f`); `-Pscales=w1` uruchamia same okna W1.
+- Świat i drzewa bez zmian. Referencję okna W1 liczy INT w P1 na `main` z DR1 (`docs/06` „Stan po partii P1”). DP-208 zamknięty.
+
+## Projekt DR4-lite (szkic z propozycji DR4a, plan 1.0; wersja lite DR4 według `docs/06` V1-1 b)
+
+**Cel:** w świecie W1 równiny i łąki mają drzewa planera (formy `SOLITARY` i kępy jak F7) zamiast drzew wanilii; `grove` według decyzji (domyślnie świerczyna); mocniejsze kryterium pni w `vanilla_forests` (DP-125); biom powierzchni na wysokich szczytach (DP-120); przebieg kontrolny 2 miejsc W1. Bez 10 brakujących lasów, bez podmiany biomów nieleśnych i bez zasięgu H (1.1).
+
+**Etap 1 (dzień 2):**
+1. **Filtr drzew wanilii** (nowy mixin `ChunkGeneratorVanillaTreesMixin` albo `@WrapOperation` w istniejącym `ChunkGeneratorVanillaForestsMixin`): w `applyBiomeDecoration` pominąć umieszczone cechy `minecraft:trees_plains` (`plains` i `sunflower_plains`) i `minecraft:trees_meadow` tylko przy źródle `VanillaForestsBiomeSource`. Ziarno cech wanilii to `setFeatureSeed(decorationSeed, index, step)`, więc pominięcie cechy nie przesuwa losowania pozostałych: reszta dekoracji wanilii i teren bez zmian (dowód: `determinism -Pscales=w1 -PdeterminismStepW1`). Nie przez `BiomeModifications` Fabrica (zmieniłoby też zwykły świat Default z modem).
+2. **Drzewa planera na równinach i łąkach:** w `VanillaForestWorld` kolumny `plains`, `sunflower_plains`, `meadow` dostają kod siedliska łąki świeżej (`HAY_MEADOW`, reguły drzew F7 `SOLITARY` i kępy) zamiast kodu obcego, ale z maską „tylko drzewa” (runo, mchy, martwe drewno i fauna moda tam nie stają; trawy i kwiaty wanilii zostają). Do wyboru przy projekcie etapu: (i) nowy bit maski w `ChunkHabitats` (obok `blocked`) czytany przez cechy runa, (ii) osobny przebieg `TreeStandFeature` tylko dla drzew poza lasem w W1. Gęstość jak F7 na łąkach świeżych (drobny wybór, liczby z `vanilla_forests` P1). Wsie: drzewa nie stają w zasięgu elementów struktur (`pieceDistance`, jak dziś w lasach W1).
+3. Liczby z `vanilla_forests` P1 (priorytet 1 po P1) jako baza gęstości.
+
+**Etap 2 (dzień 3):**
+4. **`grove`:** decyzja domyślna „zamienić na świerczynę”. Uwaga: zamiana w źródle biomów (z `KEPT` do `REPLACEMENTS` → `MONTANE_SPRUCE_FOREST`) zmienia biom widziany przez reguły powierzchni wanilii (`grove` ma własną pokrywę ze śniegu i śniegu sypkiego), więc teren okna `grove` się zmieni; kryterium DR4 dopuszcza to tylko jako „świadomie zastąpione”, opisane w raporcie, a `-PdeterminismStepW1` dziś wymaga terenu bez zmian. Wariant bezpieczniejszy dla terenu: biom zostaje, filtr pomija `minecraft:trees_grove`, a świerki planera stają jak w pkt 2 (kod świerczyny górskiej z maską „tylko drzewa”). Wybór przy projekcie etapu 2 (drobny wybór do CP-1.0-1).
+5. **DP-125:** w `VanillaForestsClientGameTest.area` dolna granica pni na las, ≥ 30 na 1000 kolumn lasu (zmierzone 76,5 i 90,2), plus nowe: 0 kłód wanilii jako pni na równinach i łąkach poza strukturami.
+6. **DP-120:** `VanillaForestWorld.surfaceBiome` próbkuje na wysokości z `getBaseHeight` (albo na maks. wysokości świata) zamiast stałego Y 256; koszt sondy w raporcie.
+7. **`ForestPerformance`:** 2 miejsca W1 (raport, M3-19), przebieg kontrolny wobec Default bez moda.
+
+**Pliki:** `worldgen/vanilla/VanillaForests`, `VanillaForestWorld`, mixin filtra, własny blok na końcu `ModVegetation` (jeśli reguły drzew W1 idą przez dane), `VanillaForestsClientGameTest`, `ForestPerformance`, `W1Windows`/`W1WindowsTest` przy zmianie stref; klucze językowe tylko w swoim bloku.
+
+**Testy (lekki reżim; gametesty w kolejce INT, P3):** `VanillaForestsTest`, `W1WindowsTest`, nowe testy filtra i maski; gametesty: `vanilla_forests`, `determinism -Pscales=w1 -PdeterminismStepW1 -PdeterminismReference=<handoff/P1/determinism_w1>/plain.txt` (teren okien i strefy `.`/`F`/`B` bez różnic), pełny `determinism` „Polska” 0 różnic.
+
+**Ukończony, gdy:** 0 kłód wanilii jako pni na równinach i łąkach poza strukturami (`vanilla_forests`); drzewa planera na równinach i łąkach w liczbie z drobnego wyboru; teren okien W1 bez różnic wobec referencji P1 (poza oknem `grove`, jeśli wybrano zamianę biomu, z opisem); „Polska” 0 różnic; DP-120 i DP-125 zamknięte.
+
+**Do sprawdzenia w grze (DR4-lite):** nowy świat „Default + Polish Forests”: `/polishforests find biome plains` (samotne drzewa planera zamiast dębów wanilii), `/polishforests find biome meadow`, `/polishforests find biome oak_hornbeam_forest` (brzeg lasu bez wanilijnych dębów), `/polishforests find biome grove` (świerczyna), wieś na równinie bez drzew w środku zabudowy.
+
+**Dni:** 1,5–2 (z 2,5–3 pełnego DR4). **Tier:** high (mixin dekoracji, brak złotego testu W1).

@@ -1855,3 +1855,25 @@ Użytkownik zapytał, jak skończyć prace w tydzień, i poprosił o dokładny p
 Użytkownik przyjął wszystkie rekomendacje planu `docs/06-wersja-1-0.md` („Przyjmij wszystkie”): V1-1 (b) zakres pośredni, czyli stan po DR1, higiena HG1 i HG2, teksty, testy wydania, przegląd przed wydaniem, wieczór gry i DR4-lite, z bramką w dniu 4 o 12:00 i automatycznym powrotem do wariantu (a); V1-2 (b) dwa tory kodu (HG, W1) z torem WY i INT, w szczycie 8 agentów, tor D2 tylko przy wyraźnym zapasie zużycia; V1-3 (a) lekki reżim testów na tydzień 1.0 (czasowa zmiana U-7, bez pełnego spisu fauny); V1-4 (a) wieczór gry CP-1.0-1 w dniu 5 na `1.0.0-rc.1`; V1-5 (a) wersja `1.0.0` w kanale *release*, publikację uruchamia tylko użytkownik po CP-1.0-2; V1-6 (a) plan 1.0 zastępuje kolejność `docs/05` na 7 dni: workflow M3 kończy DR1 i się zatrzymuje, DR2, DR3, reszta DR4, A/B nr 1 i CP-M3-1 przechodzą do 1.1 (DR5–DR6 do 1.2, DR7–DR9 i CP-M3-2 do 1.3); V1-7 (a) trzy nowe worktree `pl-v1-hg`, `pl-v1-w1`, `pl-v1-wy`, usuwane tylko za osobną zgodą. Decyzje domyślne V1-d1 … V1-d17 przyjęte z rekomendacją, w tym V1-d16: strażnik gry pomija procesy z `pl-v1-` i `release-a2` w linii poleceń. Dzień 0 to 2026-12-02 (wieczór), dzień 1 to 2026-12-03, wydanie najpóźniej w dniu 7 (2026-12-09).
 
 Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końcem sesji w etapie 2 DR1; przebiegi DR1 1–4 (JUnit, `determinism` bez paczki i z C2ME, karta) przeszły, przerwana karta lasów kroku. DR1 kończy maker zatrzymujący się po DR1 (V1-6). Do sprawdzenia przez użytkownika w dniach 1–2 (V1-5): projekt Modrinth, token i sekrety w GitHubie, publiczne repozytorium i pseudonim publiczny (`fabric.mod.json` „henke” wobec `LICENSE` „SernikNaZimno”).
+
+### I.3 Drobne wybory kroku HG1 (tor HG, partia P1, 2026-12-03; termin CP-1.0-1)
+
+Źródło: propozycja `docs/research/v1/tory/hg/HG1.md` (scalona w P1, commit `d2f8c1a`).
+
+- **HG1-a:** klucze językowe `polishforests.options.alien_species*` zostają w obu językach (nieużywane do M8), żeby powrót przycisku nie zmieniał napisów i parzystości języków.
+- **HG1-b:** uprawnienia `/polishforests` sprawdza JUnit `CommandPermissionsTest` na drzewie Brigadiera (`Commands.createCompilationContext`): bez uprawnień tylko `list` i `here`, mistrz gry wszystko; gametest `ui` bez zmian (działa jako operator, więc odmowy i tak nie zobaczy).
+- **HG1-c:** S-7 jako plik `tools/dev/log-allowlist.txt` (sekcje `dev`, `env`, `vanilla`, `cond`, uzasadnienie w każdej linii) i narzędzie `python tools/dev/release_check.py log <latest.log> [--conditional]`, nie zadanie w `build.gradle`; INT uruchamia je na logu `ui` z P1 i na logach R-14/R-17. S-9: `python tools/dev/release_check.py jar <jar albo mrpack>` (jar bez klas i zasobów `src/gametest`) do listy wydania (G-7).
+- **HG1-d:** ostrzeżenie „Condition … for property flower_amount … is always true” (17 kwiatów sezonowych) poprawione w `ModBlockModels` (warunek modelu 1 bez członu ilości, jak wanilia), nie dopisane do listy; ten sam wygląd; `runDatagen` w scaleniu P1 zmienił 17 plików `blockstates`.
+- **HG1-e:** wpis `vanilla` „Requested post effect does not exist: minecraft:end_of_frame” przyjęty jako ostrzeżenie wanilii 26.3 (nie ma go w kodzie moda); INT potwierdza na logu `ui` z P1.
+- **V1-d5 rozstrzygnięte:** DP-169 (U-5) bez poprawki, znany problem w `CHANGELOG.md` `[1.0.0]`.
+
+### I.4 Drobne wybory kroku DR4a (tor W1, partia P1, 2026-12-03; termin CP-1.0-1)
+
+Źródło: propozycja `docs/research/v1/tory/w1/DR4a.md` (scalona w P1, commit `4cc7355`).
+
+- **DR4a-a:** okna W1 znajdowane w grze wyszukiwaniem biomu wanilii w owiniętym źródle (`VanillaForestsBiomeSource.source()`, jak `/locate biome`, promień 6400), nie stałe w kodzie; narożniki zapisywane w liniach `w1window` pliku haszy i sprawdzane wobec referencji (inne narożniki = porażka z prośbą o nową referencję).
+- **DR4a-b:** 4 okna 8 × 8 chunków: `forest_edge` (`forest`, `flower_forest` → grąd moda), `plains` (`plains`, `sunflower_plains`), `meadow`, `grove`; początki szukania (0, 0), (3072, 0), (0, 3072), (−3072, 0); odstęp ≥ 5 chunków, do 8 ponowień z przesunięciem o 1024 bloki.
+- **DR4a-c:** okna W1 biegną po obszarach „Polska” także w domyślnym `determinism`; referencja sprzed DR4a dalej pasuje obszar po obszarze, a brak wpisu W1 w referencji (także okna powierzchni z innego zestawu modów) daje tylko ostrzeżenie.
+- **DR4a-d:** w oknach W1 runo z dala od obiektów (`FLOOR_FREE`) w kolejności swobodnej i odwróconej liczy się do limitu udziału, nie do limitu 0 (płaty traw i kwiatów wanilii sięgają w sąsiednie chunki); w „Polska” limit 0 zostaje.
+- **DR4a-e:** bez wpisów `TerrainBlocks.KNOWN_TERRAIN` dla W1; INT dopisze je po pierwszym porównaniu z C2ME, jeśli teren wanilii przekroczy 16 bloków J1-q.
+- **DR4a-f:** `-PdeterminismStepW1` (dekoracja okien W1 może się różnić tylko w strefach `W`, `E`, `f`; teren okien i „Polska” dokładnie) i strefy W1 w `-PdeterminismStepZones`; linia w `build.gradle` dopisana w scaleniu P1.
