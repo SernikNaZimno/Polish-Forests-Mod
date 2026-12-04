@@ -776,4 +776,10 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 			super(output, "pl_pl", registries);
 		}
 	}
+
+	// Track W1, step DR4-lite: the associations of the open land of the world type "Default + Polish Forests" ({@code here}).
+	static {
+		ASSOCIATIONS.put("field_copse", new String[] {"copse on the open land", "kępa drzew na otwartym terenie"});
+		ASSOCIATIONS.put("grove_spruces", new String[] {"spruces of the snowy grove", "świerki ośnieżonego gaju"});
+	}
 }

@@ -287,4 +287,139 @@ class VanillaForestsTest {
 			}
 		}
 	}
+
+	// ------------------------------------------------------------------ step DR4-lite
+
+	/** The features of the decoration steps of a vanilla biome (its JSON in the game jar), as {@code minecraft} paths. */
+	static Set<String> vanillaBiomeFeatures(String biome) {
+		String path = "data/minecraft/worldgen/biome/" + biome + ".json";
+		Set<String> out = new LinkedHashSet<>();
+		try (var in = VanillaForestsTest.class.getClassLoader().getResourceAsStream(path)) {
+			assertNotNull(in, path);
+			try (var reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+				for (JsonElement step : JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("features")) {
+					JsonElement list = step;
+					if (list.isJsonPrimitive()) {
+						continue;
+					}
+					for (JsonElement f : list.getAsJsonArray()) {
+						String id = f.getAsString();
+						if (id.startsWith("minecraft:")) {
+							out.add(id.substring("minecraft:".length()));
+						}
+					}
+				}
+			}
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+		return out;
+	}
+
+	@Test
+	void theOpenLandWithTreesIsThePlainsTheMeadowAndTheGrove() {
+		assertEquals(VanillaForests.OpenLand.MEADOW, VanillaForests.openLand("plains"));
+		assertEquals(VanillaForests.OpenLand.MEADOW, VanillaForests.openLand("sunflower_plains"));
+		assertEquals(VanillaForests.OpenLand.MEADOW, VanillaForests.openLand("meadow"));
+		assertEquals(VanillaForests.OpenLand.GROVE, VanillaForests.openLand("grove"));
+		for (String other : new String[] {"snowy_plains", "savanna", "desert", "forest", "cherry_grove", "jungle", "dappled_forest",
+				"pale_garden", "river", "beach"}) {
+			assertNull(VanillaForests.openLand(other), other);
+		}
+		for (String path : new String[] {"plains", "sunflower_plains", "meadow", "grove"}) {
+			assertNull(VanillaForests.replacement(path), path + " stays a vanilla biome (terrain and surface unchanged)");
+		}
+		assertTrue(VanillaForests.KEPT.contains("grove"), "the grove stays as a biome");
+	}
+
+	@Test
+	void theSkippedTreeFeaturesAreThoseOfTheOpenLandAndOfTheCaveBiomesOnly() {
+		Set<String> lists = new HashSet<>();
+		for (String biome : new String[] {"plains", "sunflower_plains", "meadow", "grove"}) {
+			Set<String> features = vanillaBiomeFeatures(biome);
+			Set<String> trees = new HashSet<>(features);
+			trees.retainAll(VanillaForests.REPLACED_TREE_FEATURES);
+			assertEquals(1, trees.size(), biome + ": one replaced tree feature, " + trees);
+			lists.addAll(trees);
+			for (String f : features) {
+				assertFalse(f.startsWith("trees_") && !VanillaForests.REPLACED_TREE_FEATURES.contains(f),
+						biome + ": another vanilla tree feature " + f);
+			}
+		}
+		assertEquals(VanillaForests.REPLACED_TREE_FEATURES, lists);
+		// The other vanilla biomes listing them: only the cave biomes with the plains trees (their trees grow where they reach
+		// the surface; skipped in that world type too).
+		for (String biome : new String[] {"snowy_plains", "forest", "savanna", "desert", "taiga", "cherry_grove", "jungle",
+				"swamp", "badlands", "snowy_slopes", "lush_caves"}) {
+			Set<String> features = vanillaBiomeFeatures(biome);
+			features.retainAll(VanillaForests.REPLACED_TREE_FEATURES);
+			assertTrue(features.isEmpty(), biome + " lists " + features);
+		}
+		assertTrue(vanillaBiomeFeatures("dripstone_caves").contains("trees_plains"));
+		assertTrue(vanillaBiomeFeatures("deep_dark").contains("trees_plains"));
+	}
+
+	@Test
+	void theCopseAndGroveCodesAreOpenLandOfTheirOwn() {
+		int land = VanillaForests.foreignCode(VanillaForests.Foreign.LAND);
+		int[] codes = {land, VanillaForests.COPSE_CODE, VanillaForests.GROVE_CODE};
+		assertEquals(3, Arrays.stream(codes).distinct().count());
+		for (int code : codes) {
+			assertEquals(HabitatBiome.HAY_MEADOW, Habitat.biome(code));
+			assertFalse(VanillaForestWorld.forest(code), "an open-land code is no forest of the mod (blocked, no dispatchers)");
+			assertTrue(VanillaForests.openLandCode(code));
+			assertEquals(Zone.NONE, Habitat.zone(code));
+			assertEquals(ForestSiteType.NONE, Habitat.siteType(code));
+		}
+		assertEquals(pl.polishforests.worldgen.habitat.Association.FIELD_COPSE, Habitat.association(VanillaForests.COPSE_CODE));
+		assertEquals(pl.polishforests.worldgen.habitat.Association.GROVE_SPRUCES, Habitat.association(VanillaForests.GROVE_CODE));
+		assertTrue(Habitat.has(VanillaForests.GROVE_CODE, Species.SPRUCE));
+		assertTrue(Habitat.has(VanillaForests.COPSE_CODE, Species.HORNBEAM));
+		for (VanillaForests.Foreign kind : new VanillaForests.Foreign[] {VanillaForests.Foreign.RIVER, VanillaForests.Foreign.SEA,
+				VanillaForests.Foreign.BEACH}) {
+			assertFalse(VanillaForests.openLandCode(VanillaForests.foreignCode(kind)), kind.name());
+		}
+		for (HabitatBiome b : VanillaForests.REPLACEMENTS.values()) {
+			assertFalse(VanillaForests.openLandCode(VanillaForests.code(b)), b.id() + ": a forest code that an ecotone gives");
+		}
+		assertEquals(VanillaForests.GROVE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.GROVE, false, land));
+		assertEquals(VanillaForests.GROVE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.GROVE, true, land));
+		assertEquals(VanillaForests.COPSE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.MEADOW, true, land));
+		assertEquals(land, VanillaForests.columnCode(VanillaForests.OpenLand.MEADOW, false, land));
+		assertEquals(land, VanillaForests.columnCode(null, true, land));
+	}
+
+	@Test
+	void copsesAreRoundedPatchesOfAFewPercentOfTheOpenLand() {
+		for (long seed : new long[] {20261104L, 1L, -42L}) {
+			pl.polishforests.worldgen.landscape.Noise copses = new pl.polishforests.worldgen.landscape.Noise(seed)
+					.derive(VanillaForests.COPSE_SALT);
+			int in = 0;
+			int n = 0;
+			for (int x = -4000; x < 4000; x += 4) {
+				for (int z = -4000; z < 4000; z += 4) {
+					in += VanillaForests.copse(copses, x, z) ? 1 : 0;
+					n++;
+				}
+			}
+			double share = (double) in / n;
+			assertTrue(share > 0.015 && share < 0.05, "seed " + seed + ": copse share " + share);
+			// Patches, not scattered columns: the mean run of copse columns along x.
+			int columns = 0;
+			int runs = 0;
+			for (int z = 0; z < 1000; z++) {
+				boolean last = false;
+				for (int x = 0; x < 1000; x++) {
+					boolean c = VanillaForests.copse(copses, x, z);
+					columns += c ? 1 : 0;
+					runs += c && !last ? 1 : 0;
+					last = c;
+				}
+			}
+			double run = runs == 0 ? 0 : (double) columns / runs;
+			assertTrue(run >= 5 && run <= 20, "seed " + seed + ": mean copse run " + run + " blocks");
+			assertEquals(VanillaForests.copse(copses, 123, -456), VanillaForests.copse(
+					new pl.polishforests.worldgen.landscape.Noise(seed).derive(VanillaForests.COPSE_SALT), 123, -456));
+		}
+	}
 }

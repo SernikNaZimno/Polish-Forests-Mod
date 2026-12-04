@@ -10,6 +10,7 @@
 		"ChunkGeneratorFeatureOrderMixin",
 		"ChunkGeneratorStructureMixin",
 		"ChunkGeneratorVanillaForestsMixin",
+		"ChunkGeneratorVanillaTreesMixin",
 		"FlowerBlockMixin",
 		"FrogSoundMixin",
 		"LivingEntityClimbableMixin",

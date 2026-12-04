@@ -632,6 +632,9 @@ final class ModVegetation {
 		// the coastal wind belt) and some of the plain form behind the dune.
 		t.rule(HabitatCondition.biomes(WET_MEADOW), 0.1F).form(Species.WHITE_WILLOW, TreeForm.Kind.SOLITARY, 500)
 				.add(Species.BLACK_ALDER, 500);
+		// Track W1, step DR4-lite: the copses and the grove spruces of the world type "Default + Polish Forests" (before the
+		// hay meadow rule, whose biome their codes share).
+		w1OpenLandTrees(t);
 		t.rule(HabitatCondition.biomes(HAY_MEADOW), 0.1F).form(Species.OAK, TreeForm.Kind.SOLITARY, 450)
 				.form(Species.LINDEN, TreeForm.Kind.SOLITARY, 250).form(Species.BIRCH, TreeForm.Kind.SOLITARY, 200)
 				.form(Species.WHITE_WILLOW, TreeForm.Kind.SOLITARY, 100);
@@ -1767,5 +1770,24 @@ final class ModVegetation {
 
 	static HolderGetter<PlacedFeature> placedLookup(BootstrapContext<Feature> context) {
 		return context.lookup(Registries.PLACED_FEATURE);
+	}
+
+	// ------------------------------------------------------------------ track W1, step DR4-lite
+
+	/**
+	 * Step DR4-lite (docs/05 "Projekt DR4-lite"): the tree rules of the open land of the world type "Default + Polish
+	 * Forests" ({@code VanillaForests.OpenLand}); their codes occur only there (the associations {@code FIELD_COPSE} and
+	 * {@code GROVE_SPRUCES}), so a "Poland" world is unchanged. The lone trees of the plains and the meadows take the hay
+	 * meadow rule of step F7 (0.1 per chunk, open-grown). A copse (rounded patches of about 3% of the open land): a small
+	 * group of oaks, birches, lindens, hornbeams, Norway maples and a few pines, 6 per chunk inside the patch (at most the M2
+	 * ceiling of 8, {@code TreeStandPlan.M2_CHANCE_CEILING}, so the chance ceilings of "Poland" stay). The grove: the
+	 * planner's candle spruces of the mountains with a few of the lowland form, 7 per chunk (the vanilla grove about 10).
+	 */
+	private static void w1OpenLandTrees(Trees t) {
+		t.rule(HabitatCondition.biomes(HAY_MEADOW).withAssociations(Association.FIELD_COPSE), 6).add(Species.OAK, 350)
+				.add(Species.BIRCH, 200).add(Species.LINDEN, 150).add(Species.HORNBEAM, 150).add(Species.NORWAY_MAPLE, 100)
+				.add(Species.SCOTS_PINE, 50);
+		t.rule(HabitatCondition.biomes(HAY_MEADOW).withAssociations(Association.GROVE_SPRUCES), 7)
+				.form(Species.SPRUCE, TreeForm.Kind.MONTANE, 850).add(Species.SPRUCE, 150);
 	}
 }

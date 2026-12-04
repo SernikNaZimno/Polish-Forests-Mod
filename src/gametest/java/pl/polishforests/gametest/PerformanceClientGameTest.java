@@ -67,6 +67,11 @@ public final class PerformanceClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> mc.options.cutoutLeaves().set(false));
 			sites = "slice";
 		}
+		if (mode.equals("performance") && sites.equals("w1")) {
+			// Track W1, step DR4-lite: the control run of two places of "Default + Polish Forests" against Default.
+			ForestPerformance.w1(context);
+			return;
+		}
 		if (mode.equals("performance") && (sites.equals("slice") || sites.equals("light"))) {
 			// Step V10: the flights and the load of new terrain in the forests of the slice, or the light under the canopy.
 			boolean light = sites.equals("light");

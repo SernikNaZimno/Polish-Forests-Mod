@@ -74,8 +74,13 @@ public final class VanillaForestWorld implements ForestWorld {
 	public static final String SOIL_SALT = "vanilla_forests.soil";
 	/** Least height difference (blocks) to a neighbor of the chunk that makes a column too steep for the vegetation. */
 	public static final int STEEP = 4;
-	/** Block Y at which the surface biome of a column is read for the blend (above the terrain, so never a cave biome). */
-	static final int SURFACE_BIOME_Y = 256;
+	/**
+	 * Block Y at which the surface biome of a column is read for the blend, the commands and the column climates: the top of
+	 * the vanilla overworld, above any terrain, so never a cave biome. Step DR4-lite (DP-120): Y 256 until then, below the
+	 * highest vanilla peaks, where the probe could read a cave biome; above the terrain the depth parameter of every surface
+	 * biome is the same, so every column whose surface lies below Y 256 reads the same biome as before.
+	 */
+	static final int SURFACE_BIOME_Y = 319;
 
 	/** Chunks whose habitats were attached, and the soil tops changed (diagnostics of the game test). */
 	public static final LongAdder ATTACHED = new LongAdder();
@@ -84,6 +89,8 @@ public final class VanillaForestWorld implements ForestWorld {
 
 	private final VanillaForestsBiomeSource source;
 	private final Map<Holder<Biome>, Integer> codes = new ConcurrentHashMap<>();
+	/** Step DR4-lite: the open land of each biome (ordinal of {@link VanillaForests.OpenLand}, -1 for none). */
+	private final Map<Holder<Biome>, Integer> openLands = new ConcurrentHashMap<>();
 	private volatile @Nullable Binding binding;
 	private volatile @Nullable ForestStandMap standMap;
 	private volatile @Nullable ForestBlend forestBlend;
@@ -91,7 +98,8 @@ public final class VanillaForestWorld implements ForestWorld {
 	private volatile boolean climateBound;
 
 	/** The random state of the world and what is built from its seed. */
-	private record Binding(RandomState randomState, long seed, SurfaceBuilder soil, ThreadLocal<BiomeResolver> resolvers) {
+	private record Binding(RandomState randomState, long seed, SurfaceBuilder soil, ThreadLocal<BiomeResolver> resolvers,
+			Noise copses) {
 	}
 
 	VanillaForestWorld(VanillaForestsBiomeSource source) {
@@ -113,7 +121,8 @@ public final class VanillaForestWorld implements ForestWorld {
 		SurfaceBuilder soil = new SurfaceBuilder(new Noise(seed).derive(SOIL_SALT).seed(), PolandScale.GAMEPLAY.vertical(), true,
 				LooseCover.THIN, false);
 		binding = new Binding(randomState, seed, soil,
-				ThreadLocal.withInitial(() -> source.createUncachedResolver(randomState)));
+				ThreadLocal.withInitial(() -> source.createUncachedResolver(randomState)),
+				new Noise(seed).derive(VanillaForests.COPSE_SALT));
 	}
 
 	private Binding binding() {
@@ -204,6 +213,18 @@ public final class VanillaForestWorld implements ForestWorld {
 				biome.is(BiomeTags.IS_BEACH)));
 	}
 
+	/** Step DR4-lite: the open land of a vanilla biome whose trees are the planner's, or null. */
+	public VanillaForests.@Nullable OpenLand openLand(Holder<Biome> biome) {
+		Integer o = openLands.get(biome);
+		if (o == null) {
+			VanillaForests.OpenLand land = biome.unwrapKey().filter(k -> "minecraft".equals(k.identifier().getNamespace()))
+					.map(k -> VanillaForests.openLand(k.identifier().getPath())).orElse(null);
+			o = land == null ? -1 : land.ordinal();
+			openLands.put(biome, o);
+		}
+		return o < 0 ? null : VanillaForests.OpenLand.values()[o];
+	}
+
 	/** Whether a code is the code of a habitat biome of this world (not of a foreign column). */
 	public static boolean forest(int code) {
 		return VanillaForests.present(Habitat.biome(code));
@@ -274,6 +295,9 @@ public final class VanillaForestWorld implements ForestWorld {
 		BiomeManager zoom = new BiomeManager(quart, BiomeManager.obfuscateSeed(b.seed()));
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		boolean[] ground = new boolean[256];
+		// Step DR4-lite: the open land with trees of each column (null: none) and the snowy ground of a grove.
+		VanillaForests.OpenLand[] open = new VanillaForests.OpenLand[256];
+		boolean anyOpen = false;
 		for (int i = 0; i < 256; i++) {
 			int x = x0 + (i >> 4);
 			int z = z0 + (i & 15);
@@ -284,11 +308,27 @@ public final class VanillaForestWorld implements ForestWorld {
 					: ChunkHabitats.NO_WATER;
 			Holder<Biome> biome = zoom.getBiome(at.set(x, top, z));
 			codes[i] = code(biome);
+			VanillaForests.OpenLand land = openLand(biome);
+			if (land != null) {
+				open[i] = land;
+				anyOpen = true;
+				codes[i] = VanillaForests.columnCode(land, land == VanillaForests.OpenLand.MEADOW && VanillaForests.copse(b.copses(), x, z),
+						codes[i]);
+			}
 			if (bases != null) {
 				bases[i] = vanillaBase(biome, quart, b);
 			}
 			BlockState state = chunk.getBlockState(at.set(x, top, z));
-			ground[i] = soil(state);
+			ground[i] = soil(state) || open[i] == VanillaForests.OpenLand.GROVE && state.is(Blocks.SNOW_BLOCK);
+		}
+		long[] openTrees = ChunkHabitats.NO_OPEN_TREES;
+		if (anyOpen) {
+			openTrees = new long[4];
+			for (int i = 0; i < 256; i++) {
+				if (open[i] != null && ground[i] && !steep(tops, i)) {
+					openTrees[i >> 6] |= 1L << (i & 63);
+				}
+			}
 		}
 		for (int i = 0; i < 256; i++) {
 			if (!forest(codes[i]) || !ground[i] || steep(tops, i)) {
@@ -299,7 +339,7 @@ public final class VanillaForestWorld implements ForestWorld {
 		byte[] structures = StructureGround.mask(tops, PolandChunkGenerator.structurePieces(structureManager, pos), x0, z0);
 		ChunkHabitats h = new ChunkHabitats(codes, tops, water, VanillaForests.OCEANICITY, VanillaForests.MOUNTAIN_INFLUENCE,
 				structures == null ? ChunkHabitats.NO_STRUCTURES : structures, ChunkHabitats.NO_CAVES,
-				anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED);
+				anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED, openTrees);
 		if (soil) {
 			soilTops(chunk, h, b.soil(), at);
 		}

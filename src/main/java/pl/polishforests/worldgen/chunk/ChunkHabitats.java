@@ -29,9 +29,13 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  * @param blocked      the columns on which the mod places no vegetation (step W1, the world type "Default + Polish
  *                     Forests": a vanilla biome, a slope too steep or a top without soil), one bit per column (4 longs), or
  *                     {@link #NONE_BLOCKED}; their codes still tell the forest edges what lies beyond them
+ * @param openTrees    the blocked columns on which the tree stand of the mod still plants (step DR4-lite: the vanilla plains,
+ *                     sunflower plains, meadows and groves of the world type "Default + Polish Forests" on soil and not too
+ *                     steep), one bit per column (4 longs), or {@link #NO_OPEN_TREES}; no other feature of the mod places
+ *                     anything on them
  */
 public record ChunkHabitats(int[] codes, short[] top, short[] water, float oceanicity, float mountainInfluence,
-		byte[] structures, long[] caveOpened, long[] blocked) {
+		byte[] structures, long[] caveOpened, long[] blocked, long[] openTrees) {
 	/** {@link #water} of a column without water. */
 	public static final short NO_WATER = Short.MIN_VALUE;
 	/** {@link #structures} of a chunk without structure pieces nearby: every distance is the cap 15. */
@@ -40,6 +44,8 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 	public static final long[] NO_CAVES = new long[4];
 	/** {@link #blocked} of a chunk without blocked columns (every chunk of a "Poland" world). */
 	public static final long[] NONE_BLOCKED = new long[4];
+	/** {@link #openTrees} of a chunk without open land with trees (every chunk of a "Poland" world). */
+	public static final long[] NO_OPEN_TREES = new long[4];
 
 	private static byte[] noStructures() {
 		byte[] b = new byte[256];
@@ -63,7 +69,10 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 					.optionalFieldOf("cave_opened", NO_CAVES).forGetter(ChunkHabitats::caveOpened),
 			// Since step W1; missing in attachments saved before it (nothing blocked).
 			Codec.LONG_STREAM.xmap(st -> blockedBits(st.toArray()), java.util.Arrays::stream)
-					.optionalFieldOf("blocked", NONE_BLOCKED).forGetter(ChunkHabitats::blocked)
+					.optionalFieldOf("blocked", NONE_BLOCKED).forGetter(ChunkHabitats::blocked),
+			// Since step DR4-lite; missing in attachments saved before it (no open land with trees).
+			Codec.LONG_STREAM.xmap(st -> openTreesBits(st.toArray()), java.util.Arrays::stream)
+					.optionalFieldOf("open_trees", NO_OPEN_TREES).forGetter(ChunkHabitats::openTrees)
 	).apply(i, ChunkHabitats::unpack));
 
 	private static long[] opened(long[] values) {
@@ -72,6 +81,10 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 
 	private static long[] blockedBits(long[] values) {
 		return values.length == 4 ? values : NONE_BLOCKED;
+	}
+
+	private static long[] openTreesBits(long[] values) {
+		return values.length == 4 ? values : NO_OPEN_TREES;
 	}
 
 	private static byte[] bytes(java.nio.ByteBuffer buffer) {
@@ -97,7 +110,7 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 	public static final java.util.concurrent.atomic.LongAdder LOADED = new java.util.concurrent.atomic.LongAdder();
 
 	private static ChunkHabitats unpack(int[] codes, int[] levels, float oceanicity, float mountainInfluence, byte[] structures,
-			long[] caveOpened, long[] blocked) {
+			long[] caveOpened, long[] blocked, long[] openTrees) {
 		LOADED.increment();
 		short[] top = new short[256];
 		short[] water = new short[256];
@@ -105,14 +118,20 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 			top[k] = (short) (levels[k] >> 16);
 			water[k] = (short) levels[k];
 		}
-		return new ChunkHabitats(codes, top, water, oceanicity, mountainInfluence, structures, caveOpened, blocked);
+		return new ChunkHabitats(codes, top, water, oceanicity, mountainInfluence, structures, caveOpened, blocked, openTrees);
 	}
 
 	public ChunkHabitats {
 		if (codes.length != 256 || top.length != 256 || water.length != 256 || structures.length != 256
-				|| caveOpened.length != 4 || blocked.length != 4) {
+				|| caveOpened.length != 4 || blocked.length != 4 || openTrees.length != 4) {
 			throw new IllegalArgumentException("ChunkHabitats needs 256 columns");
 		}
+	}
+
+	/** Habitats without open land with trees (before step DR4-lite, and every chunk of a "Poland" world). */
+	public ChunkHabitats(int[] codes, short[] top, short[] water, float oceanicity, float mountainInfluence, byte[] structures,
+			long[] caveOpened, long[] blocked) {
+		this(codes, top, water, oceanicity, mountainInfluence, structures, caveOpened, blocked, NO_OPEN_TREES);
 	}
 
 	/** Habitats without blocked columns (a "Poland" world). */
@@ -162,6 +181,24 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 	/** Whether the mod places no vegetation on the column (step W1, {@link #blocked}). */
 	public boolean blocked(int index) {
 		return (blocked[index >> 6] >>> (index & 63) & 1L) != 0;
+	}
+
+	/**
+	 * Whether the tree stand of the mod plants on the column although it is blocked (step DR4-lite, {@link #openTrees}):
+	 * the open land of a vanilla biome whose trees are the planner's.
+	 */
+	public boolean openTrees(int index) {
+		return (openTrees[index >> 6] >>> (index & 63) & 1L) != 0;
+	}
+
+	/** Whether any column of the chunk is open land with trees (step DR4-lite). */
+	public boolean anyOpenTrees() {
+		for (long bits : openTrees) {
+			if (bits != 0) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Whether the column is covered by water (the water surface is above the top ground block). */

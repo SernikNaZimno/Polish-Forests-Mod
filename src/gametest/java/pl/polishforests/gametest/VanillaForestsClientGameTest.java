@@ -174,6 +174,20 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 						: sp.getServer().computeOnServer(s -> deepCenter(s.overworld(), b, found));
 				sp.getServer().runOnServer(s -> area(s.overworld(), b, at, report, failures));
 			}
+			// Step DR4-lite: the open land with trees (the vanilla plains, meadow and grove): the planner's trees, no vanilla tree.
+			for (String path : List.of("plains", "meadow", "grove")) {
+				BlockPos found = sp.getServer().computeOnServer(s -> {
+					ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, Identifier.withDefaultNamespace(path));
+					Pair<BlockPos, Holder<Biome>> hit = s.overworld().findClosestBiome3d(h -> h.is(key), new BlockPos(-3072, 64, 3072),
+							6400, 32, 64);
+					return hit == null ? null : hit.getFirst();
+				});
+				if (found == null) {
+					failures.add("open land: no " + path + " for the census");
+					continue;
+				}
+				sp.getServer().runOnServer(s -> openLandArea(s.overworld(), path, found, report, failures));
+			}
 			// 5. Step C2: snow and ice by the column climate, the client against the server, a chunk without the attachment.
 			VanillaSnowCheck.run(context, sp, report, failures);
 			report.append(String.format(Locale.ROOT, "counters: column climates %d, border snow %d, border ice %d, habitats attached %d, soil tops %d, soil blended %d, trees %d, "
@@ -185,6 +199,10 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 					TreeStandFeature.PLANNED.sum(), TreeStandFeature.SKIPPED_BLOCKED.sum(), TreeStandFeature.SKIPPED_STRUCTURE.sum(),
 					TreeStandFeature.SKIPPED_BASE.sum(), TreeStandFeature.SKIPPED_WRITE.sum(),
 					TreeStandFeature.SKIPPED_SUPPRESSED.sum()));
+			report.append(String.format(Locale.ROOT, "open land (DR4-lite): planned trees %d, skipped vanilla tree features %d, chunks "
+					+ "planted without a forest column %d%n", TreeStandFeature.OPEN_LAND.sum(),
+					pl.polishforests.worldgen.vanilla.VanillaTrees.SKIPPED.sum(),
+					pl.polishforests.worldgen.vanilla.VanillaTrees.PLANTED_CHUNKS.sum()));
 			// Step FA8: the anthills of the world type (the plan on the chunk habitats of the vanilla terrain).
 			report.append(pl.polishforests.worldgen.feature.AnthillFeature.stats()).append(System.lineSeparator());
 		}
@@ -459,6 +477,9 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		var gen = level.getChunkSource().getGenerator();
 		int[] ground = new int[size * size];
 		boolean[] forest = new boolean[size * size];
+		// Step DR4-lite: the open land with trees (the vanilla plains, meadows and groves) and its summed table.
+		boolean[] open = new boolean[size * size];
+		int[] openSum = new int[(size + 1) * (size + 1)];
 		int forestColumns = 0;
 		for (int dx = 0; dx < size; dx++) {
 			for (int dz = 0; dz < size; dz++) {
@@ -468,6 +489,9 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 				ground[i] = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, level.getChunkSource().randomState());
 				forest[i] = forestColumn(level, x, ground[i], z);
 				forestColumns += forest[i] ? 1 : 0;
+				open[i] = !forest[i] && openLand(level, x, ground[i], z) != null;
+				openSum[(dx + 1) * (size + 1) + dz + 1] = (open[i] ? 1 : 0) + openSum[dx * (size + 1) + dz + 1]
+						+ openSum[(dx + 1) * (size + 1) + dz] - openSum[dx * (size + 1) + dz];
 			}
 		}
 		// Step F1 (KF-1): the deep columns of the biome, at least DEEP·k blocks from a column of another biome (a summed table
@@ -505,6 +529,12 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		int farColumns = 0;
 		int farMod = 0;
 		Map<String, Integer> farBlocks = new TreeMap<>();
+		// Step DR4-lite: far columns near the open land with trees, whose trees are the planner's: the blocks of the mod there
+		// may only be parts of trees.
+		int farOpenColumns = 0;
+		int farOpenTree = 0;
+		int farOpenOther = 0;
+		Map<String, Integer> farOpenBlocks = new TreeMap<>();
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 		for (int dx = 0; dx < size; dx++) {
 			for (int dz = 0; dz < size; dz++) {
@@ -575,11 +605,21 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 					continue;
 				}
 				farColumns++;
+				boolean nearOpen = !deep(openSum, size, dx, dz, OPEN_MARGIN);
+				farOpenColumns += nearOpen ? 1 : 0;
 				for (int y = ground[i] - 4; y <= ground[i] + 40; y++) {
 					BlockState s = level.getBlockState(p.set(x, y, z));
-					if (mod(s)) {
+					if (!mod(s)) {
+						continue;
+					}
+					if (!nearOpen) {
 						farMod++;
 						farBlocks.merge(BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(), 1, Integer::sum);
+					} else if (treePart(s)) {
+						farOpenTree++;
+					} else {
+						farOpenOther++;
+						farOpenBlocks.merge(BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(), 1, Integer::sum);
 					}
 				}
 			}
@@ -670,6 +710,24 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		if (forestColumns > 2000 && trunks == 0) {
 			failures.add(biome.id() + ": no trunk of the mod on " + forestColumns + " forest columns");
 		}
+		// Step DR4-lite (DP-125): a lower bound of the planner trunks per 1,000 dry own columns of every forest (in P1 grąd 43
+		// and the lowland beech forest 42 on the dry columns; the columns under water of the swamps and lakes carry no tree).
+		int ownDryColumns = ownColumns - ownWater;
+		double perThousandDry = ownDryColumns == 0 ? 0 : 1000.0 * ownDryTrunks / ownDryColumns;
+		String dryLine = String.format(Locale.ROOT, "%s planner trunks per 1000 dry own columns: %.1f (%d of %d columns, bound %d "
+				+ "from %d columns)", biome.id(), perThousandDry, ownDryTrunks, ownDryColumns, DRY_TRUNKS_MIN, DRY_COLUMNS_MIN);
+		report.append(dryLine).append('\n');
+		PolishForests.LOG.info("[vanilla_forests] DP-125 " + dryLine);
+		if (ownDryColumns >= DRY_COLUMNS_MIN && perThousandDry < DRY_TRUNKS_MIN) {
+			failures.add(dryLine + " below the bound (DP-125)");
+		}
+		String openLine = String.format(Locale.ROOT, "%s far columns near the open land with trees: %d, blocks of the mod there: "
+				+ "parts of trees %d, other %d %s", biome.id(), farOpenColumns, farOpenTree, farOpenOther, farOpenBlocks);
+		report.append(openLine).append('\n');
+		PolishForests.LOG.info("[vanilla_forests] DR4-lite " + openLine);
+		if (farOpenOther > 0) {
+			failures.add(openLine + ": only trees of the mod on the open land (DR4-lite)");
+		}
 		if (farMod > 0) {
 			failures.add(biome.id() + ": " + farMod + " blocks of the mod far from the forests " + farBlocks);
 		}
@@ -741,6 +799,120 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 	private static final int EDGE_MARGIN = 8;
 
 	/** Whether the square of {@code reach} blocks around column (dx, dz) lies inside the area and holds only own columns. */
+	/**
+	 * Step DR4-lite: the census of the open land with trees around a column of a vanilla biome ({@code plains}, {@code meadow},
+	 * {@code grove}): the planner trunks on its columns (lone trees and copses, the grove spruces) and the vanilla trees, by
+	 * their leaves, on the columns of the open land at least {@value #OPEN_EDGE} blocks from any other vanilla biome (whose
+	 * crowns may reach across) and outside the pieces of structures (a village keeps its own blocks). Fails on a vanilla tree
+	 * there, and when no planner trunk stands on at least {@value #OPEN_COLUMNS_MIN} columns of the plains or the grove.
+	 */
+	private static void openLandArea(ServerLevel level, String path, BlockPos at, StringBuilder report, List<String> failures) {
+		int size = CENSUS_CHUNKS * 16;
+		int[] origin = loadSquare(level, at, CENSUS_CHUNKS);
+		var gen = level.getChunkSource().getGenerator();
+		int[] ground = new int[size * size];
+		boolean[] open = new boolean[size * size];
+		int[] other = new int[(size + 1) * (size + 1)];
+		for (int dx = 0; dx < size; dx++) {
+			for (int dz = 0; dz < size; dz++) {
+				int x = origin[0] + dx;
+				int z = origin[1] + dz;
+				int i = dx * size + dz;
+				ground[i] = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, level.getChunkSource().randomState());
+				open[i] = openLand(level, x, ground[i], z) != null;
+				// Other vanilla columns (not the open land, not a forest of the mod).
+				boolean foreign = !open[i] && !forestColumn(level, x, ground[i], z);
+				other[(dx + 1) * (size + 1) + dz + 1] = (foreign ? 1 : 0) + other[dx * (size + 1) + dz + 1]
+						+ other[(dx + 1) * (size + 1) + dz] - other[dx * (size + 1) + dz];
+			}
+		}
+		int openColumns = 0;
+		int inner = 0;
+		int structure = 0;
+		int trunks = 0;
+		int vanillaLeaves = 0;
+		List<String> vanillaAt = new ArrayList<>();
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int dx = 0; dx < size; dx++) {
+			for (int dz = 0; dz < size; dz++) {
+				int i = dx * size + dz;
+				if (!open[i]) {
+					continue;
+				}
+				openColumns++;
+				int x = origin[0] + dx;
+				int z = origin[1] + dz;
+				// The trunk base: the lowest block above the ground (the base height of the generator, as in the forest census).
+				BlockState base = level.getBlockState(p.set(x, ground[i], z));
+				boolean trunk = mod(base) && base.is(BlockTags.LOGS) && TreeBases.tree(level, new BlockPos(x, ground[i], z));
+				trunks += trunk ? 1 : 0;
+				if (!deep(other, size, dx, dz, OPEN_EDGE)) {
+					continue;
+				}
+				if (level.structureManager().getStructureWithPieceAt(new BlockPos(x, ground[i], z), h -> true).isValid()) {
+					structure++;
+					continue;
+				}
+				inner++;
+				for (int y = ground[i]; y <= ground[i] + 40; y++) {
+					BlockState s = level.getBlockState(p.set(x, y, z));
+					if (s.is(BlockTags.LEAVES) && !mod(s)) {
+						vanillaLeaves++;
+						if (vanillaAt.size() < 6) {
+							vanillaAt.add(String.format(Locale.ROOT, "%s at (%d, %d, %d)", BuiltInRegistries.BLOCK.getKey(s.getBlock()), x, y, z));
+						}
+					}
+				}
+			}
+		}
+		String line = String.format(Locale.ROOT, "open land %s at (%d, %d): columns %d, planner trunks %d (%.2f per chunk of the "
+				+ "open land), columns %d+ blocks from another vanilla biome %d (on structure pieces %d), vanilla leaves there %d %s",
+				path, at.getX(), at.getZ(), openColumns, trunks, openColumns == 0 ? 0 : 256.0 * trunks / openColumns, OPEN_EDGE, inner,
+				structure, vanillaLeaves, vanillaAt);
+		report.append(line).append('\n');
+		PolishForests.LOG.info("[vanilla_forests] DR4-lite " + line);
+		if (vanillaLeaves > 0) {
+			failures.add(line + ": vanilla trees on the open land (DR4-lite)");
+		}
+		if (!path.equals("meadow") && openColumns >= OPEN_COLUMNS_MIN && trunks == 0) {
+			failures.add(line + ": no planner tree on the open land (DR4-lite)");
+		}
+	}
+
+	/** Step DR4-lite: distance (blocks) from another vanilla biome of the columns checked for vanilla trees. */
+	static final int OPEN_EDGE = 8;
+	/** Step DR4-lite: the least open land columns of a census with at least one planner trunk (plains, grove). */
+	static final int OPEN_COLUMNS_MIN = 8000;
+
+	/**
+	 * Step DR4-lite (DP-125): the least planner trunks per 1,000 dry own columns of a forest, checked from
+	 * {@value #DRY_COLUMNS_MIN} dry own columns in the census area.
+	 */
+	static final int DRY_TRUNKS_MIN = 30;
+	static final int DRY_COLUMNS_MIN = 1000;
+	/** Step DR4-lite: a far column within this many blocks of the open land with trees may hold parts of its trees. */
+	static final int OPEN_MARGIN = 10;
+
+	/** Step DR4-lite: the open land with trees of the vanilla biome at the surface of column (x, z), or null. */
+	static VanillaForests.@org.jspecify.annotations.Nullable OpenLand openLand(ServerLevel level, int x, int ground, int z) {
+		return level.getBiome(new BlockPos(x, ground, z)).unwrapKey()
+				.filter(k -> k.identifier().getNamespace().equals("minecraft"))
+				.map(k -> VanillaForests.openLand(k.identifier().getPath())).orElse(null);
+	}
+
+	/**
+	 * Step DR4-lite: whether a block of the mod is a part of a tree of the planner (wood, leaves, branchlets, root flares and
+	 * roots, the moss at the trunk base and the mossy ground under it), not a plant, a layer or dead wood of the forest floor.
+	 */
+	static boolean treePart(BlockState s) {
+		if (s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES)) {
+			return true;
+		}
+		String path = BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+		return path.contains("root") || path.contains("flare") || path.contains("branch") || path.contains("twig")
+				|| path.equals("forest_moss_carpet") || path.equals("mossy_podzol") || path.contains("trunk");
+	}
+
 	private static boolean deep(int[] other, int size, int dx, int dz, int reach) {
 		int x0 = dx - reach;
 		int z0 = dz - reach;
