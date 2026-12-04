@@ -794,6 +794,12 @@ tasks.named('runClientGameTest') {
 	if (project.hasProperty('determinismSpawnMobs')) {
 		jvmArgs '-Dpolishforests.determinism.spawnMobs=true'
 	}
+	// Step DR4a (docs/06, DP-208): -PdeterminismStepW1 lets the decorated columns of the W1 windows differ from a reference
+	// of the same mod set only on the plains, meadows and groves and in their reach (DR4-lite); the terrain of the windows
+	// and every area of "Poland" stay exact. -Pscales=w1 runs only the W1 windows.
+	if (project.hasProperty('determinismStepW1')) {
+		jvmArgs '-Dpolishforests.determinism.stepW1=true'
+	}
 	// Norms card of step V4 (-Pgametest=slice): the census of the plots and transects, build/norms/karta-norm.csv.
 	jvmArgs "-Dpolishforests.norms.out=${layout.buildDirectory.dir('norms').get().asFile.absolutePath}"
 	// Render trials of step V3 (-Pgametest=probes): the measured colors, shares and frame times of each run.

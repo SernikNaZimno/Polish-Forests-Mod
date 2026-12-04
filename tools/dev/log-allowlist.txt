@@ -1,0 +1,28 @@
+# Allowed WARN and ERROR entries of a game log (step HG1 of docs/06-wersja-1-0.md, S-7).
+#
+# Checked by: python tools/dev/release_check.py log <latest.log> [--conditional]
+# Each line: <section> <regex>  ## <reason>. The regex is matched (re.search) against "(<logger>) <message>" of an entry
+# with level WARN or ERROR; the lines of an entry that follow its header (stack traces, continuation lines) belong to it.
+#
+# Sections:
+#   dev        - only in the development environment (gametests, runClient), never in a player's game
+#   env        - the machine, the offline account or the load of a gametest, not the mod
+#   vanilla    - vanilla 26.3 itself (also without the mod; INT confirms on the ui log of P1)
+#   cond       - the mod, allowed only in the named situation (accepted only with --conditional)
+#
+# Not allowed (the mod's own warnings that mean a fault in a normal game): "[wood] registering ... failed",
+# "Serene Seasons: temperature hook missing / configuration missing", "Could not hook into Serene Seasons",
+# "Poland biome source bound again", "Client climate: unknown dimension type", "[planks] could not derive",
+# "[wood parts] ...", "Search for ... failed", "Uncaught exception in ...", and the block state warning
+# "Condition 1|2|3|4 for property flower_amount ... is always true" (fixed in HG1 by ModBlockModels).
+
+dev     ^\(FabricLoader/Mixin\) Reference map '[^']+\.refmap\.json' for \S+ could not be read  ## remapped dev run of Serene Seasons and GlitchCore; the jars of the release have their refmaps
+dev     ^\(TranslationConventionLogWarnings\)  ## Fabric "Dev warning - Untranslated Item Tags detected" (development environment only)
+dev     ^\(polishforests\) \[ui\] /polishforests find \S+( \S+)?: found, but (at the plan's position|the search stopped at the time limit)  ## UiAndCommandsClientGameTest: an unconfirmed find (search cut at 60 s, or find anthill while the mound's chunk is not loaded); the test's own warning (INT, batch P1)
+env     ^\(PerfCounter(Wildcard)?Query\) (Failed to locate performance object|Unable to locate English counter names)  ## OSHI: Windows performance counters of this machine
+env     ^\(HkeyPerformanceDataUtil\) Unable to locate English counter names  ## OSHI: Windows performance counters of this machine
+env     ^\(Minecraft\) (Couldn't connect to realms|Failed to fetch Realms feature flags|Failed to fetch user properties)  ## offline dev account, no Realms
+env     ^\(Minecraft\) Can't keep up! Is the server overloaded\?  ## the load of a gametest (camera flights, forced chunk loads)
+env     ^\(Minecraft\) Illegal option value \d+ for Anisotropic Filtering  ## options.txt of the gametest run directory
+vanilla ^\(Minecraft\) Requested post effect does not exist: minecraft:end_of_frame  ## vanilla 26.3 render pipeline, to confirm by INT on the ui log of P1
+cond    ^\([^)]*\) \[planks\] base texture \S+ not found, \S+ keeps the fallback texture  ## a resource pack without the vanilla planks textures (DerivedPlanksSource)

@@ -73,6 +73,9 @@ MAP = [
     ('src/test/java/pl/polishforests/worldgen/feature/plan/', ['unit', 'stand']),
     ('src/test/java/pl/polishforests/gametest/DeterminismWindowsTest', ['unit', 'generation']),
     ('src/gametest/java/pl/polishforests/gametest/TerrainBlocks', ['gametest_code', 'generation']),
+    # Step DR4a (1.0, DP-208): the W1 windows of the determinism test.
+    ('src/gametest/java/pl/polishforests/gametest/W1Windows', ['gametest_code', 'vanilla_world']),
+    ('src/test/java/pl/polishforests/gametest/W1WindowsTest', ['vanilla_world']),
     ('tools/norms/', ['norms_tools']),
     # Step TT1: the Tatra tests and the golden Tatra file.
     ('src/test/java/pl/polishforests/worldgen/landscape/GoldenTatra', ['unit', 'tatra']),
@@ -103,8 +106,9 @@ TESTS = {
               ['./gradlew costTest -PstandCostSet=all   # cost gate of M3 (docs/05 section 5.3) on a quiet machine, against the baseline of DR0']),
     'norms_tools': (['python tools/norms/table.py docs/wycinek/dr1/karta-norm-dr1.csv --compare docs/wycinek/dr1/karta-norm-dr1.csv --fail-on-new   # the compare itself: 0 new, 0 vanished'], []),
     'caves': (['./gradlew runClientGameTest -Pgametest=caves'], ['./gradlew runClientGameTest -Pgametest=cave_biomes']),
-    'vanilla_world': (["./gradlew test --tests '*VanillaForestsTest*' --tests '*VanillaClimateTest*' --tests '*BorderFreezeTest*'   # W1 tables, column climate and border freeze (step C2)",
-                       './gradlew runClientGameTest -Pgametest=vanilla_forests   # world type Default + Polish Forests'], []),
+    'vanilla_world': (["./gradlew test --tests '*VanillaForestsTest*' --tests '*VanillaClimateTest*' --tests '*BorderFreezeTest*' --tests '*W1WindowsTest*'   # W1 tables, column climate and border freeze (step C2), W1 windows (step DR4a)",
+                       './gradlew runClientGameTest -Pgametest=vanilla_forests   # world type Default + Polish Forests',
+                       './gradlew runClientGameTest -Pgametest=determinism -Pscales=w1 -PgametestStall=120 -PdeterminismReference=<W1 reference of P1>/plain.txt   # only the W1 windows (step DR4a); a change of the W1 decoration adds -PdeterminismStepW1 (DR4-lite)'], []),
     'blocks': (["./gradlew checkDatagen", "./gradlew test --tests '*RegistrySnapshotTest*'",
                 '# plus one game test of the changed mechanic only (e.g. slice -Psites=samples for trunks)'], []),
     'datagen': (['./gradlew checkDatagen'], []),
