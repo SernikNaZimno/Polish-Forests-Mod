@@ -1953,3 +1953,13 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **DR4L-m:** spis otwartego terenu: porażka przy drewnie wanilii (`BlockTags.LOGS` spoza moda), nie przy liściach; liście wanilii tylko w raporcie (≤ 12 bloków od lasu moda = krzewy płaszcza moda z koronami z liści wanilii).
 - **DR4L-n:** `trees_meadow` nadal odpala się po drzewach planera (`VanillaForests.BEE_TREE_FEATURES`, `VanillaTrees.keepsVanilla`: najpierw `plant`, potem `original`): ok. 1 duży dąb z ulem na 100 chunków łąki jak w wanilii; spis otwartego terenu na łące tylko raportuje drewno wanilii. Poprawka rundy 1 (`3d12179`) bez przebiegu w grze w torze — sprawdzają ją `vanilla_forests` i `determinism` partii P3.
 - **DR4L-o (INT, scalenie P3):** pliki spoza listy toru W1 (`docs/06` §3) przyjęte bez zmian: `PerformanceClientGameTest` (4 linie trybu `-Psites=w1`), `TreeStandFeature`, `ChunkHabitats`, `Association`, `TopOfWorldPlacement`, jedno wywołanie w środku `ModVegetation`; klucze językowe poza blokiem toru jako DP-227.
+
+### I.11 Drobne wybory INT w etapie 2 partii P3 i bramka DR4 (ocena przebiegów, 2026-12-04; termin CP-1.0-1)
+
+Źródło: wyniki `handoff/v1/INT/P3/results.md` (kod `69ee271`), `docs/06` „Stan po partii P3”.
+
+- **P3-a (bramka DR4, §4.4 pkt 3, V1-1 b): DR4-lite scalone w 1.0.** 6/6 obowiązkowych przebiegów zielonych (`determinism` bez paczki i z C2ME, `vanilla_forests`, `caves`, `cave_biomes`, pełny `test`), bez rundy poprawek i bez `git revert`; ocena dzień 3 ok. 11:20, przed terminem dzień 4 12:00. Stop-lista pkt 2 i 3 niepotrzebne.
+- **P3-b:** DP-225 (stare zapisy W1 bez `open_trees`: chunki zapisane przed dekoracją bez drzew wanilii i planera) bez wpisu w „Known issues” `CHANGELOG` i opisu Modrinth: typ świata *Default + Polish Forests* nie był w żadnym wydaniu publicznym (0.2.0-alpha.2), więc dotyczy tylko światów wersji rozwojowych; poprawka (`original.call(...)` przy braku pola) zostaje drobiazgiem w `docs/04`.
+- **P3-c:** dąb z ulem łąki (DR4L-n, runda 1) nie trafił się w spisie `vanilla_forests` (ok. 34 chunki łąki, oczekiwane ok. 0,3 przy 1 na 100 chunków): bez wpisu DP i bez osobnego przebiegu; sprawdzenie w grze (lista „Do sprawdzenia w grze”, punkt łąki).
+- **P3-d:** 13 wpisów `IntegratedWatchdog` w `determinism -Poptimization` (pełna paczka; tick > 40 s przy generowaniu obszaru testu w jednym ticku) i swobodna kolejność z C2ME 4–49% kolumn okien W1 (tylko raport) uznane za znane zachowanie przebiegu z paczką (P1: 14 wpisów, `river` 33,7%), bez wpisu DP.
+- **P3-e:** wpis DR4-lite w `CHANGELOG.md` `[1.0.0]` i w opisie Modrinth dopisany do punktu „Three world types” (bez osobnego punktu); przebieg kontrolny W1 `-Psites=w1` (nr 7, opcjonalny) w przeglądzie cz. 2 (noc 4/5).
