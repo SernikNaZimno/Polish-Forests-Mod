@@ -1963,3 +1963,12 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **P3-c:** dąb z ulem łąki (DR4L-n, runda 1) nie trafił się w spisie `vanilla_forests` (ok. 34 chunki łąki, oczekiwane ok. 0,3 przy 1 na 100 chunków): bez wpisu DP i bez osobnego przebiegu; sprawdzenie w grze (lista „Do sprawdzenia w grze”, punkt łąki).
 - **P3-d:** 13 wpisów `IntegratedWatchdog` w `determinism -Poptimization` (pełna paczka; tick > 40 s przy generowaniu obszaru testu w jednym ticku) i swobodna kolejność z C2ME 4–49% kolumn okien W1 (tylko raport) uznane za znane zachowanie przebiegu z paczką (P1: 14 wpisów, `river` 33,7%), bez wpisu DP.
 - **P3-e:** wpis DR4-lite w `CHANGELOG.md` `[1.0.0]` i w opisie Modrinth dopisany do punktu „Three world types” (bez osobnego punktu); przebieg kontrolny W1 `-Psites=w1` (nr 7, opcjonalny) w przeglądzie cz. 2 (noc 4/5).
+
+### I.12 Drobne wybory kroku WY2 (tor WY, partia P5a, 2026-12-04; termin CP-1.0-1)
+
+Źródło: propozycja `docs/research/v1/tory/wy/WY2.md` (scalona w P5a, commit `b2b3ce0`); stan w `docs/06` „Stan po partii P5a”.
+
+- **WY2-a:** w „Changes since 0.2.0-alpha.2” (`CHANGELOG.md` `[1.0.0]`) tylko zmiany wobec tej wersji; rzeczy nowe w 1.0 (świat „Default + Polish Forests”, fauna, dźwięk, `fauna` tylko dla operatorów) opisane w „What is in this version” i „Three world types”.
+- **WY2-b:** sekcja „Compatibility” mówi o zalecanej paczce (wymienione mody i reszta jej modów w testach automatycznych R-14), nie o gwarancji zgodności z modami spoza listy.
+- **WY2-c:** „około 3% terenu” (wartość wewnętrzna kęp DR4-lite z `docs/05`) nie trafia do tekstów dla gracza.
+- **P5a-a (INT, scalenie):** P5a bez pełnego `run-tests test` i bez RV-7 (kod gry i testów = `69ee271`, PASS w P3; `release.yml` i `fabric.mod.json` bez zmian od P2); pełny `test` w przeglądzie cz. 2, RV-7 na `1.0.0` w dniu 6. `probes` w 2 zestawach (wanilia i `-Poptimization`, oba z SS).

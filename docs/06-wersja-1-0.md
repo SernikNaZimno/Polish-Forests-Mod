@@ -649,3 +649,45 @@ Czubek gałęzi `origin/v1/w1` (`1964e05`) ma po commicie kroku tylko dopisek pr
 3. `/locate structure minecraft:village_plains`: wieś na równinie bez drzew w zabudowie i na ulicach.
 4. `/polishforests find biome oak_hornbeam_forest`: brzeg grądu przy równinie z płaszczem krzewów, bez wanilijnych dębów; samotne drzewa dalej na równinie.
 5. `/locate biome minecraft:meadow`: łąka górska z rzadkimi drzewami planera, czasem duży dąb wanilii z ulem; `/polishforests here` na kępie pokazuje „kępa drzew na otwartym terenie”.
+
+## Stan po partii P5a (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów — szkic, kolumna wyników pusta do etapu 2)
+
+**Baza partii:** `33af49a` (`main` po partii P3). Partia łączy krok WY2 z **przeglądem przed wydaniem cz. 1** (§4.1 dzień 4, §5.1: obszary niezależne od DR4). Bramka DR4 zapadła w P3 (zielona), więc przegląd cz. 1 rusza w dzień 3 zamiast w dzień 4 po 12:00. Zamrożenie zakresu i napisów 2026-12-06 23:00 (V1-d11).
+
+**Scalone** (`git merge --no-ff`, bez konfliktów):
+
+| Krok | Tor | Commit | Propozycja | Co wnosi |
+|---|---|---|---|---|
+| WY2 (teksty wydania, cz. 2) | WY | `b2b3ce0` | `docs/research/v1/tory/wy/WY2.md` | `CHANGELOG.md` `[1.0.0]`: bez komentarza szkicu WY1, pełna linia *Requires*, sekcja *Compatibility* (R-14), wynik Distant Horizons (R-15) w znanych problemach, z „Changes since 0.2.0-alpha.2” usunięte trzy punkty o rzeczach nowych w 1.0; opis Modrinth: mody przetestowane według R-14, status DH 3.3.2, Iris nieprzetestowany; `docs/02` „Testy zgodności” z wynikami R-14 i R-15 (serwer i Iris niesprawdzone, poprawione trzy typy świata i świat kontroli żab DP-219); w galerii opcjonalny kadr otwartego terenu „Default + Polish Forests” |
+
+Czubek gałęzi `origin/v1/wy` (`8987525`) ma po commicie kroku tylko propozycję; plik propozycji skopiowany na `main` w scaleniu. Krok bez zmian kodu i zasobów gry; sprawdzenia faktów w kodzie opisane w propozycji (`fabric.mod.json`, `release.yml`, 38 biomów, uprawnienia komend, `FrogSpawner.dropsOnUnload`).
+
+**W scaleniu (INT):**
+- `runDatagen` i `checkDatagen` (slot heavy, strażnik gry pusty o 11:28; 11:29–11:31): `runDatagen` 4638 plików, 0 zapisanych (0 zmian w `src/main/generated`), `checkDatagen`: 4638 plików bez zmian.
+- Migawka rejestru bez zmian (partia bez bloków i przedmiotów; bez `-PwriteRegistrySnapshot`).
+- Awk notatek wydania z `release.yml` (sekcja `[1.0.0]`): 45 wierszy, jak w propozycji.
+- `python tools/dev/test_plan.py 33af49a --end`: „no tests needed” (same dokumenty). Kod gry i testów identyczny z `69ee271` (pełny `run-tests test` PASS w P3); testy czytają z `docs/` tylko `docs/wycinek/`.
+- Dokumenty: `docs/00` I.12 (WY2-a … WY2-c), BRIEF; `docs/04` bez zmian (krok bez wpisów DP); `docs/mapa-testow.md` i `tools/dev/test_plan.py` bez zmian (propozycja ich nie wnosi).
+
+**Przebiegi partii** (kolejka INT, polecenia w `handoff/v1/INT/P5a/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; zakres przeglądu cz. 1 z §5.1; WY2 nie zamawia gametestów):
+
+| # | Przebieg | Slot | Oczekiwane | Wynik |
+|---|---|---|---|---|
+| 1 | `tatra` (obie skale) | machine | EXIT 0 (DR1: 43 min); cele `find` znalezione (w tym `tatra_foreland`, `foreland_gorge`), szczyt 2450–2530 m, łaty złotego pliku zgodne z modelem, KF-1 0 kłód wanilii, stawy bez przecieków | |
+| 2 | `fauna -Psites=habitats` | machine | EXIT 0 bez `FAIL`; KFA-5 12/12 w paśmie ×20–50 (P2: ×22,6–×44,3) | |
+| 3 | `fauna -Psites=sound` | machine | EXIT 0 bez `FAIL` (dopuszczalny tylko DP-219: żaby w grądzie świata W1); żaby w olsach 4–8 (P2: 6/7/4); ptaki tylko raport; pierwszy przebieg po DR4-lite | |
+| 4 | `habitats` (obie skale) | machine | EXIT 0; BIOMES w budżetach M2-10, gleby 11 miejsc zgodne, mrowiska ok. 0,66–0,68 / ha (norma 0,65 ± 35%) | |
+| 5 | `present_day` (obie skale) | machine | EXIT 0; wsie z 5 punktów, w trybie D żadna w lesie, kontrole wsi zielone, tryb po ponownym otwarciu ten sam | |
+| 6 | `ecotones` (obie skale) | machine | EXIT 0; 7 granic znalezionych w obu skalach (zrzuty bez oceny, G.36) | |
+| 7 | `probes` w 2 zestawach (wanilia z SS, `-Poptimization` z SS) | machine | 2 × EXIT 0 (P5: 6 × EXIT 0) | |
+| 8 | `ui` + `release_check.py log` | machine | EXIT 0; 0 niedozwolonych wpisów logu; zależność `fabric-api >=0.161.0` bez błędu | |
+
+**Odstępstwa (etap 1):** (1) Scalony commit kroku z listy zlecenia, nie czubek gałęzi (czubek to tylko propozycja, przeniesiona plikiem). (2) Bez pełnego `run-tests test` w P5a (wbrew §5.2 pkt 5): kod gry i testów identyczny z `69ee271` (P3: PASS, 823 testy), a pełny `test` biegnie w przeglądzie cz. 2 (noc 4/5) na commicie RC. (3) Bez RV-7: `release.yml` i `fabric.mod.json` bez zmian od P2 (RV-7 zielone w P2); awk notatek sprawdzony w scaleniu; RV-7 na wersji `1.0.0` w dniu 6 (§4.1). (4) `probes` w 2 z 6 zestawów (kod renderu bez zmian od P5, gdzie przeszło 6 zestawów); `-PnoSeasons` i `-PnoNvidium` poza zakresem. (5) Przegląd cz. 1 w dzień 3, nie w dzień 4 (bramka DR4 już zielona, P3).
+
+**Czekanie na grę użytkownika (etap 1):** 0 min (strażnik pusty przed slotem heavy o 11:28; `kill-stale-gametest --list` i `slot.sh status` puste).
+
+**Do sprawdzenia w grze (wieczór gry, CP-1.0-1; z propozycji WY2):**
+1. Świat „Polska”: `/polishforests find tatra`, `find tarn`, `find waterfall` — cele istnieją, teleport działa.
+2. `/polishforests find anthill` w borze: mrowisko widoczne na skraju albo w luce.
+3. Świat „Default + Polish Forests”: drzewa na otwartym terenie, żaby przy wodzie.
+4. Konto bez uprawnień operatora: `/polishforests fauna` odmawia.
