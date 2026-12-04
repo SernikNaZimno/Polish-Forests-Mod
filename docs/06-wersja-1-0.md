@@ -495,7 +495,7 @@ Suma obszarów `test_plan.py 3144ab4 --end` (lekki reżim): `unit` (pełny `test
 
 **Do przekazania:** torowi W1 — referencja `handoff/v1/INT/P1/determinism_w1/plain.txt` (+ `plain_terrain.txt.gz`, z C2ME `optimization.txt`), narożniki okien, liczby `vanilla_forests` i uwaga o DP-125 wyżej; torowi WY — tekst znanego problemu DP-169 z propozycji HG1 do `CHANGELOG.md` `[1.0.0]` (P2).
 
-## Stan po partii RT (2026-12-04, noc 2/3; etap 1 INT: przygotowanie przebiegów, etap 2: wyniki — szkic)
+## Stan po partii RT (2026-12-04, noc 2/3; etap 1 INT: przygotowanie przebiegów, etap 2: ocena wyników i zamknięcie)
 
 **Baza partii:** `64c6ace` (`main` po partii P1). Partia tylko z przebiegami: testy wydania R-14 (cała paczka) i R-15 (Distant Horizons) według §4.1 (noc 2) i §6; żaden tor nie miał kroku do scalenia.
 
@@ -505,28 +505,39 @@ Suma obszarów `test_plan.py 3144ab4 --end` (lekki reżim): `unit` (pełny `test
 - Lekko (slot light): `MixinTargetsTest` PASS (`test_plan.py 64c6ace`: obszary `unit`, `mixins`; `fastTest` obejmuje pełny `test` w przebiegach).
 - Paczki `.mrpack` nie da się uruchomić w Modrinth App ani launcherze (zlecenie partii RT: bez Modrinth App), więc „cała paczka” to klient gametestu z tymi samymi modami przez Gradle (`-Poptimization -PfullPack -PtreeFelling=fallingtree`, SS domyślnie), jak przeloty FA10 z paczką.
 
-**Przebiegi partii RT** (kolejka INT, polecenia w `handoff/v1/INT/RT/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; po każdym `logsum.sh`: `release_check.py log`, wyjątki, raporty awarii, wersje modów):
+**Przebiegi partii RT** (kolejka INT, polecenia w `handoff/v1/INT/RT/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; po każdym `logsum.sh`: `release_check.py log`, wyjątki, raporty awarii, wersje modów; kod `b8f2b7d`, 2026-12-04 01:33–04:31; wyniki w `handoff/v1/INT/RT/results.md` i `rt_*_summary.txt`):
 
 | # | Przebieg | Slot | Oczekiwane | Wynik |
 |---|---|---|---|---|
-| R-14a | `ui` z całą paczką (REAL, GAMEPLAY, `find`, `here`) | machine | EXIT 0; wersje Sodium, C2ME, SS, FallingTree, Mod Menu, Dynamic FPS, Nvidium w logu; 0 awarii; 0 ERROR moda | (etap 2) |
-| R-14b | `vanilla_forests` z całą paczką bez Dynamic FPS („Default + Polish Forests”) | machine | EXIT 0; pnie lasów jak w P1 (raport) | (etap 2) |
-| R-14c | przeloty `performance -Psites=slice -PperfSites=oak_hornbeam_1,fresh_pine_1 -PtimingsReportOnly` z całą paczką | machine | EXIT 0; liczby tylko raport | (etap 2) |
-| R-14d | `slice -Psites=felling` z całą paczką (FallingTree) | machine | EXIT 0; ścinki bez problemów | (etap 2) |
-| R-14e | `fauna -Psites=sound` z całą paczką (3 typy świata, upływ czasu z SS) | machine | EXIT 0 bez `FAIL` | (etap 2) |
-| R-15a | `ui` z całą paczką i DH | machine | EXIT 0; DH 3.3.2 w logu; bez niezgodności z Nvidium (inaczej powtórka `-PnoNvidium`) | (etap 2) |
-| R-15b | przeloty jak R-14c z DH (LOD w tle) | machine | EXIT 0; brak wyjątków DH z generatorem moda | (etap 2) |
-| R-15c | `vanilla_forests` z DH | machine | EXIT 0 | (etap 2) |
-| 3 | pełny `tools/dev/run-tests test` | machine | PASS | (etap 2) |
+| R-14a | `ui` z całą paczką (REAL, GAMEPLAY, `find`, `here`) | machine | EXIT 0; wersje Sodium, C2ME, SS, FallingTree, Mod Menu, Dynamic FPS, Nvidium w logu; 0 awarii; 0 ERROR moda | **EXIT 0**, 3 min; 128 modów (z Dynamic FPS 3.11.10, który klienta w tle nie dławi — powtórka bez niego niepotrzebna); bez zawieszenia i bez limitu `find` |
+| R-14b | `vanilla_forests` z całą paczką bez Dynamic FPS („Default + Polish Forests”) | machine | EXIT 0; pnie lasów jak w P1 (raport) | **EXIT 0**, 3 min; pnie grądu 30,1 na 1000 kolumn (P1: 30,1) |
+| R-14c | przeloty `performance -Psites=slice -PperfSites=oak_hornbeam_1,fresh_pine_1 -PtimingsReportOnly` z całą paczką | machine | EXIT 0; liczby tylko raport | **EXIT 0**, 15 min (plus ok. 50 min czekania na slot); 125 modów; FPS REAL grąd korona 1354 / oko 1567, bór świeży 1303 / 1426; GAMEPLAY 1306 / 1554 i 1365 / 1507 (tylko raport, druga praca w toku) |
+| R-14d | `slice -Psites=felling` z całą paczką (FallingTree) | machine | EXIT 0; ścinki bez problemów | **EXIT 0**, 13 min; 84 ścinki FallingTree, 0 z problemami; najdłuższe łamanie 58,2 ms, najwolniejsze opadanie liści 60 ticków |
+| R-14e | `fauna -Psites=sound` z całą paczką (3 typy świata, upływ czasu z SS) | machine | EXIT 0 bez `FAIL` | **EXIT 1**, 25 min; jedyny `FAIL`: `default_polish_forests frogs` w grądzie (1 żaba trawna w promieniu 96 bloków, ale w rzece, 0 w biomie; spawner bez losowania, bo cel gęstości spełniała ta żaba) — słabość kontroli, nie paczki ani moda (DP-219); reszta PASS: tło ptaków (świt / dzień 4,27, zmierzch / dzień 1,71, styczeń 0,23), skrzek sójki słyszany przez 5–6, żaby w olsach 4–8 we wszystkich trzech światach, w grądzie GAMEPLAY i REAL po 1 |
+| R-15a | `ui` z całą paczką i DH | machine | EXIT 0; DH 3.3.2 w logu; bez niezgodności z Nvidium (inaczej powtórka `-PnoNvidium`) | **EXIT 1** ×3 (`rt_dh_ui`, `_r2`, `_nonv` z `-PnoNvidium`), po 4 min: praca testu wykonana, potem zawieszenie przy zamykaniu świata (STALL 120 s w `UiAndCommandsClientGameTest.commands:223`); Nvidium nie jest przyczyną (DP-221) |
+| R-15b | przeloty jak R-14c z DH (LOD w tle) | machine | EXIT 0; brak wyjątków DH z generatorem moda | **EXIT 1**, 12 min: przeloty REAL wykonane (FPS z DH: grąd 298 / 434, bór 312 / 440), potem to samo zawieszenie (`PerformanceClientGameTest.forest:245`, STALL 180 s), GAMEPLAY nieosiągnięty; **0 wyjątków DH z `PolandChunkGenerator` ani `pl.polishforests`** |
+| R-15c | `vanilla_forests` z DH | machine | EXIT 0 | **EXIT 1**, 4 min: cała praca testu wykonana, potem to samo zawieszenie (`VanillaForestsClientGameTest.runTest:190`) |
+| 3 | pełny `tools/dev/run-tests test` | machine | PASS | **PASS**, 36 min (2167 s), drzewo `f7d953bb64ae` (kod `b8f2b7d`) |
 
-**Wynik R-14:** (etap 2: sprawdzone / ze znanymi problemami; niedozwolone wpisy logu według źródła: mod, inne mody paczki, wanilia).
-**Wynik R-15:** (etap 2: sprawdzone / działa ze znanym problemem / nie działa / niesprawdzone — V1-d7).
+**Log (`release_check.py log`, wszystkie przebiegi):** 0 raportów awarii, 0 wpisów ERROR moda; linie wyjątków tylko środowisko (Realms SignedJWT, JNA `Win32Exception`) i asercja R-14e. Niedozwolone wpisy (24–31 rodzajów, 35–48 wpisów na przebieg; w R-14e 467, z czego 427 to DP-220) według źródła:
+- **inne mody paczki** (nie porażka R-14): ModernFix (ERROR „No rules matched mixin 'perf.dynamic_resources'”, opcje nadpisane przez C2ME, czasy ładowania), Mixinsquared-canceller (mixiny Async Particles anulowane), Sodium-Workarounds (obejście sterownika NVIDIA), rrls (przeładowanie tekstur menu), FabricLoader/Mixin (konflikt `@Overwrite` `Biome#getTemperature` między Lithium i ModernFix — mod nie nadpisuje tej metody, tylko wstrzykuje `@Inject` na początku (`BiomeTemperatureMixin`), a Mixin stosuje wstrzyknięcia po scaleniu nadpisań; R-14b w świecie W1 przeszedł; brak klasy VulkanMod w mixinie innego moda), FabricLoader/Resolution, Dynamic FPS; przy DH: „Partially Incompatible … Chunky” i „GN Garbage collector detected” z DH, `IntegratedWatchdog` przy zawieszeniu;
+- **środowisko deweloperskie**: brak refmapy Entity Culling (jak SS i GlitchCore w sekcji `dev`), własne ostrzeżenie testu ścinki `[felling] oak_old_growth: the WINDTHROW could not be written` (`FellingSamples`, próbka wiatrołomu, 0 problemów ścinki);
+- **mod przez Fabric API**: `(AttachmentChange) Received attachment change for unknown target!` dla `polishforests:column_climate` w światach W1, także bez paczki (DP-220);
+- `tools/dev/log-allowlist.txt` bez zmian (RT-f).
+
+**Wynik R-14: sprawdzone ze znanymi problemami.** Cała paczka w trzech typach świata: 4 z 5 gametestów EXIT 0, bez awarii i bez błędów moda; jedyna porażka to kontrola żab w grądzie świata W1 (DP-219, słabość testu, nie zgodności). Wpisy logu innych modów nie dotyczą moda; ostrzeżenie DP-220 jest też bez paczki. Punkt „cała paczka” zostaje na liście wieczoru gry (V1-4), bo R-14e nie jest zielone, i obejmuje żaby przy wodzie w grądzie.
+
+**Wynik R-15: niesprawdzone** (V1-d7): DH 3.3.2 przez Gradle działa w grze testowej (start, LOD, przeloty, generator moda bez wyjątków), ale każdy przebieg kończy się zawieszeniem zatrzymania serwera przy zamknięciu świata w kliencie gametestu (DP-221); zachowania u gracza nie ustalono. Punkt wieczoru gry: przelot z DH i wyjście ze świata; wynik idzie do znanych problemów (WY, R-8). Mod Menu podał dostępną aktualizację DH 3.4.0-26.3 (tylko informacja; paczka zostaje przy 3.3.2). Ekran aktualizatora DH się nie pojawił, `DistantHorizons.toml` nieruszany; rozmiaru świata DH nie mierzono.
+
+**Runda poprawek i cofnięcia:** brak. Partia nie scalała kroków; usterki R-14e i R-15 dotyczą testów i środowiska gametestu, nie kodu moda wydania (próg recenzji: nie widać ich w grze), więc idą do listy „Do kroku porządkowego” w `docs/04` (DP-219 … DP-221) i na listę wieczoru gry. Powtórek nie było poza dwiema powtórkami R-15a zaplanowanymi w `runs.md` (`_r2`, `_nonv`).
+
+**Odstępstwa:** (1) R-14e bez powtórki: przyczyna porażki wynika z logu (spawner bez losowania, żaba w rzece) i nie zależy od paczki. (2) R-15 tylko z całą paczką, bez przebiegu DH bez paczki (zalecany w DP-221 przy 1.9). (3) Limit czasu skryptu-strażnika (`LIMIT_MIN`) liczył też czekanie na slot: przy R-14c strażnik zakończony ręcznie po 50 min czekania (sam przebieg poszedł dalej, gry użytkownika nie było), dalsze przebiegi z limitem 120–200 min. (4) Wpisy logu innych modów sklasyfikowane w tym dokumencie, nie w `tools/dev/log-allowlist.txt` (RT-f). (5) Etap 2 bez zmian kodu: ostatni commit (tylko dokumentacja) opiera się na pełnym teście kodu `b8f2b7d`.
 
 **Szkic `docs/02` „Testy zgodności” (dla toru WY; `docs/02` zmienia WY, w P2 albo w dniu 6, R-9):**
-- Cała paczka (36 modów wymaganych, opcjonalne Nvidium i FallingTree; Serene Seasons z konfiguracją paczki): 2026-12-04, kod `0.3.0-dev.39` + flagi RT, klient gametestu z modami paczki przez Gradle (te same wersje Modrinth co `.mrpack`); światy „Polska” REAL i GAMEPLAY oraz „Default + Polish Forests”: ekran opcji i komendy, spis lasów, przeloty z wczytywaniem nowych chunków, ścinka FallingTree, dźwięki i fauna z upływem czasu. Wynik: (etap 2).
-- Distant Horizons 3.3.2 (opcjonalny w paczce): (etap 2: wynik R-15 a–c albo „niesprawdzone”).
+- Cała paczka (36 modów wymaganych, opcjonalne Nvidium i FallingTree; Serene Seasons z konfiguracją paczki): 2026-12-04, kod `0.3.0-dev.39` + flagi RT, klient gametestu z modami paczki przez Gradle (te same wersje Modrinth co `.mrpack`, 125–128 modów z zależnościami); światy „Polska” REAL i GAMEPLAY oraz „Default + Polish Forests”: ekran opcji i komendy, spis lasów, przeloty z wczytywaniem nowych chunków, ścinka FallingTree, dźwięki i fauna z upływem czasu. Wynik: działa — bez awarii i bez błędów moda; jedna kontrola testu fauny (żaby w grądzie świata „Default + Polish Forests”) nie przeszła z powodu samego testu. Ostrzeżenia innych modów paczki w logu (ModernFix, Async Particles, Lithium/ModernFix) nie dotyczą moda.
+- Distant Horizons 3.3.2 (opcjonalny w paczce): niesprawdzone. W teście automatycznym DH generuje LOD dla świata moda bez błędów, ale zamknięcie świata w środowisku testowym zawiesza się; zachowania przy zwykłym wyjściu ze świata nie sprawdzono (wieczór gry).
 - Iris: niesprawdzone (R-16; nie ma go w paczce, pobieranie spoza Gradle zabronione).
 - Serwer dedykowany: (R-17, wieczór gry użytkownika, V1-d8).
-- Mody nieuruchomione w teście: (etap 2; dziś żaden z paczki, Dynamic FPS tylko w R-14a).
+- Mody nieuruchomione w teście: żaden z paczki; Dynamic FPS tylko w R-14a.
 
-**Czekanie na grę użytkownika:** (etap 2, z `waits.log`).
+**Czekanie na grę użytkownika:** 0 min (strażnik ani razu nie wykrył gry; `waits.log` nie powstał). Czekanie na sloty innych torów: ok. 50 min przed R-14c (01:40–02:30).
