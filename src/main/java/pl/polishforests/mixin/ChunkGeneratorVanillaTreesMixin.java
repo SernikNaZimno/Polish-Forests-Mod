@@ -27,7 +27,12 @@ abstract class ChunkGeneratorVanillaTreesMixin {
 			Operation<Boolean> original, @Local(argsOnly = true) WorldGenLevel level) {
 		ChunkGenerator self = (ChunkGenerator) (Object) this;
 		if (self.getBiomeSource() instanceof VanillaForestsBiomeSource && VanillaTrees.skip(level, feature)) {
-			return VanillaTrees.plant(level, self, random, origin);
+			boolean planted = VanillaTrees.plant(level, self, random, origin);
+			// The meadow trees of vanilla carry the natural bee nests: they run after the trees of the planner.
+			if (VanillaTrees.keepsVanilla(level, feature)) {
+				return original.call(placer, feature, random, origin) | planted;
+			}
+			return planted;
 		}
 		return original.call(placer, feature, random, origin);
 	}

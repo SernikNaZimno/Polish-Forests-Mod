@@ -60,7 +60,8 @@ Kalibracja progów: bez zmian (30 pni / 1000 suchych kolumn, 8 bloków od innych
 | DR4L-i | DP-120: sonda biomu powierzchni na Y 319 zamiast `getBaseHeight` | bez kosztu; nad terenem ten sam biom |
 | DR4L-j | DP-125: ≥ 30 pni planera na 1000 suchych kolumn lasu (od 1000 kolumn); spis otwartego terenu (0 drewna wanilii, od etapu 2 DR4L-m, ≥ 1 pień planera na ≥ 8000 kolumnach równiny i gaju, łąka tylko raport) | P1: ok. 42–43 na suchych kolumnach; łąka wanilii jest mała i stroma |
 | DR4L-k | Przebieg kontrolny W1: `-Psites=w1`, 2 miejsca (równina, grąd) wobec Default z tym samym ziarnem | M3-19, raport bez progu |
-| DR4L-l | `snowy_plains`, sawanny, dżungle, gaj wiśniowy, blady ogród, `dappled_forest` z drzewami wanilii; łąka bez uli pszczelich na drzewach (pszczoły rzadsze) | zakres DR4-lite |
+| DR4L-l | `snowy_plains`, sawanny, dżungle, gaj wiśniowy, blady ogród, `dappled_forest` z drzewami wanilii; łąka zachowuje drzewa łąkowe wanilii z ulami (DR4L-n); drzewa równin z ulem 5% (ok. 0,0025 na chunk) tracą ul | zakres DR4-lite |
+| DR4L-n | `trees_meadow` nadal odpala się po drzewach planera (`VanillaForests.BEE_TREE_FEATURES`, `VanillaTrees.keepsVanilla`, mixin: `plant` a potem `original`): ok. 1 duży dąb z ulem na 100 chunków łąki jak w wanilii; spis otwartego terenu na łące tylko raportuje drewno wanilii | recenzja rundy 1: naturalne ule łąk; tańsze niż ule na drzewach planera; ziarno cechy własne, reszta bez zmian |
 | DR4L-m | Spis otwartego terenu: porażka przy drewnie wanilii (nie przy liściach); liście wanilii tylko w raporcie (≤ 12 bloków od lasu moda = krzewy płaszcza) | krzewy płaszcza moda mają korony z liści wanilii; kłoda rozstrzyga jednoznacznie |
 
 ## Wpisy mapy testów (dla `docs/mapa-testow.md` i `tools/dev/test_plan.py`)

@@ -205,6 +205,14 @@ public final class VanillaForests {
 	public static final Set<String> REPLACED_TREE_FEATURES = Set.of("trees_plains", "trees_meadow", "trees_grove");
 
 	/**
+	 * The replaced features that still run after the trees of the planner: the meadow trees of vanilla (one in about a
+	 * hundred chunks, a fancy oak with a bee nest), the only natural bee nests of the meadow. The plains trees (a nest on one
+	 * in twenty of about 0.05 trees per chunk) are not kept. The feature draws from its own seed, so keeping it changes
+	 * nothing else (DR4L-n).
+	 */
+	public static final Set<String> BEE_TREE_FEATURES = Set.of("trees_meadow");
+
+	/**
 	 * Code of a copse column of the open land: the hay meadow with {@link Association#FIELD_COPSE} and the hornbeam range
 	 * flag (the hornbeam of the copses; the species ramp is full in that world).
 	 */

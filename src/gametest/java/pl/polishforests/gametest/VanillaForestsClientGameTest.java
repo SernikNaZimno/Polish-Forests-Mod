@@ -891,7 +891,8 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 				structure, vanillaWood, vanillaAt, mantleLeaves, OPEN_MANTLE, vanillaLeaves);
 		report.append(line).append('\n');
 		PolishForests.LOG.info("[vanilla_forests] DR4-lite " + line);
-		if (vanillaWood > 0) {
+		// The meadow keeps the vanilla meadow trees (the bee nests, DR4L-n): there only report the wood.
+		if (vanillaWood > 0 && !path.equals("meadow")) {
 			failures.add(line + ": vanilla trees on the open land (DR4-lite)");
 		}
 		if (!path.equals("meadow") && openColumns >= OPEN_COLUMNS_MIN && trunks == 0) {
