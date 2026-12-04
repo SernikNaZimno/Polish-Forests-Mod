@@ -494,3 +494,39 @@ Suma obszarów `test_plan.py 3144ab4 --end` (lekki reżim): `unit` (pełny `test
 **Czekanie na grę użytkownika:** 23 min (2026-12-03 21:22–21:46, WarThunder `beac_wt_mlauncher.exe`) przed pierwszym przebiegiem; potem 0 min, żaden przebieg nie został przerwany przez grę. Dwa przebiegi pełnego `test` w etapie 2 zatrzymałem sam po kilku minutach (zmiana kodu gametestu w trakcie), wynik bez znaczenia.
 
 **Do przekazania:** torowi W1 — referencja `handoff/v1/INT/P1/determinism_w1/plain.txt` (+ `plain_terrain.txt.gz`, z C2ME `optimization.txt`), narożniki okien, liczby `vanilla_forests` i uwaga o DP-125 wyżej; torowi WY — tekst znanego problemu DP-169 z propozycji HG1 do `CHANGELOG.md` `[1.0.0]` (P2).
+
+## Stan po partii RT (2026-12-04, noc 2/3; etap 1 INT: przygotowanie przebiegów, etap 2: wyniki — szkic)
+
+**Baza partii:** `64c6ace` (`main` po partii P1). Partia tylko z przebiegami: testy wydania R-14 (cała paczka) i R-15 (Distant Horizons) według §4.1 (noc 2) i §6; żaden tor nie miał kroku do scalenia.
+
+**W etapie 1 (INT):**
+- `build.gradle`: flaga `-PfullPack` dodaje mody klienta zalecanej paczki, których `-Poptimization` nie ma (Dynamic FPS 3.11.10, Mod Menu 21.0.0, Placeholder API 3.2.0+26.3), a `-PdistantHorizons` opcjonalny Distant Horizons 3.3.2-26.3 (V1-d7: przez Gradle z repozytorium Maven Modrinth, jak Sodium). Te same identyfikatory wersji co `tools/build_mrpack.py`, `-PexcludeMods` działa też na nie, tylko środowisko deweloperskie (jar bez zmian). Drobne wybory: `docs/00` I.6.
+- Zgodność paczki z Gradle (R-14, R-29): 38 z 38 modów `tools/build_mrpack.py` ma w gametestach te same wersje Modrinth (`-Poptimization`, `-PfullPack`, `-PdistantHorizons`, Serene Seasons, GlitchCore, FallingTree, GeckoLib, SmartBrainLib z `gradle.properties`); Fabric API `bNnaTiuM` = 0.161.0+26.3 z `gradle.properties`. Wersje nowych modów potwierdzone dla 26.3 w API Modrinth; Gradle rozwiązuje wszystkie (bez `FAILED`). `release_check.py jar` na `0.3.0-dev.39.mrpack`: OK (39 plików, 3 opcjonalne po stronie klienta: Nvidium, DH, FallingTree; konfiguracje SS i FallingTree w `overrides/config`).
+- Lekko (slot light): `MixinTargetsTest` PASS (`test_plan.py 64c6ace`: obszary `unit`, `mixins`; `fastTest` obejmuje pełny `test` w przebiegach).
+- Paczki `.mrpack` nie da się uruchomić w Modrinth App ani launcherze (zlecenie partii RT: bez Modrinth App), więc „cała paczka” to klient gametestu z tymi samymi modami przez Gradle (`-Poptimization -PfullPack -PtreeFelling=fallingtree`, SS domyślnie), jak przeloty FA10 z paczką.
+
+**Przebiegi partii RT** (kolejka INT, polecenia w `handoff/v1/INT/RT/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; po każdym `logsum.sh`: `release_check.py log`, wyjątki, raporty awarii, wersje modów):
+
+| # | Przebieg | Slot | Oczekiwane | Wynik |
+|---|---|---|---|---|
+| R-14a | `ui` z całą paczką (REAL, GAMEPLAY, `find`, `here`) | machine | EXIT 0; wersje Sodium, C2ME, SS, FallingTree, Mod Menu, Dynamic FPS, Nvidium w logu; 0 awarii; 0 ERROR moda | (etap 2) |
+| R-14b | `vanilla_forests` z całą paczką bez Dynamic FPS („Default + Polish Forests”) | machine | EXIT 0; pnie lasów jak w P1 (raport) | (etap 2) |
+| R-14c | przeloty `performance -Psites=slice -PperfSites=oak_hornbeam_1,fresh_pine_1 -PtimingsReportOnly` z całą paczką | machine | EXIT 0; liczby tylko raport | (etap 2) |
+| R-14d | `slice -Psites=felling` z całą paczką (FallingTree) | machine | EXIT 0; ścinki bez problemów | (etap 2) |
+| R-14e | `fauna -Psites=sound` z całą paczką (3 typy świata, upływ czasu z SS) | machine | EXIT 0 bez `FAIL` | (etap 2) |
+| R-15a | `ui` z całą paczką i DH | machine | EXIT 0; DH 3.3.2 w logu; bez niezgodności z Nvidium (inaczej powtórka `-PnoNvidium`) | (etap 2) |
+| R-15b | przeloty jak R-14c z DH (LOD w tle) | machine | EXIT 0; brak wyjątków DH z generatorem moda | (etap 2) |
+| R-15c | `vanilla_forests` z DH | machine | EXIT 0 | (etap 2) |
+| 3 | pełny `tools/dev/run-tests test` | machine | PASS | (etap 2) |
+
+**Wynik R-14:** (etap 2: sprawdzone / ze znanymi problemami; niedozwolone wpisy logu według źródła: mod, inne mody paczki, wanilia).
+**Wynik R-15:** (etap 2: sprawdzone / działa ze znanym problemem / nie działa / niesprawdzone — V1-d7).
+
+**Szkic `docs/02` „Testy zgodności” (dla toru WY; `docs/02` zmienia WY, w P2 albo w dniu 6, R-9):**
+- Cała paczka (36 modów wymaganych, opcjonalne Nvidium i FallingTree; Serene Seasons z konfiguracją paczki): 2026-12-04, kod `0.3.0-dev.39` + flagi RT, klient gametestu z modami paczki przez Gradle (te same wersje Modrinth co `.mrpack`); światy „Polska” REAL i GAMEPLAY oraz „Default + Polish Forests”: ekran opcji i komendy, spis lasów, przeloty z wczytywaniem nowych chunków, ścinka FallingTree, dźwięki i fauna z upływem czasu. Wynik: (etap 2).
+- Distant Horizons 3.3.2 (opcjonalny w paczce): (etap 2: wynik R-15 a–c albo „niesprawdzone”).
+- Iris: niesprawdzone (R-16; nie ma go w paczce, pobieranie spoza Gradle zabronione).
+- Serwer dedykowany: (R-17, wieczór gry użytkownika, V1-d8).
+- Mody nieuruchomione w teście: (etap 2; dziś żaden z paczki, Dynamic FPS tylko w R-14a).
+
+**Czekanie na grę użytkownika:** (etap 2, z `waits.log`).

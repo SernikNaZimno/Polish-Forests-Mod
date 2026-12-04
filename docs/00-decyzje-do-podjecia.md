@@ -1887,3 +1887,13 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **P1-c:** wpis `TerrainBlocks.KNOWN_TERRAIN` „w1 plains” 10 883 bloków (granica 13 059; jaskinie i warstwy wodonośne wanilii z C2ME, 684 kolumny, 19 w oknie powierzchni), z nazwami okien W1 dla kluczy `w1 …` (zapowiedziane w DR4a-e).
 - **P1-d:** `tools/dev/log-allowlist.txt`, sekcja `dev`: ostrzeżenie `[ui] /polishforests find …: found, but …` z `UiAndCommandsClientGameTest` (niepotwierdzone `find`, własny wpis testu, nie gry).
 - **P1-e:** referencja okna W1 dla DR4-lite = przebieg `determinism -Pscales=w1` bez paczki na kodzie po rundzie poprawek (`handoff/v1/INT/P1/determinism_w1/plain.txt`, tylko wpisy W1); „Polska” porównywana z referencją DR1.
+
+### I.6 Drobne wybory INT w partii RT (testy wydania R-14, R-15, 2026-12-04; termin CP-1.0-1)
+
+Źródło: `docs/06` „Stan po partii RT”.
+
+- **RT-a:** „cała paczka” w R-14 to klient gametestu z modami zalecanej paczki przez Gradle (`-Poptimization -PfullPack -PtreeFelling=fallingtree`, Serene Seasons domyślnie), nie `.mrpack` w Modrinth App: tych samych wersji pilnuje porównanie z `tools/build_mrpack.py` (38 z 38). Nowa flaga `-PfullPack` dodaje Dynamic FPS, Mod Menu i Placeholder API, flaga `-PdistantHorizons` Distant Horizons 3.3.2-26.3; tylko środowisko deweloperskie.
+- **RT-b:** R-14 pokrywa trzy typy świata pięcioma gametestami (`ui`, `vanilla_forests`, przeloty `performance -Psites=slice` w dwóch miejscach na skalę z `-PtimingsReportOnly`, `slice -Psites=felling`, `fauna -Psites=sound`) zamiast „5 min chodzenia”; wpisy logu innych modów paczki nie są porażką, etap 2 klasyfikuje je do `tools/dev/log-allowlist.txt` (sekcja `env`) albo do znanych problemów.
+- **RT-c:** Dynamic FPS tylko w R-14a (ogranicza klatki okna w tle i mógłby dławić klienta gametestu); pozostałe przebiegi z `-PexcludeMods=dynamic-fps`.
+- **RT-d:** DH najpierw z całą paczką z Nvidium (jak u gracza z kartą NVIDIA), przy niezgodności powtórka z `-PnoNvidium` i znany problem; program aktualizacji DH wyłączany w konfiguracji gry testowej, nigdy pobieranie.
+- **RT-e:** bez nowej paczki w RT: jar bez zmian od `0.3.0-dev.39`.
