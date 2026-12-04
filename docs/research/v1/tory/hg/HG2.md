@@ -1,5 +1,5 @@
 stan: zamknięty
-commit: 9b78fa2
+commit: 7bc08de
 
 # HG2 — zapis, serwer, testy wydania (tor HG, propozycja dla INT)
 
@@ -88,6 +88,9 @@ HG2 (tor HG): żaby spawnera nie zostają w zapisie (zrzut chunka przy graczu na
 - INT: przegenerować `src/test/resources/registry_snapshot.txt` (`-PwriteRegistrySnapshot`) i sprawdzić +49, −0 (G-4).
 - INT: rozważyć w `test_plan.py` wpis `LanguageParityTest` przy zmianach języków.
 - Po 1.0 (pomysł, nie w zakresie): identyfikatory kodeków `ChunkGenerator` i `BiomeSource` (`polishforests:poland` w `level.dat`) też w migawce; w JUnit nie są rejestrowane (rejestruje je inicjalizator moda).
+- Merge w P2/P3: `polishforests.mixins.json` (krok HG2 dopisał mixiny; tor W1 doda własny mixin dekoracji) - INT zostawia oba wpisy w kolejności alfabetycznej. Krok dotknął też plików spoza listy toru HG: `NoiseBasedChunkGeneratorMixin` (S-3), `GameRegistries`, `CommonFrogTest`, `ForestAmbienceTest`, `MixinTargetsTest`.
+- Znane ograniczenia 1.0 (do notatek wydania/DP): żaba z spawnera, nakarmiona lub rozmnożona, ale bez nazwy, znika przy wyładowaniu chunku (jak przy istniejącym despawnie) - nazwij ją name tagiem; mody podmieniające entity manager (np. Moonrise) omijają `processChunkUnload`, więc S-1 nie działa (DP-185); stare światy czyszczą się stopniowo.
+- Do kroku porządkowego: `RegistrySnapshotTest` (linie ok. 125-140) liczy `buildAndRegister(` i `AttachmentRegistry.create(` w surowym tekście, także w komentarzach/javadoc, a `createdAttachments()` wymaga, by każdy attachment był persistent - pomijać komentarze, dopasowywać instrukcje regexem i pomijać (zamiast oblewać) attachmenty nietrwałe. Dopisać do listy kroku porządkowego w docs/04.
 
 ## Problemy blokujące
 

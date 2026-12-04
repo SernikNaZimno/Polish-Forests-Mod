@@ -76,6 +76,8 @@ The mod is needed on both the server and the client.
 - Without the modpack config, Serene Seasons starts in another sub-season unless you set the two values above.
 - Rarely, Serene Seasons can crash the client right after you leave a world (in its grass color code).
 - In the first few days of a new world a few oaks, ashes, beeches and lindens still have bare or brownish crown parts; from about the fourth day all crowns are green.
+- `/polishforests find waterfall`, `karst_spring` and `cave_mouth` can point to a place where the ground did not hold the detail, so there may be nothing there; try another one nearby.
+- A frog that the mod spawned by forest waters disappears when you go far away and its chunk unloads, even if you fed or bred it; name it with a name tag (or leash it) to keep it.
 - Dedicated servers have not been tested yet.
 
 ## Roadmap

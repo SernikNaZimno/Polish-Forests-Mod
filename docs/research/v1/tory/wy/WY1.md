@@ -1,3 +1,6 @@
+stan: zamknięty
+commit: ebe7250
+
 # WY1: teksty wydania (propozycja toru WY dla INT)
 
 Krok WY1 toru WY (`docs/06` §2.1, §6: R-1, R-3 … R-8, R-11 w części tekstów), 2026-12-02/03. Bez Gradle i bez gier (same teksty i metadane). Trzech pisarzy, potem sprawdzenie faktów w kodzie i poprawki.
@@ -61,3 +64,19 @@ Brak: krok nie zmienia kodu Java ani zasobów gry poza `fabric.mod.json` (opis i
 2. `/polishforests list` i `/polishforests here` działają bez uprawnień operatora; `/polishforests fauna` tylko z cheatami (po HG1).
 3. Ekran „Dostosuj”: bez przycisku „Alien & Invasive Species” (po HG1), Tatry i jaskinie domyślnie włączone, pokrywa „Thin (Gameplay)”: zgodnie z tabelą w opisie Modrinth.
 4. Zrzuty do galerii według `docs/modrinth/galeria.md` (`/polishforests find biome oak_hornbeam_forest`, `find tarn`, `find anthill` …), jeśli użytkownik chce galerię w 1.0.
+
+## Zamówione gametesty dla INT
+
+Brak (krok bez zmian kodu Java). Wpisy do `docs/mapa-testow.md` i `test_plan.py`: brak.
+
+## Otwarte sprawy
+
+Zob. „TODO dla użytkownika i INT” (V1-5, slugi Modrinth, wynik HG1 dla WY1-a).
+
+## Problemy blokujące
+
+problemy blokujące: []
+
+## Drobne do kroku porządkowego
+
+drobne do kroku porządkowego: []

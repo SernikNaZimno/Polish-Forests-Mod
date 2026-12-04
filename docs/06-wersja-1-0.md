@@ -541,3 +541,40 @@ Suma obszarów `test_plan.py 3144ab4 --end` (lekki reżim): `unit` (pełny `test
 - Mody nieuruchomione w teście: żaden z paczki; Dynamic FPS tylko w R-14a.
 
 **Czekanie na grę użytkownika:** 0 min (strażnik ani razu nie wykrył gry; `waits.log` nie powstał). Czekanie na sloty innych torów: ok. 50 min przed R-14c (01:40–02:30).
+
+## Stan po partii P2 (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów, etap 2: ocena wyników i zamknięcie) — szkic
+
+**Baza partii:** `f00e8c8` (`main` po partii RT). Etap 1 ruszył w nocy 2/3 → 3 (04:37), przed planowym „najpóźniej o 13:00”, bo oba kroki miały propozycje „stan: zamknięty”.
+
+**Scalone** (`git merge --no-ff`, kolejność HG → WY, oba bez konfliktów):
+
+| Krok | Tor | Commit | Propozycja | Co wnosi |
+|---|---|---|---|---|
+| HG2 | HG | `7bc08de` | `docs/research/v1/tory/hg/HG2.md` | S-1 (DP-185) żaby spawnera usuwane przy zrzucie chunka (`PersistentEntitySectionManagerMixin`, HEAD `processChunkUnload`; zostają nazwane, na smyczy, jadące, `persistenceRequired`, a bez graczy na serwerze wszystkie); S-2 (DP-186) `ForestAmbience.LISTENERS` jako `ConcurrentHashMap`, wpis gracza znika przy rozłączeniu; S-3 (DP-175) `HELD_HABITATS` ustawiane albo czyszczone w HEAD `spawnOriginalMobs`; R-10 `LanguageParityTest` (878/879 kluczy, jeden wyjątek, argumenty formatu); R-12 migawka z biomami, typami wymiaru, presetami, regułami gry i trwałymi załącznikami (`RegistrySnapshotTest.savedDataNamesAreThoseOfTheMod`) |
+| WY1 | WY | `ebe7250` | `docs/research/v1/tory/wy/WY1.md` | R-1 `fabric.mod.json` (opis, `fabric-api >=0.161.0`, Tree Harvester w `suggests`); R-3 `release.yml` (wejście `dry_run`, kanał `release`, opcjonalne FallingTree i Tree Harvester, wycinanie changelogu przez `index()`); R-4 szkic `CHANGELOG.md` `[1.0.0]`; R-5 opis i krótki opis Modrinth; R-6 lista galerii; R-7 README dla gracza; R-8 znane problemy; tekst zgłoszenia DP-213 dla Serene Seasons |
+
+Czubki gałęzi (`origin/v1/hg` `2e05a2a`, `origin/v1/wy` `77f1531`) mają po commicie kroku tylko dopiski propozycji (pole „stan”, otwarte sprawy); ostateczne wersje obu propozycji skopiowane na `main` w commicie INT.
+
+**W scaleniu (INT):**
+- `runDatagen` (slot heavy, strażnik gry pusty): 0 zmian w `src/main/generated` (krok HG2 bez nowych kluczy); `checkDatagen`: 4638 plików bez zmian.
+- Migawka rejestru `-PwriteRegistrySnapshot`: **+49, −0** (38 biomów, 2 typy wymiaru, 3 presety, 3 reguły gry, 3 załączniki), dokładnie lista z propozycji HG2 (G-4).
+- Lekki przebieg INT po scaleniu (slot light): kompilacja `main`, `client`, `gametest`, `test`; `RegistrySnapshotTest` 7/7, `LanguageParityTest` 3/3, `MixinTargetsTest` 3/3, `ForestAmbienceTest` 8/8, `ModSoundsTest` 4/4, `CommonFrogTest` 5/5, `FaunaModelTest` 16/16, `FaunaProfileTest` 14/14, `VanillaForestsTest` 8/8, `VanillaClimateTest` 13/13, `BorderFreezeTest` 1/1, `W1WindowsTest` 10/10, `CommandPermissionsTest` 1/1.
+- `CHANGELOG.md` `[1.0.0]` i `docs/modrinth/description.md`, „Known issues”: dopisane DP-169 (`find waterfall`, `karst_spring`, `cave_mouth`; tekst z propozycji HG1, zapowiedziany w „Stan po partii P1”) i ograniczenie żab spawnera (nakarmiona albo rozmnożona żaba bez nazwy znika przy wyładowaniu chunka; HG2-b). Awk z kroku „Changelog of this version” `release.yml` na `[1.0.0]`: 43 wiersze (33 niepuste).
+- Dokumenty: `docs/04` DP-175, DP-185, DP-186 zamknięte, drobiazg DP-222 (z propozycji HG2: test R-12 liczy wywołania w surowym tekście źródeł); `docs/00` I.7 (HG2-a … HG2-f), I.8 (WY1-a … WY1-g); BRIEF; `docs/mapa-testow.md` pkt 11 (mixin zrzutu żab) i 11a (obszar `lang`, migawka R-12); `tools/dev/test_plan.py` (obszar `lang` z `LanguageParityTest`; `PersistentEntitySectionManagerMixin` → `unit`, `mixins`, `fauna`, `sound`; języki wygenerowane i `ModLanguageProvider` → `lang`).
+- `mod_version` bez zmian do RC (zlecenie partii; §6 R-2 przewidywał P2). `docs/05` bez zmian (partia bez kroku W1).
+
+**Przebiegi partii** (kolejka INT, polecenia w `handoff/v1/INT/P2/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; `python tools/dev/test_plan.py f00e8c8 --end`: obszary `unit`, `generation`, `vanilla_world`, `blocks`, `lang`, `mixins`, `fauna`, `sound`, zakres według V1-3 (a) i §4.1 dzień 3):
+
+| # | Przebieg | Slot | Oczekiwane | Wynik |
+|---|---|---|---|---|
+| 1 | `determinism` bez paczki (REAL, GAMEPLAY, okna W1) wobec referencji DR1; wiersze W1 wobec referencji P1 (`diff`) | machine | EXIT 0; „Polska” 68/68 obszarów 0 różnic terenu i dekoracji; okna W1 z narożnikami P1, wiersze identyczne z `determinism_w1/plain.txt` (inaczej 1a: `-Pscales=w1` wobec P1) | (etap 2) |
+| 2 | `determinism -PdeterminismSpawnMobs` wobec nr 1 (DP-178, S-3) | machine | EXIT 0; bloki = nr 1; zwierzęta przy generacji w obu światach stałej kolejności identyczne | (etap 2) |
+| 3 | `fauna -Psites=sound` (S-1, S-2) | machine | EXIT 0 bez `FAIL` (dopuszczalny tylko znany DP-219); żaby w olsach jak w RT | (etap 2) |
+| 4 | `fauna -Psites=habitats` (zamówione przez HG2) | machine | EXIT 0; gęstości według siedlisk jak w FA10/PD1 | (etap 2) |
+| 5 | `ui` + `release_check.py log` | machine | EXIT 0; 0 niedozwolonych wpisów; loader przyjmuje `fabric-api >=0.161.0` | (etap 2) |
+| 6 | pełny `tools/dev/run-tests test` | machine | PASS (G-4 migawka, G-6 `LanguageParityTest`, `PerformanceThresholdsTest`, `GoldenTerrainTest`) | (etap 2) |
+| 7 | RV-7: `./gradlew fastTest build -x test -PtestForks=2 -Pmod_version=1.0.0`, `release_check.py jar`, awk `[1.0.0]` | heavy | BUILD SUCCESSFUL; `polishforests-1.0.0.jar` bez gametestów; `fabric.mod.json` w jarze z wersją 1.0.0; notatki wydania niepuste | (etap 2) |
+
+**Odstępstwa (etap 1):** (1) Scalone commity kroków z listy zlecenia, nie czubki gałęzi (czubki to tylko dopiski propozycji, przeniesione plikami). (2) Bez `determinism -Poptimization`, `vanilla_forests`, spisu `fauna` i `slice -Psites=samples` z mapy: HG2 nie zmienia bloków ani modeli, a sprawdzenie rejestru gry zastępuje pełny `test` (propozycja HG2). (3) Zielonego przepływu `Tests` na GitHubie (RV-7) nie sprawdzono w etapie 1 (brak `gh` na maszynie).
+
+**Czekanie na grę użytkownika (etap 1):** 0 min (strażnik pusty przed slotem heavy o 04:38).

@@ -1901,3 +1901,26 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **RT-g** (etap 2): porażka R-14e (żaby w grądzie świata W1, 1 żaba w rzece, 0 w biomie) to słabość kontroli testu, nie zgodności z paczką: bez powtórki i bez poprawki w partii, DP-219; R-14 = „sprawdzone ze znanymi problemami”, cała paczka zostaje punktem wieczoru gry.
 - **RT-h** (etap 2): R-15 = „niesprawdzone” (V1-d7): DH działa w grze testowej (LOD, przeloty, generator moda bez wyjątków), ale zamknięcie świata w kliencie gametestu się zawiesza (5 z 5, z Nvidium i bez, DP-221); zachowanie u gracza sprawdza wieczór gry, wynik idzie do znanych problemów (WY, R-8). Paczka zostaje przy DH 3.3.2 (Mod Menu podaje 3.4.0-26.3).
 - **RT-i** (etap 2): ostrzeżenie `(AttachmentChange) … unknown target` dla `polishforests:column_climate` w światach W1 (też bez paczki) jako DP-220, bez poprawki przed 1.0: tylko wpis logu, pakiet chunka niesie załącznik.
+
+### I.7 Drobne wybory kroku HG2 (tor HG, partia P2, 2026-12-04; termin CP-1.0-1)
+
+Źródło: propozycja `docs/research/v1/tory/hg/HG2.md` (scalona w P2, commit `7bc08de`).
+
+- **HG2-a:** S-1 (DP-185) przez usuwanie żab spawnera przy zrzucie chunka (mixin `PersistentEntitySectionManagerMixin`, HEAD `processChunkUnload`), nie przy `ENTITY_LOAD` (przy wczytaniu gracz jest zwykle blisko, więc nic by nie usuwało) ani przez `shouldBeSaved` (niezapisana encja zostaje w pamięci w ukrytej sekcji). Warunek „gracz na serwerze”, nie „gracz w wymiarze”: żaby świata zwykłego, gdy gracz jest w Netherze, też znikają przy zrzucie; bez graczy (ostatni wyszedł, zatrzymanie serwera) żaby zapisują się jak dotąd.
+- **HG2-b:** żaba z nazwą, na smyczy (także smyczy oczekującej po wczytaniu, `mayBeLeashed`), w łódce albo z `persistenceRequired` zostaje w zapisie, jak w `removeFar`. Znane ograniczenie 1.0: nakarmiona albo rozmnożona żaba spawnera bez nazwy też znika (wpis w znanych problemach `CHANGELOG.md` i opisu Modrinth, dopisany w scaleniu P2); mody podmieniające menedżer encji (np. Moonrise, poza paczką) omijają mixin.
+- **HG2-c:** S-2 (DP-186) przez `ServerPlayConnectionEvents.DISCONNECT` i `ConcurrentHashMap` (zdarzenie nie musi przyjść na wątku ticku poziomu); powrót gracza = nowy harmonogram dźwięków z tej samej soli.
+- **HG2-d:** R-10 (`LanguageParityTest`) sprawdza też niepuste teksty i liczbę argumentów formatu; wyjątek `modmenu.descriptionTranslation.polishforests` wymuszony w obie strony (test pada, gdy klucz pojawi się w `en_us`).
+- **HG2-e:** R-12 obejmuje oprócz biomów (38), presetów, reguł gry i `column_climate` także typy wymiaru `poland` i `poland_gameplay` (są w `level.dat`) oraz trwałe załączniki `chunk_habitats` i `berry_season`. Presetów są 3 (z `poland_gameplay`), nie 2 jak w `docs/06` §2.1. Migawka zapisuje typ i wartość domyślną reguły gry, bez kategorii. Przegenerowana w scaleniu P2: +49, −0 linii.
+- **HG2-f:** nazwy danych w migawce pochodzą z kodu (`ModBiomeKeys`, `PolandScale`, stałe `WORLD_PRESETS` i `ATTACHMENTS`), a zgodność z plikami pilnuje JUnit `RegistrySnapshotTest.savedDataNamesAreThoseOfTheMod`, więc `lines()` daje to samo w JUnit i w grze (`TrunkSamples.checkRegistry`). Liczenie wywołań w surowym tekście źródeł (także w komentarzach) jako drobiazg DP-222.
+
+### I.8 Drobne wybory kroku WY1 (tor WY, partia P2, 2026-12-04; termin CP-1.0-1)
+
+Źródło: propozycja `docs/research/v1/tory/wy/WY1.md` (scalona w P2, commit `ebe7250`).
+
+- **WY1-a:** teksty opisują stan 1.0 po HG1: przycisk „Alien & Invasive Species” ukryty (U-1, V1-d3), więc nie ma go w tabeli ustawień ani w znanych problemach (ZP-5 usunięte); `/polishforests fauna` tylko dla operatorów (U-3, V1-d4). HG1 zrobiło U-1 i U-3 (P1), więc warunek z propozycji jest spełniony.
+- **WY1-b:** `release.yml` ma domyślny kanał `release` (wcześniej `alpha`); wydania alpha i beta wybiera się ręcznie. Nowe wejście `dry_run` (domyślnie `false`) pomija tylko krok `mc-publish` (V1-d17).
+- **WY1-c:** wycinanie changelogu w `release.yml` przez `index()` (dosłowne porównanie początku wiersza) zamiast wyrażenia regularnego; lokalny gawk z Git Bash psuł `"\["`. Sprawdzone w scaleniu P2: sekcja `[1.0.0]` daje 43 wiersze (33 niepuste).
+- **WY1-d:** DP-20 (gałązki w pierwszych dniach świata) i DP-213 (awaria SS po wyjściu ze świata) w znanych problemach obu tekstów (V1-d6); w scaleniu P2 dopisane DP-169 (`find waterfall`, `karst_spring`, `cave_mouth`, z propozycji HG1) i ograniczenie żab spawnera (HG2-b).
+- **WY1-e:** zależności opcjonalne w `release.yml` podane slugami Modrinth (`fallingtree`, `tree-harvester`); slugów nie sprawdzono na stronie Modrinth (do sprawdzenia przez użytkownika albo INT przed pierwszym uruchomieniem przepływu).
+- **WY1-f:** roadmapa w opisie Modrinth według `docs/06` §2.2 (1.1–1.8), bez numerów wersji.
+- **WY1-g:** „15” w tekstach i w `docs/06` G-10 to rodzaje nowego drewna (`WoodSet`), nie gatunki drzew: gatunków drzew z własnym pniem jest 19, sadzonek 22; kontrola liczb G-10 liczy według tego.

@@ -76,6 +76,11 @@ MAP = [
     # Step DR4a (1.0, DP-208): the W1 windows of the determinism test.
     ('src/gametest/java/pl/polishforests/gametest/W1Windows', ['gametest_code', 'vanilla_world']),
     ('src/test/java/pl/polishforests/gametest/W1WindowsTest', ['vanilla_world']),
+    # Step HG2 (1.0): frogs out of the save on chunk unload (S-1), the language parity test (R-10).
+    ('src/main/java/pl/polishforests/mixin/PersistentEntitySectionManagerMixin', ['unit', 'mixins', 'fauna', 'sound']),
+    ('src/main/generated/assets/polishforests/lang/', ['unit', 'blocks', 'datagen', 'lang']),
+    ('src/client/java/pl/polishforests/client/datagen/ModLanguageProvider', ['unit', 'datagen', 'lang']),
+    ('src/test/java/pl/polishforests/LanguageParityTest', ['unit', 'lang']),
     ('tools/norms/', ['norms_tools']),
     # Step TT1: the Tatra tests and the golden Tatra file.
     ('src/test/java/pl/polishforests/worldgen/landscape/GoldenTatra', ['unit', 'tatra']),
@@ -112,6 +117,7 @@ TESTS = {
     'blocks': (["./gradlew checkDatagen", "./gradlew test --tests '*RegistrySnapshotTest*'",
                 '# plus one game test of the changed mechanic only (e.g. slice -Psites=samples for trunks)'], []),
     'datagen': (['./gradlew checkDatagen'], []),
+    'lang': (["./gradlew test --tests '*LanguageParityTest*'   # en_us/pl_pl: same keys (one allowed exception), non-empty texts, same format arguments (R-10, step HG2)"], []),
     'seasons': (["./gradlew test --tests '*season*'"], ['./gradlew runClientGameTest -Pgametest=slice -Psites=seasons   # only if the step changes seasons']),
     'ui': (['./gradlew runClientGameTest -Pgametest=ui'], []),
     'mixins': (["./gradlew test --tests '*MixinTargetsTest*'"], ['./gradlew runClientGameTest -Pgametest=probes   # only for render mixins']),
