@@ -1976,3 +1976,12 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **P5a-c:** przekroczenia budżetów BIOMES M2-10 w `habitats` na niecichej maszynie (o 4–54%, najwięcej GAMEPLAY lowland w ciepłym cache 0,308 ms przy 0,2) tylko raport, bez wpisu DP i bez zmiany limitów; koszt generowania ocenia `costTest` przeglądu cz. 2 w ciszy. Testy czasowe przeglądu cz. 2 poza ciszą zawsze z `-PtimingsReportOnly`.
 - **P5a-d:** jednorazowy WARN „Failed to deliver packet, sending fallback system_chat” w `tatra` (fallback wysyłki wiadomości czatu systemowego w kliencie testu) uznany za łagodny; bez dopisywania do `tools/dev/log-allowlist.txt`, chyba że wróci w przeglądzie cz. 2.
 - **P5a-e:** sarna ×11,3 w świecie *Default + Polish Forests* (`fauna -Psites=habitats`, raport „few”, 4 zwierzęta na 6,5 ha) bez progu i bez wpisu DP: mała próbka losowego spawnera; P2 miał 12/12 w paśmie przy tym samym kodzie fauny.
+
+### I.13 Drobne wybory INT w etapie 1 partii P5b (przegląd przed wydaniem cz. 2, 2026-12-04; termin CP-1.0-1)
+
+Źródło: zlecenie partii P5b (bez scaleń); stan w `docs/06` „Stan po partii P5b”.
+
+- **P5b-a (R-13):** stare światy (P1: 2 × świat równoważny `0.3.0-dev.38`, 2 × `0.2.0-alpha.2`, Minecraft 26.3) otwiera klient deweloperski `./gradlew runClient -Pmod_version=1.0.0-rc.1 --args="--quickPlaySingleplayer <świat>"` (te same źródła co jar RC), na kopiach w `run/saves/r13_*`; wynik z logu (wejście gracza, wersja moda, ERROR moda, linie rejestru, raporty awarii), bez zrzutów. Świat, który się nie otworzy (ekran potwierdzenia), przechodzi na listę wieczoru gry (V1-d15), bez obejść.
+- **P5b-b (bramka kosztu RC wobec DR0, G-5):** jedna sesja `costTest -PstandCostSet=all` wobec bazy innej sesji (nie ABBA): PASS, gdy mediana ilorazów 36 miejsc ≤ 1,04 (bramka DR1 1,018 plus ±2% rozrzutu między sesjami) i żadne miejsce nie ma ilorazu > 1,10 z minimum RC powyżej maksimum DR0; inaczej raport do etapu 2, bez automatycznego kroku (DR-R po 1.0, ZP-3).
+- **P5b-c:** MSPT fauny i przebieg kontrolny W1 zawsze z `-PtimingsReportOnly` (także w slocie quiet): budżet MSPT 0,05 ms ocenia etap 2 z liczb, żeby nieidealna cisza nie dała fałszywej porażki (lekcja P5a-c).
+- **P5b-d:** przegląd cz. 2 bez obszarów przeglądu cz. 1 (P5a) — ten sam kod gry od `69ee271`; partia rusza w dzień 3, a pomiary (nr 13–15) tylko w nocy; przy braku ciszy do 07:30 raport z `-PtimingsReportOnly` i werdykt kosztu w nocy 5/6 (§5.3).
