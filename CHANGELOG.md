@@ -21,11 +21,9 @@ First stable release. The world, the forests, the wood, the animals and the seas
 - **Managed stand types:** managed forests now have birch stands, and in the present-day mode also pine stands on broadleaved sites and planted spruce stands outside the natural range of spruce. Larch grows as an admixture of the canopy outside the Tatras too.
 - **Red wood ant mounds** in pine forests (on edges, in gaps and in light old stands) and more ground flora, among them two-block tall nettle and yellow iris.
 - **Commands:** `/polishforests find <target>`, `find biome <id>`, `find zone <id>`, `find stand <type>`, `elevation`, `highest` and `fauna [radius]` (operators, permission level 2), and for everyone `list` and `here`. F3 shows the habitat.
-- **Requires Fabric API 0.161.0 or newer.** Optional: Serene Seasons, FallingTree, Tree Harvester; recommended: Sodium, Lithium, C2ME, and Chunky for pre-generation. FallingTree stops at 100 blocks by default, which is too small for old trees: raise `maxSize` and `maxScanSize`.
+- **Requires** Minecraft 26.3, Fabric Loader 0.19.5 or newer, Java 25, Fabric API 0.161.0 or newer, GeckoLib and SmartBrainLib. Optional: Serene Seasons, FallingTree, Tree Harvester; recommended: Sodium, Lithium, C2ME, and Chunky for pre-generation. FallingTree stops at 100 blocks by default, which is too small for old trees: raise `maxSize` and `maxScanSize`.
 
 ### Changes since 0.2.0-alpha.2
-
-<!-- Draft (WY1): the bullets below are the old [Unreleased] list (up to step P1). INT rewrites this part at the freeze (W1, F1-F7, TT, C, FA, PD1, DR1) and removes this comment. -->
 
 - **Caves.** New worlds have the caves of vanilla Minecraft under the whole land: cheese caves, spaghetti and noodle caves, pillars, cave entrances in the forest, caves and ravines of the vanilla carvers, underground lakes and lava deep down, at about the same depths below the surface as under vanilla plains. Rivers, lakes and the sea keep a rock floor above the caves, so they never drain into them. The *Caves* option on the Customize screen turns them off; worlds created before this version stay without caves, also in newly generated chunks, so there is no seam.
 - **New worlds start in late spring** (May), with the forest in full leaf: the built-in calendar starts there, and the modpack sets Serene Seasons to the same start (`starting_sub_season = 3`, 12 days per sub-season). Without the modpack, set these two values in `config/sereneseasons/seasons.toml`. Worlds of earlier versions without Serene Seasons move two sub-seasons forward once.
@@ -35,6 +33,10 @@ First stable release. The world, the forests, the wood, the animals and the seas
 - **Tree roots.** Old oaks, beeches and lindens of the new forests grow root flares at the trunk base: buttresses that climb the foot of the trunk and slope down into the ground (fewer on maples and ashes, long flat surface roots on spruces, a small widening on old pines); mature trees have one or two. They belong to the tree. Under every tree of the new forests a root system grows in the soil, two to six blocks deep, with rooted dirt around it, which you find when digging and see in steep banks; under an open space it ends in hanging roots. The roots of windthrows stand up with their root plates. New blocks: a root flare for each of the nine species and the tree root.
 - **Axe work on thin trunks.** Right click with an axe strips a trunk or branch of the mod's trees, keeping its thickness and direction; there is a stripped trunk for each of the nine species. Right click while sneaking makes a trunk 1 pixel thinner, down to the thinnest, with the stripping sound and 1 point of axe durability. The crosshair outline and the collision of trunks now follow what is drawn: no outlines reaching into the air at branch tips and elbows, and the thinnest lying twigs no longer stop you. FallingTree and Tree Harvester fell stripped trees too.
 - **The Customize screen fits a small window again.** The explanations below the buttons moved into tooltips, so the Scale button no longer slides off the top of the screen at the default window size.
+
+### Compatibility
+
+The recommended modpack (Sodium, Lithium, C2ME, Serene Seasons, FallingTree, Mod Menu, Dynamic FPS, Nvidium and the rest of its mods) ran with the mod in automated tests in all three world types, without crashes or errors from the mod. FallingTree and Tree Harvester fell the mod's trees whole.
 
 ### Known issues
 
@@ -46,7 +48,7 @@ First stable release. The world, the forests, the wood, the animals and the seas
 - In the first few days of a new world a few oaks, ashes, beeches and lindens still have bare or brownish crown parts; from about the fourth day all crowns are green.
 - `/polishforests find waterfall`, `karst_spring` and `cave_mouth` can point to a place where the ground did not hold the detail, so there may be nothing there; try another one nearby.
 - A frog that the mod spawned by forest waters disappears when you go far away and its chunk unloads, even if you fed or bred it; name it with a name tag (or leash it) to keep it.
-- Distant Horizons and Iris have not been tested. A dedicated server has not been tested yet.
+- Distant Horizons 3.3.2 generated its level-of-detail data for the mod's worlds without errors in an automated test, but closing the world hung the test environment; how it behaves when you leave a world in normal play is not verified. Iris and shader packs have not been tested. A dedicated server has not been tested yet.
 
 ## [0.2.0-alpha.2]
 

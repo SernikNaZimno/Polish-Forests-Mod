@@ -64,8 +64,9 @@ The mod is needed on both the server and the client.
 ## Compatibility
 
 - **Tree felling:** [FallingTree](https://modrinth.com/mod/fallingtree) and [Tree Harvester](https://modrinth.com/mod/tree-harvester) (both optional) fell the mod's trees whole with one cut: trunk, branches and root flares, never a neighboring tree, a shrub or the roots in the ground. Dead wood (lying logs, windthrows) is cut block by block. Cut-off leaves of the mod's trees fall within one to three seconds, while leaves a neighboring crown still holds stay. Thick wood gives logs, thin branches sticks, and young pole-stage trees only sticks, also when grown from the mod's saplings. The old trees have up to about 360 wood blocks, while FallingTree by default fells at most 100: raise `maxSize` and `maxScanSize` under `trees` in `config/fallingtree.json` (for example to 2048). Tree Harvester has no size limit; it wears the axe by 1 per wood block (`loseDurabilityModifier` in its config) and replants a sapling at the base.
-- **Sodium, Lithium, C2ME, Serene Seasons, Mod Menu:** tested together with the mod.
-- **Distant Horizons, Iris and shaders:** not tested yet.
+- **Sodium, Lithium, C2ME, Serene Seasons, Mod Menu, Dynamic FPS, Nvidium:** tested together with the mod in all three world types, without crashes or errors from the mod. The other mods print some warnings of their own to the log.
+- **Distant Horizons 3.3.2:** in an automated test it generated its level-of-detail data for the mod's worlds without errors, but closing the world hung the test environment; leaving a world in normal play is not verified.
+- **Iris and shaders:** not tested yet.
 
 ## Known issues
 
@@ -78,6 +79,7 @@ The mod is needed on both the server and the client.
 - In the first few days of a new world a few oaks, ashes, beeches and lindens still have bare or brownish crown parts; from about the fourth day all crowns are green.
 - `/polishforests find waterfall`, `karst_spring` and `cave_mouth` can point to a place where the ground did not hold the detail, so there may be nothing there; try another one nearby.
 - A frog that the mod spawned by forest waters disappears when you go far away and its chunk unloads, even if you fed or bred it; name it with a name tag (or leash it) to keep it.
+- Distant Horizons: see Compatibility; Iris and shader packs have not been tested.
 - Dedicated servers have not been tested yet.
 
 ## Roadmap

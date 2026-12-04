@@ -96,7 +96,20 @@ Biblioteki: Fabric API, GeckoLib, SmartBrainLib, Serene Seasons z GlitchCore, Cl
 
 ### Testy zgodności
 
-Razem z naszym modem uruchomiono w grze wszystkie mody z tabeli oprócz Dynamic FPS, Mod Menu, Placeholder API i Distant Horizons. Test objął trzy światy i nie było awarii.
+Wszystkie testy zgodności to gametesty klienta z modami z tabeli, uruchamiane przez Gradle w wersjach zgodnych z paczką `.mrpack` (wersje modów z `tools/build_mrpack.py` i `build.gradle`). Samej paczki w Modrinth App ani launcherze nie uruchamiano, więc „cała paczka” oznacza tu te same mody w środowisku deweloperskim.
+
+**Cała paczka (R-14, 2026-12-04).** Gametesty z Sodium, C2ME, Lithium, Serene Seasons, FallingTree, Mod Menu, Dynamic FPS, Nvidium i resztą modów paczki (125–128 modów), w trzech typach świata (Polska 1:1, Polska w skali rozgrywki, „Default + Polish Forests”):
+- ekran opcji i komendy (`ui`, obie skale „Polski”), spis lasów „Default + Polish Forests” (`vanilla_forests`, bez Dynamic FPS), przeloty z wczytywaniem nowych chunków i ścinanie drzew z FallingTree: wszystko zakończone bez awarii, bez zawieszeń i bez błędów naszego moda w logu; 84 ścinki FallingTree bez problemów;
+- test fauny i dźwięku z upływem czasu (Serene Seasons) we wszystkich trzech typach świata: jedyna porażka to kontrola żab w grądzie świata „Default + Polish Forests” (jedyna żaba w promieniu 96 bloków stała w rzece, nie w biomie grądu). To słabość kontroli, nie paczki ani moda (DP-219); żaby w olsach są we wszystkich trzech światach;
+- w logu pojawiają się ostrzeżenia i błędy innych modów (ModernFix, Sodium Workarounds, Async Particles, konflikt `@Overwrite` `Biome#getTemperature` między Lithium i ModernFix). Nie dotyczą naszego moda i nie wpłynęły na grę w teście;
+- wynik: sprawdzone ze znanymi problemami.
+
+**Distant Horizons (R-15, 2026-12-04).** Distant Horizons 3.3.2 uruchamia się z naszym generatorem świata, buduje LOD i pozwala na przeloty, bez żadnego wyjątku z `PolandChunkGenerator` ani z `pl.polishforests`. Każdy przebieg kończy się jednak zawieszeniem zatrzymania serwera przy zamykaniu świata w teście (DP-221). Nvidium nie jest przyczyną. Zachowania u gracza przy wychodzeniu ze świata nie ustalono, więc wynik to **niesprawdzone**. Mod Menu pokazuje dostępną aktualizację 3.4.0, której nie sprawdzano.
+
+**Nie sprawdzono:**
+- **Serwer dedykowany (R-17):** niesprawdzone, chyba że użytkownik wykona test na własnym serwerze.
+- **Iris i shadery:** niesprawdzone; Iris nie wchodzi do paczki.
+- Placeholder API: uruchomione tylko jako zależność Mod Menu, bez osobnego testu. Dynamic FPS był tylko w teście `ui` (R-14a).
 
 ### Odrzucone
 
