@@ -94,4 +94,18 @@ class CommonFrogTest {
 		assertFalse(FrogSpawner.farFromAll(List.of(far, near), frog));
 		assertTrue(FrogSpawner.farFromAll(List.of(far), frog));
 	}
+
+	/**
+	 * Step HG2 (S-1, DP-185): a frog of the spawner in an unloading chunk is dropped instead of saved while a player is on
+	 * the server; a named, leashed, riding or persistent frog, any other frog, and every frog with nobody on the server
+	 * (the save at the stop of the server) are saved.
+	 */
+	@Test
+	void spawnerFrogsOfUnloadedChunksAreNotSaved() {
+		assertTrue(FrogSpawner.dropsOnUnload(true, false, 1));
+		assertTrue(FrogSpawner.dropsOnUnload(true, false, 5));
+		assertFalse(FrogSpawner.dropsOnUnload(true, false, 0));
+		assertFalse(FrogSpawner.dropsOnUnload(true, true, 1));
+		assertFalse(FrogSpawner.dropsOnUnload(false, false, 1));
+	}
 }

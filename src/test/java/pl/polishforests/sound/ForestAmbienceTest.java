@@ -191,4 +191,26 @@ class ForestAmbienceTest {
 		assertEquals(List.of("DAWN", "DAY", "DUSK", "NIGHT"), Stream.of(Phase.values()).map(Enum::name).toList());
 		assertEquals(List.of("BROADLEAF", "MIXED", "CONIFER"), Stream.of(ForestKind.values()).map(Enum::name).toList());
 	}
+
+	/**
+	 * Step HG2 (S-2, DP-186): the state of a player goes when the player disconnects, so the listeners of a long-running
+	 * server are those of the players online; a player who comes back gets a new state.
+	 */
+	@Test
+	void listenersOfDisconnectedPlayersGo() {
+		ForestAmbience.restart();
+		java.util.UUID a = new java.util.UUID(1, 2);
+		java.util.UUID b = new java.util.UUID(3, 4);
+		ForestAmbience.Listener first = ForestAmbience.listener(42L, a, 0);
+		assertTrue(first == ForestAmbience.listener(42L, a, 100), "one state per player");
+		ForestAmbience.listener(42L, b, 0);
+		assertEquals(2, ForestAmbience.listenerCount());
+		ForestAmbience.forget(a);
+		assertEquals(1, ForestAmbience.listenerCount());
+		ForestAmbience.forget(a);
+		assertEquals(1, ForestAmbience.listenerCount());
+		assertTrue(first != ForestAmbience.listener(42L, a, 200), "a new state after a new join");
+		ForestAmbience.restart();
+		assertEquals(0, ForestAmbience.listenerCount());
+	}
 }
