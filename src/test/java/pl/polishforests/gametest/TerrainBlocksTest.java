@@ -115,8 +115,9 @@ class TerrainBlocksTest {
 		String[] names = TerrainBlocks.AREA_NAMES;
 		// Every known area is an area of the test (by name, in its scale).
 		for (TerrainBlocks.KnownTerrain k : TerrainBlocks.KNOWN_TERRAIN) {
-			assertTrue(List.of(names).contains(k.area()), k.area());
-			assertTrue(k.scale().equals("realistic") || k.scale().equals("gameplay"), k.scale());
+			boolean w1 = k.scale().equals(W1Windows.SCALE);
+			assertTrue(List.of(w1 ? W1Windows.NAMES : names).contains(k.area()), k.area());
+			assertTrue(w1 || k.scale().equals("realistic") || k.scale().equals("gameplay"), k.scale());
 			assertTrue(k.observed() > TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, k + " is within J1-q anyway");
 		}
 		int beech = List.of(names).indexOf("lowland_beech");
@@ -139,6 +140,15 @@ class TerrainBlocksTest {
 		assertTrue(diff(16_824).withinTolerance(alderLimit));
 		assertFalse(diff(16_824 * 13 / 10).withinTolerance(alderLimit));
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("realistic natural " + alder, names));
+		// Batch P1 (DR4a-e): the W1 plains window (index 1 of W1Windows.NAMES) has its own limit, the other W1 windows and
+		// the area of "Poland" with the same index keep the limit of J1-q.
+		int plains = List.of(W1Windows.NAMES).indexOf("plains");
+		int plainsLimit = TerrainBlocks.terrainLimit(W1Windows.key(plains), names);
+		assertTrue(diff(10_883).withinTolerance(plainsLimit));
+		assertFalse(diff(10_883 * 13 / 10).withinTolerance(plainsLimit));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit(W1Windows.key(0), names));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural " + plains, names));
+		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit(W1Windows.SCALE + " default 9", names));
 		// The same names in the other scale, any other area and a key that is not an area keep the limit of J1-q.
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("realistic natural " + beech, names));
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural " + spruce, names));

@@ -116,6 +116,16 @@ import pl.polishforests.worldgen.chunk.PolandScale;
  * {@code <label>_fauna.txt} next to the hashes, and a run in which no animal was placed fails (the check would be empty).
  * With a reference of the same mod set written without the switch the block hashes must still match exactly: the spawn at
  * generation changes no block.
+ *
+ * <p><b>W1 windows (step DR4a of docs/06-wersja-1-0.md, DP-208).</b> After the worlds of "Poland" the same five worlds of the
+ * world type "Default + Polish Forests" (W1) with the windows of {@link W1Windows} ({@code forest_edge}, {@code plains},
+ * {@code meadow}, {@code grove}), found in each world by the search of {@code /locate biome} in the wrapped vanilla source
+ * and written as {@code w1window} lines; their keys are {@code w1 default <index>}. Every comparison holds as above, except
+ * that the floor away from objects counts under the share limit of the orders (the vanilla patches of grass and flowers
+ * reach into the neighbor chunks). The terrain of the windows against a reference written before a change of W1 stands in
+ * for the golden terrain test W1 does not have (ZM-1); {@code -PdeterminismStepW1} lets the decorated columns of the
+ * windows differ only on the plains, meadows and groves and in their reach (DR4-lite). {@code -Pscales=w1} runs only the
+ * W1 windows.
  */
 public final class DeterminismClientGameTest implements FabricClientGameTest {
 	private static final String SEED = "20260927";
@@ -264,7 +274,25 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		}
 	}
 
-	/** Generates the worlds of the test and compares them with each other; the hashes go to {@code out}. */
+	/**
+	 * One set of {@link #WORLDS} worlds of one world type, scale and mode: its name in the log, the first two words of the
+	 * keys of its areas in the hash files ({@code <scale> <mode>}), the infix of its deep files, the preset, the mode D,
+	 * the names of the areas and their corners (null: found in each world, the W1 windows of step DR4a).
+	 */
+	private record WorldSet(String name, String keyPrefix, String fileKey, ResourceKey<WorldPreset> preset, boolean presentDay,
+			String[] names, int @org.jspecify.annotations.Nullable [][] areas, boolean w1) {
+	}
+
+	/** The preset of the world type "Default + Polish Forests" (W1, step DR4a). */
+	private static final ResourceKey<WorldPreset> W1_PRESET = ResourceKey.create(Registries.WORLD_PRESET,
+			PolishForests.id("default_polish_forests"));
+
+	/**
+	 * Generates the worlds of the test and compares them with each other; the hashes go to {@code out}. Step DR4a: after the
+	 * worlds of the type "Poland" (so that a reference written before DR4a still matches the block-by-block file area by
+	 * area), the set of the W1 windows ({@link W1Windows}) when {@code scales} is blank or holds {@code w1}
+	 * ({@code -Pscales=w1} runs only it).
+	 */
 	private static void worlds(ClientGameTestContext context, String scales, double tolerance, BufferedWriter blocks,
 			BufferedWriter windowDump, Path deepDir, String label, List<String> out, List<String> failures) {
 		for (PolandScale scale : PolandScale.values()) {
@@ -275,144 +303,194 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					PolishForests.id(scale == PolandScale.REALISTIC ? "poland" : "poland_gameplay"));
 			int[][] areas = scale == PolandScale.REALISTIC ? AREAS_REAL : AREAS_GAMEPLAY;
 			for (boolean presentDay : new boolean[] {false, true}) {
-				String name = scale.getSerializedName() + (presentDay ? " present_day" : " natural");
-				Area[][] worlds = new Area[WORLDS][];
-				FaunaArea[][] fauna = new FaunaArea[WORLDS][areas.length];
-				char[][] zones = new char[areas.length][];
-				String fileKey = scale.getSerializedName() + "_" + (presentDay ? "present_day" : "natural");
-				// Step C3 (KC-3, -PdeterminismStepHerbs): the columns whose planned plant is the nettle or the yellow iris,
-				// recorded while world 1 is generated and decorated (from its creation, so no chunk of an area is missed).
-				java.util.Set<Long> herbColumns = java.util.concurrent.ConcurrentHashMap.newKeySet();
-				// Step FA8 (-PdeterminismStepAnthills): the columns of the sited anthills, recorded the same way.
-				java.util.Set<Long> anthillColumns = java.util.concurrent.ConcurrentHashMap.newKeySet();
-				for (int w = 0; w < WORLDS; w++) {
-					boolean fixedOrder = w < 2 || w == 4;
-					boolean reversed = w == 4;
-					if (w == 0 && STEP_HERBS) {
-						herbColumns.clear();
-						pl.polishforests.worldgen.feature.ModFeatures.HERB_PLANS = (hx, hz) -> herbColumns.add(
-								net.minecraft.world.level.ChunkPos.pack(hx, hz));
+				String mode = presentDay ? "present_day" : "natural";
+				worldSet(context, new WorldSet(scale.getSerializedName() + " " + mode, scale.getSerializedName() + " " + mode,
+						scale.getSerializedName() + "_" + mode, preset, presentDay, AREA_NAMES, areas, false), tolerance, blocks,
+						windowDump, deepDir, label, out, failures);
+			}
+		}
+		if (scales.isBlank() || scales.contains(W1Windows.SCALE)) {
+			worldSet(context, new WorldSet(W1Windows.SCALE + " " + W1Windows.MODE, W1Windows.SCALE + " " + W1Windows.MODE,
+					W1Windows.SCALE + "_" + W1Windows.MODE, W1_PRESET, false, W1Windows.NAMES, null, true), tolerance, blocks,
+					windowDump, deepDir, label, out, failures);
+		}
+	}
+
+	/** Generates the {@link #WORLDS} worlds of one set and compares them with each other; the hashes go to {@code out}. */
+	private static void worldSet(ClientGameTestContext context, WorldSet set, double tolerance, BufferedWriter blocks,
+			BufferedWriter windowDump, Path deepDir, String label, List<String> out, List<String> failures) {
+		String name = set.name();
+		ResourceKey<WorldPreset> preset = set.preset();
+		boolean presentDay = set.presentDay();
+		String[] names = set.names();
+		int count = names.length;
+		// Step DR4a: the corners of the W1 windows are found in world 1 and must be found the same in every world.
+		int[][][] corners = {set.areas()};
+		Area[][] worlds = new Area[WORLDS][];
+		FaunaArea[][] fauna = new FaunaArea[WORLDS][count];
+		char[][] zones = new char[count][];
+		String fileKey = set.fileKey();
+		// Step C3 (KC-3, -PdeterminismStepHerbs): the columns whose planned plant is the nettle or the yellow iris,
+		// recorded while world 1 is generated and decorated (from its creation, so no chunk of an area is missed).
+		java.util.Set<Long> herbColumns = java.util.concurrent.ConcurrentHashMap.newKeySet();
+		// Step FA8 (-PdeterminismStepAnthills): the columns of the sited anthills, recorded the same way.
+		java.util.Set<Long> anthillColumns = java.util.concurrent.ConcurrentHashMap.newKeySet();
+		for (int w = 0; w < WORLDS; w++) {
+			boolean fixedOrder = w < 2 || w == 4;
+			boolean reversed = w == 4;
+			if (w == 0 && STEP_HERBS) {
+				herbColumns.clear();
+				pl.polishforests.worldgen.feature.ModFeatures.HERB_PLANS = (hx, hz) -> herbColumns.add(
+						net.minecraft.world.level.ChunkPos.pack(hx, hz));
+			}
+			if (w == 0 && STEP_ANTHILLS) {
+				anthillColumns.clear();
+				pl.polishforests.worldgen.feature.ModFeatures.ANTHILL_PLANS = (hx, hz) -> anthillColumns.add(
+						net.minecraft.world.level.ChunkPos.pack(hx, hz));
+			}
+			// DP-178 (-PdeterminismSpawnMobs): the animals placed at generation in this world, by chunk.
+			Map<Long, List<String>> placed = new java.util.concurrent.ConcurrentHashMap<>();
+			if (SPAWN_MOBS) {
+				pl.polishforests.entity.spawn.FaunaSpawner.GENERATION_OBSERVER = (chunk, type, x, y, z, yaw, young) ->
+						placed.computeIfAbsent(net.minecraft.world.level.ChunkPos.pack(chunk.x(), chunk.z()),
+								k -> Collections.synchronizedList(new ArrayList<>())).add(
+								net.minecraft.world.entity.EntityType.getKey(type) + " " + x + " " + y + " " + z + " " + yaw
+										+ (young ? " young" : ""));
+			}
+			Path deepFile = deepDir != null && (w == 0 || w == 2 || w == 3)
+					? deepDir.resolve(label + "_full_" + fileKey + "_w" + (w + 1) + ".txt.gz") : null;
+			BufferedWriter full;
+			try {
+				full = deepFile == null ? null : gzipWriter(deepFile);
+			} catch (IOException e) {
+				throw new AssertionError("Cannot write " + deepFile, e);
+			}
+			try (TestSingleplayerContext sp = context.worldBuilder()
+					.adjustSettings(ui -> select(ui, preset, presentDay)).create()) {
+				if (SPAWN_MOBS) {
+					// The consistent settings of the Fabric test world builder turn spawn_mobs off (FaunaCensus):
+					// without turning it on, the spawn at generation places nothing (first run of the round: 0 animals).
+					sp.getServer().runCommand("gamerule spawn_mobs true");
+					sp.getServer().runCommand("gamerule polishforests:boar_rooting false");
+				} else {
+					sp.getServer().runCommand("gamerule spawn_mobs false");
+				}
+				sp.getServer().runCommand("gamemode spectator @a");
+				if (set.w1()) {
+					int[][] found = sp.getServer().computeOnServer(s -> w1Corners(s.overworld()));
+					if (corners[0] == null) {
+						corners[0] = found;
+						for (int a = 0; a < found.length; a++) {
+							PolishForests.LOG.info("[determinism] {} window {}: corner {} {}", name, names[a], found[a][0], found[a][1]);
+						}
+					} else if (!java.util.Arrays.deepEquals(corners[0], found)) {
+						throw new AssertionError(name + ": world " + (w + 1) + " found the windows at "
+								+ java.util.Arrays.deepToString(found) + ", world 1 at " + java.util.Arrays.deepToString(corners[0]));
 					}
-					if (w == 0 && STEP_ANTHILLS) {
-						anthillColumns.clear();
-						pl.polishforests.worldgen.feature.ModFeatures.ANTHILL_PLANS = (hx, hz) -> anthillColumns.add(
-								net.minecraft.world.level.ChunkPos.pack(hx, hz));
+				}
+				int[][] areas = corners[0];
+				long t0 = System.nanoTime();
+				worlds[w] = new Area[areas.length];
+				for (int a = 0; a < areas.length; a++) {
+					int ox = areas[a][0] >> 4;
+					int oz = areas[a][1] >> 4;
+					Area terrain = fixedOrder ? sp.getServer().computeOnServer(s -> terrain(s.overworld(), ox, oz))
+							: terrainConcurrently(sp, ox, oz, (long) w * 31 + a);
+					String areaKey = set.keyPrefix() + " " + a;
+					if (w == 0 && blocks != null) {
+						sp.getServer().runOnServer(s -> writeTerrain(s.overworld(), ox, oz, areaKey, terrain.terrainHash(), blocks));
 					}
-					// DP-178 (-PdeterminismSpawnMobs): the animals placed at generation in this world, by chunk.
-					Map<Long, List<String>> placed = new java.util.concurrent.ConcurrentHashMap<>();
+					if (fixedOrder) {
+						sp.getServer().runOnServer(s -> decorateInOrder(s.overworld(), ox, oz, reversed));
+					} else {
+						// Off the server thread getChunkFuture only queues the request, so all 64 chunks are generated at
+						// once by the generation threads (on the server thread it would wait for each chunk in turn).
+						ServerChunkCache cache = sp.getServer().computeOnServer(s -> s.overworld().getChunkSource());
+						for (int cx = 0; cx < SIZE; cx++) {
+							for (int cz = 0; cz < SIZE; cz++) {
+								cache.getChunkFuture(ox + cx, oz + cz, ChunkStatus.FULL, true);
+							}
+						}
+					}
+					worlds[w][a] = sp.getServer().computeOnServer(s -> decorated(s.overworld(), ox, oz, terrain));
 					if (SPAWN_MOBS) {
-						pl.polishforests.entity.spawn.FaunaSpawner.GENERATION_OBSERVER = (chunk, type, x, y, z, yaw, young) ->
-								placed.computeIfAbsent(net.minecraft.world.level.ChunkPos.pack(chunk.x(), chunk.z()),
-										k -> Collections.synchronizedList(new ArrayList<>())).add(
-										net.minecraft.world.entity.EntityType.getKey(type) + " " + x + " " + y + " " + z + " " + yaw
-												+ (young ? " young" : ""));
+						fauna[w][a] = FaunaArea.of(placed, ox, oz);
 					}
-					Path deepFile = deepDir != null && (w == 0 || w == 2 || w == 3)
-							? deepDir.resolve(label + "_full_" + fileKey + "_w" + (w + 1) + ".txt.gz") : null;
-					BufferedWriter full;
+					if (w == 0) {
+						int ai = a;
+						zones[a] = sp.getServer().computeOnServer(s -> stepZones(s.overworld(), ox, oz, worlds[0][ai]));
+						if (STEP_HERBS) {
+							herbZones(zones[a], ox, oz, herbColumns, 'N');
+						}
+						if (STEP_ANTHILLS) {
+							herbZones(zones[a], ox, oz, anthillColumns, 'A');
+						}
+						if (STEP_UNDER_WOOD) {
+							char[] zone = zones[a];
+							sp.getServer().runOnServer(s -> underWoodZones(s.overworld(), ox, oz, worlds[0][ai], zone));
+						}
+						if (STEP_STANDS) {
+							char[] zone = zones[a];
+							sp.getServer().runOnServer(s -> standZones(s.overworld(), ox, oz, worlds[0][ai], zone));
+						}
+					}
+					if (full != null) {
+						sp.getServer().runOnServer(s -> writeTerrain(s.overworld(), ox, oz, areaKey, 0, full));
+					}
+				}
+				PolishForests.LOG.info(String.format(Locale.ROOT, "[determinism] %s: world %d (%s order) generated in %.1f s",
+						name, w + 1, reversed ? "reversed" : fixedOrder ? "fixed" : "free", (System.nanoTime() - t0) / 1e9));
+			} finally {
+				pl.polishforests.entity.spawn.FaunaSpawner.GENERATION_OBSERVER = null;
+				if (w == 0) {
+					pl.polishforests.worldgen.feature.ModFeatures.HERB_PLANS = null;
+					pl.polishforests.worldgen.feature.ModFeatures.ANTHILL_PLANS = null;
+				}
+				if (full != null) {
 					try {
-						full = deepFile == null ? null : gzipWriter(deepFile);
+						full.close();
 					} catch (IOException e) {
 						throw new AssertionError("Cannot write " + deepFile, e);
 					}
-					try (TestSingleplayerContext sp = context.worldBuilder()
-							.adjustSettings(ui -> select(ui, preset, presentDay)).create()) {
-						if (SPAWN_MOBS) {
-							// The consistent settings of the Fabric test world builder turn spawn_mobs off (FaunaCensus):
-							// without turning it on, the spawn at generation places nothing (first run of the round: 0 animals).
-							sp.getServer().runCommand("gamerule spawn_mobs true");
-							sp.getServer().runCommand("gamerule polishforests:boar_rooting false");
-						} else {
-							sp.getServer().runCommand("gamerule spawn_mobs false");
-						}
-						sp.getServer().runCommand("gamemode spectator @a");
-						long t0 = System.nanoTime();
-						worlds[w] = new Area[areas.length];
-						for (int a = 0; a < areas.length; a++) {
-							int ox = areas[a][0] >> 4;
-							int oz = areas[a][1] >> 4;
-							Area terrain = fixedOrder ? sp.getServer().computeOnServer(s -> terrain(s.overworld(), ox, oz))
-									: terrainConcurrently(sp, ox, oz, (long) w * 31 + a);
-							String areaKey = scale.getSerializedName() + " " + (presentDay ? "present_day" : "natural") + " " + a;
-							if (w == 0 && blocks != null) {
-								sp.getServer().runOnServer(s -> writeTerrain(s.overworld(), ox, oz, areaKey, terrain.terrainHash(), blocks));
-							}
-							if (fixedOrder) {
-								sp.getServer().runOnServer(s -> decorateInOrder(s.overworld(), ox, oz, reversed));
-							} else {
-								// Off the server thread getChunkFuture only queues the request, so all 64 chunks are generated at
-								// once by the generation threads (on the server thread it would wait for each chunk in turn).
-								ServerChunkCache cache = sp.getServer().computeOnServer(s -> s.overworld().getChunkSource());
-								for (int cx = 0; cx < SIZE; cx++) {
-									for (int cz = 0; cz < SIZE; cz++) {
-										cache.getChunkFuture(ox + cx, oz + cz, ChunkStatus.FULL, true);
-									}
-								}
-							}
-							worlds[w][a] = sp.getServer().computeOnServer(s -> decorated(s.overworld(), ox, oz, terrain));
-							if (SPAWN_MOBS) {
-								fauna[w][a] = FaunaArea.of(placed, ox, oz);
-							}
-							if (w == 0) {
-								int ai = a;
-								zones[a] = sp.getServer().computeOnServer(s -> stepZones(s.overworld(), ox, oz, worlds[0][ai]));
-								if (STEP_HERBS) {
-									herbZones(zones[a], ox, oz, herbColumns, 'N');
-								}
-								if (STEP_ANTHILLS) {
-									herbZones(zones[a], ox, oz, anthillColumns, 'A');
-								}
-								if (STEP_UNDER_WOOD) {
-									char[] zone = zones[a];
-									sp.getServer().runOnServer(s -> underWoodZones(s.overworld(), ox, oz, worlds[0][ai], zone));
-								}
-							}
-							if (full != null) {
-								sp.getServer().runOnServer(s -> writeTerrain(s.overworld(), ox, oz, areaKey, 0, full));
-							}
-						}
-						PolishForests.LOG.info(String.format(Locale.ROOT, "[determinism] %s: world %d (%s order) generated in %.1f s",
-								name, w + 1, reversed ? "reversed" : fixedOrder ? "fixed" : "free", (System.nanoTime() - t0) / 1e9));
-					} finally {
-						pl.polishforests.entity.spawn.FaunaSpawner.GENERATION_OBSERVER = null;
-						if (w == 0) {
-							pl.polishforests.worldgen.feature.ModFeatures.HERB_PLANS = null;
-							pl.polishforests.worldgen.feature.ModFeatures.ANTHILL_PLANS = null;
-						}
-						if (full != null) {
-							try {
-								full.close();
-							} catch (IOException e) {
-								throw new AssertionError("Cannot write " + deepFile, e);
-							}
-						}
-					}
-				}
-				for (int a = 0; a < areas.length; a++) {
-					String key = scale.getSerializedName() + " " + (presentDay ? "present_day" : "natural") + " " + a;
-					int[] corner = areas[a];
-					PolishForests.LOG.info("[determinism] {}", compare(name + " / " + AREA_NAMES[a] + ", fixed order",
-							worlds[0][a], worlds[1][a], Mode.EXACT, tolerance, corner, windowDump, failures));
-					PolishForests.LOG.info("[determinism] {}", compare(name + " / " + AREA_NAMES[a] + ", free order",
-							worlds[2][a], worlds[3][a], Mode.ORDER, tolerance, corner, windowDump, failures));
-					PolishForests.LOG.info("[determinism] {}", compare(name + " / " + AREA_NAMES[a] + ", fixed against reversed order",
-							worlds[0][a], worlds[4][a], Mode.ORDER, REVERSED_ORDER_TOLERANCE, corner, windowDump, failures));
-					PolishForests.LOG.info("[determinism] {}", compare(name + " / " + AREA_NAMES[a] + ", fixed against free order "
-							+ "(terrain exactly, decoration report only)", worlds[0][a], worlds[2][a], Mode.REPORT, tolerance, corner,
-							windowDump, failures));
-					if (SPAWN_MOBS) {
-						compareFauna(name + " / " + AREA_NAMES[a], key, fauna, a, failures);
-					}
-					out.add("terrain " + key + " " + Long.toHexString(worlds[0][a].terrainHash()));
-					out.add("decorated " + key + " " + worlds[0][a].decoratedHex());
-					out.add(SURFACE + key + " " + worlds[0][a].surfaceHex());
-					out.add(STEP_ZONE + key + " " + new String(zones[a]));
-				}
-				if (deepDir != null) {
-					deepReport(name, deepDir.resolve(label + "_full_" + fileKey + "_w3.txt.gz"),
-							deepDir.resolve(label + "_full_" + fileKey + "_w4.txt.gz"), worlds[2]);
 				}
 			}
+		}
+		int[][] areas = corners[0];
+		// Step DR4a: in the W1 windows the vanilla features decorate (their patches of grass and flowers reach up to 7
+		// blocks into the neighbor chunks and take the free places in the order the chunks come), so the floor away
+		// from objects is not exact in another order there: it counts under the share limit of the orders.
+		boolean exactFloor = !set.w1();
+		for (int a = 0; a < areas.length; a++) {
+			String key = set.keyPrefix() + " " + a;
+			int[] corner = areas[a];
+			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed order",
+					worlds[0][a], worlds[1][a], Mode.EXACT, tolerance, exactFloor, corner, windowDump, failures));
+			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", free order",
+					worlds[2][a], worlds[3][a], Mode.ORDER, tolerance, exactFloor, corner, windowDump, failures));
+			// Batch P1 (INT): in the W1 windows the reversed order is reported only. The vanilla features there (jungle trees
+			// with vines, spruces with snow, ores) depend on the order of the chunks in vanilla itself: the first run gave
+			// 5.6% of the blocks in the plains window (a jungle edge) and 4.6% in the grove, all in vanilla objects, ores and
+			// snow, with the free order 0 (the order of a real game, which keeps its share limit).
+			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed against reversed order"
+					+ (set.w1() ? " (W1: report only)" : ""), worlds[0][a], worlds[4][a], set.w1() ? Mode.REPORT : Mode.ORDER,
+					REVERSED_ORDER_TOLERANCE, exactFloor, corner, windowDump, failures));
+			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed against free order "
+					+ "(terrain exactly, decoration report only)", worlds[0][a], worlds[2][a], Mode.REPORT, tolerance, exactFloor,
+					corner, windowDump, failures));
+			if (SPAWN_MOBS) {
+				compareFauna(name + " / " + names[a], key, fauna, a, failures);
+			}
+			if (set.w1()) {
+				out.add(W1_WINDOW + key + " " + corner[0] + "," + corner[1]);
+			}
+			out.add("terrain " + key + " " + Long.toHexString(worlds[0][a].terrainHash()));
+			out.add("decorated " + key + " " + worlds[0][a].decoratedHex());
+			out.add(SURFACE + key + " " + worlds[0][a].surfaceHex());
+			out.add(STEP_ZONE + key + " " + new String(zones[a]));
+		}
+		if (deepDir != null) {
+			deepReport(name, deepDir.resolve(label + "_full_" + fileKey + "_w3.txt.gz"),
+					deepDir.resolve(label + "_full_" + fileKey + "_w4.txt.gz"), worlds[2]);
 		}
 	}
 
@@ -784,8 +862,13 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 * Terrain exactly; decorated columns exactly in the fixed order; in the free and the reversed order the floor away from
 	 * objects exactly and the rest of the window within the tolerance (step L1); report only.
 	 */
-	private static String compare(String name, Area x, Area y, Mode mode, double tolerance, int[] corner, BufferedWriter windowDump,
-			List<String> failures) {
+	/**
+	 * Compares two generations of an area. {@code exactFloor} (every area of "Poland"): in an order comparison the floor
+	 * away from objects has the limit 0; without it (the W1 windows, step DR4a) those differences count under the share
+	 * limit like the rest and are reported by kind.
+	 */
+	private static String compare(String name, Area x, Area y, Mode mode, double tolerance, boolean exactFloor, int[] corner,
+			BufferedWriter windowDump, List<String> failures) {
 		int terrainDiff = differing(x.terrain, y.terrain);
 		Diff d = Diff.of(x.decorated, y.decorated);
 		int blocks = 0;
@@ -811,7 +894,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		WindowDiff.Result kinds = mode == Mode.EXACT ? null
 				: WindowDiff.of(x.window, y.window, x.ground, structureEither(x, y), classes(states), SIZE, WINDOW, WINDOW_BELOW,
 						WINDOW_DUMP_LIMIT);
-		int free = kinds == null ? 0 : kinds.count(WindowDiff.Kind.FLOOR_FREE);
+		int free = kinds == null || !exactFloor ? 0 : kinds.count(WindowDiff.Kind.FLOOR_FREE);
 		// The share limit applies to everything but the free floor differences, which have their own limit 0 (step L1).
 		double blockShare = nonAir == 0 ? 0 : (double) (blocks - free) / nonAir;
 		double chunkShare = 0;
@@ -1055,6 +1138,18 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				continue;
 			}
 			String other = ref.get(key);
+			if (key.startsWith(W1_WINDOW)) {
+				// Step DR4a: the hashes of a W1 window compare only with a reference whose window lies in the same place.
+				if (other == null) {
+					PolishForests.LOG.warn("[determinism] reference {} has no entry {} (written before step DR4a?)", file, key);
+				} else if (!other.equals(line.substring(i + 1))) {
+					failures.add(label + " vs " + refName + ": " + key + " lies at " + line.substring(i + 1) + ", in the reference at "
+							+ other + " (the search of the W1 windows changed; write the reference with this build)");
+				} else {
+					PolishForests.LOG.info("[determinism] {} vs {}: {} at {}, as in the reference", label, refName, key, other);
+				}
+				continue;
+			}
 			if (key.startsWith(SURFACE)) {
 				// Step PD1 (B3-1 (b)): within one mod set the whole columns are compared exactly below, so the surface windows
 				// add nothing; between two mod sets the limit of decorated columns holds in the surface window only.
@@ -1064,6 +1159,11 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				String area = key.substring(SURFACE.length());
 				String wholeOurs = ours.get("decorated " + area);
 				String wholeTheirs = ref.get("decorated " + area);
+				if (W1Windows.isW1(area) && (other == null || wholeTheirs == null)) {
+					// Step DR4a: a reference written before the W1 windows has no entries for them; a warning, as within one mod set.
+					PolishForests.LOG.warn("[determinism] reference {} has no entry {} (written before step DR4a?)", file, key);
+					continue;
+				}
 				if (other == null || wholeOurs == null || wholeTheirs == null) {
 					failures.add(label + " vs " + refName + ": " + key + " has no surface window hashes in the reference (written "
 							+ "before step PD1?); write the reference with this build");
@@ -1085,22 +1185,43 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				long[] oursHash = Area.parseHex(line.substring(i + 1));
 				long[] theirs = Area.parseHex(other);
 				String zone = zones.get(key.substring("decorated ".length()));
-				PolishForests.LOG.info("[determinism] {} vs {}: {} differences by zone of the steps F: {}", label, refName, key,
-						zoneReport(oursHash, theirs, zone));
-				if ((STEP_HERBS || STEP_ANTHILLS || STEP_UNDER_WOOD) && Boolean.getBoolean("polishforests.determinism.stepZones")
+				if (W1Windows.isW1(key.substring("decorated ".length()))) {
+					PolishForests.LOG.info("[determinism] {} vs {}: {} differences by zone of the W1 window: {}", label, refName, key,
+							w1ZoneReport(oursHash, theirs, zone));
+					if (STEP_W1 && !otherSet) {
+						// Step DR4a (for DR4-lite): only the vanilla biomes DR4-lite changes and their reach may differ.
+						int away = 0;
+						for (int c = 0; c < oursHash.length && c < zone.length(); c++) {
+							away += "WEf".indexOf(zone.charAt(c)) < 0 && oursHash[c] != theirs[c] ? 1 : 0;
+						}
+						if (away > 0) {
+							failures.add(label + " vs " + refName + ": " + key + " differs in " + away + " columns away from the "
+									+ "plains, meadows and groves and their reach (-PdeterminismStepW1)");
+						}
+						continue;
+					}
+				} else {
+					PolishForests.LOG.info("[determinism] {} vs {}: {} differences by zone of the steps F: {}", label, refName, key,
+							zoneReport(oursHash, theirs, zone));
+				}
+				if ((STEP_HERBS || STEP_ANTHILLS || STEP_UNDER_WOOD || STEP_STANDS) && Boolean.getBoolean("polishforests.determinism.stepZones")
 						&& !otherSet) {
 					// Step C3 (KC-3): against the build before the step the decoration may differ only in the columns whose
 					// planned plant is the nettle or the yellow iris (zone N), in the forests of the steps F as anywhere else.
 					// Step FA8: with -PdeterminismStepAnthills only in the columns of the sited anthills (zone A). Step PD1
 					// (B3-5 (b)): with -PdeterminismStepUnderWood only where a one-block nettle or iris stands under leaves or
 					// a log (zone U).
-					char allowed = STEP_UNDER_WOOD ? 'U' : STEP_ANTHILLS ? 'A' : 'N';
+					// Step DR1 (KD-3, -PdeterminismStepStands): only in the forests whose tree stand palette has composition types
+					// or the larch admixture, their blend belts and the reach of their crowns (zone S).
+					char allowed = STEP_STANDS ? 'S' : STEP_UNDER_WOOD ? 'U' : STEP_ANTHILLS ? 'A' : 'N';
 					int away = 0;
 					for (int c = 0; c < oursHash.length && c < zone.length(); c++) {
 						away += zone.charAt(c) != allowed && oursHash[c] != theirs[c] ? 1 : 0;
 					}
 					if (away > 0) {
-						failures.add(label + " vs " + refName + ": " + key + " differs in " + away + (STEP_UNDER_WOOD
+						failures.add(label + " vs " + refName + ": " + key + " differs in " + away + (STEP_STANDS
+								? " columns away from the forests with composition types or the larch admixture (KD-3 of step DR1)"
+								: STEP_UNDER_WOOD
 								? " columns away from the one-block nettle and iris under leaves or a log (step PD1)"
 								: STEP_ANTHILLS ? " columns away from the anthill columns (step FA8)"
 								: " columns away from the nettle and iris columns (KC-3 of step C3)"));
@@ -1226,10 +1347,39 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 */
 	private static final boolean STEP_UNDER_WOOD = Boolean.getBoolean("polishforests.determinism.stepUnderWood");
 	/**
+	 * Step DR1 of docs/05-m3-drzewa.md (KD-3): {@code -PdeterminismStepStands} (with {@code -PdeterminismStepZones}) marks as
+	 * zone {@code S} (over any other zone) the columns of the forests whose tree stand palette has composition types of the
+	 * managed stands or the larch admixture ({@link #STEP_STANDS_FORESTS}), of their blend belts, and within
+	 * {@value #STEP_REACH} blocks of them; against the reference of the build before the step only those columns may differ.
+	 */
+	private static final boolean STEP_STANDS = Boolean.getBoolean("polishforests.determinism.stepStands");
+	/**
+	 * Step DR1: the forests whose rules of the generated {@code tree_stand} palette have {@code compositions} or an
+	 * {@code admixture} (the birch stands of the fresh, mixed and moist pine forest and of the mixed forest, the pine and
+	 * planted spruce stands of mode D, the larch of the mixed pine, mixed, oak-hornbeam, lowland beech, upland fir and
+	 * Carpathian beech forests).
+	 */
+	private static final pl.polishforests.worldgen.habitat.HabitatBiome[] STEP_STANDS_FORESTS = {
+			pl.polishforests.worldgen.habitat.HabitatBiome.FRESH_PINE_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.MOIST_PINE_FOREST,
+			pl.polishforests.worldgen.habitat.HabitatBiome.MIXED_PINE_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.MIXED_FOREST,
+			pl.polishforests.worldgen.habitat.HabitatBiome.OAK_HORNBEAM_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.LOWLAND_BEECH_FOREST,
+			pl.polishforests.worldgen.habitat.HabitatBiome.UPLAND_FIR_FOREST, pl.polishforests.worldgen.habitat.HabitatBiome.MONTANE_BEECH_FOREST};
+	/**
 	 * Step PD1 (B3-1 (b)): prefix of the lines of the surface window hashes of the decorated columns (world 1), compared
 	 * only between two mod sets ({@link TerrainBlocks#splitDecoration}).
 	 */
 	private static final String SURFACE = "surface ";
+	/**
+	 * Step DR4a: prefix of the lines of the corners of the W1 windows ({@code w1window w1 default <index> <x>,<z>}); against a
+	 * reference that has them they must be the same (else the windows moved and the hashes are not comparable).
+	 */
+	private static final String W1_WINDOW = "w1window ";
+	/**
+	 * Step DR4a: {@code -PdeterminismStepW1} lets the decorated columns of the W1 windows differ from a reference of the same
+	 * mod set only in the zones {@code W}, {@code E} and {@code f} of {@link #w1Zones} (DR4-lite: the trees of the planner on
+	 * the plains and the meadows, the grove); the terrain of the windows and every area of "Poland" stay exact.
+	 */
+	private static final boolean STEP_W1 = Boolean.getBoolean("polishforests.determinism.stepW1");
 
 	/**
 	 * Step PD1 (B3-5 (b)): marks as zone {@code U} the columns of an area (world 1, decorated and post-processed) in whose
@@ -1256,6 +1406,61 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 							below = here;
 						}
 					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Step DR1 (KD-3): marks as zone {@code S} (over any other zone) the columns of an area in a forest of
+	 * {@link #STEP_STANDS_FORESTS} or in its blend belt, and within {@value #STEP_REACH} blocks (Chebyshev) of them.
+	 */
+	private static void standZones(ServerLevel level, int ox, int oz, Area area, char[] zone) {
+		if (!(level.getChunkSource().getGenerator() instanceof PolandChunkGenerator gen)) {
+			return;
+		}
+		ForestBlend blend = gen.forestBlend(level.getSeed());
+		int[] indices = new int[STEP_STANDS_FORESTS.length];
+		for (int f = 0; f < indices.length; f++) {
+			indices[f] = java.util.Arrays.asList(ForestBlend.FORESTS).indexOf(STEP_STANDS_FORESTS[f]);
+		}
+		int side = SIZE * 16;
+		float[] s = new float[ForestBlend.FORESTS.length + 1];
+		boolean[] flagged = new boolean[side * side];
+		for (int cx = 0; cx < SIZE; cx++) {
+			for (int cz = 0; cz < SIZE; cz++) {
+				ForestBlend.Field field = blend.field(ox + cx, oz + cz);
+				for (int x = 0; x < 16; x++) {
+					for (int z = 0; z < 16; z++) {
+						int i = (cx * SIZE + cz) * 256 + x * 16 + z;
+						int wx = ((ox + cx) << 4) + x;
+						int wz = ((oz + cz) << 4) + z;
+						var biome = level.getBiome(new net.minecraft.core.BlockPos(wx, area.ground()[i], wz));
+						field.at(wx, wz, s);
+						boolean hit = false;
+						for (int f = 0; f < indices.length && !hit; f++) {
+							hit = biome.is(pl.polishforests.worldgen.chunk.ModBiomeKeys.key(STEP_STANDS_FORESTS[f])) || s[indices[f]] > 0;
+						}
+						flagged[(cx * 16 + x) * side + cz * 16 + z] = hit;
+					}
+				}
+			}
+		}
+		int w = side + 1;
+		int[] sum = new int[w * w];
+		for (int x = 0; x < side; x++) {
+			for (int z = 0; z < side; z++) {
+				sum[(x + 1) * w + z + 1] = (flagged[x * side + z] ? 1 : 0) + sum[x * w + z + 1] + sum[(x + 1) * w + z] - sum[x * w + z];
+			}
+		}
+		for (int x = 0; x < side; x++) {
+			for (int z = 0; z < side; z++) {
+				int x0 = Math.max(0, x - STEP_REACH);
+				int z0 = Math.max(0, z - STEP_REACH);
+				int x1 = Math.min(side, x + STEP_REACH + 1);
+				int z1 = Math.min(side, z + STEP_REACH + 1);
+				if (sum[x1 * w + z1] - sum[x0 * w + z1] - sum[x1 * w + z0] + sum[x0 * w + z0] > 0) {
+					zone[((x >> 4) * SIZE + (z >> 4)) * 256 + (x & 15) * 16 + (z & 15)] = 'S';
 				}
 			}
 		}
@@ -1317,7 +1522,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		char[] zone = new char[SIZE * SIZE * 256];
 		java.util.Arrays.fill(zone, '.');
 		if (!(level.getChunkSource().getGenerator() instanceof PolandChunkGenerator gen)) {
-			return zone;
+			return w1Zones(level, ox, oz, area, zone);
 		}
 		ForestBlend blend = gen.forestBlend(level.getSeed());
 		pl.polishforests.worldgen.landscape.LandscapeModel model = gen.model(level.getSeed());
@@ -1393,8 +1598,78 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		return zone;
 	}
 
+	/**
+	 * Step DR4a: the zones of a W1 window (any world not of the type "Poland"; see {@link #STEP_ZONE}): per column of the
+	 * fixed-order world 1 {@code F} on a biome of the mod (the forests that replace the vanilla forests), {@code W} on a
+	 * vanilla biome of {@link W1Windows#CHANGED} (the plains, meadows and groves whose decoration DR4-lite changes); within
+	 * {@value #STEP_REACH} blocks of a {@code W} column (the crowns and the ecotone of the forest edges) {@code f} in a forest
+	 * and {@code E} elsewhere; {@code B} within that reach of a forest; {@code .} elsewhere. With
+	 * {@code -PdeterminismStepW1} the decorated columns of a window may differ from a reference of the same mod set only in
+	 * {@code W}, {@code E} and {@code f} ({@link #STEP_W1}); with {@code -PdeterminismStepZones} (KF-3) only outside
+	 * {@code .}, as in the areas of "Poland".
+	 */
+	private static char[] w1Zones(ServerLevel level, int ox, int oz, Area area, char[] zone) {
+		int side = SIZE * 16;
+		boolean[] forest = new boolean[side * side];
+		boolean[] changed = new boolean[side * side];
+		for (int cx = 0; cx < SIZE; cx++) {
+			for (int cz = 0; cz < SIZE; cz++) {
+				for (int x = 0; x < 16; x++) {
+					for (int z = 0; z < 16; z++) {
+						int i = (cx * SIZE + cz) * 256 + x * 16 + z;
+						var biome = level.getBiome(new net.minecraft.core.BlockPos(((ox + cx) << 4) + x, area.ground()[i],
+								((oz + cz) << 4) + z));
+						var key = biome.unwrapKey().orElse(null);
+						if (key == null) {
+							continue;
+						}
+						String namespace = key.identifier().getNamespace();
+						if (namespace.equals(PolishForests.MOD_ID)) {
+							zone[i] = 'F';
+							forest[(cx * 16 + x) * side + cz * 16 + z] = true;
+						} else if (namespace.equals("minecraft") && W1Windows.CHANGED.contains(key.identifier().getPath())) {
+							zone[i] = 'W';
+							changed[(cx * 16 + x) * side + cz * 16 + z] = true;
+						}
+					}
+				}
+			}
+		}
+		reach(zone, changed, 'F', 'f');
+		reach(zone, changed, '.', 'E');
+		reach(zone, forest, '.', 'B');
+		return zone;
+	}
+
+	/**
+	 * Step DR4a: the corners of the W1 windows ({@link W1Windows}), found by the search of {@code /locate biome} in the
+	 * vanilla source the biome source of W1 wraps.
+	 */
+	private static int[][] w1Corners(ServerLevel level) {
+		if (!(level.getChunkSource().getGenerator().getBiomeSource()
+				instanceof pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource source)) {
+			throw new AssertionError("The W1 world has no biome source polishforests:vanilla_forests");
+		}
+		var randomState = level.getChunkSource().randomState();
+		// The world spawn (a function of the seed, unlike the player's place within the spawn radius): the windows keep clear
+		// of the chunks decorated around it while the world loads.
+		var spawn = level.getRespawnData().pos();
+		return W1Windows.corners((x, z, biomes) -> {
+			var hit = source.source().findClosestBiome3d(new net.minecraft.core.BlockPos(x, W1Windows.SEARCH_Y, z),
+					W1Windows.SEARCH_RADIUS, W1Windows.SEARCH_STEP, W1Windows.SEARCH_STEP_VERTICAL,
+					h -> h.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")
+							&& biomes.contains(k.identifier().getPath())).orElse(false), randomState, level);
+			return hit == null ? null : new int[] {hit.getFirst().getX(), hit.getFirst().getZ()};
+		}, SIZE, spawn.getX(), spawn.getZ());
+	}
+
 	/** Marks with {@code mark} the {@code .} columns of a zone within {@link #STEP_REACH} (Chebyshev) of a flagged column. */
 	private static void reach(char[] zone, boolean[] flagged, char mark) {
+		reach(zone, flagged, '.', mark);
+	}
+
+	/** Marks with {@code mark} the {@code from} columns of a zone within {@link #STEP_REACH} (Chebyshev) of a flagged column. */
+	private static void reach(char[] zone, boolean[] flagged, char from, char mark) {
 		int side = SIZE * 16;
 		int w = side + 1;
 		int[] sum = new int[w * w];
@@ -1406,7 +1681,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		for (int x = 0; x < side; x++) {
 			for (int z = 0; z < side; z++) {
 				int i = ((x >> 4) * SIZE + (z >> 4)) * 256 + (x & 15) * 16 + (z & 15);
-				if (zone[i] != '.') {
+				if (zone[i] != from) {
 					continue;
 				}
 				int x0 = Math.max(0, x - STEP_REACH);
@@ -1425,12 +1700,12 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	 * step F4 and their reach, in the slice forests, outside the forest of step F7, elsewhere).
 	 */
 	private static String zoneReport(long[] ours, long[] theirs, String zones) {
-		int[] differ = new int[10];
-		int[] columns = new int[10];
+		int[] differ = new int[11];
+		int[] columns = new int[11];
 		for (int i = 0; i < ours.length && i < zones.length(); i++) {
 			char c = zones.charAt(i);
 			int z = c == 'F' ? 0 : c == 'B' ? 1 : c == 'H' ? 2 : c == 'R' ? 4 : c == 'M' ? 5 : c == 'T' ? 6 : c == 'N' ? 7 : c == 'A' ? 8
-					: c == 'U' ? 9 : 3;
+					: c == 'U' ? 9 : c == 'S' ? 10 : 3;
 			columns[z]++;
 			differ[z] += ours[i] != theirs[i] ? 1 : 0;
 		}
@@ -1440,9 +1715,27 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				+ "%d of %d, in the influence of a Tatra complex (step TT1) %d of %d, elsewhere %d of %d, nettle and iris columns (step "
 				+ "C3, zone N, with -PdeterminismStepHerbs) %d of %d, anthill columns (step FA8, zone A, with "
 				+ "-PdeterminismStepAnthills) %d of %d, one-block nettle and iris under leaves or a log (step PD1, zone U, with "
-				+ "-PdeterminismStepUnderWood) %d of %d", differ[0], columns[0],
+				+ "-PdeterminismStepUnderWood) %d of %d, forests with composition types or the larch admixture and their reach (step "
+				+ "DR1, zone S, with -PdeterminismStepStands) %d of %d", differ[0], columns[0],
 				differ[1], columns[1], differ[2], columns[2], differ[4], columns[4], differ[5], columns[5], differ[6], columns[6],
-				differ[3], columns[3], differ[7], columns[7], differ[8], columns[8], differ[9], columns[9]);
+				differ[3], columns[3], differ[7], columns[7], differ[8], columns[8], differ[9], columns[9], differ[10], columns[10]);
+	}
+
+	/** Step DR4a: differing decorated columns of a W1 window by zone of {@link #w1Zones}. */
+	private static String w1ZoneReport(long[] ours, long[] theirs, String zones) {
+		String kinds = "FWfEB.";
+		int[] differ = new int[kinds.length() + 1];
+		int[] columns = new int[kinds.length() + 1];
+		for (int i = 0; i < ours.length && i < zones.length(); i++) {
+			int z = kinds.indexOf(zones.charAt(i));
+			z = z < 0 ? kinds.length() : z;
+			columns[z]++;
+			differ[z] += ours[i] != theirs[i] ? 1 : 0;
+		}
+		return String.format(Locale.ROOT, "in the forests of the mod %d of %d, on the plains, meadows and groves (DR4-lite) %d of %d, "
+				+ "in their reach in a forest %d of %d and elsewhere %d of %d, in the reach of a forest %d of %d, elsewhere %d of %d, "
+				+ "marked by a step flag %d of %d", differ[0], columns[0], differ[1], columns[1], differ[2], columns[2], differ[3],
+				columns[3], differ[4], columns[4], differ[5], columns[5], differ[6], columns[6]);
 	}
 
 	/** Differing blocks against the block-by-block file next to the reference; empty if that file is missing. */
@@ -1478,7 +1771,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		ui.setAllowCommands(true);
 		// Structures on, as in a real world: the ground under village pieces and the vegetation mask take part.
 		ui.setGenerateStructures(true);
-		ui.setWorldType(ui.getNormalPresetList().stream().filter(e -> e.preset().is(preset)).findFirst()
+		ui.setWorldType(ui.getNormalPresetList().stream().filter(e -> e.preset() != null && e.preset().is(preset)).findFirst()
 				.orElseThrow(() -> new AssertionError("Missing world type " + preset.identifier())));
 		if (presentDay) {
 			if (!(ui.getSettings().selectedDimensions().overworld() instanceof PolandChunkGenerator gen)) {
