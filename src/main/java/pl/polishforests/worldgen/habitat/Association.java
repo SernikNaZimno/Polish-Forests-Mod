@@ -66,7 +66,17 @@ public enum Association {
 	 * Step TT4: the Tatra regiel on granite and gneiss on the sunny (south-facing) slopes, in patches, with the European
 	 * larch as an admixture: in the lower regiel the fir-spruce forest, in the upper regiel the spruce forest with larch.
 	 */
-	LARCH_SLOPE;
+	LARCH_SLOPE,
+	/**
+	 * Step DR4-lite: a copse of the open land of the world type "Default + Polish Forests" (a small group of trees on the
+	 * vanilla plains and meadows, in rounded patches); never in a "Poland" world.
+	 */
+	FIELD_COPSE,
+	/**
+	 * Step DR4-lite: the spruces of the vanilla grove in the world type "Default + Polish Forests" (the planner's spruces in
+	 * place of the vanilla ones, the biome and its snowy ground stay); never in a "Poland" world.
+	 */
+	GROVE_SPRUCES;
 
 	private static final Association[] VALUES = values();
 
