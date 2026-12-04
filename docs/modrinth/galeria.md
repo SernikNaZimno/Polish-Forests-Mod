@@ -26,4 +26,5 @@ Zrzuty robi albo wybiera użytkownik (G.36: agenci nie oceniają wyglądu). List
 
 - Czy cele `tarn`, `cirque`, `waterfall` znajdują coś w świecie GAMEPLAY z tym ziarnem (`/polishforests find tatra` najpierw).
 - Dodatkowe zdjęcia opcjonalne: sarna lub dzik (`/polishforests fauna` pokazuje, czy są w pobliżu), tryb „dzisiejsza Polska” (`/polishforests find stand spruce_planted`), zwalone drzewa w lesie naturalnym.
+- Opcjonalnie świat „Default + Polish Forests” (DR4-lite): `/locate biome minecraft:plains` albo `minecraft:meadow` (samotne drzewa i kępy moda), `/locate biome minecraft:grove` (świerki moda na śniegu); podpis: „Lone trees of the mod on vanilla plains”.
 - Okładka (pierwszy zrzut) i ikona: ikona jest w `src/main/resources/assets/polishforests/icon.png`.
