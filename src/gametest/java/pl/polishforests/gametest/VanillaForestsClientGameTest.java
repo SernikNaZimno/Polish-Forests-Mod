@@ -805,6 +805,11 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 	 * their leaves, on the columns of the open land at least {@value #OPEN_EDGE} blocks from any other vanilla biome (whose
 	 * crowns may reach across) and outside the pieces of structures (a village keeps its own blocks). Fails on a vanilla tree
 	 * there, and when no planner trunk stands on at least {@value #OPEN_COLUMNS_MIN} columns of the plains or the grove.
+	 *
+	 * <p>A vanilla tree is told by its vanilla wood: the shrubs of the forest mantle of the mod (the hazel, the juniper, the
+	 * alder buckthorn) have stems of the mod under crowns of the vanilla oak, spruce and jungle leaves, and they stand on the
+	 * open side of a forest edge (stage 2 of DR4-lite: the first run found 351 and 198 oak leaves there and no vanilla wood).
+	 * The vanilla leaves stay in the report, split by the distance {@value #OPEN_MANTLE} from a forest column of the mod.
 	 */
 	private static void openLandArea(ServerLevel level, String path, BlockPos at, StringBuilder report, List<String> failures) {
 		int size = CENSUS_CHUNKS * 16;
@@ -813,6 +818,7 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		int[] ground = new int[size * size];
 		boolean[] open = new boolean[size * size];
 		int[] other = new int[(size + 1) * (size + 1)];
+		int[] forests = new int[(size + 1) * (size + 1)];
 		for (int dx = 0; dx < size; dx++) {
 			for (int dz = 0; dz < size; dz++) {
 				int x = origin[0] + dx;
@@ -821,9 +827,12 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 				ground[i] = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, level.getChunkSource().randomState());
 				open[i] = openLand(level, x, ground[i], z) != null;
 				// Other vanilla columns (not the open land, not a forest of the mod).
-				boolean foreign = !open[i] && !forestColumn(level, x, ground[i], z);
+				boolean forest = !open[i] && forestColumn(level, x, ground[i], z);
+				boolean foreign = !open[i] && !forest;
 				other[(dx + 1) * (size + 1) + dz + 1] = (foreign ? 1 : 0) + other[dx * (size + 1) + dz + 1]
 						+ other[(dx + 1) * (size + 1) + dz] - other[dx * (size + 1) + dz];
+				forests[(dx + 1) * (size + 1) + dz + 1] = (forest ? 1 : 0) + forests[dx * (size + 1) + dz + 1]
+						+ forests[(dx + 1) * (size + 1) + dz] - forests[dx * (size + 1) + dz];
 			}
 		}
 		int openColumns = 0;
@@ -831,6 +840,8 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		int structure = 0;
 		int trunks = 0;
 		int vanillaLeaves = 0;
+		int mantleLeaves = 0;
+		int vanillaWood = 0;
 		List<String> vanillaAt = new ArrayList<>();
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 		for (int dx = 0; dx < size; dx++) {
@@ -854,10 +865,18 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 					continue;
 				}
 				inner++;
+				boolean nearForest = !deepIn(forests, size, dx, dz, OPEN_MANTLE);
 				for (int y = ground[i]; y <= ground[i] + 40; y++) {
 					BlockState s = level.getBlockState(p.set(x, y, z));
 					if (s.is(BlockTags.LEAVES) && !mod(s)) {
-						vanillaLeaves++;
+						if (nearForest) {
+							mantleLeaves++;
+						} else {
+							vanillaLeaves++;
+						}
+					}
+					if (s.is(BlockTags.LOGS) && !mod(s)) {
+						vanillaWood++;
 						if (vanillaAt.size() < 6) {
 							vanillaAt.add(String.format(Locale.ROOT, "%s at (%d, %d, %d)", BuiltInRegistries.BLOCK.getKey(s.getBlock()), x, y, z));
 						}
@@ -866,12 +885,13 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 			}
 		}
 		String line = String.format(Locale.ROOT, "open land %s at (%d, %d): columns %d, planner trunks %d (%.2f per chunk of the "
-				+ "open land), columns %d+ blocks from another vanilla biome %d (on structure pieces %d), vanilla leaves there %d %s",
+				+ "open land), columns %d+ blocks from another vanilla biome %d (on structure pieces %d), vanilla wood there %d %s, "
+				+ "vanilla leaves there %d within %d blocks of a forest of the mod (its mantle shrubs) and %d farther",
 				path, at.getX(), at.getZ(), openColumns, trunks, openColumns == 0 ? 0 : 256.0 * trunks / openColumns, OPEN_EDGE, inner,
-				structure, vanillaLeaves, vanillaAt);
+				structure, vanillaWood, vanillaAt, mantleLeaves, OPEN_MANTLE, vanillaLeaves);
 		report.append(line).append('\n');
 		PolishForests.LOG.info("[vanilla_forests] DR4-lite " + line);
-		if (vanillaLeaves > 0) {
+		if (vanillaWood > 0) {
 			failures.add(line + ": vanilla trees on the open land (DR4-lite)");
 		}
 		if (!path.equals("meadow") && openColumns >= OPEN_COLUMNS_MIN && trunks == 0) {
@@ -881,6 +901,8 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 
 	/** Step DR4-lite: distance (blocks) from another vanilla biome of the columns checked for vanilla trees. */
 	static final int OPEN_EDGE = 8;
+	/** Step DR4-lite: the vanilla leaves of the open land within this many blocks of a forest column (its mantle shrubs). */
+	static final int OPEN_MANTLE = 12;
 	/** Step DR4-lite: the least open land columns of a census with at least one planner trunk (plains, grove). */
 	static final int OPEN_COLUMNS_MIN = 8000;
 
@@ -911,6 +933,16 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		String path = BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
 		return path.contains("root") || path.contains("flare") || path.contains("branch") || path.contains("twig")
 				|| path.equals("forest_moss_carpet") || path.equals("mossy_podzol") || path.contains("trunk");
+	}
+
+	/** Whether the square of {@code reach} blocks around column (dx, dz), clipped to the area, holds none of the counted columns. */
+	private static boolean deepIn(int[] counted, int size, int dx, int dz, int reach) {
+		int x0 = Math.max(0, dx - reach);
+		int z0 = Math.max(0, dz - reach);
+		int x1 = Math.min(size, dx + reach + 1);
+		int z1 = Math.min(size, dz + reach + 1);
+		int w = size + 1;
+		return counted[x1 * w + z1] - counted[x0 * w + z1] - counted[x1 * w + z0] + counted[x0 * w + z0] == 0;
 	}
 
 	private static boolean deep(int[] other, int size, int dx, int dz, int reach) {
