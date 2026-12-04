@@ -1924,3 +1924,12 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **WY1-e:** zależności opcjonalne w `release.yml` podane slugami Modrinth (`fallingtree`, `tree-harvester`); slugów nie sprawdzono na stronie Modrinth (do sprawdzenia przez użytkownika albo INT przed pierwszym uruchomieniem przepływu).
 - **WY1-f:** roadmapa w opisie Modrinth według `docs/06` §2.2 (1.1–1.8), bez numerów wersji.
 - **WY1-g:** „15” w tekstach i w `docs/06` G-10 to rodzaje nowego drewna (`WoodSet`), nie gatunki drzew: gatunków drzew z własnym pniem jest 19, sadzonek 22; kontrola liczb G-10 liczy według tego.
+
+### I.9 Drobne wybory INT w etapie 2 partii P2 (ocena przebiegów, 2026-12-04; termin CP-1.0-1)
+
+Źródło: `docs/06` „Stan po partii P2”.
+
+- **P2-a:** wszystkie przebiegi P2 jednym łańcuchem pod strażnikiem gry (kolejność z `runs.md`: `determinism`, `determinism` z fauną, `sound`, `habitats`, `ui`, pełny `test`, RV-7), bez powtórek; przebieg 1a (`-Pscales=w1`) pominięty, bo wiersze W1 pełnego `determinism` są identyczne z referencją P1.
+- **P2-b:** różnica zwierząt przy generacji w odwróconej kolejności (15 z 72 obszarów) zostaje raportem testu: kryterium DP-178 i S-3 to stała kolejność (72 z 72 identyczne), a kolejność generacji chunków w prawdziwej grze sprawdza „swobodna” (72 z 72 jak stała).
+- **P2-c:** DP-219 (kontrola żab w grądzie świata W1) w P2 nie wystąpił (1 żaba w grądzie w każdym świecie); wpis zostaje otwarty na liście „Do kroku porządkowego”, bo przyczyna (spawner bez losowania miejsca nad wodą) jest bez zmian.
+- **P2-d:** zielony przepływ `Tests` na GitHubie (RV-7) sprawdza użytkownik na stronie Actions przed paczką RC (na maszynie nie ma `gh`); lokalna kontrola RV-7 (`fastTest build -Pmod_version=1.0.0`, `release_check.py jar`, awk notatek) zielona.

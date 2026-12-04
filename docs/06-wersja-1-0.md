@@ -542,7 +542,7 @@ Suma obszarów `test_plan.py 3144ab4 --end` (lekki reżim): `unit` (pełny `test
 
 **Czekanie na grę użytkownika:** 0 min (strażnik ani razu nie wykrył gry; `waits.log` nie powstał). Czekanie na sloty innych torów: ok. 50 min przed R-14c (01:40–02:30).
 
-## Stan po partii P2 (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów, etap 2: ocena wyników i zamknięcie) — szkic
+## Stan po partii P2 (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów, etap 2: ocena wyników i zamknięcie)
 
 **Baza partii:** `f00e8c8` (`main` po partii RT). Etap 1 ruszył w nocy 2/3 → 3 (04:37), przed planowym „najpóźniej o 13:00”, bo oba kroki miały propozycje „stan: zamknięty”.
 
@@ -567,14 +567,26 @@ Czubki gałęzi (`origin/v1/hg` `2e05a2a`, `origin/v1/wy` `77f1531`) mają po co
 
 | # | Przebieg | Slot | Oczekiwane | Wynik |
 |---|---|---|---|---|
-| 1 | `determinism` bez paczki (REAL, GAMEPLAY, okna W1) wobec referencji DR1; wiersze W1 wobec referencji P1 (`diff`) | machine | EXIT 0; „Polska” 68/68 obszarów 0 różnic terenu i dekoracji; okna W1 z narożnikami P1, wiersze identyczne z `determinism_w1/plain.txt` (inaczej 1a: `-Pscales=w1` wobec P1) | (etap 2) |
-| 2 | `determinism -PdeterminismSpawnMobs` wobec nr 1 (DP-178, S-3) | machine | EXIT 0; bloki = nr 1; zwierzęta przy generacji w obu światach stałej kolejności identyczne | (etap 2) |
-| 3 | `fauna -Psites=sound` (S-1, S-2) | machine | EXIT 0 bez `FAIL` (dopuszczalny tylko znany DP-219); żaby w olsach jak w RT | (etap 2) |
-| 4 | `fauna -Psites=habitats` (zamówione przez HG2) | machine | EXIT 0; gęstości według siedlisk jak w FA10/PD1 | (etap 2) |
-| 5 | `ui` + `release_check.py log` | machine | EXIT 0; 0 niedozwolonych wpisów; loader przyjmuje `fabric-api >=0.161.0` | (etap 2) |
-| 6 | pełny `tools/dev/run-tests test` | machine | PASS (G-4 migawka, G-6 `LanguageParityTest`, `PerformanceThresholdsTest`, `GoldenTerrainTest`) | (etap 2) |
-| 7 | RV-7: `./gradlew fastTest build -x test -PtestForks=2 -Pmod_version=1.0.0`, `release_check.py jar`, awk `[1.0.0]` | heavy | BUILD SUCCESSFUL; `polishforests-1.0.0.jar` bez gametestów; `fabric.mod.json` w jarze z wersją 1.0.0; notatki wydania niepuste | (etap 2) |
+| 1 | `determinism` bez paczki (REAL, GAMEPLAY, okna W1) wobec referencji DR1; wiersze W1 wobec referencji P1 (`diff`) | machine | EXIT 0; „Polska” 68/68 obszarów 0 różnic terenu i dekoracji; okna W1 z narożnikami P1, wiersze identyczne z `determinism_w1/plain.txt` (inaczej 1a: `-Pscales=w1` wobec P1) | **EXIT 0**, 31 min: „Polska” 68/68 obszarów teren identyczny i dekoracja 0 kolumn różnic wobec DR1; okna W1 z narożnikami P1, `diff` wierszy W1 z P1 0 linii, więc bez 1a; 0 raportów awarii, 0 ERROR moda |
+| 2 | `determinism -PdeterminismSpawnMobs` wobec nr 1 (DP-178, S-3) | machine | EXIT 0; bloki = nr 1; zwierzęta przy generacji w obu światach stałej kolejności identyczne | **EXIT 0**, 31 min: bloki 72/72 identyczne z nr 1; zwierzęta przy generacji stałej kolejności identyczne w 72/72 obszarach (874 zwierzęta w obszarach świata 1); odwrócona kolejność różna w 15/72 (tylko raport); 0 awarii |
+| 3 | `fauna -Psites=sound` (S-1, S-2) | machine | EXIT 0 bez `FAIL` (dopuszczalny tylko znany DP-219); żaby w olsach jak w RT | **EXIT 0**, 26 min, 0 `FAIL` (DP-219 tym razem nie wystąpił: 1 żaba w grądzie w każdym świecie): żaby w olsach 6 / 7 / 4 (GAMEPLAY / REAL / „Default + Polish Forests”), wszystkie ze spawnera, 0 wariantów wanilii; ptaki świt / dzień 4,27, zmierzch / dzień 1,71, styczeń 0,23 (jak RT); sójka słyszana 3 / 10 / 5 |
+| 4 | `fauna -Psites=habitats` (zamówione przez HG2) | machine | EXIT 0; gęstości według siedlisk jak w FA10/PD1 | **EXIT 0**, 48 min, 0 `FAIL`: gęstości w paśmie KFA-5 ×20–50 we wszystkich 12 zestawieniach (×22,6–×44,3; sarna REAL 58 zwierząt ×22,8, dzik GAMEPLAY ×44,3) |
+| 5 | `ui` + `release_check.py log` | machine | EXIT 0; 0 niedozwolonych wpisów; loader przyjmuje `fabric-api >=0.161.0` | **EXIT 0**, 2 min: `release_check` 0 niedozwolonych wpisów; Fabric API 0.161.0+26.3 bez błędu zależności; `find biome willow_scrub` 20,3 s |
+| 6 | pełny `tools/dev/run-tests test` | machine | PASS (G-4 migawka, G-6 `LanguageParityTest`, `PerformanceThresholdsTest`, `GoldenTerrainTest`) | **PASS**, 40 min (`run-tests` 2355 s, drzewo `6cce11e1b3f3`, kod `823d96c`): 814 testów w 157 klasach, 0 porażek, 6 pominiętych; `RegistrySnapshotTest` 7/7, `LanguageParityTest` 3/3, `PerformanceThresholdsTest` 7/7, `GoldenTerrainTest` 2/2 |
+| 7 | RV-7: `./gradlew fastTest build -x test -PtestForks=2 -Pmod_version=1.0.0`, `release_check.py jar`, awk `[1.0.0]` | heavy | BUILD SUCCESSFUL; `polishforests-1.0.0.jar` bez gametestów; `fabric.mod.json` w jarze z wersją 1.0.0; notatki wydania niepuste | **BUILD SUCCESSFUL**, 27 min: `fastTest` 668 testów (127 klas), 0 porażek; `polishforests-1.0.0.jar` (4,4 MB) i `-sources`; `release_check.py jar` OK (5828 wpisów, bez klas i punktów wejścia gametestów); w jarze `"version": "1.0.0"`, `fabric-api` `>=0.161.0`, nowy opis; notatki wydania z awk 43 wiersze |
 
 **Odstępstwa (etap 1):** (1) Scalone commity kroków z listy zlecenia, nie czubki gałęzi (czubki to tylko dopiski propozycji, przeniesione plikami). (2) Bez `determinism -Poptimization`, `vanilla_forests`, spisu `fauna` i `slice -Psites=samples` z mapy: HG2 nie zmienia bloków ani modeli, a sprawdzenie rejestru gry zastępuje pełny `test` (propozycja HG2). (3) Zielonego przepływu `Tests` na GitHubie (RV-7) nie sprawdzono w etapie 1 (brak `gh` na maszynie).
 
 **Czekanie na grę użytkownika (etap 1):** 0 min (strażnik pusty przed slotem heavy o 04:38).
+
+**Ocena (etap 2 INT, 2026-12-04 04:46–08:13; przebiegi jednym łańcuchem pod strażnikiem gry, wyniki w `handoff/v1/INT/P2/results.md`):** 7 z 7 przebiegów zgodnych z oczekiwaniami, bez usterki kroku. HG2 nie zmienia świata: teren i dekoracja „Polska” identyczne z DR1 (68/68), okna W1 identyczne z P1, zwierzęta przy generacji stałej kolejności identyczne we wszystkich 72 obszarach, więc S-3 (`HELD_HABITATS` w HEAD `spawnOriginalMobs`) nie przenosi siedlisk między chunkami. S-1 i S-2 w `fauna -Psites=sound`: po teleportach między miejscami żab w olsach 4–7 (RT 4–8), 0 żab poza spawnerem, pejzaż ptaków z tymi samymi proporcjami co w RT. Migawka rejestru +49 (G-4) i `LanguageParityTest` (G-6) zielone w pełnym teście. RV-7 lokalnie zielona: jar 1.0.0 bez gametestów, notatki wydania niepuste.
+
+**Log (`release_check.py log`):** 0 raportów awarii i 0 wpisów ERROR moda we wszystkich pięciu gametestach; linie wyjątków tylko środowisko (Realms SignedJWT, HTTP 401, JNA `Win32Exception`). Niedozwolone wpisy tylko znane: `(AttachmentChange) Received attachment change for unknown target!` dla `polishforests:column_climate` (DP-220; 7 / 22 / 372 / 1572 wpisów w `determinism`, `determinism` z fauną, `sound`, `habitats`) i w nr 1 ostrzeżenia „reference … has no entry w1…” (referencja DR1 nie ma okien W1, oczekiwane). `ui`: 0 niedozwolonych wpisów.
+
+**Runda poprawek i cofnięcia:** brak (bez usterki; żadnego `git revert`). Powtórek nie było; przebieg 1a niepotrzebny (`diff` W1 pusty).
+
+**Odstępstwa (etap 2):** (1) Zielonego przepływu `Tests` na GitHubie (część RV-7) dalej nie sprawdzono (brak `gh`); punkt dla użytkownika (strona Actions repozytorium) przed RC. (2) Odwrócona kolejność zwierząt przy generacji różna w 15 z 72 obszarów: test zapisuje ją tylko jako raport (porównanie stałej kolejności jest kryterium DP-178), bez wpisu DP. (3) `fauna -Psites=habitats` trwał 48 min wobec 20–30 min z `runs.md` (jak 37–48 min we wcześniejszych krokach); limit 60 min wystarczył. (4) Etap 2 bez zmian kodu: ostatni commit (tylko dokumentacja) opiera się na pełnym teście kodu `823d96c`.
+
+**Czekanie na grę użytkownika (etap 2):** 0 min (strażnik co 60 s przez cały łańcuch nie wykrył gry; `waits.log` pusty); czekanie na sloty innych torów 0 min.
+
+**Do sprawdzenia w grze (wieczór gry, CP-1.0-1):** lista z „Do sprawdzenia w grze” etapu 1 bez zmian (żaby w olsie po teleporcie, żaba z metką i na smyczy, zapis i wczytanie przy żabach, ptaki po powrocie do świata, Mod Menu i Fabric Loader, uprawnienia komend, ekran „Dostosuj”) oraz strona Actions: ostatni przebieg `Tests` na `main` zielony.
