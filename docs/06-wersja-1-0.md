@@ -650,7 +650,7 @@ Czubek gałęzi `origin/v1/w1` (`1964e05`) ma po commicie kroku tylko dopisek pr
 4. `/polishforests find biome oak_hornbeam_forest`: brzeg grądu przy równinie z płaszczem krzewów, bez wanilijnych dębów; samotne drzewa dalej na równinie.
 5. `/locate biome minecraft:meadow`: łąka górska z rzadkimi drzewami planera, czasem duży dąb wanilii z ulem; `/polishforests here` na kępie pokazuje „kępa drzew na otwartym terenie”.
 
-## Stan po partii P5a (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów — szkic, kolumna wyników pusta do etapu 2)
+## Stan po partii P5a (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów, etap 2: ocena wyników i zamknięcie)
 
 **Baza partii:** `33af49a` (`main` po partii P3). Partia łączy krok WY2 z **przeglądem przed wydaniem cz. 1** (§4.1 dzień 4, §5.1: obszary niezależne od DR4). Bramka DR4 zapadła w P3 (zielona), więc przegląd cz. 1 rusza w dzień 3 zamiast w dzień 4 po 12:00. Zamrożenie zakresu i napisów 2026-12-06 23:00 (V1-d11).
 
@@ -673,18 +673,28 @@ Czubek gałęzi `origin/v1/wy` (`8987525`) ma po commicie kroku tylko propozycj�
 
 | # | Przebieg | Slot | Oczekiwane | Wynik |
 |---|---|---|---|---|
-| 1 | `tatra` (obie skale) | machine | EXIT 0 (DR1: 43 min); cele `find` znalezione (w tym `tatra_foreland`, `foreland_gorge`), szczyt 2450–2530 m, łaty złotego pliku zgodne z modelem, KF-1 0 kłód wanilii, stawy bez przecieków | |
-| 2 | `fauna -Psites=habitats` | machine | EXIT 0 bez `FAIL`; KFA-5 12/12 w paśmie ×20–50 (P2: ×22,6–×44,3) | |
-| 3 | `fauna -Psites=sound` | machine | EXIT 0 bez `FAIL` (dopuszczalny tylko DP-219: żaby w grądzie świata W1); żaby w olsach 4–8 (P2: 6/7/4); ptaki tylko raport; pierwszy przebieg po DR4-lite | |
-| 4 | `habitats` (obie skale) | machine | EXIT 0; BIOMES w budżetach M2-10, gleby 11 miejsc zgodne, mrowiska ok. 0,66–0,68 / ha (norma 0,65 ± 35%) | |
-| 5 | `present_day` (obie skale) | machine | EXIT 0; wsie z 5 punktów, w trybie D żadna w lesie, kontrole wsi zielone, tryb po ponownym otwarciu ten sam | |
-| 6 | `ecotones` (obie skale) | machine | EXIT 0; 7 granic znalezionych w obu skalach (zrzuty bez oceny, G.36) | |
-| 7 | `probes` w 2 zestawach (wanilia z SS, `-Poptimization` z SS) | machine | 2 × EXIT 0 (P5: 6 × EXIT 0) | |
-| 8 | `ui` + `release_check.py log` | machine | EXIT 0; 0 niedozwolonych wpisów logu; zależność `fabric-api >=0.161.0` bez błędu | |
+| 1 | `tatra` (obie skale) | machine | EXIT 0 (DR1: 43 min); cele `find` znalezione (w tym `tatra_foreland`, `foreland_gorge`), szczyt 2450–2530 m, łaty złotego pliku zgodne z modelem, KF-1 0 kłód wanilii, stawy bez przecieków | **EXIT 0** (2. próba, 44 min; 1. przerwana po 33 min fałszywym alarmem strażnika), 0 `FAIL` w `report.txt`; szczyt 2504,8 m REAL i 2520,1 m GAMEPLAY; `find` `tarn`, `snow_patch`, `tatra_foreland`, `foreland_gorge` znalezione; łaty modelu bez szczytów poza modelem; KF-1 0 kłód wanilii w 7 + 7 próbkach (10,6–15,0 pni na chunk, kosodrzewina 0,7–1,9) |
+| 2 | `fauna -Psites=habitats` | machine | EXIT 0 bez `FAIL`; KFA-5 12/12 w paśmie ×20–50 (P2: ×22,6–×44,3) | **EXIT 0** (2. próba, 48 min; 1. przerwana po 4 min, gra użytkownika), 0 `FAIL`; KFA-5 w paśmie ×22,6–×43,0 w 11 z 12 zestawień; wyjątek: świat *Default + Polish Forests*, sarna ×11,3 (raport „few”: 4 zwierzęta na 6,5 ha, bez progu) |
+| 3 | `fauna -Psites=sound` | machine | EXIT 0 bez `FAIL` (dopuszczalny tylko DP-219: żaby w grądzie świata W1); żaby w olsach 4–8 (P2: 6/7/4); ptaki tylko raport; pierwszy przebieg po DR4-lite | **EXIT 0**, 26 min, 0 `FAIL`; żaby w olsach 6 / 6 / 4 (GAMEPLAY / REAL / Default), w grądzie 1 / 1 / 1 (bez porażki DP-219); alarm sójki słyszany przez 6 / 12 / 5 zwierząt, bliskie tak, dalekie nie |
+| 4 | `habitats` (obie skale) | machine | EXIT 0; BIOMES w budżetach M2-10, gleby 11 miejsc zgodne, mrowiska ok. 0,66–0,68 / ha (norma 0,65 ± 35%) | **EXIT 0** dopiero w 3. przebiegu `p5a_habitats_r3` z `-PtimingsReportOnly` (20 min 41 s). r1 i r2 bez tej flagi: **EXIT 1** na limicie czasu BIOMES (beskids 0,312 ms przy 0,3; lowland 0,218 ms przy 0,2), bez usterki funkcjonalnej. W r3: BIOMES ponad budżetem M2-10 (tylko raport) — REAL lowland 0,216 / 0,169, beskids 0,307 / 0,289, river 0,252 / 0,260 ms; GAMEPLAY 0,231 / 0,308, 0,353 / 0,334, 0,259 / 0,242 ms; mrowiska 0,66 / ha (REAL) i 0,68 / ha (GAMEPLAY) w borach (norma 0,65 ± 35%), zapisane 0,68 i 0,63 (WRITTEN_SHARE 0,66 ± 0,15); gleby zgodne we wszystkich miejscach obu skal; `generator.validate()` i 38 biomów zielone; `release_check` EXIT 0 |
+| 5 | `present_day` (obie skale) | machine | EXIT 0; wsie z 5 punktów, w trybie D żadna w lesie, kontrole wsi zielone, tryb po ponownym otwarciu ten sam | **EXIT 0**, 6 min; wsie znalezione w obu trybach (GAMEPLAY: wieś `village_taiga` 360 bloków od startu, leśna wieś w `mixed_pine_forest` 89%), kontrole wsi zielone, `locate` 0–170 ms |
+| 6 | `ecotones` (obie skale) | machine | EXIT 0; 7 granic znalezionych w obu skalach (zrzuty bez oceny, G.36) | **EXIT 0**, 7 min; wszystkie granice znalezione w obu skalach, każda z linią kamery (zrzuty bez oceny) |
+| 7 | `probes` w 2 zestawach (wanilia z SS, `-Poptimization` z SS) | machine | 2 × EXIT 0 (P5: 6 × EXIT 0) | **2 × EXIT 0** (po ok. 4 min); 6 linii przebiegów (wanilia / Sodium / Nvidium × SS / bez SS), 0 `FAIL` |
+| 8 | `ui` + `release_check.py log` | machine | EXIT 0; 0 niedozwolonych wpisów logu; zależność `fabric-api >=0.161.0` bez błędu | **EXIT 0**, 2 min; `fabric-api 0.161.0+26.3` załadowane bez błędu zależności; 0 niedozwolonych wpisów logu |
 
 **Odstępstwa (etap 1):** (1) Scalony commit kroku z listy zlecenia, nie czubek gałęzi (czubek to tylko propozycja, przeniesiona plikiem). (2) Bez pełnego `run-tests test` w P5a (wbrew §5.2 pkt 5): kod gry i testów identyczny z `69ee271` (P3: PASS, 823 testy), a pełny `test` biegnie w przeglądzie cz. 2 (noc 4/5) na commicie RC. (3) Bez RV-7: `release.yml` i `fabric.mod.json` bez zmian od P2 (RV-7 zielone w P2); awk notatek sprawdzony w scaleniu; RV-7 na wersji `1.0.0` w dniu 6 (§4.1). (4) `probes` w 2 z 6 zestawów (kod renderu bez zmian od P5, gdzie przeszło 6 zestawów); `-PnoSeasons` i `-PnoNvidium` poza zakresem. (5) Przegląd cz. 1 w dzień 3, nie w dzień 4 (bramka DR4 już zielona, P3).
 
 **Czekanie na grę użytkownika (etap 1):** 0 min (strażnik pusty przed slotem heavy o 11:28; `kill-stale-gametest --list` i `slot.sh status` puste).
+
+**Ocena (etap 2, kod `3e99295`, czyste drzewo):** 8 z 8 przebiegów przeglądu cz. 1 zielonych funkcjonalnie, bez `git revert` i bez zmian kodu. Jedyna porażka to `habitats` r1 i r2 na limitach czasu BIOMES (M2-10), w różnych miejscach i o mały margines (4–9%). Przyczyna po stronie zlecenia: polecenie w `runs.md` nie miało `-PtimingsReportOnly`, choć maszyna nie była cicha (działał VS Code z serwerem języka Java), a zasady każą tak uruchamiać testy czasowe. Runda poprawek: jedna powtórka `p5a_habitats_r3` z flagą w slocie machine (15:53–16:14) — EXIT 0, reszta testu (`locate`, gleby, mrowiska, ziele wysokie, półka brzegu) zielona. Czasy BIOMES zostają raportem (P5a-c, `docs/00` I.12): koszt generowania w tygodniu 1.0 ocenia bramka kosztu (`costTest` w przeglądzie cz. 2), a kod biomów nie zmienił się od zamknięcia M3.
+
+**Log (`release_check.py log`):** 0 raportów awarii poza zamierzonym zakończeniem `habitats` r1/r2 po asercji (`Minecraft has crashed!` po `FormattedException`), 0 wpisów ERROR moda. EXIT 1 tylko przez wpisy znane: DP-220 `AttachmentChange` (1572 w `fauna -Psites=habitats`, 372 w `sound`), w `probes -Poptimization` ModernFix, anulowane mixiny asyncparticles, refmap entityculling i ostrzeżenia Resolution, w `tatra` jeden nowy łagodny WARN „Failed to deliver packet, sending fallback system_chat” (P5a-d). EXIT 0: `ecotones`, `present_day`, `probes` wanilia, `ui`, `habitats` r3. Linie wyjątków tylko środowisko (Realms SignedJWT, HTTP 401, JNA `Win32Exception`).
+
+**Odstępstwa (etap 2):** (1) `habitats` w 3 przebiegach zamiast 1 (r1, r2 bez `-PtimingsReportOnly`; r3 z flagą); wyniki r1/r2 tylko jako pomiar na niecichej maszynie. (2) `tatra` i `fauna -Psites=habitats` po dwa starty (przerwania strażnika). (3) Strażnik gry (`game.ps1` w scratchpadzie) wziął `java.exe` rozszerzenia VS Code `redhat.java` za grę; dopisane wykluczenie `vscode.extensions` (tylko kopia w scratchpadzie; wzorzec strażnika w zleceniach do poprawki przy następnej partii). (4) Etap 2 bez zmian kodu; ostatni commit (dokumentacja) opiera się na pełnym teście kodu `69ee271` (P3), pełny `test` w przeglądzie cz. 2.
+
+**Cofnięcia:** brak.
+
+**Czekanie na grę użytkownika (etap 2):** 74 min — 59 min (13:09–14:09, War Thunder; `fauna -Psites=habitats` przerwany po 4 min i ponowiony) i 15 min (12:06–12:21, fałszywy alarm: serwer języka Java VS Code; `tatra` przerwany po 33 min). Czas maszyny przeglądu cz. 1 z powtórkami: ok. 4,5 h (11:33–16:14).
 
 **Do sprawdzenia w grze (wieczór gry, CP-1.0-1; z propozycji WY2):**
 1. Świat „Polska”: `/polishforests find tatra`, `find tarn`, `find waterfall` — cele istnieją, teleport działa.
