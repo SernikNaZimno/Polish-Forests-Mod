@@ -1,12 +1,13 @@
 package pl.polishforests.sound;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -103,11 +104,16 @@ public final class ForestAmbience {
 	 */
 	public static volatile int timeScale = 1;
 
-	private static final Map<UUID, Listener> LISTENERS = new HashMap<>();
+	/**
+	 * The state of each player in a level of the mod, by player id. Step HG2 (S-2, DP-186): an entry goes when its player
+	 * disconnects ({@link #forget}), so a long-running dedicated server keeps one per player online, not one per player
+	 * that ever joined; concurrent, since the disconnect event need not come on the thread of the level ticks.
+	 */
+	private static final Map<UUID, Listener> LISTENERS = new ConcurrentHashMap<>();
 	private static @Nullable GameRule<Boolean> rule;
 
 	/** The state of one player: the next event, a pending chorus voice, the jay's cooldown, the random source. */
-	private static final class Listener {
+	static final class Listener {
 		long next;
 		long chorusAt = -1;
 		long nextJay;
@@ -125,11 +131,35 @@ public final class ForestAmbience {
 	}
 
 	public static void register() {
+		registerRule();
+		ServerTickEvents.END_LEVEL_TICK.register(ForestAmbience::tick);
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> LISTENERS.clear());
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer().getUUID()));
+	}
+
+	/** Registers the game rule {@code polishforests:forest_ambience} once (also the registry snapshot of the unit tests). */
+	public static void registerRule() {
 		if (rule == null) {
 			rule = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MISC).buildAndRegister(PolishForests.id("forest_ambience"));
 		}
-		ServerTickEvents.END_LEVEL_TICK.register(ForestAmbience::tick);
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> LISTENERS.clear());
+	}
+
+	/**
+	 * Drops the state of a player (step HG2, S-2: on disconnect). A player who joins again starts a new schedule, as
+	 * after a restart of the server.
+	 */
+	public static void forget(UUID player) {
+		LISTENERS.remove(player);
+	}
+
+	/** Number of players with a state (the unit test of S-2). */
+	static int listenerCount() {
+		return LISTENERS.size();
+	}
+
+	/** The state of a player, created on first use (the level tick; package-private for the unit test of S-2). */
+	static Listener listener(long seed, UUID player, long now) {
+		return LISTENERS.computeIfAbsent(player, id -> new Listener(seed, id, now));
 	}
 
 	public static GameRule<Boolean> rule() {
@@ -178,7 +208,7 @@ public final class ForestAmbience {
 			if (p.isSpectator()) {
 				continue;
 			}
-			Listener s = LISTENERS.computeIfAbsent(p.getUUID(), id -> new Listener(level.getSeed(), id, now));
+			Listener s = listener(level.getSeed(), p.getUUID(), now);
 			if (s.chorusAt >= 0 && now >= s.chorusAt) {
 				s.chorusAt = -1;
 				event(level, p, s, true);
