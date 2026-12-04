@@ -1,5 +1,5 @@
-stan: gotowy do scalenia (etap 2: przebiegi w grze PASS, poprawka kryterium spisu otwartego terenu)
-commit: zob. „Commity kroku” niżej
+stan: zamknięty
+commit: 3d12179
 
 # Tor W1, krok DR4L (DR4-lite): drzewa planera na równinach, łąkach i w gaju świata W1
 
@@ -7,7 +7,7 @@ Propozycja toru W1 dla INT (plan `docs/06` §2.1, V1-1 b; `docs/05` DR4 etap 2 i
 
 - **baza kroku:** `239d0e0` (`v1/w1` po `git merge origin/main`, `main` = `64c6ace`, partia P1)
 - **gałąź:** `v1/w1`
-- **Commity kroku:** `6fb1010` etap 1 WIP (kod, dane, JUnit); etap 2: commit z poprawką spisu otwartego terenu i stanem po przebiegach (zob. „Stan po DR4L, etap 2”)
+- **Commity kroku:** `6fb1010` etap 1 WIP (kod, dane, JUnit); `bea1b41` etap 2 (spis otwartego terenu po drewnie wanilii, wyniki); `3d12179` runda 1 (łąka zachowuje drzewa wanilii z ulami po drzewach planera, DR4L-n). Commit kroku do scalenia: `3d12179`
 
 ## Stan po DR4L, etap 1
 
@@ -88,3 +88,23 @@ Kalibracja progów: bez zmian (30 pni / 1000 suchych kolumn, 8 bloków od innych
 3. `/locate structure minecraft:village_plains`: wieś na równinie bez drzew w zabudowie i na ulicach.
 4. `/polishforests find biome oak_hornbeam_forest`: brzeg grądu przy równinie z płaszczem krzewów, bez wanilijnych dębów; samotne drzewa dalej na równinie.
 5. `/locate biome minecraft:meadow`: łąka górska z rzadkimi drzewami planera, `/polishforests here` na kępie pokazuje „kępa drzew na otwartym terenie”.
+
+## Otwarte sprawy
+
+- Poprawka `3d12179` (kolejność `plant` a potem `original` na `trees_meadow`) nie była uruchamiana w grze: INT ma powtórzyć `vanilla_forests` i determinizm W1 (zwykły i z C2ME).
+- Pliki poza listą toru W1 (docs/06 §3), do wpisania w „Stan po partii P3”: `PerformanceClientGameTest`, `TreeStandFeature`, `ChunkHabitats`, `Association`, `TopOfWorldPlacement`, jedno wywołanie w środku `ModVegetation`.
+- P3: `runDatagen`, potem `W1OpenLandPaletteTest` (czyta paletę generowaną, bez datagenu pada); pełny determinizm „Polska” 0 różnic; wynik gaju w stałej a swobodnej kolejności (29,7% kolumn, 89 bloków, prawdopodobnie śnieg na koronach) obok 0,36% (limit 0,5%).
+- Przebieg kontrolny `-Psites=w1`: świat W1 mierzony pierwszy w zimnym JVM (ratio na niekorzyść W1), a Default jest „z modem”, wbrew `docs/05` DR4 pkt 7; odnotować w „Stan po DR4-lite” albo rozgrzać.
+- Stare zapisy W1: chunki przed dekoracją bez pola `open_trees` zostają bez drzew wanilii i planera (obok szwu V1-d1); zmiana Y 256 → 319 (DP-120) może dać szew mieszania drzewostanu w nowych chunkach pod szczytami; Y 319 nie śledzi zmienionej wysokości świata (datapack).
+
+## Problemy blokujące
+
+[]
+
+## Drobne do kroku porządkowego
+
+- `VanillaForestsClientGameTest` ok. linii 608: `nearOpen = !deep(...)` zwraca false przy kwadracie wychodzącym poza obszar spisu, więc kolumny pasa 10 bloków przy brzegu liczą się jako blisko otwartego terenu i osłabiają kontrolę `farMod`; użyć przyciętego `deepIn(openSum, size, dx, dz, OPEN_MARGIN)` jak `nearForest` w `openLandArea`.
+- `VanillaForestsClientGameTest` ok. linii 801: javadoc `deep()` osierocony nad javadoc `openLandArea`; przenieść z powrotem, a „po liściach” zmienić na „po drewnie wanilii”.
+- `VanillaTrees` ok. linii 562 i `ChunkHabitats` ok. linii 130: brak `open_trees` lub habitatów: zwrócić `original.call(...)` i zostawić drzewa wanilii.
+- `VanillaForestWorld` ok. linii 83: sonda Y 319 wyliczać z wysokości generatora.
+- `ModLanguageProvider` ok. linii 780: nowe klucze w bloku `static {}`, przenieść do bloku toru na końcu metody.
