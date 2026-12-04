@@ -75,6 +75,7 @@ HG2 (tor HG): żaby spawnera nie zostają w zapisie (zrzut chunka przy graczu na
 1. Wilgotny las wiosną–jesienią (`/polishforests find biome alder_carr`, potem `/polishforests fauna`): żaby (wariant żaby trawnej) pojawiają się przy wodzie jak dotąd; po `/polishforests find biome oak_hornbeam_forest` i teleporcie z powrotem do olsu żab jest tyle co wcześniej, nie więcej.
 2. Żaba nazwana metką przy olsie (`/polishforests find biome alder_carr`): po odejściu daleko (teleport) i powrocie nadal jest.
 3. Zapis i wyjście do menu tuż obok żab (`/polishforests find biome alder_carr`), ponowne wczytanie świata: żaby przy graczu zostają.
+5. Żaba uwiązana na smyczy do płotu w olsie (`/polishforests find biome alder_carr`): po teleporcie daleko i powrocie (także tylko na tyle blisko, by chunk się wczytał) żaba nadal jest przy płocie.
 4. Pejzaż lasu (`/polishforests find biome oak_hornbeam_forest`): głosy ptaków jak dotąd; po wyjściu do menu i powrocie do świata dźwięki wracają po kilkunastu sekundach.
 
 ## Znane skutki w torze

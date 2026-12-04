@@ -301,7 +301,7 @@ public final class FrogSpawner {
 		for (ServerPlayer p : players) {
 			at.add(p.position());
 		}
-		for (Frog f : level.getEntities(EntityTypes.FROG, f -> f.entityTags().contains(TAG) && !f.hasCustomName() && !f.isLeashed())) {
+		for (Frog f : level.getEntities(EntityTypes.FROG, f -> f.entityTags().contains(TAG) && !f.hasCustomName() && !f.mayBeLeashed())) {
 			if (farFromAll(at, f.position())) {
 				f.discard();
 				REMOVED.increment();
@@ -311,14 +311,14 @@ public final class FrogSpawner {
 
 	/**
 	 * Step HG2 (S-1, DP-185): whether a frog in a chunk whose entities are about to be saved and unloaded is dropped
-	 * instead: a frog of this spawner, not named, leashed, riding, ridden or made persistent, while at least one player
+	 * instead: a frog of this spawner, not named, leashed (also a leash still pending after load), riding, ridden or made persistent, while at least one player
 	 * is on the server. A chunk is unloaded only away from every player, so nobody sees the frog go; the spawner brings
 	 * frogs back near the players. With nobody on the server (the last player left, the server stops and saves) the frog
 	 * is saved as before.
 	 */
 	public static boolean dropsOnUnload(Frog frog) {
 		return frog.entityTags().contains(TAG) && frog.level() instanceof ServerLevel level
-				&& dropsOnUnload(true, frog.hasCustomName() || frog.isLeashed() || frog.isPassenger() || frog.isVehicle()
+				&& dropsOnUnload(true, frog.hasCustomName() || frog.mayBeLeashed() || frog.isPassenger() || frog.isVehicle()
 						|| frog.isPersistenceRequired(), level.getServer().getPlayerCount());
 	}
 
