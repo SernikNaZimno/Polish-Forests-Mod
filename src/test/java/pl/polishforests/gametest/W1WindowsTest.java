@@ -3,7 +3,6 @@ package pl.polishforests.gametest;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +21,8 @@ import pl.polishforests.worldgen.vanilla.VanillaForests;
  */
 class W1WindowsTest {
 	private static final int SIZE = 8;
+	/** A spawn far from every window of the fake searches (the spawn rule is tested on its own). */
+	private static final int FAR = 1_000_000;
 
 	@Test
 	void tableOfTheWindows() {
@@ -46,8 +47,13 @@ class W1WindowsTest {
 			String key = W1Windows.key(w);
 			assertEquals(3, key.split(" ").length, key);
 			assertTrue(W1Windows.isW1(key), key);
-			// No known terrain of the areas of "Poland" applies to a W1 window.
-			assertNull(TerrainBlocks.known(key, TerrainBlocks.AREA_NAMES), key);
+			// No known terrain of the areas of "Poland" applies to a W1 window: only an entry of the scale w1 under the
+			// window's own name (batch P1, DR4a-e: the plains window with C2ME).
+			TerrainBlocks.KnownTerrain known = TerrainBlocks.known(key, TerrainBlocks.AREA_NAMES);
+			if (known != null) {
+				assertEquals(W1Windows.SCALE, known.scale(), key);
+				assertEquals(W1Windows.NAMES[w], known.area(), key);
+			}
 		}
 		for (String scale : List.of("realistic", "gameplay")) {
 			for (String mode : List.of("natural", "present_day")) {
@@ -93,7 +99,7 @@ class W1WindowsTest {
 		int[][] corners = W1Windows.corners((x, z, biomes) -> {
 			origins.add(new int[] {x, z});
 			return first.add(biomes) ? new int[] {0, 0} : new int[] {x, z};
-		}, SIZE);
+		}, SIZE, FAR, FAR);
 		assertEquals(W1Windows.NAMES.length, corners.length);
 		for (int a = 0; a < corners.length; a++) {
 			List<int[]> others = new ArrayList<>();
@@ -108,7 +114,7 @@ class W1WindowsTest {
 		assertEquals(2 * W1Windows.NAMES.length - 1, origins.size(), "one retry for each window after the first");
 		// Deterministic: the same searches give the same corners.
 		Set<Set<String>> firstAgain = new HashSet<>();
-		int[][] again = W1Windows.corners((x, z, biomes) -> firstAgain.add(biomes) ? new int[] {0, 0} : new int[] {x, z}, SIZE);
+		int[][] again = W1Windows.corners((x, z, biomes) -> firstAgain.add(biomes) ? new int[] {0, 0} : new int[] {x, z}, SIZE, FAR, FAR);
 		for (int a = 0; a < corners.length; a++) {
 			assertArrayEquals(corners[a], again[a]);
 		}
@@ -120,16 +126,44 @@ class W1WindowsTest {
 		W1Windows.corners((x, z, biomes) -> {
 			asked.add(biomes);
 			return new int[] {x, z};
-		}, SIZE);
+		}, SIZE, FAR, FAR);
 		assertEquals(W1Windows.BIOMES, asked, "one search per window when the first origins are apart");
 	}
 
 	@Test
 	void missingBiomeFailsWithTheWindowName() {
 		AssertionError e = assertThrows(AssertionError.class, () -> W1Windows.corners((x, z, biomes) ->
-				biomes.contains("meadow") ? null : new int[] {x, z}, SIZE));
+				biomes.contains("meadow") ? null : new int[] {x, z}, SIZE, FAR, FAR));
 		assertNotNull(e.getMessage());
 		assertTrue(e.getMessage().contains("meadow"), e.getMessage());
+	}
+
+	/**
+	 * Batch P1: the vanilla forest holds the origin next to the spawn (as with the seed of the determinism test, where the
+	 * first window lay at -64, -64 and its chunks were decorated while the world loaded): the window is searched again from
+	 * a moved origin and keeps {@value W1Windows#SPAWN_APART} chunks from the spawn chunk.
+	 */
+	@Test
+	void windowsKeepClearOfTheSpawn() {
+		int[][] corners = W1Windows.corners((x, z, biomes) -> new int[] {x, z}, SIZE, 8, -8);
+		for (int[] c : corners) {
+			assertTrue(W1Windows.clearOfSpawn(c, SIZE, 8, -8), c[0] + " " + c[1]);
+		}
+		assertArrayEquals(new int[] {W1Windows.RETRY_SHIFT - SIZE / 2 * 16, -SIZE / 2 * 16}, corners[0],
+				"the forest window is searched again from the origin moved east");
+		assertArrayEquals(corners[1], W1Windows.corners((x, z, biomes) -> new int[] {x, z}, SIZE, FAR, FAR)[1],
+				"windows far from the spawn do not move");
+	}
+
+	@Test
+	void clearOfSpawnMeasuresTheGapInChunks() {
+		int n = W1Windows.SPAWN_APART;
+		assertTrue(!W1Windows.clearOfSpawn(new int[] {-64, -64}, SIZE, 0, 0));
+		assertTrue(W1Windows.clearOfSpawn(new int[] {(n + 1) * 16, 0}, SIZE, 0, 0));
+		assertTrue(!W1Windows.clearOfSpawn(new int[] {n * 16, 0}, SIZE, 0, 0));
+		assertTrue(W1Windows.clearOfSpawn(new int[] {-(n + SIZE) * 16, 0}, SIZE, 0, 0));
+		assertTrue(!W1Windows.clearOfSpawn(new int[] {-(n + SIZE - 1) * 16, 0}, SIZE, 0, 0));
+		assertTrue(W1Windows.clearOfSpawn(new int[] {0, 0}, SIZE, FAR, FAR));
 	}
 
 	@Test

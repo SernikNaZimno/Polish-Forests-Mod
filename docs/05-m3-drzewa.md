@@ -804,6 +804,7 @@ Pierwszy podkrok DR4 („Etap 1 (najpierw zabezpieczenie)”), wykonany w planie
 - `gametest/W1Windows` (czysta Java): tabela okien, wyszukiwanie biomu wanilii w owiniętym źródle, odstęp i ponowienia, klucze; narożniki w liniach `w1window`. JUnit `W1WindowsTest` (8 testów).
 - Strefy okien W1 (`F`, `W`, `f`, `E`, `B`, `.`) i flaga `-PdeterminismStepW1` dla DR4-lite (dekoracja może się różnić tylko w `W`, `E`, `f`); `-Pscales=w1` uruchamia same okna W1.
 - Świat i drzewa bez zmian. Referencję okna W1 liczy INT w P1 na `main` z DR1 (`docs/06` „Stan po partii P1”). DP-208 zamknięty.
+- **Po przebiegach P1 (INT, runda poprawek, `docs/00` I.5 P1-a … P1-e):** okna trzymają ≥ 32 chunki od punktu odrodzenia (`forest_edge` w (960, −64) zamiast (−64, −64), gdzie chunki były udekorowane przy wczytaniu świata); odwrócona kolejność w oknach W1 tylko raport (wanilia zależy od kolejności: `plains` 5,6%, `grove` 4,6%); wpis znanego terenu `w1 plains` z C2ME (10 883 bloków). Referencja okna W1: `handoff/v1/INT/P1/determinism_w1/plain.txt` z przebiegu `-Pscales=w1` (bez paczki EXIT 0, z C2ME EXIT 0). `W1WindowsTest` 10 testów.
 
 ## Projekt DR4-lite (szkic z propozycji DR4a, plan 1.0; wersja lite DR4 według `docs/06` V1-1 b)
 
@@ -816,7 +817,7 @@ Pierwszy podkrok DR4 („Etap 1 (najpierw zabezpieczenie)”), wykonany w planie
 
 **Etap 2 (dzień 3):**
 4. **`grove`:** decyzja domyślna „zamienić na świerczynę”. Uwaga: zamiana w źródle biomów (z `KEPT` do `REPLACEMENTS` → `MONTANE_SPRUCE_FOREST`) zmienia biom widziany przez reguły powierzchni wanilii (`grove` ma własną pokrywę ze śniegu i śniegu sypkiego), więc teren okna `grove` się zmieni; kryterium DR4 dopuszcza to tylko jako „świadomie zastąpione”, opisane w raporcie, a `-PdeterminismStepW1` dziś wymaga terenu bez zmian. Wariant bezpieczniejszy dla terenu: biom zostaje, filtr pomija `minecraft:trees_grove`, a świerki planera stają jak w pkt 2 (kod świerczyny górskiej z maską „tylko drzewa”). Wybór przy projekcie etapu 2 (drobny wybór do CP-1.0-1).
-5. **DP-125:** w `VanillaForestsClientGameTest.area` dolna granica pni na las, ≥ 30 na 1000 kolumn lasu (zmierzone 76,5 i 90,2), plus nowe: 0 kłód wanilii jako pni na równinach i łąkach poza strukturami.
+5. **DP-125:** w `VanillaForestsClientGameTest.area` dolna granica pni na las, ≥ 30 na 1000 kolumn lasu (zmierzone 76,5 i 90,2; w P1 grąd 30,1 i buczyna niżowa 22,6 z kolumnami pod wodą, więc granicę liczyć na suchych kolumnach, `docs/06` „Stan po partii P1”), plus nowe: 0 kłód wanilii jako pni na równinach i łąkach poza strukturami.
 6. **DP-120:** `VanillaForestWorld.surfaceBiome` próbkuje na wysokości z `getBaseHeight` (albo na maks. wysokości świata) zamiast stałego Y 256; koszt sondy w raporcie.
 7. **`ForestPerformance`:** 2 miejsca W1 (raport, M3-19), przebieg kontrolny wobec Default bez moda.
 

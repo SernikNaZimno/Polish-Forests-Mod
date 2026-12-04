@@ -1877,3 +1877,13 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **DR4a-d:** w oknach W1 runo z dala od obiektów (`FLOOR_FREE`) w kolejności swobodnej i odwróconej liczy się do limitu udziału, nie do limitu 0 (płaty traw i kwiatów wanilii sięgają w sąsiednie chunki); w „Polska” limit 0 zostaje.
 - **DR4a-e:** bez wpisów `TerrainBlocks.KNOWN_TERRAIN` dla W1; INT dopisze je po pierwszym porównaniu z C2ME, jeśli teren wanilii przekroczy 16 bloków J1-q.
 - **DR4a-f:** `-PdeterminismStepW1` (dekoracja okien W1 może się różnić tylko w strefach `W`, `E`, `f`; teren okien i „Polska” dokładnie) i strefy W1 w `-PdeterminismStepZones`; linia w `build.gradle` dopisana w scaleniu P1.
+
+### I.5 Drobne wybory INT w etapie 2 partii P1 (runda poprawek na `main`, 2026-12-04; termin CP-1.0-1)
+
+Źródło: `docs/06` „Stan po partii P1” (przebiegi 2a–2e).
+
+- **P1-a:** okna W1 `determinism` trzymają ≥ 32 chunki (`W1Windows.SPAWN_APART`) od chunka punktu odrodzenia świata (`getRespawnData()`, funkcja ziarna, nie miejsce gracza w promieniu odrodzenia); okno bliżej szukane ponownie jak przy spotkaniu okien. Powód: `forest_edge` wypadło w (−64, −64) i jego chunki były udekorowane przy wczytaniu świata. Nowy narożnik `forest_edge` (960, −64).
+- **P1-b:** w oknach W1 porównanie stałej z odwróconą kolejnością chunków tylko jako raport; swobodna kolejność zostaje z limitem udziału (0,5% bez paczki, 8% z paczką), teren i stała kolejność dokładnie. Powód: drzewa dżungli z pnączami, świerki ze śniegiem i rudy wanilii zależą od kolejności chunków w samej wanilii (`plains` 5,6%, `grove` 4,6% bloków przy limicie 5%), swobodna kolejność bez paczki 0,000–0,005%.
+- **P1-c:** wpis `TerrainBlocks.KNOWN_TERRAIN` „w1 plains” 10 883 bloków (granica 13 059; jaskinie i warstwy wodonośne wanilii z C2ME, 684 kolumny, 19 w oknie powierzchni), z nazwami okien W1 dla kluczy `w1 …` (zapowiedziane w DR4a-e).
+- **P1-d:** `tools/dev/log-allowlist.txt`, sekcja `dev`: ostrzeżenie `[ui] /polishforests find …: found, but …` z `UiAndCommandsClientGameTest` (niepotwierdzone `find`, własny wpis testu, nie gry).
+- **P1-e:** referencja okna W1 dla DR4-lite = przebieg `determinism -Pscales=w1` bez paczki na kodzie po rundzie poprawek (`handoff/v1/INT/P1/determinism_w1/plain.txt`, tylko wpisy W1); „Polska” porównywana z referencją DR1.

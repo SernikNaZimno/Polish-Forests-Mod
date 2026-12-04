@@ -467,8 +467,13 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					worlds[0][a], worlds[1][a], Mode.EXACT, tolerance, exactFloor, corner, windowDump, failures));
 			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", free order",
 					worlds[2][a], worlds[3][a], Mode.ORDER, tolerance, exactFloor, corner, windowDump, failures));
-			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed against reversed order",
-					worlds[0][a], worlds[4][a], Mode.ORDER, REVERSED_ORDER_TOLERANCE, exactFloor, corner, windowDump, failures));
+			// Batch P1 (INT): in the W1 windows the reversed order is reported only. The vanilla features there (jungle trees
+			// with vines, spruces with snow, ores) depend on the order of the chunks in vanilla itself: the first run gave
+			// 5.6% of the blocks in the plains window (a jungle edge) and 4.6% in the grove, all in vanilla objects, ores and
+			// snow, with the free order 0 (the order of a real game, which keeps its share limit).
+			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed against reversed order"
+					+ (set.w1() ? " (W1: report only)" : ""), worlds[0][a], worlds[4][a], set.w1() ? Mode.REPORT : Mode.ORDER,
+					REVERSED_ORDER_TOLERANCE, exactFloor, corner, windowDump, failures));
 			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed against free order "
 					+ "(terrain exactly, decoration report only)", worlds[0][a], worlds[2][a], Mode.REPORT, tolerance, exactFloor,
 					corner, windowDump, failures));
@@ -1646,13 +1651,16 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 			throw new AssertionError("The W1 world has no biome source polishforests:vanilla_forests");
 		}
 		var randomState = level.getChunkSource().randomState();
+		// The world spawn (a function of the seed, unlike the player's place within the spawn radius): the windows keep clear
+		// of the chunks decorated around it while the world loads.
+		var spawn = level.getRespawnData().pos();
 		return W1Windows.corners((x, z, biomes) -> {
 			var hit = source.source().findClosestBiome3d(new net.minecraft.core.BlockPos(x, W1Windows.SEARCH_Y, z),
 					W1Windows.SEARCH_RADIUS, W1Windows.SEARCH_STEP, W1Windows.SEARCH_STEP_VERTICAL,
 					h -> h.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")
 							&& biomes.contains(k.identifier().getPath())).orElse(false), randomState, level);
 			return hit == null ? null : new int[] {hit.getFirst().getX(), hit.getFirst().getZ()};
-		}, SIZE);
+		}, SIZE, spawn.getX(), spawn.getZ());
 	}
 
 	/** Marks with {@code mark} the {@code .} columns of a zone within {@link #STEP_REACH} (Chebyshev) of a flagged column. */
