@@ -12,7 +12,7 @@ First stable release. The world, the forests, the wood, the animals and the seas
 
 ### What is in this version
 
-- **Three world types:** Poland (1:1 Scale), Poland (Gameplay Scale) and *Default + Polish Forests*, which keeps the terrain, caves, structures and biomes of vanilla Minecraft and replaces the vanilla forests with forests of the mod.
+- **Three world types:** Poland (1:1 Scale), Poland (Gameplay Scale) and *Default + Polish Forests*, which keeps the terrain, caves, structures and biomes of vanilla Minecraft and replaces the vanilla forests with forests of the mod. Plains and meadows get lone trees and small copses of the mod's species, and groves get the mod's spruces; the large meadow oaks with bee nests stay.
 - **38 habitat biomes**, among them **18 forest types**, each forest with its own stand: a canopy, a lower tree layer, young trees, shrubs, ground flora, moss, litter and dead wood. Natural stands mix ages and have gaps; managed stands are even-aged.
 - **The Tatras** in both scales: a high rocky range with valleys, cirques, tarns, pinnacles, gullies, scree, waterfalls and karst springs, altitudinal belts with stone pine and larch, the Podhale basin and a Gorce-like foothill ridge. In the 1:1 world the peaks reach about 2,500 m (build height up to Y 2031). Option *Tatras* on the Customize screen (on by default).
 - **19 tree species** of the mod, built of thin trunk blocks, with their own saplings, and **15 new kinds of wood** (oak, birch and spruce keep the vanilla wood) with a full set: logs, stripped logs, wood, planks, stairs, slabs, fences, fence gates, pressure plates, buttons, doors, trapdoors, shelves, signs, hanging signs, boats and chest boats. Textures that derive from vanilla ones are computed on your computer from the game's own files; the mod does not contain vanilla textures.
@@ -44,6 +44,8 @@ First stable release. The world, the forests, the wood, the animals and the seas
 - Without the modpack, Serene Seasons starts in another sub-season: set `starting_sub_season = 3` and `sub_season_duration = 12` in `config/sereneseasons/seasons.toml`.
 - Rarely, Serene Seasons can crash the client right after you leave a world (in its grass color code).
 - In the first few days of a new world a few oaks, ashes, beeches and lindens still have bare or brownish crown parts; from about the fourth day all crowns are green.
+- `/polishforests find waterfall`, `karst_spring` and `cave_mouth` can point to a place where the ground did not hold the detail, so there may be nothing there; try another one nearby.
+- A frog that the mod spawned by forest waters disappears when you go far away and its chunk unloads, even if you fed or bred it; name it with a name tag (or leash it) to keep it.
 - Distant Horizons and Iris have not been tested. A dedicated server has not been tested yet.
 
 ## [0.2.0-alpha.2]

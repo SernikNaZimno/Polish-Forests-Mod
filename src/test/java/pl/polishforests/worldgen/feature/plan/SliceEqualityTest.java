@@ -60,6 +60,13 @@ import pl.polishforests.worldgen.tree.TreeVoxels;
  * {@code SOLITARY}) instead of the M2 placeholders, so the file was rewritten once more by the F7 build. Before that,
  * exactly the 5 chunks (1 realistic, 4 gameplay) whose plan has a meadow tree differed; every palette rule and every
  * chunk of the slice forests without a meadow tree was equal.
+ *
+ * <p>Step DR1 of docs/05-m3-drzewa.md: the composition types of the managed stands (birch, pine and planted spruce
+ * stands) and the larch admixture change the species of canopy trees in the slice forests on purpose. The chunks are
+ * planned with the palette without them ({@link StandPlanHashTest#withoutDr1}) and the palette rules are hashed without
+ * their {@code compositions} and {@code admixture}, so the file of the F7 build still guards everything else (a type or
+ * the admixture changes only the species of a tree, never whether it grows; their own effect is checked by
+ * {@code StandCompositionDr1Test} and {@code ForestIsolationTest}).
  */
 @Tag("slow")
 class SliceEqualityTest {
@@ -111,6 +118,8 @@ class SliceEqualityTest {
 	/** The hashes of the far chunks, "k cx cz hash" per line, then the palette rules. */
 	static List<String> hashes() {
 		GeneratedTreePalette generated = GeneratedTreePalette.load();
+		// Step DR1: planned with the palette without the composition types and the larch admixture (as StandPlanHashTest).
+		TreeStandPlan.Palette stripped = StandPlanHashTest.withoutDr1();
 		List<String> out = new ArrayList<>();
 		for (double k : new double[] {1.0, 0.5}) {
 			IntBinaryOperator world = world(k);
@@ -125,7 +134,7 @@ class SliceEqualityTest {
 					Ecotone.Region region = EcotoneTest.region(cx, cz, world, k).withBlend(blend);
 					int[] codes = Ecotone.effective(region, Ecotone.Layer.TREES, SEED, Ecotone.TREES_SALT, 1);
 					long h = java.util.Arrays.hashCode(codes);
-					int[] plan = TreeStandPlan.of(codes, new int[256], generated.palette, SEED, cx, cz, stand);
+					int[] plan = TreeStandPlan.of(codes, new int[256], stripped, SEED, cx, cz, stand);
 					for (int p : plan) {
 						int t = TreeStandPlan.tree(p);
 						int c = TreeStandPlan.column(p);
@@ -157,7 +166,12 @@ class SliceEqualityTest {
 		for (String palette : List.of("tree_stand", "deadwood", "understory", "ground_layer")) {
 			Map<String, Integer> seen = new java.util.HashMap<>();
 			for (JsonElement e : EcotoneSharpnessTest.rules(palette)) {
-				JsonObject r = e.getAsJsonObject();
+				JsonObject r = e.getAsJsonObject().deepCopy();
+				// Step DR1: the rules are hashed without the composition types and the admixture of their stand.
+				if (r.has("stand")) {
+					r.getAsJsonObject("stand").remove("compositions");
+					r.getAsJsonObject("stand").remove("admixture");
+				}
 				Set<String> biomes = new java.util.HashSet<>();
 				if (r.has("biomes")) {
 					r.getAsJsonArray("biomes").forEach(b -> biomes.add(b.getAsString()));

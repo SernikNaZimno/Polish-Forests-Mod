@@ -15,7 +15,8 @@ Step DR0 (docs/05-m3-drzewa.md, DP-118, DP-207): the card of the game is repeata
 two cards are compared by verdicts only. --compare also counts the new and the vanished ✗ by forest and the cells whose
 verdict changed at all; the vanished ✗ are counted only on the plots of the newer card, so a card of a few forests
 (slice -PnormsForests=...) compares with a full older card. --fail-on-new exits with status 1 when a new ✗ appears
-(--allow-forests <prefix,...> excepts the forests of the step, whose new ✗ are reported but allowed).
+(--allow-forests <prefix,...> excepts the forests of the step, whose new ✗ are reported but allowed; step DR1: the
+prefix "transect" excepts the transect Bśw → BMśw → LMśw → grąd).
 """
 import csv
 import io
@@ -54,15 +55,21 @@ PLACE = {'natural_1': 'nat1', 'natural_2': 'nat2', 'managed_1': 'gosp1', 'manage
          'natural_pole_stage': 'nat-drąg'}
 
 
+# Step DR1 (docs/05-m3-drzewa.md, DR1-h): the columns of the composition types; a plot or site whose center lies in a
+# managed stand of a type is measured against the type's column and labelled with it.
+COMPOSITION = {'birch_managed': 'brzezina', 'pine_planted_managed': 'sośnina', 'spruce_planted_managed': 'świerczyna sadz.'}
+
+
 def label(place, forest):
     """Short name of a place: a site of V4 by its number with the column of the card by its stand (step V9), a sample
-    plot by stand (step V9) by its kind."""
+    plot by stand (step V9) by its kind; step DR1: with the composition type of its column."""
     for prefix, _, _, _ in FORESTS:
         if place.startswith(prefix + '_'):
             rest = place[len(prefix) + 1:]
             if rest in PLACE:
-                return PLACE[rest]
-            return 'm' + rest + (' (nat)' if forest.endswith('natural') else ' (gosp)')
+                return PLACE[rest] + (f" ({COMPOSITION[forest]})" if forest in COMPOSITION else '')
+            return 'm' + rest + (f" ({COMPOSITION[forest]})" if forest in COMPOSITION
+                                 else ' (nat)' if forest.endswith('natural') else ' (gosp)')
     return place
 
 
@@ -241,7 +248,9 @@ def compare(rows, older, name, out, allow=()):
     else:
         out.write('—\n')
     allowed = [p for p, _, _, _ in FORESTS if p in allow]
-    return sum(1 for r in new if not any(r['place'].startswith(p + '_') for p in allowed))
+    # Step DR1: 'transect' allows the transect of the slice (its four forests are those of a step that changes them).
+    return sum(1 for r in new if not any(r['place'].startswith(p + '_') for p in allowed)
+               and not (r['place'] == 'transect' and 'transect' in allow))
 
 
 def header(path, rows, out):

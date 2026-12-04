@@ -6,7 +6,7 @@
 
 ## Features
 
-- **Three world types.** *Poland (1:1 Scale)* with real distances and heights, *Poland (Gameplay Scale)* with smaller landscapes and lower mountains for normal play, and *Default + Polish Forests*: the vanilla terrain, caves, structures and biomes, with the mod's forests in place of the vanilla ones.
+- **Three world types.** *Poland (1:1 Scale)* with real distances and heights, *Poland (Gameplay Scale)* with smaller landscapes and lower mountains for normal play, and *Default + Polish Forests*: the vanilla terrain, caves, structures and biomes, with the mod's forests in place of the vanilla ones and the mod's lone trees and copses on plains, meadows and groves.
 - **Landscapes of Poland.** Outwash plains with pine forests, moraine uplands with tunnel-valley lakes and kettle bogs, river valleys, foothills, the Beskids, and the Tatras with granite ridges, glacial cirques and valleys, tarns, waterfalls and the Podhale basin at their foot.
 - **Rivers and the coast.** Three orders of rivers with meanders and oxbow lakes, valley floors with willow scrub, reedbeds and floodplain forests; beaches, foredunes, gray dunes with crowberry pine forest, cliffs and lagoons with river mouths.
 - **38 habitat biomes.** Fresh, moist and dry pine forests, oak-hornbeam forests, lowland and montane beech forests, upland fir forest, montane spruce forest, ash-alder, elm-ash and willow-poplar floodplain forests, alder carrs, raised bogs and fens, dwarf pine scrub, alpine grassland, Tatra tarns and subnival rocks, and more.
@@ -76,6 +76,8 @@ The mod is needed on both the server and the client.
 - Without the modpack config, Serene Seasons starts in another sub-season unless you set the two values above.
 - Rarely, Serene Seasons can crash the client right after you leave a world (in its grass color code).
 - In the first few days of a new world a few oaks, ashes, beeches and lindens still have bare or brownish crown parts; from about the fourth day all crowns are green.
+- `/polishforests find waterfall`, `karst_spring` and `cave_mouth` can point to a place where the ground did not hold the detail, so there may be nothing there; try another one nearby.
+- A frog that the mod spawned by forest waters disappears when you go far away and its chunk unloads, even if you fed or bred it; name it with a name tag (or leash it) to keep it.
 - Dedicated servers have not been tested yet.
 
 ## Roadmap

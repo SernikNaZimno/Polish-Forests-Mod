@@ -78,7 +78,12 @@ public final class TerrainBlocks {
 			// Step DR0 (docs/00 H.3 DR0-l): the area of the gray alder forest appended by DR0, first compared in DR0.
 			new KnownTerrain("gameplay", "gray_alder", 16_824,
 					"DR0-l: another cave and aquifer under the gray alder area, Y -14 ... 54, 2752 columns, none in the surface"
-							+ " window"));
+							+ " window"),
+			// Batch P1 of docs/06 (INT, DR4a-e): the W1 window of the plains (scale w1, names of W1Windows), first compared
+			// with C2ME in P1; the vanilla terrain of the type "Default + Polish Forests" under C2ME.
+			new KnownTerrain("w1", "plains", 10_883,
+					"DR4a-e: other vanilla caves and aquifers under the W1 plains window with C2ME, Y -36 ... 28, 684 columns,"
+							+ " 19 in the surface window"));
 	private static final String AREA = "area ";
 
 	private TerrainBlocks() {
@@ -144,11 +149,13 @@ public final class TerrainBlocks {
 		} catch (NumberFormatException e) {
 			return null;
 		}
-		if (index < 0 || index >= areaNames.length) {
+		// Batch P1 (DR4a-e): the windows of the W1 world type have their own names.
+		String[] names = parts[0].equals(W1Windows.SCALE) ? W1Windows.NAMES : areaNames;
+		if (index < 0 || index >= names.length) {
 			return null;
 		}
 		for (KnownTerrain k : KNOWN_TERRAIN) {
-			if (k.scale().equals(parts[0]) && k.area().equals(areaNames[index])) {
+			if (k.scale().equals(parts[0]) && k.area().equals(names[index])) {
 				return k;
 			}
 		}

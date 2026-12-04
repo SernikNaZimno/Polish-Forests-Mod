@@ -446,8 +446,8 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("polishforests.options.scale.realistic.tooltip", "Landscapes at their true size and elevation.");
 		b.add("polishforests.options.scale.gameplay.tooltip", "Landscapes about 1.4 km across, lower mountains and a "
 				+ "shorter world, which is much easier on your computer.");
-		b.add("polishforests.options.managed_share.tooltip", "The share of managed stands in the oak-hornbeam and pine "
-				+ "forests; the rest grow as natural forest.");
+		b.add("polishforests.options.managed_share.tooltip", "The share of managed stands in the forests of every "
+				+ "habitat; the rest grow as natural forest.");
 		b.add("polishforests.options.alien_species.tooltip", "Alien and invasive species will take effect in future "
 				+ "versions of the mod.");
 		b.add("polishforests.options.caves", "Caves");
@@ -620,8 +620,8 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("polishforests.options.scale.realistic.tooltip", "Krajobrazy w prawdziwych rozmiarach i wysokościach.");
 		b.add("polishforests.options.scale.gameplay.tooltip", "Krajobrazy ok. 1,4 km, niższe góry i niższy świat, co "
 				+ "wyraźnie odciąża komputer.");
-		b.add("polishforests.options.managed_share.tooltip", "Udział drzewostanów gospodarczych w grądach i borach; "
-				+ "pozostałe rosną jak las naturalny.");
+		b.add("polishforests.options.managed_share.tooltip", "Udział drzewostanów gospodarczych w lasach wszystkich "
+				+ "siedlisk; pozostałe rosną jak las naturalny.");
 		b.add("polishforests.options.alien_species.tooltip", "Gatunki obce i inwazyjne zaczną działać w kolejnych "
 				+ "wersjach moda.");
 		b.add("polishforests.options.caves", "Jaskinie");
@@ -750,7 +750,7 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("polishforests.fauna.look.red_morph", "ruda");
 		b.add("polishforests.fauna.look.dark_morph", "ciemnobrązowa");
 		b.add("polishforests.fauna.state.flying", "leci");
-		b.add("polishforests.fauna.state.perched", "siedzi na gałęzi");
+		b.add("polishforests.fauna.state.perched", "siedzi w koronie");
 		b.add("polishforests.fauna.state.caching", "chowa żołądź");
 		for (pl.polishforests.sound.ModSounds.Subtitle t : pl.polishforests.sound.ModSounds.subtitles()) {
 			b.add(t.key(), t.polish());
@@ -775,5 +775,11 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		Polish(FabricPackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
 			super(output, "pl_pl", registries);
 		}
+	}
+
+	// Track W1, step DR4-lite: the associations of the open land of the world type "Default + Polish Forests" ({@code here}).
+	static {
+		ASSOCIATIONS.put("field_copse", new String[] {"copse on the open land", "kępa drzew na otwartym terenie"});
+		ASSOCIATIONS.put("grove_spruces", new String[] {"spruces of the snowy grove", "świerki ośnieżonego gaju"});
 	}
 }

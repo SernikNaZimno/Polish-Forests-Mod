@@ -51,6 +51,27 @@ class MixinTargetsTest {
 		}
 	}
 
+	/**
+	 * Step HG2 (S-1, DP-185): the unload of the entities of a chunk, {@code processChunkUnload(long)} returning boolean,
+	 * and the section storage field the mixin reads; the frog spawner's frogs are dropped there before the save.
+	 */
+	@Test
+	void injectTargetOfTheUnloadedFrogs() throws ReflectiveOperationException {
+		Class<?> manager = net.minecraft.world.level.entity.PersistentEntitySectionManager.class;
+		Method unload = manager.getDeclaredMethod("processChunkUnload", long.class);
+		assertEquals(boolean.class, unload.getReturnType());
+		assertEquals(net.minecraft.world.level.entity.EntitySectionStorage.class, manager.getDeclaredField("sectionStorage").getType());
+		int handlers = 0;
+		for (Method handler : PersistentEntitySectionManagerMixin.class.getDeclaredMethods()) {
+			Inject inject = handler.getAnnotation(Inject.class);
+			if (inject != null) {
+				assertEquals(List.of("processChunkUnload"), List.of(inject.method()));
+				handlers++;
+			}
+		}
+		assertEquals(1, handlers);
+	}
+
 	private static boolean declares(Class<?> owner, String name, int parameters) {
 		for (Method m : owner.getDeclaredMethods()) {
 			if (m.getName().equals(name) && m.getParameterCount() == parameters) {

@@ -313,7 +313,9 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 							marks = null;
 							// The column of the card by the stand at the center (step V9).
 							ForestStandMap.Stand stand = sp.getServer().computeOnServer(s -> stands(s).stand(p.x(), p.z()));
-							ForestNorms.Forest forest = NormsCensus.forest(p.biome(), stand.natural());
+							// Step DR1: a managed stand of a composition type has the type's column.
+							ForestNorms.Forest forest = sp.getServer().computeOnServer(s -> column(s, p.name(), p.biome(), stand.natural(), p.x(),
+									p.z()));
 							norms.addAll(sp.getServer().computeOnServer(s -> NormsCensus.plot(s.overworld(), ctx, forest, stand.age(), p.x(), p.z(), records,
 									census)));
 						}
@@ -353,7 +355,9 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 							if (stand.natural() != plot.natural() || plot.age() != null && stand.age() != plot.age()) {
 								throw new AssertionError(plot.name() + ": the stand at the center is " + stand + " in this world");
 							}
-							ForestNorms.Forest forest = NormsCensus.forest(plot.biome(), plot.natural());
+							// Step DR1: a plot in a managed stand of a composition type has the type's column (DR1-h).
+							ForestNorms.Forest forest = sp.getServer().computeOnServer(s -> column(s, plot.name(), plot.biome(), plot.natural(),
+									plot.x(), plot.z()));
 							norms.addAll(sp.getServer().computeOnServer(s -> NormsCensus.plot(s.overworld(), ctx, forest, stand.age(), plot.x(),
 									plot.z(), records, census)));
 							PolishForests.LOG.info("[slice] {} {} norms card, {}", scale, mode, census);
@@ -434,6 +438,24 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 	}
 
 	/** The stand map of the world (the seed, the scale's k and the managed share of its settings). */
+	/**
+	 * Step DR1 of docs/05-m3-drzewa.md (DR1-h): the column of the card of a plot or site by the stand at its center, the
+	 * column of the composition type when the center lies in a managed stand of a type (the world's stand map and habitat
+	 * code, as the tree stand plants it); else the forest's column (step V9).
+	 */
+	private static ForestNorms.Forest column(MinecraftServer server, String name, String biome, boolean natural, int x, int z) {
+		PolandChunkGenerator gen = generator(server);
+		long seed = server.overworld().getSeed();
+		int code = gen.classifier(seed).classify(gen.model(seed).sample(x, z), x, z);
+		pl.polishforests.worldgen.tree.StandComposition type = gen.standMap(seed).composition(x, z, code);
+		ForestNorms.Forest forest = NormsCensus.forest(biome, natural, type);
+		if (type != pl.polishforests.worldgen.tree.StandComposition.BASIC) {
+			PolishForests.LOG.info("[slice] {}: center in a managed stand of the composition type {}, column {}", name, type.id(),
+					forest.name().toLowerCase(Locale.ROOT));
+		}
+		return forest;
+	}
+
 	private static ForestStandMap stands(MinecraftServer server) {
 		PolandChunkGenerator gen = generator(server);
 		ForestStandMap map = new ForestStandMap(server.overworld().getSeed(), gen.settings().scale().landscape().local(),

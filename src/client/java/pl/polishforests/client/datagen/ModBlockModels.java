@@ -332,8 +332,9 @@ final class ModBlockModels extends FabricModelProvider {
 						ModelTemplates.FLOWERBED_4)) {
 					t.createWithSuffix(block, "_leaves", leaves, gen.modelOutput);
 				}
-				// As vanilla's flower beds: model k with k or more flowers.
-				gen.createSegmentedBlock(block, m[0], c -> c.term(amount, 1, 2, 3, 4), m[1], c -> c.term(amount, 2, 3, 4),
+				// As vanilla's flower beds: model k with k or more flowers. Model 1 has no amount term (step HG1, S-7: the term
+				// 1|2|3|4 is always true, and the game logged a warning for each facing of each block on every resource load).
+				gen.createSegmentedBlock(block, m[0], c -> c, m[1], c -> c.term(amount, 2, 3, 4),
 						m[2], c -> c.term(amount, 3, 4), m[3], c -> c.term(amount, 4));
 				gen.registerSimpleFlatItemModel(block);
 			}

@@ -120,6 +120,24 @@ dependencies {
 				.findAll { m -> !(project.findProperty('excludeMods')?.toString()?.split(',')?.any { m.startsWith(it + ':') }) }
 				.each { localRuntime "maven.modrinth:${it}" }
 	}
+	// Release tests of the 1.0 plan (docs/06-wersja-1-0.md §6, batch RT): -PfullPack adds the client mods of the
+	// recommended modpack (tools/build_mrpack.py) that -Poptimization leaves out, so that a game test runs with the whole
+	// pack (R-14, with -Poptimization and -PtreeFelling=fallingtree); -PdistantHorizons adds the optional Distant Horizons
+	// of the pack (R-15, V1-d7). The same Modrinth version ids as in build_mrpack.py; -PexcludeMods applies here too.
+	// Only in the development environment, never in the jar.
+	def packExtras = []
+	if (project.hasProperty('fullPack')) {
+		packExtras += [
+			'dynamic-fps:Jwq069rR',       // Dynamic FPS 3.11.10
+			'modmenu:kyy7dbrZ',           // Mod Menu 21.0.0
+			'placeholder-api:lXytLqWj',   // Placeholder API 3.2.0+26.3 (required by Mod Menu)
+		]
+	}
+	if (project.hasProperty('distantHorizons')) {
+		packExtras += ['distanthorizons:gfi11b05'] // Distant Horizons 3.3.2-26.3
+	}
+	packExtras.findAll { m -> !(project.findProperty('excludeMods')?.toString()?.split(',')?.any { m.startsWith(it + ':') }) }
+			.each { localRuntime "maven.modrinth:${it}" }
 
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
 	// Step T7: the plain-Java helpers of the client game tests (ViewCone, FrameDiff) have unit tests; classes only, without
@@ -783,10 +801,22 @@ tasks.named('runClientGameTest') {
 	if (project.hasProperty('determinismStepUnderWood')) {
 		jvmArgs '-Dpolishforests.determinism.stepUnderWood=true'
 	}
+	// Step DR1 (KD-3 of docs/05-m3-drzewa.md): with -PdeterminismStepZones, -PdeterminismStepStands lets the decorated columns
+	// differ from the reference of the build before the step only in the forests with composition types or the larch admixture,
+	// their blend belts and the reach of their crowns (zone S).
+	if (project.hasProperty('determinismStepStands')) {
+		jvmArgs '-Dpolishforests.determinism.stepStands=true'
+	}
 	// Review of FA9, round 1 (DP-178): -PdeterminismSpawnMobs keeps the rule spawn_mobs on (boar_rooting off) and compares
 	// the animals placed at generation per area (fixed order exactly), written to build/determinism/<label>_fauna.txt.
 	if (project.hasProperty('determinismSpawnMobs')) {
 		jvmArgs '-Dpolishforests.determinism.spawnMobs=true'
+	}
+	// Step DR4a (docs/06, DP-208): -PdeterminismStepW1 lets the decorated columns of the W1 windows differ from a reference
+	// of the same mod set only on the plains, meadows and groves and in their reach (DR4-lite); the terrain of the windows
+	// and every area of "Poland" stay exact. -Pscales=w1 runs only the W1 windows.
+	if (project.hasProperty('determinismStepW1')) {
+		jvmArgs '-Dpolishforests.determinism.stepW1=true'
 	}
 	// Norms card of step V4 (-Pgametest=slice): the census of the plots and transects, build/norms/karta-norm.csv.
 	jvmArgs "-Dpolishforests.norms.out=${layout.buildDirectory.dir('norms').get().asFile.absolutePath}"

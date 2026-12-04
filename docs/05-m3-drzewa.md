@@ -711,3 +711,139 @@ Nie ma nowych bloków, więc migawka rejestru jest bez zmian (0 dopisanych linii
 - bramka `StandCostTest` ABBA ≤ 1,02 na spokojnej maszynie;
 - `checkDatagen` i pełny `run-tests test`;
 - „Stan po DR1”, BRIEF, `docs/00` H.4.
+
+## Stan po DR1 (2026-12-03, etap 2: przebiegi w grze, karta, bramka kosztu, bez recenzji wizualnej)
+
+Przebiegi według `python tools/dev/test_plan.py d9bb7c2 --end` (obszary unit, terrain, tatra, generation, norms, stand, norms_tools, vanilla_world, blocks, datagen, ui, mixins, render, gametest_code) oraz `habitats`, `ecotones` i `present_day` z planu kroku. Pierwsza seria (uruchamiacz, 2026-12-02/03) szła na kodzie etapu 1 (`fe88fd8`; `542777a` dodaje tylko dokumenty). Dała trzy porażki: `determinism` wobec referencji DR0 (świat zmieniony celowo, bez trybu krokowego), `ui` (nowy wiersz `here`) i `SliceEqualityTest` (pełny `run-tests test`: 796 testów, 1 błąd). Etap 2 nie zmienia świata, tylko testy i narzędzia:
+- tryb krokowy `determinism -PdeterminismStepStands` (strefa `S`, DR1-n);
+- `SliceEqualityTest` na palecie bez DR1 (DR1-o);
+- `ui` z wierszem drzewostanu w `here` i z `find stand` w obu trybach;
+- kolumna karty według typu składu w środku powierzchni (DR1-p) i `table.py` (etykieta typu, `--allow-forests …,transect`, DR1-q);
+- `test_plan.py` i `docs/mapa-testow.md` (baza karty DR1, DP-216).
+
+Strażnik gry użytkownika działał przed każdym przebiegiem i co 60 s w trakcie (`build/fa9_waits.log`): **0 min czekania**, żaden przebieg nie został przerwany. Bramka kosztu czekała dodatkowo 403 s na spokojną maszynę (CPU, GPU). Pliki: karta `docs/wycinek/dr1/karta-norm-dr1.csv` i `.md`, bramka `docs/wycinek/dr1/koszt-bramka-dr1.md`, referencja `determinism` bez paczki (wzór dla DR2): `handoff/DR1/determinism_plain/plain.txt` (ten sam świat co `handoff/DR1/determinism_step/plain.txt`; kod generacji między przebiegami bez zmian).
+
+**Wyniki przebiegów**
+
+| # | Przebieg | Wynik |
+|---|---|---|
+| 1 | JUnit obszarów (`checkDatagen`, migawka rejestru, złote pliki terenu i Tatr, izolacja Tatr, W1; obszar `stand`) | BUILD SUCCESSFUL. `RegistrySnapshotTest` bez zmian (0 dopisanych linii, brak nowych bloków), złote pliki bit w bit, `checkDatagen` bez różnic. Hasze planów: pełna paleta POLAND REAL 5221152611034046203, GAMEPLAY 2150568708604832314, W1 8886657493479839224; paleta bez DR1 równa OP2. `ForestIsolationTest` 44 przypadki, 0 różnic; `StandCensusVerdictTest` 531 wierszy, 10 „out”, 0 zmian; `ChanceCeilingTest` zielony (pułapy bez zmian) |
+| 2 | `determinism` bez paczki wobec referencji DR0 (bez trybu krokowego) | EXIT 1, zgodnie z oczekiwaniem: teren 68 z 68 obszarów identyczny, okna Tatr (obszar 11) 0 różnic we wszystkich czterech światach, dekoracja różni się w 29 z 68 obszarów (12 788 kolumn z 1 114 112). Nowa referencja zapisana |
+| 3 | `determinism` z trybem krokowym (`-PdeterminismStepZones -PdeterminismStepStands`) wobec referencji DR0 | **EXIT 0**: wszystkie 12 788 różnych kolumn leżą w strefie `S` (lasy z typami składu albo modrzewiem, ich pas i zasięg koron: 702 360 kolumn, 63% okien); poza strefą 0 z 411 752 kolumn. Teren 68 z 68 identyczny. Największe różnice: beskidy REAL N 1909, jedlina GAME D 1726, bór suchy GAME D 1707 (okno sąsiaduje z borem świeżym: 15 650 z 16 384 kolumn w strefie `S`) |
+| 4 | `determinism` z C2ME wobec nowej referencji | EXIT 0: teren różni się w 48 z 68 obszarów, poza znanymi obszarami najwyżej 9 bloków na obszar (limit 16), znane obszary jak w DR0 (buczyna GAMEPLAY 3259 / limit 3910, świerczyna REAL 23 / 39); w oknie nad gruntem 0 kolumn |
+| 5 | karta `slice -Psites=none` (z kolumną według typu, DR1-p) wobec karty DR0 | EXIT 0, `table.py --fail-on-new --allow-forests fresh_pine,mixed_pine,mixed_forest,oak_hornbeam,upland_fir,lowland_beech,montane_beech,transect`: exit 0. 11 134 komórki, ✗ 245 (DR0 254), 11 nowych (wszystkie w lasach kroku i na transekcie), 20 znikłych, 75 zmienionych werdyktów. Karta pierwszej serii (bez DR1-p) dała 261 ✗ (21 nowych, w tym 1 na transekcie, który nie był na liście lasów kroku) |
+| 6 | karta ośmiu lasów kroku (`-PnormsForests=…`, pierwsza seria) | EXIT 0 w 971 s (ok. 2 min na las), wobec karty pełnej tej serii 0 zmienionych werdyktów (KD-2) |
+| 7 | `habitats`, `ecotones`, `present_day`, `vanilla_forests`, `tatra` (pierwsza seria) | EXIT 0 każdy (`tatra` 43 min); kod generacji w etapie 2 bez zmian, więc bez powtórki |
+| 8 | `ui` | Pierwsza seria EXIT 1 (`here` ma 3 wiersze, test czekał 2). Po poprawce testu EXIT 0: `here` w lesie GAMEPLAY N pokazuje „Stand: managed, mature, composition: of the site”; `find stand birch` 371 m, w trybie N `pine_planted` i `spruce_planted` „not present in this mode”, w trybie D sośnina 295 m i świerczyna sadzona 413 m |
+| 9 | bramka `StandCostTest` ABBA (4 rundy × 15 przebiegów, 8 miejsc OP2, worktree `pl-pre-dr1` na `d9bb7c2`, potem usunięty) | wszystkie miejsca 1,018 [0,858–1,095]; tabela niżej (DR1-t) |
+| 10 | pełny `tools/dev/run-tests test` | Pierwsza seria: 796 testów, 1 błąd (`SliceEqualityTest`, DR1-o). Po poprawkach etapu 2: **PASS w 2082 s** (796 testów w 154 klasach, 6 pominiętych, 0 błędów; drzewo `4b71ea5ef0f4`, 2026-12-03; po nim zmieniały się już tylko dokumenty) |
+
+**Determinism: obszary z różnicami** (kolumny z 16 384; wszystkie w strefie `S`). REAL N: beskidy 1909, buczyna niżowa 90, ols 26, świerczyna górska 112, bór wilgotny 182, olsza szara 112. REAL D: buczyna 90, ols 198, bór bagienny 11. GAME N: beskidy 481, grąd 198, buczyna 217, jedlina 1529, bór bagienny 48, łęg 9, świerczyna 60, bór suchy 1202, buczyna karpacka 53, olsza szara 427. GAME D: 471, 157, 217, 1726, 811, 9, 60, 1707, 53, 623 (te same obszary). Okna olsu, świerczyny, olszy szarej, boru suchego, boru bagiennego i łęgu nie są „czyste”: leżą w 31–100% w strefie `S`, bo sąsiadują z lasami kroku. Plan etapu 1 zakładał, że zostaną identyczne; tryb krokowy pokazuje, że różnice są tylko przy lasach kroku (DR1-n).
+
+**Karta: lasy kroku i kolumny typów** (pełna karta etapu 2; normy §6.2, tolerancja ±20%).
+
+| Las / kolumna | Nowe ✗ | Znikłe ✗ | Uwagi |
+|---|---|---|---|
+| LMśw gospodarczy | 4 | 10 | `N3.larch` 11,2–18,8% w komórkach REAL i GAME N gosp2 (norma 10–20), ✗ z DR0-m zniknęły; sosna REAL 26,7–31,5% (✗, DR1-r) |
+| BMśw gospodarczy | 3 | 5 | GAME N gosp2 drągowina: `N3.larch` 12,9 i `N2.a1_height` 21,9 (DR1-s); GAME N gosp1 `N3.oak` 14,9 (16,8 ≈ w DR0; powierzchnia podstawowa, modrzew 9,7% bierze część okapu, sosna 70,4 → 63,4) |
+| grąd | 1 | 5 | ✗ to miejsce m2 GAME D w kolumnie sośniny (DR1-p); znikłe: `N3.maple_ash` naturalnego GAME (18,0 → 17,4 ≈) i komórki m2 w nowej kolumnie |
+| buczyna niżowa | 2 | 0 | `N10.volume` gospodarczy REAL gosp2 6,75 wobec 7,3 ≈ w DR0 (oba tryby; modrzew 0,05 w okapie) |
+| transekt | 1 | 0 | `N15.order` REAL D (DR1-q) |
+| brzezina (z gry) | — | — | BMśw gosp2 REAL N/D i LMśw gosp1 GAME N/D: Brz 68,7–71,3% ✓ (50–80), So 17,3–22,4%, 0 ✗ |
+| sośnina (z gry) | — | — | LMśw gosp2 GAME D So 88,9% ✓; grąd m2 GAME D So 40,4% ✗ (kwadrat częściowo poza sośniną): 1 ✗, granica §6.1 pkt 3 |
+| świerczyna sadzona (z gry) | — | — | BMśw gosp2 GAME D Św 65,5% ≈, 0 ✗ |
+
+Lasy poza zakresem kroku: 0 nowych ✗ (§6.1 pkt 3). Karta drugiej serii wobec pierwszej: 1 nowy ✗ (komórka grądu m2 w kolumnie sośniny), 17 znikłych (komórki przeniesione do kolumn typów), bez innych zmian werdyktów poza tymi przeniesieniami.
+
+**Bramka kosztu** (`docs/wycinek/dr1/koszt-bramka-dr1.md`; mediana z rund, iloraz par rund head/pre: mediana [min–max]).
+
+| Miejsce | pre ms/chunk | head ms/chunk | head/pre |
+|---|---|---|---|
+| REAL buczyna niżowa | 1,454 | 1,432 | 0,972 [0,877–1,054] |
+| REAL grąd | 1,503 | 1,525 | 1,014 [0,857–1,068] |
+| REAL ols | 1,077 | 1,056 | 0,998 [0,789–1,086] |
+| REAL świerczyna | 1,319 | 1,329 | 1,010 [0,780–1,063] |
+| GAME buczyna niżowa | 1,049 | 1,002 | 0,954 [0,823–1,042] |
+| GAME grąd | 1,476 | 1,507 | 1,033 [0,881–1,065] |
+| GAME ols | 1,009 | 0,960 | 0,950 [0,824–1,029] |
+| GAME świerczyna | 1,413 | 1,375 | 0,962 [0,880–1,028] |
+| wszystkie miejsca | 1,329 | 1,352 | 1,018 [0,858–1,095] |
+
+Żaden iloraz nie przekracza 1,02 poza przedziałem par rund, więc według §5.3 bramka przechodzi i DR-R nie wchodzi. Jedno miejsce (grąd GAMEPLAY 1,033) ma medianę ponad progiem; rozrzut jest szeroki (inny proces brał chwilami 20–45% CPU). Skrypt porównania pierwszej serii nie czytał wierszy miejsc uprzęży z zapisem bloków i podał tylko „wszystkie miejsca” oraz fałszywe „hasze równe”. Po poprawce wyrażenia: hasze pre i head różnią się w 6 z 8 miejsc (9 × 9 chunków sięga lasów kroku), w obrębie buildu są równe w każdej rundzie. Uprząż nie ma miejsc typów składu (trybu D), więc bramka nie mierzy wydzieleń z typem.
+
+**Kryteria „Ukończony, gdy” i KD**
+
+| Kryterium | Stan |
+|---|---|
+| udziały typów w spisie struktury ±2 p.p. | spełnione (etap 1: brzezina 9,0%, sośnina 24,5%, świerczyna 7,8–8,2%) |
+| w trybie N 0 sośnin i świerczyn sadzonych | spełnione (spis struktury; `find stand` w trybie N: „not present”) |
+| 0 modrzewi w lesie naturalnym poza zasięgiem; granica nie wzdłuż krawędzi chunka | spełnione z odstępstwem DR1-e (największy skok na krawędzi chunka 0,068 ≤ 0,10, 0% skoków > 0,5) |
+| w Tatrach 0 różnic bloków | spełnione (obszar 11, cztery światy, 0 kolumn) |
+| `ForestIsolationTest` dla każdego typu składu | spełnione (3 typy × 2 skale, 0 różnic) |
+| KD-1 drzewostan | `habitats`, `vanilla_forests` EXIT 0 |
+| KD-2 karta | spełnione: werdykty wobec DR0, karta lasów kroku 971 s, typy z gry częściowo (DR1-p), reszta z symulacji |
+| KD-3 zgodność | złote pliki bit w bit, `determinism` krokowy EXIT 0 (DR1-n), C2ME EXIT 0, izolacja zielona, pułapy bez zmian, nowe stałe enumów na końcu (`StandComposition` nowy, w `ForestNorms.Forest` trzy dopisane na końcu), nowe sole (`feature.stand.composition`, sole domieszki i martwego drewna brzezin), `landscape/m1` nietknięte |
+| KD-4 Z10 | granice typów to granice wydzieleń z rampą kolumna po kolumnie (ZW-6), zasięg modrzewia z rampy; `ecotones` EXIT 0 |
+| KD-5 bloki | brak nowych bloków: migawka bez zmian, `checkDatagen` zielony, bez tablic zrzutów |
+| KD-6 koszt | bramka przechodzi w rozrzucie ABBA (DR1-t) |
+| KD-7 dokumentacja | „Projekt DR1”, ten rozdział, `docs/00` H.4 (DR1-a … DR1-t), BRIEF, mapa testów; czekanie 0 min; paczkę `.mrpack` robi workflow |
+| KD-8 obie skale, oba tryby | `determinism` i karta w obu skalach i obu trybach, `ui` w trybach N i D (GAMEPLAY), `vanilla_forests` dla W1 |
+
+**Odstępstwa (B3, warianty w `docs/00` H.4):** DR1-e (kryterium krawędzi chunka), DR1-n (strefa krokowa szersza niż same wydzielenia z typem), DR1-p (kolumna według typu zamiast powierzchni według typu), DR1-q (transekt trybu D), DR1-r (sosna LMśw REAL poza tolerancją), DR1-s (modrzew BMśw drągowiny), DR1-t (jedno miejsce bramki ponad 1,02 w rozrzucie). DP-15, DP-17 i DP-19 nie wzięte (inne pliki), DP-216 zrobione, DP-214 częściowo (`docs/04`).
+
+**Do sprawdzenia w grze:** lista w raporcie kroku (pole checklist), miejsca przez `/polishforests find stand …`, `find biome …` i `here`.
+
+Po DR1 łańcuch M3 się zatrzymuje (plan 1.0, `docs/00` I.2, V1-6); DR2 i dalej przechodzą do wersji 1.1.
+
+
+## Stan po DR4a (plan 1.0, tor W1, scalone w partii P1 2026-12-03)
+
+Pierwszy podkrok DR4 („Etap 1 (najpierw zabezpieczenie)”), wykonany w planie 1.0 (`docs/06` §2.1, §3) jako DR4a; propozycja toru `docs/research/v1/tory/w1/DR4a.md`, commit `4cc7355`, drobne wybory `docs/00` I.4 (DR4a-a … DR4a-f).
+
+- `DeterminismClientGameTest`: po światach „Polska” zestaw pięciu światów „Default + Polish Forests” z 4 oknami 8 × 8 chunków (`w1 default <i>`: `forest_edge`, `plains`, `meadow`, `grove`), porównania jak w obszarach „Polska” (teren dokładnie, dekoracja stałej kolejności dokładnie, swobodna i odwrócona z limitami udziału, referencja: ten sam zestaw modów dokładnie, drugi raport J1-q). Obszary „Polska” liczone i zapisywane jak przedtem.
+- `gametest/W1Windows` (czysta Java): tabela okien, wyszukiwanie biomu wanilii w owiniętym źródle, odstęp i ponowienia, klucze; narożniki w liniach `w1window`. JUnit `W1WindowsTest` (8 testów).
+- Strefy okien W1 (`F`, `W`, `f`, `E`, `B`, `.`) i flaga `-PdeterminismStepW1` dla DR4-lite (dekoracja może się różnić tylko w `W`, `E`, `f`); `-Pscales=w1` uruchamia same okna W1.
+- Świat i drzewa bez zmian. Referencję okna W1 liczy INT w P1 na `main` z DR1 (`docs/06` „Stan po partii P1”). DP-208 zamknięty.
+- **Po przebiegach P1 (INT, runda poprawek, `docs/00` I.5 P1-a … P1-e):** okna trzymają ≥ 32 chunki od punktu odrodzenia (`forest_edge` w (960, −64) zamiast (−64, −64), gdzie chunki były udekorowane przy wczytaniu świata); odwrócona kolejność w oknach W1 tylko raport (wanilia zależy od kolejności: `plains` 5,6%, `grove` 4,6%); wpis znanego terenu `w1 plains` z C2ME (10 883 bloków). Referencja okna W1: `handoff/v1/INT/P1/determinism_w1/plain.txt` z przebiegu `-Pscales=w1` (bez paczki EXIT 0, z C2ME EXIT 0). `W1WindowsTest` 10 testów.
+
+## Projekt DR4-lite (szkic z propozycji DR4a, plan 1.0; wersja lite DR4 według `docs/06` V1-1 b)
+
+**Cel:** w świecie W1 równiny i łąki mają drzewa planera (formy `SOLITARY` i kępy jak F7) zamiast drzew wanilii; `grove` według decyzji (domyślnie świerczyna); mocniejsze kryterium pni w `vanilla_forests` (DP-125); biom powierzchni na wysokich szczytach (DP-120); przebieg kontrolny 2 miejsc W1. Bez 10 brakujących lasów, bez podmiany biomów nieleśnych i bez zasięgu H (1.1).
+
+**Etap 1 (dzień 2):**
+1. **Filtr drzew wanilii** (nowy mixin `ChunkGeneratorVanillaTreesMixin` albo `@WrapOperation` w istniejącym `ChunkGeneratorVanillaForestsMixin`): w `applyBiomeDecoration` pominąć umieszczone cechy `minecraft:trees_plains` (`plains` i `sunflower_plains`) i `minecraft:trees_meadow` tylko przy źródle `VanillaForestsBiomeSource`. Ziarno cech wanilii to `setFeatureSeed(decorationSeed, index, step)`, więc pominięcie cechy nie przesuwa losowania pozostałych: reszta dekoracji wanilii i teren bez zmian (dowód: `determinism -Pscales=w1 -PdeterminismStepW1`). Nie przez `BiomeModifications` Fabrica (zmieniłoby też zwykły świat Default z modem).
+2. **Drzewa planera na równinach i łąkach:** w `VanillaForestWorld` kolumny `plains`, `sunflower_plains`, `meadow` dostają kod siedliska łąki świeżej (`HAY_MEADOW`, reguły drzew F7 `SOLITARY` i kępy) zamiast kodu obcego, ale z maską „tylko drzewa” (runo, mchy, martwe drewno i fauna moda tam nie stają; trawy i kwiaty wanilii zostają). Do wyboru przy projekcie etapu: (i) nowy bit maski w `ChunkHabitats` (obok `blocked`) czytany przez cechy runa, (ii) osobny przebieg `TreeStandFeature` tylko dla drzew poza lasem w W1. Gęstość jak F7 na łąkach świeżych (drobny wybór, liczby z `vanilla_forests` P1). Wsie: drzewa nie stają w zasięgu elementów struktur (`pieceDistance`, jak dziś w lasach W1).
+3. Liczby z `vanilla_forests` P1 (priorytet 1 po P1) jako baza gęstości.
+
+**Etap 2 (dzień 3):**
+4. **`grove`:** decyzja domyślna „zamienić na świerczynę”. Uwaga: zamiana w źródle biomów (z `KEPT` do `REPLACEMENTS` → `MONTANE_SPRUCE_FOREST`) zmienia biom widziany przez reguły powierzchni wanilii (`grove` ma własną pokrywę ze śniegu i śniegu sypkiego), więc teren okna `grove` się zmieni; kryterium DR4 dopuszcza to tylko jako „świadomie zastąpione”, opisane w raporcie, a `-PdeterminismStepW1` dziś wymaga terenu bez zmian. Wariant bezpieczniejszy dla terenu: biom zostaje, filtr pomija `minecraft:trees_grove`, a świerki planera stają jak w pkt 2 (kod świerczyny górskiej z maską „tylko drzewa”). Wybór przy projekcie etapu 2 (drobny wybór do CP-1.0-1).
+5. **DP-125:** w `VanillaForestsClientGameTest.area` dolna granica pni na las, ≥ 30 na 1000 kolumn lasu (zmierzone 76,5 i 90,2; w P1 grąd 30,1 i buczyna niżowa 22,6 z kolumnami pod wodą, więc granicę liczyć na suchych kolumnach, `docs/06` „Stan po partii P1”), plus nowe: 0 kłód wanilii jako pni na równinach i łąkach poza strukturami.
+6. **DP-120:** `VanillaForestWorld.surfaceBiome` próbkuje na wysokości z `getBaseHeight` (albo na maks. wysokości świata) zamiast stałego Y 256; koszt sondy w raporcie.
+7. **`ForestPerformance`:** 2 miejsca W1 (raport, M3-19), przebieg kontrolny wobec Default bez moda.
+
+**Pliki:** `worldgen/vanilla/VanillaForests`, `VanillaForestWorld`, mixin filtra, własny blok na końcu `ModVegetation` (jeśli reguły drzew W1 idą przez dane), `VanillaForestsClientGameTest`, `ForestPerformance`, `W1Windows`/`W1WindowsTest` przy zmianie stref; klucze językowe tylko w swoim bloku.
+
+**Testy (lekki reżim; gametesty w kolejce INT, P3):** `VanillaForestsTest`, `W1WindowsTest`, nowe testy filtra i maski; gametesty: `vanilla_forests`, `determinism -Pscales=w1 -PdeterminismStepW1 -PdeterminismReference=<handoff/P1/determinism_w1>/plain.txt` (teren okien i strefy `.`/`F`/`B` bez różnic), pełny `determinism` „Polska” 0 różnic.
+
+**Ukończony, gdy:** 0 kłód wanilii jako pni na równinach i łąkach poza strukturami (`vanilla_forests`); drzewa planera na równinach i łąkach w liczbie z drobnego wyboru; teren okien W1 bez różnic wobec referencji P1 (poza oknem `grove`, jeśli wybrano zamianę biomu, z opisem); „Polska” 0 różnic; DP-120 i DP-125 zamknięte.
+
+**Do sprawdzenia w grze (DR4-lite):** nowy świat „Default + Polish Forests”: `/polishforests find biome plains` (samotne drzewa planera zamiast dębów wanilii), `/polishforests find biome meadow`, `/polishforests find biome oak_hornbeam_forest` (brzeg lasu bez wanilijnych dębów), `/polishforests find biome grove` (świerczyna), wieś na równinie bez drzew w środku zabudowy.
+
+**Dni:** 1,5–2 (z 2,5–3 pełnego DR4). **Tier:** high (mixin dekoracji, brak złotego testu W1).
+
+## Stan po DR4-lite (plan 1.0, tor W1, krok DR4L, scalone w partii P3 2026-12-04; bramka DR4 zielona, wyniki przebiegów P3 w `docs/06` „Stan po partii P3”)
+
+Propozycja toru `docs/research/v1/tory/w1/DR4L.md`, commit `3d12179` (etap 1 `6fb1010`, etap 2 `bea1b41`, runda 1 `3d12179`), drobne wybory `docs/00` I.10 (DR4L-a … DR4L-o). Świat „Polska” bez zmian z konstrukcji: nowe kody, maska i filtr działają tylko przy źródle `VanillaForestsBiomeSource`.
+
+- **Filtr drzew wanilii:** nowy `ChunkGeneratorVanillaTreesMixin` (`@WrapOperation` na `FeaturePlacer.placeWithBiomeCheck` w `applyBiomeDecoration`) pomija `minecraft:trees_plains`, `trees_meadow`, `trees_grove` (`VanillaForests.REPLACED_TREE_FEATURES`, `worldgen/vanilla/VanillaTrees`); reszta dekoracji wanilii i teren bez zmian (ziarno na cechę). `trees_meadow` odpala się po drzewach planera (duże dęby z ulami łąk jak w wanilii, DR4L-n).
+- **Drzewa planera na otwartym terenie** (`VanillaForests.OpenLand`: `MEADOW` = `plains`, `sunflower_plains`, `meadow`; `GROVE` = `grove`): biom zostaje wanilijny; maska `open_trees` w `ChunkHabitats` (kolumny, na których sadzi tylko drzewostan moda); samotne drzewa na kodzie łąki świeżej (F7, `SOLITARY`, 0,1 na chunk), kępy w płatach szumu (nowa sól `vanilla_forests.copses`, ok. 3% terenu, `COPSE_CODE` z `Association.FIELD_COPSE`), gaj z `GROVE_CODE` (`Association.GROVE_SPRUCES`, świerk `MONTANE` 85%, nizinny 15%). Dwie nowe reguły drzew samotnych w palecie `tree_stand` (blok `w1OpenLandTrees` na końcu `ModVegetation`): datagen `tree_stand.json` +62, `en_us.json` i `pl_pl.json` po +2 linie (scalenie P3). Migawka rejestru bez zmian.
+- **Gdzie biegnie drzewostan:** w chunku z lasem moda z dyspozytora biomu siedliska (sadzi też na `open_trees`), w chunku bez lasu moda ficzer `polishforests:tree_stand` raz na chunk w miejscu pierwszej pominiętej cechy wanilii; rozstrzyga własny `ChunkHabitats` chunku.
+- **DP-120** zamknięte (sonda Y 319), **DP-125** zamknięte (≥ 30 pni planera na 1000 suchych kolumn lasu, spis otwartego terenu `openLandArea`: 0 drewna wanilii na równinie i w gaju, ≥ 1 pień planera na ≥ 8000 kolumnach).
+- **Przebieg kontrolny W1:** `-Pgametest=performance -Psites=w1` (`ForestPerformance.w1`, równina i grąd wobec Default z tym samym ziarnem; raport bez progu, M3-19).
+- **Przebiegi toru (kod `bea1b41`, przed rundą 1):** `vanilla_forests` PASS (równina 8 pni planera, 0,47 na chunk otwartego terenu; łąka 4 pnie; gaj 51 pni, 5,56 na chunk; drewno wanilii 0 wszędzie; DP-125: 42,3–63,9 pni na 1000 suchych kolumn; liczniki 128 drzew zaplanowanych, 793 pominięte cechy, 106 chunków bez kolumny lasu); `determinism -Pscales=w1 -PdeterminismStepW1` wobec P1 PASS (teren 0 różnic, zasięg lasu i reszta 0 we wszystkich oknach, swobodna kolejność ≤ 0,36%); to samo z C2ME PASS.
+- **Odstępstwa:** pomiar W1 jako osobny tryb `-Psites=w1` (4 linie w `PerformanceClientGameTest`, plik spoza listy toru); `find biome plains` nie istnieje (`find biome` zna w W1 tylko biomy siedlisk), więc lista „Do sprawdzenia w grze” używa `/locate biome` dla biomów wanilii; pliki spoza listy toru (DR4L-o); `grove` w wariancie „biom zostaje” (DR4L-b) zamiast domyślnej świerczyny z projektu.
+- **Znane skutki:** stare zapisy W1 — chunki zapisane przed dekoracją bez pola `open_trees` zostają bez drzew wanilii i planera (DP-225, obok szwu V1-d1); DP-120 może dać szew mieszania drzewostanu w nowych chunkach pod szczytami; Y 319 nie śledzi wysokości świata z paczki danych (DP-226). Drobiazgi DP-223 … DP-227 na liście „Do kroku porządkowego” w `docs/04`.
+- **„Ukończony, gdy” (stan po etapie 1 P3):** 0 kłód wanilii na równinach i w gaju, drzewa planera w liczbie z DR4L-d, teren okien W1 bez różnic i DP-120/DP-125 — spełnione w przebiegach toru; do potwierdzenia w P3 na kodzie `3d12179` (runda 1): `vanilla_forests`, `determinism` bez paczki z `-PdeterminismStepW1` („Polska” 0 różnic wobec DR1) i z C2ME.
+- **„Ukończony, gdy” (etap 2 P3, kod `69ee271` z rundą 1): spełnione, bramka DR4 zielona (DR4-lite w 1.0).** `vanilla_forests` PASS: drewno wanilii 0 na równinie, łące i w gaju; pnie planera równina 8 (0,47 na chunk), łąka 4 (0,12), gaj 51 (5,56); DP-125 42,3–63,9 pni na 1000 suchych kolumn (≥ 30); liczniki 121 / 787 / 105. `determinism` bez paczki: „Polska” 72/72 porównań bez różnic wobec DR1, okna W1 teren 0 różnic, dekoracja tylko na otwartym terenie (6/2833, 882/4175, 334/5230, 5201/5833), swobodna ≤ 0,20%; z C2ME `w1 plains` 10 883 bloków (limit 13 059), okno powierzchni ≤ 19 kolumn (limit 32). Pełny `test` PASS (823 testy). Dąb z ulem łąki (DR4L-n) nie trafił się w próbce spisu (ok. 34 chunki, oczekiwane ok. 0,3) — tylko punkt „Do sprawdzenia w grze”. Przebieg kontrolny W1 `-Psites=w1` odłożony do przeglądu cz. 2.
+
+**Do sprawdzenia w grze (DR4-lite, nowy świat „Default + Polish Forests”):** `/locate biome minecraft:plains` (samotne drzewa planera i rzadkie kępy zamiast dębów i brzóz wanilii, bez runa moda na trawie); `/locate biome minecraft:grove` (smukłe świerki planera na śniegu gaju); `/locate structure minecraft:village_plains` (wieś bez drzew w zabudowie); `/polishforests find biome oak_hornbeam_forest` (brzeg grądu przy równinie z płaszczem krzewów); `/locate biome minecraft:meadow` (rzadkie drzewa planera, czasem duży dąb wanilii z ulem; `/polishforests here` na kępie: „kępa drzew na otwartym terenie”).

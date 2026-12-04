@@ -38,8 +38,13 @@ public final class FaunaCommand {
 	private FaunaCommand() {
 	}
 
+	/**
+	 * The {@code fauna} node. Step HG1 of docs/06-wersja-1-0.md (V1-d4): game masters only, as {@code find}, because a
+	 * count of the entities within {@value #MAX_RADIUS} blocks is a checklist tool, not a player's one.
+	 */
 	static LiteralArgumentBuilder<CommandSourceStack> node() {
-		return Commands.literal("fauna").executes(ctx -> run(ctx, DEFAULT_RADIUS))
+		return Commands.literal("fauna").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.executes(ctx -> run(ctx, DEFAULT_RADIUS))
 				.then(Commands.argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS))
 						.executes(ctx -> run(ctx, IntegerArgumentType.getInteger(ctx, "radius"))));
 	}
