@@ -590,3 +590,46 @@ Czubki gałęzi (`origin/v1/hg` `2e05a2a`, `origin/v1/wy` `77f1531`) mają po co
 **Czekanie na grę użytkownika (etap 2):** 0 min (strażnik co 60 s przez cały łańcuch nie wykrył gry; `waits.log` pusty); czekanie na sloty innych torów 0 min.
 
 **Do sprawdzenia w grze (wieczór gry, CP-1.0-1):** lista z „Do sprawdzenia w grze” etapu 1 bez zmian (żaby w olsie po teleporcie, żaba z metką i na smyczy, zapis i wczytanie przy żabach, ptaki po powrocie do świata, Mod Menu i Fabric Loader, uprawnienia komend, ekran „Dostosuj”) oraz strona Actions: ostatni przebieg `Tests` na `main` zielony.
+
+## Stan po partii P3 (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów — szkic; etap 2: ocena wyników i zamknięcie)
+
+**Baza partii:** `4a84d4f` (`main` po partii P2). Etap 1 ruszył w dzień 3 (08:46), przed planową nocą 3/4, bo krok DR4L miał propozycję „stan: zamknięty”; przebiegi idą w kolejce INT (§4.1 noc 3/4), bramka DR4 dzień 4 o 12:00.
+
+**Scalone** (`git merge --no-ff`, bez konfliktów):
+
+| Krok | Tor | Commit | Propozycja | Co wnosi |
+|---|---|---|---|---|
+| DR4L (DR4-lite) | W1 | `3d12179` | `docs/research/v1/tory/w1/DR4L.md` | W świecie „Default + Polish Forests” `plains`, `sunflower_plains` i `meadow` z drzewami planera (samotne `SOLITARY` i kępy w ok. 3% terenu), `grove` ze świerkami planera (biom i teren bez zmian); drzewa wanilii tych biomów pomijane mixinem `ChunkGeneratorVanillaTreesMixin` tylko przy źródle W1, `trees_meadow` (dęby z ulami) zostaje po drzewach planera; maska `open_trees` w `ChunkHabitats`; dwie stałe `Association` na końcu (`FIELD_COPSE`, `GROVE_SPRUCES`); DP-120 (sonda Y 319) i DP-125 (≥ 30 pni na 1000 suchych kolumn, spis otwartego terenu); przebieg kontrolny W1 `-Psites=w1` |
+
+Czubek gałęzi `origin/v1/w1` (`1964e05`) ma po commicie kroku tylko dopisek propozycji (wyniki etapu 2, runda 1, otwarte sprawy); ostateczna wersja propozycji skopiowana na `main` w scaleniu.
+
+**W scaleniu (INT):**
+- `runDatagen` (slot heavy, strażnik gry pusty; przed nim usunięta pamięć `src/main/generated/.cache`, uwaga z propozycji DR4L): `tree_stand.json` +62 (2 reguły drzew otwartego terenu), `en_us.json` i `pl_pl.json` po +2 (nazwy zespołów `field_copse`, `grove_spruces`) — dokładnie jak w propozycji; `checkDatagen`: 4638 plików bez zmian.
+- Migawka rejestru bez zmian (krok bez nowych bloków, przedmiotów i danych zapisu w rejestrze; `RegistrySnapshotTest` 7/7 zielony bez `-PwriteRegistrySnapshot`).
+- Lekki przebieg INT po scaleniu (slot light): kompilacja `main`, `client`, `gametest`, `test`; JUnit 71 testów w 16 klasach, 0 porażek: `VanillaForestsTest` 12, `W1OpenLandPaletteTest` 4 (czyta paletę generowaną), `ChunkHabitatsTest` 4, `VanillaClimateTest` 13, `BorderFreezeTest` 1, `W1WindowsTest` 10, `RegistrySnapshotTest` 7, `LanguageParityTest` 3, `MixinTargetsTest` 3, `StandPlanHashTest` 1, `ChanceCeilingTest` 3, `StandStructureCensusTest` 3, `ForestCompletenessTest` 1, `SpeciesCompletenessTest` 1, `StandCompositionDr1Test` 4, `SpeciesRangeRampFeasibilityTest` 1. `fastTest -PtestForks=2` przez `run-tests` (slot heavy): PASS, 677 testów w 128 klasach, 0 porażek, 5 pominiętych (25 min, drzewo `01b837bb2f8b`).
+- Pliki spoza listy toru W1 (§3) przyjęte: `PerformanceClientGameTest` (4 linie trybu `-Psites=w1`), `TreeStandFeature`, `ChunkHabitats`, `Association`, `TopOfWorldPlacement`, jedno wywołanie w środku `ModVegetation`; klucze językowe w bloku `static {}` zamiast bloku toru (DP-227).
+- Dokumenty: `docs/05` „Stan po DR4-lite”; `docs/04` DP-120 i DP-125 zamknięte, drobiazgi DP-223 … DP-227 z propozycji; `docs/00` I.10 (DR4L-a … DR4L-o); BRIEF; `docs/mapa-testow.md` pkt 12a; `tools/dev/test_plan.py` (obszar `vanilla_world`: `W1OpenLandPaletteTest`, `ChunkHabitatsTest`, krokowe `-PdeterminismStepW1`; na koniec kroku przebieg kontrolny `-Psites=w1` w ciszy).
+- `CHANGELOG.md` bez zmian w etapie 1 (wpis DR4-lite do `[1.0.0]` po wyniku bramki DR4; tekst z propozycji: równiny, łąki i gaj W1 z drzewami moda).
+
+**Przebiegi partii** (kolejka INT, polecenia w `handoff/v1/INT/P3/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; `python tools/dev/test_plan.py 4a84d4f --end`: obszary `unit`, `terrain`, `tatra`, `generation`, `norms`, `stand`, `vanilla_world`, `blocks`, `datagen`, `lang`, `mixins`, `render`, `gametest_code`; zakres według §4.1 noc 3/4):
+
+| # | Przebieg | Slot | Oczekiwane | Wynik |
+|---|---|---|---|---|
+| 1 | `determinism` bez paczki (REAL, GAMEPLAY, okna W1) z `-PdeterminismStepW1` wobec wyniku P2 (`handoff/v1/INT/P2/determinism/plain.txt`: „Polska” = DR1, W1 = P1) | machine | EXIT 0; „Polska” 68/68 obszarów 0 różnic terenu i dekoracji; okna W1 z narożnikami P1, teren 0 różnic, dekoracja wobec P2 różna tylko w strefach `W`, `E`, `f`; stała kolejność 0; swobodna ≤ 0,5% | |
+| 2 | `determinism -Poptimization` (C2ME) wobec wyniku nr 1 | machine | EXIT 0; teren poza `KNOWN_TERRAIN` ≤ 16 bloków (J1-q), `w1 plains` ok. 10 883; dekoracja ≤ 32 kolumny w oknie powierzchni; swobodna ≤ 8% | |
+| 3 | `vanilla_forests` | machine | EXIT 0, `report.txt` PASS; drewno wanilii 0 na równinie i w gaju; pnie planera > 0 (równina ok. 0,5, gaj ok. 5,5 na chunk); DP-125 ≥ 30 we wszystkich lasach; liczniki DR4-lite > 0; łąka: drewno wanilii możliwe (dęby z ulami, DR4L-n), tylko raport | |
+| 4 | `caves` (REAL, GAMEPLAY) | machine | EXIT 0 (gametest nie ma świata W1: sprawdza, że filtr cech w `applyBiomeDecoration` nie zmienia jaskiń „Polski”) | |
+| 5 | `cave_biomes` (REAL, GAMEPLAY) | machine | EXIT 0 (jak nr 4; biomy jaskiniowe, `trees_plains` w `dripstone_caves`/`deep_dark` dotyczy tylko W1) | |
+| 6 | pełny `tools/dev/run-tests test` | machine | PASS (`GoldenTerrainTest`, `GoldenTatraTest`, `RegistrySnapshotTest`, `LanguageParityTest`, `PerformanceThresholdsTest`, `ForestIsolationTest`, `StandCensusVerdictTest`) | |
+| 7 | (w ciszy, tylko bez drugiej pracy) przebieg kontrolny W1 `-Pgametest=performance -Psites=w1 -PtimingsReportOnly` | quiet | raport `W1 control run … ratio` (M3-19, bez progu); inaczej odłożony do przeglądu cz. 2 (noc 4/5, §4.3) | |
+
+**Odstępstwa (etap 1):** (1) Scalony commit kroku z listy zlecenia, nie czubek gałęzi (czubek to tylko dopisek propozycji, przeniesiony plikiem). (2) `caves` i `cave_biomes` nie mają świata W1 (iterują skale „Polski”); biegną zgodnie z zakresem P3 jako kontrola, że mixin dekoracji nie zmienia „Polski”, a W1 (w tym `trees_plains` na wierzchu biomów jaskiniowych) sprawdza `vanilla_forests` i `determinism`. (3) Bez karty norm `slice -Psites=none`, `tatra`, `costTest -PstandCostSet=all` z `--end`: nowe reguły palety pasują tylko do kodów W1 (`Association` `FIELD_COPSE`, `GROVE_SPRUCES`), więc „Polska” bez zmian z konstrukcji; dowodem jest nr 1 („Polska” 68/68 wobec DR1, w tym obszary Tatr), a złote pliki Tatr i terenu sprawdza nr 6. (4) Osobne `determinism -Pscales=w1` z propozycji (pkt 2, 3) zastąpione pełnymi przebiegami nr 1 i 2 (wiersze W1 pełnego przebiegu są takie jak w `-Pscales=w1`, P2). (5) `CHANGELOG.md` bez wpisu DR4-lite do bramki DR4.
+
+**Czekanie na grę użytkownika (etap 1):** 0 min (strażnik pusty przed slotem heavy o 08:47).
+
+**Do sprawdzenia w grze (wieczór gry, CP-1.0-1; z propozycji DR4L):**
+1. Nowy świat „Default + Polish Forests”, `/locate biome minecraft:plains`: samotne szerokie drzewa planera (dąb, lipa, brzoza, wierzba) i rzadkie kępy kilku drzew zamiast dębów i brzóz wanilii; na trawie bez runa i mchu moda.
+2. `/locate biome minecraft:grove`: smukłe świerki planera na śniegu gaju zamiast świerków wanilii; śnieg i śnieg sypki jak w wanilii.
+3. `/locate structure minecraft:village_plains`: wieś na równinie bez drzew w zabudowie i na ulicach.
+4. `/polishforests find biome oak_hornbeam_forest`: brzeg grądu przy równinie z płaszczem krzewów, bez wanilijnych dębów; samotne drzewa dalej na równinie.
+5. `/locate biome minecraft:meadow`: łąka górska z rzadkimi drzewami planera, czasem duży dąb wanilii z ulem; `/polishforests here` na kępie pokazuje „kępa drzew na otwartym terenie”.
