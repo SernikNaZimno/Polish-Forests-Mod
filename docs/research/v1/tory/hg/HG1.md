@@ -1,8 +1,11 @@
+stan: zamknięty
+commit: d2f8c1a
+
 # HG1 — higiena gracza (tor HG, propozycja dla INT)
 
 - **Krok:** HG1 planu `docs/06-wersja-1-0.md` (§2.1, §3; tier low), gałąź `v1/hg`, worktree `pl-v1-hg`.
 - **Baza kroku:** `542777a` (po `git merge origin/main`).
-- **commit:** czubek `v1/hg` z commitem tej propozycji (tytuł „HG1: …”, ostatni commit kroku; kod i propozycja w jednym commicie, więc partia scala go w całości). Sha w raporcie kroku.
+- **Commit kroku:** `d2f8c1a` (czubek `v1/hg` przed commitem „docs: HG1 lane proposal”; kod kroku to `48181d6`, `1af5725`, `d2f8c1a`).
 
 ## Stan kroku (do „Stan po HG1” w `docs/06` albo `docs/04`)
 
@@ -28,7 +31,7 @@
 1. HG1-a: klucze językowe `alien_species` zostają (nieużywane do M8), żeby powrót przycisku nie zmieniał napisów i parzystości języków.
 2. HG1-b: test uprawnień jako JUnit na drzewie Brigadiera (`Commands.createCompilationContext`), bez zmian w gametescie `ui` (gametest działa jako operator świata, więc i tak nie sprawdziłby odmowy).
 3. HG1-c: S-7 jako plik listy i narzędzie w `tools/dev/` (nie w `build.gradle`): INT uruchamia je na logu `ui` z P1 i na logach R-14/R-17.
-4. HG1-d: ostrzeżenie `flower_amount` poprawione w kodzie zamiast dopisania do listy (dotyczy 17 bloków moda; `ModBlockModels` nie należy do żadnego toru w §3).
+4. HG1-d: ostrzeżenie `flower_amount` poprawione w kodzie zamiast dopisania do listy (dotyczy 17 bloków moda; `ModBlockModels` nie należy do toru HG w `docs/06` §3, wyjątek własności plików; INT uruchamia `runDatagen` i `checkDatagen` przy scaleniu).
 5. HG1-e: wpis `vanilla` „Requested post effect does not exist: minecraft:end_of_frame” przyjęty jako wanilia 26.3 do potwierdzenia przez INT (nie ma go w kodzie moda).
 
 ## Wpisy mapy testów
@@ -56,3 +59,20 @@ HG1 (tor HG): przycisk gatunków obcych ukryty, podpowiedź suwaka lasów gospod
 2. Świat bez kodów (albo serwer, gracz bez operatora): `/polishforests fauna` niedostępne, `/polishforests here` i `/polishforests list` działają; z kodami `fauna` działa jak dotąd.
 3. W lesie z sójkami (`/polishforests find biome oak_hornbeam_forest`, potem `/polishforests fauna`): stan sójki po polsku „siedzi w koronie”.
 4. Po wczytaniu świata w `latest.log` nie ma już ostrzeżeń „flower_amount … is always true” (kwiaty runa, np. po `/polishforests find biome oak_hornbeam_forest` wiosną, wyglądają jak wcześniej).
+
+## Otwarte sprawy
+
+- DP-169 (U-5): znany problem, bez poprawki (patrz wyżej).
+- INT: w scaleniu `runDatagen` + `checkDatagen` (17 plików `blockstates`); bez tego `checkDatagen` pada i ostrzeżenie zostaje w logu.
+- INT: 3 błędy `PerformanceThresholdsTest` w worktree torów (sparse checkout bez `docs/wycinek/`): przestać wykluczać `docs/wycinek/f7` albo uznać za znane w torach.
+- INT, P1: potwierdzić listę `tools/dev/log-allowlist.txt` na logu `ui` (szkic powstał z logu DR1; wpis `end_of_frame` i wpisy `env` niepotwierdzone, `docs/06` §6).
+
+## Problemy blokujące
+
+[]
+
+## Drobne do kroku porządkowego
+
+- minor, `src/client/java/pl/polishforests/client/datagen/ModBlockModels.java:337`: poprawka S-7 poza torem HG; model 1 ma warunek tożsamościowy jak wanilla, modele bez zmian. Fix: INT `runDatagen` + `checkDatagen`, wyjątek zapisać jako HG1-d w `docs/00` I.
+- minor, `docs/research/v1/tory/hg/HG1.md`: 3 błędy fastTest w worktree (sparse checkout). Fix: jak wyżej.
+- minor, `tools/dev/log-allowlist.txt`: szkic z logu DR1, nie `ui`. Fix: INT na logu `ui` z P1 dopisuje wpisy albo zgłasza.

@@ -60,6 +60,90 @@ class RegistrySnapshotTest {
 		}
 	}
 
+	/**
+	 * Step HG2 (R-12): the data pack names of the snapshot are those of the data files of the mod: the biome files
+	 * (generated), the dimension types and the world presets (resources); the game rules listed are every one the code
+	 * registers ({@code buildAndRegister} in {@code src/main/java}) and the attachments are exactly those the sources
+	 * create with {@code AttachmentRegistry.create}, each persistent, so a new one cannot miss the snapshot.
+	 */
+	@Test
+	void savedDataNamesAreThoseOfTheMod() throws IOException {
+		List<String> lines = RegistrySnapshot.lines();
+		assertEquals(files("src/main/generated/data/polishforests/worldgen/biome"), names(lines, "biome "));
+		assertEquals(files("src/main/resources/data/polishforests/dimension_type"), names(lines, "dimension_type "));
+		assertEquals(files("src/main/resources/data/polishforests/worldgen/world_preset"), names(lines, "world_preset "));
+		assertEquals(38, names(lines, "biome ").size());
+		List<String> rules = names(lines, "gamerule ");
+		assertEquals(List.of("boar_rooting", "forest_ambience", "forest_fauna"), rules);
+		assertEquals(rules.size(), occurrences("buildAndRegister("), "a game rule of the code is not in the snapshot");
+		List<String> attachments = names(lines, "attachment ");
+		assertEquals(List.of("berry_season", "chunk_habitats", "column_climate"), attachments);
+		assertEquals(attachments, createdAttachments(), "the attachments the sources create");
+		assertEquals(attachments.size(), occurrences("AttachmentRegistry.create("), "an attachment of the code is not in the snapshot");
+		assertTrue(lines.contains("gamerule polishforests:forest_fauna type=boolean default=true"), String.join("\n", lines));
+		// Appended after the entity types: the frozen lines of before HG2 keep their places.
+		int lastEntity = -1;
+		int firstNew = Integer.MAX_VALUE;
+		for (int i = 0; i < lines.size(); i++) {
+			String l = lines.get(i);
+			if (l.startsWith("entity ")) {
+				lastEntity = i;
+			} else if (l.startsWith("biome ") || l.startsWith("dimension_type ") || l.startsWith("world_preset ")
+					|| l.startsWith("gamerule ") || l.startsWith("attachment ")) {
+				firstNew = Math.min(firstNew, i);
+			}
+		}
+		assertTrue(lastEntity >= 0 && lastEntity < firstNew, "the lines of HG2 come after the entity types");
+	}
+
+	/** The sorted paths of the ids of a kind of snapshot line ({@code <kind> polishforests:<path>...}). */
+	private static List<String> names(List<String> lines, String kind) {
+		return lines.stream().filter(l -> l.startsWith(kind)).map(l -> l.substring(kind.length()).split(" ")[0])
+				.peek(id -> assertTrue(id.startsWith("polishforests:"), id)).map(id -> id.substring("polishforests:".length()))
+				.sorted().toList();
+	}
+
+	/** The sorted names (without .json) of the JSON files of a directory. */
+	private static List<String> files(String dir) throws IOException {
+		try (var s = Files.list(Path.of(dir))) {
+			return s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".json"))
+					.map(n -> n.substring(0, n.length() - ".json".length())).sorted().toList();
+		}
+	}
+
+	/**
+	 * The sorted ids of the attachments the main sources create ({@code AttachmentRegistry.create(PolishForests.id("…"),
+	 * …)}), each with {@code persistent(} in its statement.
+	 */
+	private static List<String> createdAttachments() throws IOException {
+		java.util.regex.Pattern create = java.util.regex.Pattern.compile("AttachmentRegistry\\.create\\(\\s*PolishForests\\.id\\(\"([a-z0-9_/]+)\"\\)([^;]*);");
+		List<String> out = new ArrayList<>();
+		try (var s = Files.walk(Path.of("src/main/java"))) {
+			for (Path p : s.filter(p -> p.toString().endsWith(".java")).toList()) {
+				java.util.regex.Matcher m = create.matcher(Files.readString(p));
+				while (m.find()) {
+					assertTrue(m.group(2).contains("persistent("), m.group(1) + " in " + p + " is persistent");
+					out.add(m.group(1));
+				}
+			}
+		}
+		return out.stream().sorted().toList();
+	}
+
+	/** Occurrences of a text in the main sources (the registrations of game rules and attachments). */
+	private static int occurrences(String text) throws IOException {
+		int n = 0;
+		try (var s = Files.walk(Path.of("src/main/java"))) {
+			for (Path p : s.filter(p -> p.toString().endsWith(".java")).toList()) {
+				String src = Files.readString(p);
+				for (int i = src.indexOf(text); i >= 0; i = src.indexOf(text, i + 1)) {
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
 	/** Step V2: 10 trunk blocks of 84 states each (7 radii × 6 parents × waterlogged), each with its block item. */
 	@Test
 	void trunksHaveTheStatesOfVariantD() {

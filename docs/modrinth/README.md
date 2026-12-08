@@ -12,7 +12,7 @@ Wersje publikuje przepływ GitHub Actions `Release` (`.github/workflows/release.
    - środowisko: klient *Required*, serwer *Required*;
    - licencja: *MIT* (w opisie jest zdanie o zasobach na CC BY 4.0);
    - linki: źródła i zgłoszenia błędów na GitHubie;
-   - galeria: zrzuty z listy niżej.
+   - galeria: zrzuty według `docs/modrinth/galeria.md`.
 3. **Token:** Modrinth, „Settings” → „Personal access tokens”, nowy token z uprawnieniem *Create versions* (wystarczy to jedno).
 4. **GitHub:** repozytorium, „Settings” → „Secrets and variables” → „Actions”:
    - w zakładce *Secrets* nowy sekret `MODRINTH_TOKEN` z tokenem z punktu 3;
@@ -20,26 +20,28 @@ Wersje publikuje przepływ GitHub Actions `Release` (`.github/workflows/release.
 
 Token trafia tylko do sekretów GitHuba; nie wklejaj go do czatu ani do plików repozytorium.
 
-**Krótki opis (summary):** Procedural landscapes of Poland at 1:1 scale: moraine uplands, meandering rivers, the Baltic coast and the Beskids, with 36 phytosociologically accurate habitat biomes. Alpha.
+**Krótki opis (summary, 214 znaków, limit Modrinth 256):** treść pliku `docs/modrinth/summary.md` (wersja 1.0, bez „Alpha”).
 
 ## Wydanie wersji
 
-1. W `CHANGELOG.md` sekcja `## [0.x.y-alpha.n]` z listą zmian po angielsku.
-2. GitHub, zakładka „Actions” → „Release” → „Run workflow”: wersja (np. `0.2.0-alpha.1`) i kanał (*alpha*).
-3. Pierwsza wersja nowego projektu czeka na zatwierdzenie przez moderatorów Modrinth; kolejne pojawiają się od razu.
+1. W `CHANGELOG.md` sekcja `## [1.0.0]` (lub `## [x.y.z-kanał.n]`) z listą zmian po angielsku. Przepływ wycina ją awkiem; bez niej kończy się błędem.
+2. Wydanie 1.0 idzie z gałęzi `release/1.0.0` (od commitu po przeglądzie, jak przy alpha.2); na niej tylko changelog, teksty i poprawki z wieczoru gry, potem scalenie do `main`.
+3. GitHub, zakładka „Actions” → „Release” → „Run workflow”: wersja (`1.0.0`) i kanał (*release*). Wersje próbne `1.0.0-rc.N` są lokalnymi paczkami do gry i nie są publikowane. Kanał domyślny to *release*. Zaznaczone wejście `dry_run` wycina changelog, uruchamia `fastTest` i buduje jar, ale pomija krok publikacji (bez wysyłki na Modrinth i GitHub, bez tagu); próbę uruchamia użytkownik (V1-d17).
+4. Pierwsza wersja nowego projektu czeka na zatwierdzenie przez moderatorów Modrinth (czas nieznany, dlatego projekt zakładamy wcześniej); kolejne pojawiają się od razu.
+5. Przepływ uruchamia tylko właściciel konta, po tym jak agenci zamkną listę wydania (`docs/06-wersja-1-0.md` §6). Przepływ `Tests` na commicie wydania ma być zielony, repozytorium publiczne.
 
-Wydajemy tylko z commitów, które przeszły pełny zestaw testów i testy w grze, czyli przy punktach kontrolnych wycinka (CP-A … CP-D) albo po zamkniętym kroku. Commity „(WIP)” mogą mieć niedokończone bloki.
+Wydajemy tylko z commitów, które przeszły pełny zestaw testów i wieczór gry użytkownika (punkty kontrolne CP-1.0-1 i CP-1.0-2). Commity „(WIP)” mogą mieć niedokończone bloki.
 
-## Galeria (propozycja)
+## Kategorie i środowisko (1.0)
 
-| Plik | Podpis |
-|---|---|
-| `docs/m2/punkt-kontrolny-2/oak_hornbeam_forest_realistic.png` | Oak-hornbeam forest (1:1 scale) |
-| `docs/m2/punkt-kontrolny-2/lake_reedbed_realistic.png` | Reedbed and water lilies on a lake shore |
-| `docs/m2/punkt-kontrolny-2/raised_bog_realistic.png` | Raised bog with peat moss and heather |
-| `docs/m2/punkt-kontrolny-2/dwarf_pine_scrub_realistic.png` | Dwarf pine above the timberline |
-| `docs/m2/gra/coastal_dunes_from_sea.png` | Baltic beach and foredune |
-| `docs/m2/gra/oxbow_lake.png` | Oxbow lake in a river valley |
-| `docs/m2/przejscia/gray_dune_coastal_pine_realistic_after.png` | Gray dune turning into crowberry pine forest |
-| `docs/m2/przejscia/forest_field_present_day_edge_realistic_after.png` | Forest edge with shrubs and herbs (present-day mode) |
-| `docs/m2/przejscia/spruce_dwarf_pine_realistic_after.png` | Gradual timberline in the Beskids |
+Kategorie: *Worldgen* (główna), *Adventure*; do rozważenia *Mobs* (fauna) i *Decoration* (drewno i bloki). Środowisko: klient *Required*, serwer *Required*. Zależności na Modrinth: fabric-api, geckolib, smartbrainlib (wymagane); serene-seasons, fallingtree, tree-harvester (opcjonalne).
+
+## Teksty strony
+
+- opis: `docs/modrinth/description.md` (kopia do wklejenia w polu opisu; zawiera sekcję „Settings, game rules and commands” i „Known issues”);
+- krótki opis: `docs/modrinth/summary.md`;
+- galeria: `docs/modrinth/galeria.md` (miejsca przez `/polishforests find …` i pora roku; zrzuty robi użytkownik, G.36);
+- zgłoszenie DP-213 dla autorów Serene Seasons: `docs/modrinth/dp-213-serene-seasons.md` (wysyła użytkownik).
+
+Pseudonim publiczny w `authors` w `fabric.mod.json` wybiera użytkownik (V1-5); dziś jest tam `henke`, a w `LICENSE` właścicielem praw jest `SernikNaZimno`. Ujednolicić przed wydaniem.
+

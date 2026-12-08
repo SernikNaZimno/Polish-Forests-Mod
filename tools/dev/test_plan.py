@@ -76,6 +76,13 @@ MAP = [
     # Step DR4a (1.0, DP-208): the W1 windows of the determinism test.
     ('src/gametest/java/pl/polishforests/gametest/W1Windows', ['gametest_code', 'vanilla_world']),
     ('src/test/java/pl/polishforests/gametest/W1WindowsTest', ['vanilla_world']),
+    # Step DR4L (1.0, DR4-lite): the open-land palette test of the W1 plains, meadows and groves.
+    ('src/test/java/pl/polishforests/worldgen/feature/plan/W1OpenLandPaletteTest', ['unit', 'stand', 'vanilla_world']),
+    # Step HG2 (1.0): frogs out of the save on chunk unload (S-1), the language parity test (R-10).
+    ('src/main/java/pl/polishforests/mixin/PersistentEntitySectionManagerMixin', ['unit', 'mixins', 'fauna', 'sound']),
+    ('src/main/generated/assets/polishforests/lang/', ['unit', 'blocks', 'datagen', 'lang']),
+    ('src/client/java/pl/polishforests/client/datagen/ModLanguageProvider', ['unit', 'datagen', 'lang']),
+    ('src/test/java/pl/polishforests/LanguageParityTest', ['unit', 'lang']),
     ('tools/norms/', ['norms_tools']),
     # Step TT1: the Tatra tests and the golden Tatra file.
     ('src/test/java/pl/polishforests/worldgen/landscape/GoldenTatra', ['unit', 'tatra']),
@@ -106,12 +113,14 @@ TESTS = {
               ['./gradlew costTest -PstandCostSet=all   # cost gate of M3 (docs/05 section 5.3) on a quiet machine, against the baseline of DR0']),
     'norms_tools': (['python tools/norms/table.py docs/wycinek/dr1/karta-norm-dr1.csv --compare docs/wycinek/dr1/karta-norm-dr1.csv --fail-on-new   # the compare itself: 0 new, 0 vanished'], []),
     'caves': (['./gradlew runClientGameTest -Pgametest=caves'], ['./gradlew runClientGameTest -Pgametest=cave_biomes']),
-    'vanilla_world': (["./gradlew test --tests '*VanillaForestsTest*' --tests '*VanillaClimateTest*' --tests '*BorderFreezeTest*' --tests '*W1WindowsTest*'   # W1 tables, column climate and border freeze (step C2), W1 windows (step DR4a)",
+    'vanilla_world': (["./gradlew test --tests '*VanillaForestsTest*' --tests '*VanillaClimateTest*' --tests '*BorderFreezeTest*' --tests '*W1WindowsTest*' --tests '*W1OpenLandPaletteTest*' --tests '*ChunkHabitatsTest*'   # W1 tables, column climate and border freeze (step C2), W1 windows (step DR4a), open-land palette and mask (step DR4L; the palette test reads src/main/generated)",
                        './gradlew runClientGameTest -Pgametest=vanilla_forests   # world type Default + Polish Forests',
-                       './gradlew runClientGameTest -Pgametest=determinism -Pscales=w1 -PgametestStall=120 -PdeterminismReference=<W1 reference of P1>/plain.txt   # only the W1 windows (step DR4a); a change of the W1 decoration adds -PdeterminismStepW1 (DR4-lite)'], []),
+                       './gradlew runClientGameTest -Pgametest=determinism -Pscales=w1 -PgametestStall=120 -PdeterminismReference=<W1 reference of P1>/plain.txt   # only the W1 windows (step DR4a); a change of the W1 decoration adds -PdeterminismStepW1 (DR4-lite)'],
+                      ['./gradlew runClientGameTest -Pgametest=performance -Psites=w1 -PtimingsReportOnly   # W1 control run (step DR4L, M3-19, report only), about 10 min, slot quiet, only on a quiet machine']),
     'blocks': (["./gradlew checkDatagen", "./gradlew test --tests '*RegistrySnapshotTest*'",
                 '# plus one game test of the changed mechanic only (e.g. slice -Psites=samples for trunks)'], []),
     'datagen': (['./gradlew checkDatagen'], []),
+    'lang': (["./gradlew test --tests '*LanguageParityTest*'   # en_us/pl_pl: same keys (one allowed exception), non-empty texts, same format arguments (R-10, step HG2)"], []),
     'seasons': (["./gradlew test --tests '*season*'"], ['./gradlew runClientGameTest -Pgametest=slice -Psites=seasons   # only if the step changes seasons']),
     'ui': (['./gradlew runClientGameTest -Pgametest=ui'], []),
     'mixins': (["./gradlew test --tests '*MixinTargetsTest*'"], ['./gradlew runClientGameTest -Pgametest=probes   # only for render mixins']),

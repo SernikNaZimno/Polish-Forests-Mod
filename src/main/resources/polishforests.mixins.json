@@ -17,6 +17,7 @@
 		"MobPersistenceMixin",
 		"MultifaceSpreaderMixin",
 		"NoiseBasedChunkGeneratorMixin",
+		"PersistentEntitySectionManagerMixin",
 		"SculkVeinSpreaderConfigMixin",
 		"StructureCheckMixin"
 	],

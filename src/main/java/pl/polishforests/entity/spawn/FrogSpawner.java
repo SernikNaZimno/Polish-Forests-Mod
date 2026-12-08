@@ -44,8 +44,11 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  * {@value #SPAWN_MIN}-{@value #SPAWN_MAX} blocks away. These frogs carry the entity tag {@value #TAG}: they are outside
  * vanilla's mob counts ({@code MobPersistenceMixin}, KFA-4) and this spawner removes the loaded ones beyond
  * {@value #DESPAWN} blocks from every player of the level (spectators included; with no player in the level nothing is
- * removed), so their number near a player stays bounded. Frogs saved with chunks the player left before the next check
- * stay in the save (a few per wet area, DP-185). Off with {@code polishforests:forest_fauna} or
+ * removed), so their number near a player stays bounded. Step HG2 (S-1, DP-185): a chunk that is unloaded while any
+ * player is on the server drops these frogs before its entities are saved ({@link #dropsOnUnload}, from
+ * {@code PersistentEntitySectionManagerMixin}), so the frogs of the chunks a player left before the next check no longer
+ * stay in the save; only a chunk unloaded with nobody on the server (the last player left, the server stops) keeps them,
+ * and the player who comes back finds them near and they count. Off with {@code polishforests:forest_fauna} or
  * {@code spawn_mobs} like the other animals of the mod.
  */
 public final class FrogSpawner {
@@ -68,6 +71,8 @@ public final class FrogSpawner {
 	public static final LongAdder REMOVED = new LongAdder();
 	/** Draws whose column took no frog ({@code FaunaSpawner.placeUncounted}: ground, water, room). */
 	public static final LongAdder PLACE_FAILED = new LongAdder();
+	/** Frogs of this spawner dropped with their unloaded chunk instead of being saved (step HG2, S-1). */
+	public static final LongAdder UNLOADED = new LongAdder();
 
 	private FrogSpawner() {
 	}
@@ -296,12 +301,36 @@ public final class FrogSpawner {
 		for (ServerPlayer p : players) {
 			at.add(p.position());
 		}
-		for (Frog f : level.getEntities(EntityTypes.FROG, f -> f.entityTags().contains(TAG) && !f.hasCustomName() && !f.isLeashed())) {
+		for (Frog f : level.getEntities(EntityTypes.FROG, f -> f.entityTags().contains(TAG) && !f.hasCustomName() && !f.mayBeLeashed())) {
 			if (farFromAll(at, f.position())) {
 				f.discard();
 				REMOVED.increment();
 			}
 		}
+	}
+
+	/**
+	 * Step HG2 (S-1, DP-185): whether a frog in a chunk whose entities are about to be saved and unloaded is dropped
+	 * instead: a frog of this spawner, not named, leashed (also a leash still pending after load), riding, ridden or made persistent, while at least one player
+	 * is on the server. A chunk is unloaded only away from every player, so nobody sees the frog go; the spawner brings
+	 * frogs back near the players. With nobody on the server (the last player left, the server stops and saves) the frog
+	 * is saved as before.
+	 */
+	public static boolean dropsOnUnload(Frog frog) {
+		return frog.entityTags().contains(TAG) && frog.level() instanceof ServerLevel level
+				&& dropsOnUnload(true, frog.hasCustomName() || frog.mayBeLeashed() || frog.isPassenger() || frog.isVehicle()
+						|| frog.isPersistenceRequired(), level.getServer().getPlayerCount());
+	}
+
+	/** The rule of {@link #dropsOnUnload(Frog)} on its inputs (the unit test). */
+	public static boolean dropsOnUnload(boolean spawnerFrog, boolean kept, int playersOnline) {
+		return spawnerFrog && !kept && playersOnline > 0;
+	}
+
+	/** Drops a frog of an unloading chunk ({@link #dropsOnUnload(Frog)} true): not saved, counted. */
+	public static void dropOnUnload(Frog frog) {
+		frog.discard();
+		UNLOADED.increment();
 	}
 
 	/**

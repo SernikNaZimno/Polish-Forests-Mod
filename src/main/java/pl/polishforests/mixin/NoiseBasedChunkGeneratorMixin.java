@@ -47,12 +47,23 @@ abstract class NoiseBasedChunkGeneratorMixin {
 		}
 	}
 
+	/**
+	 * Step FA1: the habitats of the chunk are kept for the fauna spawn after vanilla's (below), which sees the chunk as
+	 * before. Step HG2 (S-3, DP-175): the thread-local value is set for every chunk, the habitats or nothing, so an
+	 * exception thrown inside {@code spawnOriginalMobs} (which skips the RETURN below) cannot leave the habitats of one
+	 * chunk on the worker thread for the next chunk of another generator (the Nether, the End).
+	 */
 	@Inject(method = "spawnOriginalMobs", at = @At("HEAD"))
 	private void polishforests$removeHabitats(WorldGenRegion region, CallbackInfo ci) {
+		ChunkHabitats held = null;
 		if (((ChunkGenerator) (Object) this).getBiomeSource() instanceof VanillaForestsBiomeSource) {
-			// Step FA1: kept for the fauna spawn after vanilla's (below), which sees the chunk as before.
 			ChunkAccess chunk = region.getChunk(region.getCenter().x(), region.getCenter().z());
-			FaunaSpawner.HELD_HABITATS.set(chunk.removeAttached(ModFeatures.CHUNK_HABITATS));
+			held = chunk.removeAttached(ModFeatures.CHUNK_HABITATS);
+		}
+		if (held != null) {
+			FaunaSpawner.HELD_HABITATS.set(held);
+		} else {
+			FaunaSpawner.HELD_HABITATS.remove();
 		}
 	}
 

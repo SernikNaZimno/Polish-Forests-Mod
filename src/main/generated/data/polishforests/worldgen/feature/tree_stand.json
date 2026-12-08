@@ -4446,6 +4446,68 @@
       "trees_per_chunk": 0.1
     },
     {
+      "associations": [
+        "field_copse"
+      ],
+      "biomes": [
+        "hay_meadow"
+      ],
+      "trees": [
+        {
+          "species": "oak",
+          "tree": "polishforests:tree/oak",
+          "weight": 350
+        },
+        {
+          "species": "birch",
+          "tree": "polishforests:tree/birch",
+          "weight": 200
+        },
+        {
+          "species": "linden",
+          "tree": "polishforests:tree/linden",
+          "weight": 150
+        },
+        {
+          "species": "hornbeam",
+          "tree": "polishforests:tree/hornbeam",
+          "weight": 150
+        },
+        {
+          "species": "norway_maple",
+          "tree": "polishforests:tree/norway_maple",
+          "weight": 100
+        },
+        {
+          "species": "scots_pine",
+          "tree": "polishforests:tree/scots_pine",
+          "weight": 50
+        }
+      ],
+      "trees_per_chunk": 6.0
+    },
+    {
+      "associations": [
+        "grove_spruces"
+      ],
+      "biomes": [
+        "hay_meadow"
+      ],
+      "trees": [
+        {
+          "species": "spruce",
+          "tree": "polishforests:tree/spruce/montane",
+          "weight": 850
+        },
+        {
+          "species": "spruce",
+          "tree": "polishforests:tree/spruce",
+          "weight": 150
+        }
+      ],
+      "trees_per_chunk": 7.0
+    },
+    {
       "biomes": [
         "hay_meadow"
       ],
