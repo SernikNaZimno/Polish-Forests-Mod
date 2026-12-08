@@ -50,7 +50,7 @@
 
 - Minecraft 26.3, Fabric Loader 0.19.5 or newer, Java 25
 - [Fabric API](https://modrinth.com/mod/fabric-api) 0.161.0 or newer, [GeckoLib](https://modrinth.com/mod/geckolib), [SmartBrainLib](https://modrinth.com/mod/smartbrainlib)
-- Optional: [Serene Seasons](https://modrinth.com/mod/serene-seasons). A new world starts in late spring; to match it with Serene Seasons, set `starting_sub_season = 3` and `sub_season_duration = 12` under `[time_settings]` in `config/sereneseasons/seasons.toml`.
+- Optional: [Serene Seasons](https://modrinth.com/mod/serene-seasons), [Snow Under Trees](https://modrinth.com/mod/snow-under-trees) (snow under tree crowns, see Compatibility). A new world starts in late spring; to match it with Serene Seasons, set `starting_sub_season = 3` and `sub_season_duration = 12` under `[time_settings]` in `config/sereneseasons/seasons.toml`.
 - Recommended: [Sodium](https://modrinth.com/mod/sodium), [Lithium](https://modrinth.com/mod/lithium), [C2ME](https://modrinth.com/mod/c2me-fabric)
 
 The mod is needed on both the server and the client.
@@ -59,12 +59,14 @@ The mod is needed on both the server and the client.
 
 - The 1:1 world is tall (up to Y 2031 over the Tatras), so it needs a lot of memory and lighting work. On a weaker computer use *Poland (Gameplay Scale)*.
 - Install Sodium: the forests have many more blocks to draw than vanilla ones.
+- Render distance 12-24 chunks; for distant views add Distant Horizons rather than raising the render distance (see Known issues).
 - New chunks load more slowly than in the vanilla world. Pregenerate with [Chunky](https://modrinth.com/mod/chunky) if you want to fly over the land.
 
 ## Compatibility
 
 - **Tree felling:** [FallingTree](https://modrinth.com/mod/fallingtree) and [Tree Harvester](https://modrinth.com/mod/tree-harvester) (both optional) fell the mod's trees whole with one cut: trunk, branches and root flares, never a neighboring tree, a shrub or the roots in the ground. Dead wood (lying logs, windthrows) is cut block by block. Cut-off leaves of the mod's trees fall within one to three seconds, while leaves a neighboring crown still holds stay. Thick wood gives logs, thin branches sticks, and young pole-stage trees only sticks, also when grown from the mod's saplings. The old trees have up to about 360 wood blocks, while FallingTree by default fells at most 100: raise `maxSize` and `maxScanSize` under `trees` in `config/fallingtree.json` (for example to 2048). Tree Harvester has no size limit; it wears the axe by 1 per wood block (`loseDurabilityModifier` in its config) and replants a sapling at the base.
 - **Sodium, Lithium, C2ME, Serene Seasons, Mod Menu, Dynamic FPS, Nvidium:** tested together with the mod in all three world types, without crashes or errors from the mod. The other mods print some warnings of their own to the log.
+- **Snow under trees:** [Snow Under Trees](https://modrinth.com/mod/snow-under-trees) (optional, in the modpack) lays snow under the crowns of the mod's trees while it snows, also in Serene Seasons' winter. It leaves the mod's ground flora and litter in place instead of covering them, as vanilla snowfall does in the open, so the snow lies on the bare ground, grass and moss between the plants. With Serene Seasons 26.1.2.0.7 (the version in the modpack) use Snow Under Trees 1.7; its version 1.7.1 needs Serene Seasons 26.1.2.0.11 or newer and crashes the game with older ones.
 - **Distant Horizons 3.3.2:** in an automated test it generated its level-of-detail data for the mod's worlds without errors, but closing the world hung the test environment; leaving a world in normal play is not verified.
 - **Iris and shaders:** not tested yet.
 
@@ -79,6 +81,7 @@ The mod is needed on both the server and the client.
 - In the first few days of a new world a few oaks, ashes, beeches and lindens still have bare or brownish crown parts; from about the fourth day all crowns are green.
 - `/polishforests find waterfall`, `karst_spring` and `cave_mouth` can point to a place where the ground did not hold the detail, so there may be nothing there; try another one nearby.
 - A frog that the mod spawned by forest waters disappears when you go far away and its chunk unloads, even if you fed or bred it; name it with a name tag (or leash it) to keep it.
+- **High render distance:** with [Nvidium](https://modrinth.com/mod/nvidium) a render distance far above 32 chunks can leave holes in the terrain through which you see caves. Nvidium keeps the terrain within a fixed video memory budget and drops whole regions when the budget is full (its *Max gpu memory* setting); the worlds of this mod are 2 to 5 times taller than vanilla ones and fill it much sooner. The holes stay until you reload the chunks (F3+A). Very high render distances are also slow, because the server generates and ticks all those tall chunks. Keep the render distance at 12 to 24 chunks and use Distant Horizons for distant views, or turn Nvidium off when you play above 32 chunks.
 - Distant Horizons: see Compatibility; Iris and shader packs have not been tested.
 - Dedicated servers have not been tested yet.
 

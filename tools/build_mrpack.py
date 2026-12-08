@@ -27,6 +27,11 @@ MODS = [
     ("smartbrainlib", "cwerutUM", "both", True, "SmartBrainLib, animal behavior"),
     ("serene-seasons", "V9PxJPuw", "both", True, "Serene Seasons, seasons"),
     ("glitchcore", "aaUghyGp", "both", True, "GlitchCore, library required by Serene Seasons"),
+    # Step F3 (CP1-e): snow under tree crowns while it snows. Version 1.7, not 1.7.1: 1.7.1 reads the generate_snow switch
+    # of Serene Seasons 26.1.2.0.11+ and crashes the server tick with the 26.1.2.0.7 above (SnowUnderTrees issue #28 the
+    # other way round). The mod is server-side only, but the client needs it too for single player (integrated server).
+    ("snow-under-trees", "FAIO7HK2", "both", True, "Snow Under Trees, snow under tree crowns in winter"),
+    ("forge-config-api-port", "JpKvrr9J", "both", True, "Forge Config API Port, library required by Snow Under Trees"),
     ("sodium", "bAZQdGpg", "client", True, "Sodium, fast renderer (essential for the tall world)"),
     ("lithium", "WXHRsMRl", "both", True, "Lithium, game logic and server optimizations"),
     ("ferrite-core", "d5ddUdiB", "both", True, "FerriteCore, lower memory usage"),
@@ -58,8 +63,12 @@ MODS = [
     ("alternate-current", "nSBWPz6x", "both", True, "Alternate Current, more efficient redstone"),
     ("asynclogger", "Ert0LmWj", "both", True, "AsyncLogger, writes logs in the background"),
     ("clumps", "J4I1wxJZ", "both", True, "Clumps, merges experience orbs"),
-    ("nvidium", "8mVK1zbk", "client", False, "Nvidium (optional, NVIDIA GPUs only), faster long-distance rendering"),
-    ("distanthorizons", "gfi11b05", "client", False, "Distant Horizons (optional), distant mountain views"),
+    # Step F3 (CP1-a): Nvidium drops whole terrain regions when its video memory budget is full ("Max gpu memory", its
+    # NvidiumWorldRenderer.renderFrame -> removeARegion; issue MCRcortex/nvidium#152), which the tall worlds of the mod reach
+    # at render distances far above 32 chunks: holes with a view into caves. It stays optional; for distant views the pack
+    # recommends Distant Horizons with a render distance of 12-24 chunks.
+    ("nvidium", "8mVK1zbk", "client", False, "Nvidium (optional, NVIDIA GPUs only), faster rendering; keep the render distance at 32 chunks or less"),
+    ("distanthorizons", "gfi11b05", "client", False, "Distant Horizons (optional), distant views; use it with a render distance of 12-24 chunks"),
     # Step G1: tree felling; the mod fells the trees of the tree planner by their parent graph (compatibility mixins), the
     # recommended configuration (tools/modpack/config/fallingtree.json) raises its tree size limit for them.
     ("fallingtree", "D0B62UJ5", "both", False, "FallingTree (optional), fells a whole tree with one cut"),

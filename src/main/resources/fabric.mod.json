@@ -53,6 +53,7 @@
 	},
 	"suggests": {
 		"fallingtree": "*",
-		"treeharvester": "*"
+		"treeharvester": "*",
+		"snowundertrees": "*"
 	}
 }

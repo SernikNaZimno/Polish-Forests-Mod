@@ -9,7 +9,8 @@
 		"FallingTreeLogsMixin",
 		"TreeHarvesterLeavesMixin",
 		"TreeHarvesterLogMixin",
-		"TreeHarvesterProcessingMixin"
+		"TreeHarvesterProcessingMixin",
+		"SnowUnderTreesSnowMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
