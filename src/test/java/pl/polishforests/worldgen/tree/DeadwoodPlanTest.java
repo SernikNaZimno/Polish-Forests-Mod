@@ -20,8 +20,8 @@ import pl.polishforests.worldgen.norms.ForestCensus;
 
 /**
  * The dead wood planner (step V11 of docs/04-pionowy-wycinek.md, §5 {@code DeadwoodPlanTest}): valid wood (the parent
- * chain, radii), determinism, logs resting on the ground (at least {@link DeadwoodPlan#MIN_RESTING} of their length with at
- * most one block of air below) on rolling ground, nothing in the unknown columns (water, streets, outside the window),
+ * chain, radii), determinism, logs resting on the ground (step F2, CP1-d: every block lying on the ground has it right
+ * below, on rolling ground, on a slope and beside a dip or a pit), nothing in the unknown columns (water, streets, outside the window),
  * each kind counted by the census as it should be, the managed share and the ways of dying of the species.
  */
 class DeadwoodPlanTest {
@@ -127,9 +127,9 @@ class DeadwoodPlanTest {
 
 	/**
 	 * Lying stems on rolling ground of ±1.5 and ±3 blocks (review of V11, round 1: a log one block above lower ground along
-	 * its length reads as a fence rail): no block over more than one block of air, blocks over one block of air only alone
-	 * between resting ones ({@link DeadwoodPlan#MAX_GAP_RUN}), at least {@link DeadwoodPlan#MIN_RESTING} of each stem with
-	 * no air below, the tip resting.
+	 * its length reads as a fence rail; step F2 of docs/06-wersja-1-0.md, CP1-d: no lying wood in the air at all): every
+	 * block of the stem and every block marked {@link DeadwoodVoxels#resting} (limbs turned flat, the stub of roots) has
+	 * the ground right below it.
 	 */
 	@Test
 	void logsRestOnRollingGround() {
@@ -173,6 +173,7 @@ class DeadwoodPlanTest {
 					}
 					assertEquals(0, air[n - 1], where + ": the tip hangs");
 					assertTrue(ok >= DeadwoodPlan.MIN_RESTING * n - 1e-9, where + ": " + ok + " of " + n + " blocks rest");
+					assertRest(v, g, where);
 					overDip += ones;
 					withDip += ones > 0 ? 1 : 0;
 				}
@@ -181,6 +182,94 @@ class DeadwoodPlanTest {
 			System.out.printf(Locale.ROOT, "[deadwood] rolling ground ±%.1f: %d lying objects of %d plans, %d blocks (%.1f per object), "
 					+ "%.1f%% blocks over one block of air, %.1f%% objects with such a block%n", amplitude, objects, planned, lyingBlocks,
 					lyingBlocks / (double) objects, 100.0 * overDip / lyingBlocks, 100.0 * withDip / objects);
+		}
+	}
+
+	/** Step F2: every lying stem block is marked resting, and every resting block has the ground right below it. */
+	private static int assertRest(DeadwoodVoxels v, TreeShapePlan.Ground g, String where) {
+		TreeVoxels t = v.wood();
+		for (int i : v.lyingStem()) {
+			assertTrue(v.resting()[i], where + ": a stem block not marked resting");
+		}
+		int n = 0;
+		for (int i = 0; i < t.woodCount(); i++) {
+			if (v.resting()[i]) {
+				int x = t.x() + t.woodX(i);
+				int z = t.z() + t.woodZ(i);
+				assertEquals(t.y() + t.woodY(i) - 1, g.top(x, z), where + ": a lying block without ground below at " + x + ", " + z);
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/**
+	 * Step F2 (CP1-d) on a slope: the ground rises one block every two columns to the east. A log never lies down the
+	 * slope over the steps (the chain would end after two blocks); the lying wood goes along the contour, and every block
+	 * of it lying on the ground has the ground right below it (until F2 a log on a slope could lie at the level of its base
+	 * over a fifth of its length over air).
+	 */
+	@Test
+	void onASlopeLogsLieAlongTheContourOnTheGround() {
+		TreeShapePlan.Ground g = (x, z) -> x < MIN || x > MAX || z < MIN || z > MAX ? TreeShapePlan.Ground.UNKNOWN
+				: GROUND + Math.floorDiv(x, 2);
+		int lying = 0;
+		int resting = 0;
+		for (Species s : List.of(Species.OAK, Species.BEECH, Species.SCOTS_PINE, Species.SPRUCE, Species.BIRCH)) {
+			for (DeadwoodPlan.Kind kind : List.of(DeadwoodPlan.Kind.LOG, DeadwoodPlan.Kind.BROKEN, DeadwoodPlan.Kind.WINDTHROW)) {
+				for (int k = 0; k < 8; k++) {
+					int x = 2 + k;
+					int z = 3 + k;
+					DeadwoodVoxels v = plan(s, kind, AgeClass.OLD_GROWTH, true, x, z, g);
+					if (v.empty() || v.direction() < 0) {
+						continue;
+					}
+					String where = kind + " of " + s + " at " + x + ", " + z;
+					checkWood(v, g);
+					assertTrue(v.direction() == TreeVoxels.NORTH || v.direction() == TreeVoxels.SOUTH, where + ": down the slope");
+					resting += assertRest(v, g, where);
+					lying++;
+				}
+			}
+		}
+		assertTrue(lying > 60, "lying objects on the slope: " + lying);
+		assertTrue(resting >= DeadwoodPlan.MIN_LOG * lying, "resting blocks: " + resting);
+	}
+
+	/**
+	 * Step F2 (CP1-d) beside a dip and a pit: in a corridor one column wide running east (the ground on both sides and
+	 * behind the base two blocks higher), a column four blocks east of the base one block lower (a dip a log bridged until
+	 * F2) or three blocks lower (a pit): the chain ends before it, nothing lies over it at the base level, and limbs turned
+	 * flat do not lie on the higher ground beside.
+	 */
+	@Test
+	void besideADipOrAPitTheChainEndsBeforeIt() {
+		for (int depth : new int[] {1, 3}) {
+			TreeShapePlan.Ground g = (x, z) -> x < MIN || x > MAX || z < MIN || z > MAX ? TreeShapePlan.Ground.UNKNOWN
+					: z != 8 || x < 8 ? GROUND + 2 : x == 12 ? GROUND - depth : GROUND;
+			DeadwoodPlan.Request probe = new DeadwoodPlan.Request(Species.OAK, DeadwoodPlan.Kind.LOG, CrownLayer.CANOPY,
+					AgeClass.OLD_GROWTH, true, SEED, 8, GROUND + 1, 8, g);
+			assertEquals(4, DeadwoodPlan.fit(probe, TreeVoxels.EAST, 0, 12), "fit before the dip of " + depth);
+			assertEquals(1, DeadwoodPlan.fit(probe, TreeVoxels.WEST, 0, 12), "fit into the higher ground: the base column only");
+			int lying = 0;
+			for (Species s : List.of(Species.OAK, Species.BEECH, Species.SCOTS_PINE, Species.SPRUCE, Species.HORNBEAM)) {
+				for (DeadwoodPlan.Kind kind : List.of(DeadwoodPlan.Kind.LOG, DeadwoodPlan.Kind.WINDTHROW)) {
+					DeadwoodVoxels v = plan(s, kind, AgeClass.OLD_GROWTH, true, 8, 8, g);
+					if (v.empty() || v.direction() < 0) {
+						continue;
+					}
+					String where = kind + " of " + s + " (dip " + depth + ")";
+					checkWood(v, g);
+					assertEquals(TreeVoxels.EAST, v.direction(), where);
+					assertRest(v, g, where);
+					TreeVoxels t = v.wood();
+					for (int i = 0; i < t.woodCount(); i++) {
+						assertFalse(t.woodY(i) == 0 && t.x() + t.woodX(i) >= 12, where + ": wood at the base level over the dip or past it");
+					}
+					lying++;
+				}
+			}
+			assertTrue(lying >= 5, "lying objects in the corridor: " + lying);
 		}
 	}
 

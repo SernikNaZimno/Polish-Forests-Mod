@@ -20,11 +20,13 @@ import pl.polishforests.worldgen.landscape.Noise;
  *
  * <p><b>Lying wood</b> lies along an axis (thin trunks bend only by whole blocks), along the contour on a slope and into
  * the columns the caller knows ({@link TreeShapePlan.Ground}, which answers {@link TreeShapePlan.Ground#UNKNOWN} outside
- * the write window, on water and on streets): a log rests on the ground with no air below it on at least
- * {@link #MIN_RESTING} of its length, bridges only single columns of a dip (one block of air) and is shortened where the
- * ground rises into it or falls away (risk of §3 V11; {@link #fit}).
- * Rotated limbs that would reach into the ground are left out, as are limbs that would stand up from the ground (the
- * census counts standing wood on the ground as a standing object).
+ * the write window, on water and on streets): every block of a log rests on the ground with no air below it (step F2 of
+ * docs/06-wersja-1-0.md, CP1-d: no bridges over a dip any more), the chain ends before the first column where the ground
+ * rises into it or falls away (risk of §3 V11; {@link #fit}). The blocks lying flat on the ground (the stem, the limbs
+ * turned flat, the stub of roots at a stem base) are marked {@link DeadwoodVoxels#resting}: each has the ground of its
+ * column right below it, and the feature writes one only on solid ground (a block planned over a dip or over a pit dug
+ * since is left out with its descendants). Rotated limbs that would reach into the ground are left out, as are limbs that
+ * would stand up from the ground (the census counts standing wood on the ground as a standing object).
  *
  * <p><b>Root plate</b> (windthrow): a solid disc of soil one block thick standing on edge at the stem base (rooted dirt
  * inside, coarse dirt and dirt at the ragged rim), with roots of the species' trunk block radiating over its underside,
@@ -86,11 +88,11 @@ public final class DeadwoodPlan {
 	}
 	/**
 	 * Least share of a log's length resting on the ground: no air below (§3 V11, stricter after the review of V11, round
-	 * 1); the rest over one block of air, never more, and only alone ({@link #MAX_GAP_RUN}).
+	 * 1; step F2, CP1-d: the whole length, no block over a dip).
 	 */
-	public static final double MIN_RESTING = 0.8;
-	/** Longest run of lying blocks over one block of air: a log bridges a dip of one column, it never runs on as a rail. */
-	public static final int MAX_GAP_RUN = 1;
+	public static final double MIN_RESTING = 1.0;
+	/** Longest run of lying blocks over one block of air (step F2, CP1-d: none; until then one, a bridge over a dip). */
+	public static final int MAX_GAP_RUN = 0;
 	/** Shortest lying log, blocks. */
 	public static final int MIN_LOG = 3;
 	/** Soil of the root plate: rooted dirt (inside), coarse dirt or dirt (the rim). */
@@ -451,7 +453,10 @@ public final class DeadwoodPlan {
 		int[] l = lateral(dir);
 		// The stem base (the root collar) at the base column, its arm into the plate.
 		int r0 = Math.min(7, t.radius(0) + 1);
-		int hub = b.wood(0, 0, 0, r0, opposite(dir), -1, TreeVoxels.LOWER);
+		int hub = b.woodResting(0, 0, 0, r0, opposite(dir), -1, TreeVoxels.LOWER);
+		if (hub < 0) {
+			return -1;
+		}
 		lying(r, b, s, 0, fit, dir, 1, hub, opposite(dir), 2, 5, rnd);
 		// The root plate: a disc of soil one block thick standing on edge at the base, with roots through it [S: a plate
 		// of about 2-6 m across for a stem of 0.3-0.8 m, wider for the shallow-rooted spruce].
@@ -592,12 +597,13 @@ public final class DeadwoodPlan {
 			int r0 = Math.min(7, t.radius(0));
 			int[] f = TreeVoxels.STEP[dir];
 			int[] l = lateral(dir);
-			b.woodGrounded(-f[0], 0, -f[2], Math.max(1, r0 - 1), dir, first, TreeVoxels.LOWER);
+			// Step F2 (CP1-d): the flare and the side roots lie on the ground of their columns.
+			b.woodResting(-f[0], 0, -f[2], Math.max(1, r0 - 1), dir, first, TreeVoxels.LOWER);
 			for (int side = -1; side <= 1; side += 2) {
 				int len = 1 + (int) (rnd.next() * 2);
 				int parent = first;
 				for (int k = 1; k <= len; k++) {
-					parent = b.woodGrounded(side * k * l[0], 0, side * k * l[2], Math.max(1, r0 / 2 - k + 1),
+					parent = b.woodResting(side * k * l[0], 0, side * k * l[2], Math.max(1, r0 / 2 - k + 1),
 							dirOf(-side * l[0], 0, -side * l[2]), parent, TreeVoxels.LOWER);
 					if (parent < 0) {
 						break;
@@ -629,7 +635,8 @@ public final class DeadwoodPlan {
 		for (int k = 0; k < count; k++) {
 			int node = s.chain[from + k];
 			int a = start + k;
-			int at = b.wood(a * f[0], 0, a * f[2], Math.min(7, t.radius(node)), k == 0 ? parentDir : opposite(dir), prev, t.bark(node));
+			int at = b.woodResting(a * f[0], 0, a * f[2], Math.min(7, t.radius(node)), k == 0 ? parentDir : opposite(dir), prev,
+					t.bark(node));
 			if (at < 0) {
 				break;
 			}
@@ -680,8 +687,13 @@ public final class DeadwoodPlan {
 				// fitted length, over ground it was not fitted to; it breaks off at the fork.
 				continue;
 			}
-			int at = b.woodGrounded(along * f[0] + bl * l[0], up, along * f[2] + bl * l[2], Math.min(7, t.radius(i)), pdir,
-					placedAt[p], t.bark(i));
+			// Step F2 (CP1-d): a limb turned flat lies on the ground of its column or is left out (with what grows from it);
+			// a limb turned up stands on the stem.
+			int at = up == 0
+					? b.woodResting(along * f[0] + bl * l[0], 0, along * f[2] + bl * l[2], Math.min(7, t.radius(i)), pdir, placedAt[p],
+							t.bark(i))
+					: b.woodGrounded(along * f[0] + bl * l[0], up, along * f[2] + bl * l[2], Math.min(7, t.radius(i)), pdir,
+							placedAt[p], t.bark(i));
 			placedAt[i] = at;
 			heading[i] = pdir;
 		}
@@ -693,8 +705,8 @@ public final class DeadwoodPlan {
 	/**
 	 * Fall direction of lying wood starting {@code start} blocks off the base and {@code count} long: along the contour on
 	 * a slope (the axis across the steeper gradient), windthrows mostly to the east (the prevailing westerly winds) on
-	 * level ground, else at random; the one with the most room (at least {@link #MIN_LOG}) and of those the one with the
-	 * fewest blocks over a dip ({@link #gaps}), or -1.
+	 * level ground, else at random; the one with the most room (at least {@link #MIN_LOG}; of equals the first in that
+	 * order), or -1.
 	 */
 	private static int direction(Request r, Random rnd, int start, int count, boolean windthrow) {
 		TreeShapePlan.Ground g = r.ground();
@@ -724,21 +736,15 @@ public final class DeadwoodPlan {
 				order[j] = tmp;
 			}
 		}
-		// The longest (the whole length when any has room for it), of equals the fewest blocks over a dip (review of V11,
-		// round 1), then the order above.
+		// The longest (the whole length when any has room for it), of equals the order above (step F2: every block rests,
+		// so the tie by the blocks over a dip of the review of V11, round 1, is gone).
 		int best = -1;
 		int bestFit = MIN_LOG - 1;
-		int bestGaps = Integer.MAX_VALUE;
 		for (int d : order) {
 			int fit = fit(r, d, start, count);
-			if (fit < MIN_LOG) {
-				continue;
-			}
-			int gaps = gaps(r, d, start, fit);
-			if (fit > bestFit || fit == bestFit && gaps < bestGaps) {
+			if (fit > bestFit) {
 				best = d;
 				bestFit = fit;
-				bestGaps = gaps;
 			}
 		}
 		return best;
@@ -758,54 +764,16 @@ public final class DeadwoodPlan {
 
 	/**
 	 * Length of lying wood that fits along {@code dir} from {@code start} blocks off the base, at most {@code count}: the
-	 * blocks stay above the ground of their columns and never over more than one block of air, a block over one block of
-	 * air only alone ({@link #MAX_GAP_RUN}: a log bridges a dip of one column, it never runs on as a rail above lower ground;
-	 * review of V11, round 1), the last one resting and at least {@link #MIN_RESTING} of them resting (no air below); 0 when
-	 * not even one fits.
+	 * run of columns from the first whose ground is right below the base level (step F2 of docs/06-wersja-1-0.md, CP1-d:
+	 * every block rests, no air below; the chain ends before the first column that is unknown, where the ground rises
+	 * into it or falls away, also by one block: until F2 a log bridged a dip of one column and lay over air on up to a
+	 * fifth of its length, which read as wood hanging in the air on slopes); 0 when not even one fits.
 	 */
 	static int fit(Request r, int dir, int start, int count) {
 		int[] f = TreeVoxels.STEP[dir];
-		int[] gap = new int[count];
 		int n = 0;
-		for (int k = 0; k < count; k++) {
-			int top = r.ground().top(r.x() + (start + k) * f[0], r.z() + (start + k) * f[2]);
-			if (top == TreeShapePlan.Ground.UNKNOWN || top >= r.y()) {
-				break;
-			}
-			int air = r.y() - 1 - top;
-			if (air > 1) {
-				break;
-			}
-			gap[n++] = air;
-		}
-		int best = 0;
-		int ones = 0;
-		int run = 0;
-		for (int len = 1; len <= n; len++) {
-			if (gap[len - 1] == 1) {
-				ones++;
-				if (++run > MAX_GAP_RUN) {
-					break;
-				}
-				continue;
-			}
-			run = 0;
-			if (ones <= (1 - MIN_RESTING) * len + 1e-9) {
-				best = len;
-			}
-		}
-		return best;
-	}
-
-	/** Blocks over one block of air among the first {@code len} blocks of lying wood along {@code dir} (see {@link #fit}). */
-	static int gaps(Request r, int dir, int start, int len) {
-		int[] f = TreeVoxels.STEP[dir];
-		int n = 0;
-		for (int k = 0; k < len; k++) {
-			int top = r.ground().top(r.x() + (start + k) * f[0], r.z() + (start + k) * f[2]);
-			if (top != TreeShapePlan.Ground.UNKNOWN && r.y() - 1 - top == 1) {
-				n++;
-			}
+		while (n < count && r.ground().top(r.x() + (start + n) * f[0], r.z() + (start + n) * f[2]) == r.y() - 1) {
+			n++;
 		}
 		return n;
 	}
@@ -933,6 +901,7 @@ public final class DeadwoodPlan {
 		private byte[] parent = new byte[64];
 		private int[] parentIndex = new int[64];
 		private byte[] bark = new byte[64];
+		private boolean[] resting = new boolean[64];
 		private int woods;
 		private int[] soil = new int[16];
 		private byte[] soilType = new byte[16];
@@ -961,6 +930,7 @@ public final class DeadwoodPlan {
 				parent = Arrays.copyOf(parent, n);
 				parentIndex = Arrays.copyOf(parentIndex, n);
 				bark = Arrays.copyOf(bark, n);
+				resting = Arrays.copyOf(resting, n);
 			}
 			wood[woods] = TreeVoxels.pack(dx, dy, dz);
 			radius[woods] = (byte) Math.clamp(rad, 1, 7);
@@ -968,6 +938,22 @@ public final class DeadwoodPlan {
 			parentIndex[woods] = parentIdx;
 			bark[woods] = (byte) barkType;
 			return woods++;
+		}
+
+		/**
+		 * Step F2 (CP1-d): a wood block lying on the ground: its column is known and its ground is right below it (no
+		 * air); marked {@link DeadwoodVoxels#resting}. -1 when the ground is not there or the position is taken.
+		 */
+		int woodResting(int dx, int dy, int dz, int rad, int dir, int parentIdx, int barkType) {
+			int top = r.ground().top(r.x() + dx, r.z() + dz);
+			if (top == TreeShapePlan.Ground.UNKNOWN || r.y() + dy - 1 != top) {
+				return -1;
+			}
+			int i = wood(dx, dy, dz, rad, dir, parentIdx, barkType);
+			if (i >= 0) {
+				resting[i] = true;
+			}
+			return i;
 		}
 
 		/** A wood block whose column is known and whose block lies above the ground there. */
@@ -1050,7 +1036,7 @@ public final class DeadwoodPlan {
 					woods == 0 ? 0 : 1);
 			return new DeadwoodVoxels(r.kind(), r.species(), dir, t, Arrays.copyOf(soil, soils), Arrays.copyOf(soilType, soils),
 					Arrays.copyOf(pit, pits), Arrays.copyOf(cover, covers), Arrays.copyOf(coverType, covers),
-					Arrays.copyOf(coverWood, covers));
+					Arrays.copyOf(coverWood, covers), Arrays.copyOf(resting, woods));
 		}
 	}
 

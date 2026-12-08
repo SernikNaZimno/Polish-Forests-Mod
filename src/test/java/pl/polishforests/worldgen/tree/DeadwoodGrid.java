@@ -4,7 +4,8 @@ import pl.polishforests.worldgen.norms.CensusGrid;
 
 /**
  * Writes a dead wood plan into a census grid as {@code DeadwoodFeature.write} writes it into the world (step V11): the wood
- * on air or leaves in the planner's order (a block whose parent is missing is left out with its descendants), the soil of
+ * on air or leaves in the planner's order (a block whose parent is missing is left out with its descendants, a block lying
+ * on the ground only right above the grid's ground, step F2), the soil of
  * a root plate as other blocks on air, moss and leaf litter as the plant of free columns, and the base column of a
  * standing object marked dead (as the game test records it). The pits are left out (the grid keeps its ground).
  */
@@ -35,7 +36,8 @@ public final class DeadwoodGrid {
 				continue;
 			}
 			int dy = t.y() + t.woodY(i) - g.ground(x, z);
-			if (dy < 1 || dy > g.height()) {
+			// Step F2: a block lying on the ground only right above it (the feature checks the block below in the world).
+			if (dy < 1 || dy > g.height() || v.resting()[i] && dy != 1) {
 				continue;
 			}
 			byte c = g.cell(x, dy, z);

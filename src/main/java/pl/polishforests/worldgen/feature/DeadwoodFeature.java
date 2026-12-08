@@ -50,7 +50,8 @@ import pl.polishforests.worldgen.tree.TreeVoxels;
  * <p><b>Where.</b> The planner sees the ground of the decorated chunk and its eight neighbors (the write window) from the
  * chunk habitats; columns with water and columns of structure pieces and their surroundings (streets, buildings) are
  * unknown ground, so no wood lies there. Wood goes where the world holds air or a block trees replace, in the planner's
- * order from the root (a block whose parent could not be written is left out with its descendants), the soil of a root
+ * order from the root (a block whose parent could not be written is left out with its descendants; step F2 of
+ * docs/06-wersja-1-0.md, CP1-d: a block lying on the ground also needs solid ground right below it), the soil of a root
  * plate on air or plants, a pit only in natural ground with nothing standing on it, moss carpet or leaf litter on free
  * ground beside the lying wood that was written (review of F1, round 1: none beside the unwritten rest of a cut chain). Nothing of this changes the terrain model or the habitats (the golden test is unaffected).
  */
@@ -187,9 +188,16 @@ public record DeadwoodFeature(Species species, boolean stump, TreeForm.Kind form
 		}
 		// Which wood blocks are free is read before any is written: the object has one block per position, so this is the
 		// order of writing them one by one.
+		// Step F2 (CP1-d): a block lying on the ground needs solid ground right below it in the world (the planner's ground
+		// is the terrain model's; a pit dug by another windthrow or a feature before this one may have opened it): the chain
+		// is cut at its first block without it, so no lying wood hangs in the air.
+		boolean[] resting = v.resting();
 		boolean[] written = v.writable(i -> {
 			pos.set(t.x() + t.woodX(i), t.y() + t.woodY(i), t.z() + t.woodZ(i));
-			return pos.getY() < level.getMaxY() && replaceable(level.getBlockState(pos));
+			if (pos.getY() >= level.getMaxY() || !replaceable(level.getBlockState(pos))) {
+				return false;
+			}
+			return !resting[i] || supports(level.getBlockState(pos.move(Direction.DOWN)));
 		});
 		for (int i = 0; i < n; i++) {
 			if (!written[i]) {
@@ -275,6 +283,15 @@ public record DeadwoodFeature(Species species, boolean stump, TreeForm.Kind form
 
 	private static boolean replaceable(BlockState state) {
 		return state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES);
+	}
+
+	/**
+	 * Step F2 (CP1-d): whether a block holds up lying wood resting on it: anything solid but leaves, plants and fluids
+	 * (ground, stone, a boulder, wood); air, water, leaves and the plants trees replace do not.
+	 */
+	public static boolean supports(BlockState below) {
+		return !below.isAir() && below.getFluidState().isEmpty() && !below.is(BlockTags.LEAVES) && !below.is(BlockTags.REPLACEABLE_BY_TREES)
+				&& !below.is(BlockTags.REPLACEABLE);
 	}
 
 	/**

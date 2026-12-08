@@ -26,6 +26,7 @@ import pl.polishforests.block.TrunkBlock;
 import pl.polishforests.season.SubSeason;
 import pl.polishforests.worldgen.feature.DeadwoodFeature;
 import pl.polishforests.worldgen.feature.ModFeatures;
+import pl.polishforests.worldgen.feature.ProceduralTreeFeature;
 import pl.polishforests.worldgen.habitat.Species;
 import pl.polishforests.worldgen.tree.AgeClass;
 import pl.polishforests.worldgen.tree.CrownLayer;
@@ -332,7 +333,9 @@ final class DeadwoodSamples {
 	 * over one block of air and over more, the longest run of blocks over air in a stem, and fails when fewer than 95% of
 	 * the stems rest on {@link DeadwoodPlan#MIN_RESTING} of their length, more than {@link #MAX_OVER_AIR} of the blocks lie
 	 * over air, more than {@link #MAX_RAILS} of the stems have a run of {@link DeadwoodPlan#MAX_GAP_RUN} + 1 or more such
-	 * blocks (a rail), or any wood lies over water or a dirt path.
+	 * blocks (a rail), or any wood lies over water or a dirt path. Step F2 of docs/06-wersja-1-0.md (CP1-d): every block
+	 * of the plans marked {@link DeadwoodVoxels#resting} that is in the world (its exact block state at its place) has a
+	 * block below that holds it up ({@link DeadwoodFeature#supports}); one without fails the test ("unsupported 0").
 	 */
 	private static String check(ServerLevel level, Map<Long, DeadwoodVoxels> placed) {
 		Map<DeadwoodPlan.Kind, Integer> kinds = new EnumMap<>(DeadwoodPlan.Kind.class);
@@ -344,10 +347,31 @@ final class DeadwoodSamples {
 		int longest = 0;
 		int overWater = 0;
 		int overPath = 0;
+		int restingBlocks = 0;
+		int unsupported = 0;
 		List<String> bad = new ArrayList<>();
+		List<String> hanging = new ArrayList<>();
 		for (DeadwoodVoxels v : placed.values()) {
 			kinds.merge(v.kind(), 1, Integer::sum);
 			TreeVoxels t = v.wood();
+			for (int i = 0; i < t.woodCount(); i++) {
+				if (!v.resting()[i]) {
+					continue;
+				}
+				BlockPos p = new BlockPos(t.x() + t.woodX(i), t.y() + t.woodY(i), t.z() + t.woodZ(i));
+				BlockState expected = ProceduralTreeFeature.wood(v.species(), t.bark(i), t.radius(i), Direction.from3DDataValue(t.parent(i)));
+				if (!level.getBlockState(p).equals(expected)) {
+					continue;
+				}
+				restingBlocks++;
+				if (!DeadwoodFeature.supports(level.getBlockState(p.below()))) {
+					unsupported++;
+					if (hanging.size() < 8) {
+						hanging.add(String.format(Locale.ROOT, "%s %s at (%d, %d, %d) over %s", v.kind(), v.species().id(), p.getX(), p.getY(),
+								p.getZ(), level.getBlockState(p.below())));
+					}
+				}
+			}
 			int n = 0;
 			int ok = 0;
 			int run = 0;
@@ -402,14 +426,17 @@ final class DeadwoodSamples {
 				+ "a row %d (%.1f%%), longest run %d; over water %d, over a dirt path %d%s", kinds, lying, 100 * DeadwoodPlan.MIN_RESTING,
 				resting, 100.0 * resting / Math.max(1, lying), blocks, 100.0 * byAir[0] / Math.max(1, blocks),
 				100.0 * byAir[1] / Math.max(1, blocks), 100.0 * byAir[2] / Math.max(1, blocks), DeadwoodPlan.MAX_GAP_RUN + 1, rails,
-				100.0 * rails / Math.max(1, lying), longest, overWater, overPath, bad.isEmpty() ? "" : "; e.g. " + String.join(", ", bad));
-		if (lying == 0 || resting < 0.95 * lying || overAir > MAX_OVER_AIR || rails > MAX_RAILS * lying || overWater > 0 || overPath > 0) {
+				100.0 * rails / Math.max(1, lying), longest, overWater, overPath, bad.isEmpty() ? "" : "; e.g. " + String.join(", ", bad))
+				+ String.format(Locale.ROOT, "; resting blocks in the world %d, unsupported %d%s", restingBlocks, unsupported,
+						hanging.isEmpty() ? "" : " (" + String.join(", ", hanging) + ")");
+		if (lying == 0 || resting < 0.95 * lying || overAir > MAX_OVER_AIR || rails > MAX_RAILS * lying || overWater > 0 || overPath > 0
+				|| restingBlocks == 0 || unsupported > 0) {
 			throw new AssertionError("[deadwood] " + report);
 		}
 		return report;
 	}
 
-	/** Most of the lying blocks over air in the world (the planner allows 20% per stem, single blocks over a dip). */
+	/** Most of the lying blocks over air in the world (the planner allows none since step F2; until then 20% per stem). */
 	private static final double MAX_OVER_AIR = 0.05;
 	/** Most of the lying stems with a run of blocks over air (the world differs from the planner's ground: pits, features). */
 	private static final double MAX_RAILS = 0.01;
