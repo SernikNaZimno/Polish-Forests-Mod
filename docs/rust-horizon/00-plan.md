@@ -110,6 +110,12 @@ Rozmiary to linie Javy 2026-12-08 (cały mod ok. 66 tys. linii).
 | `compat` (Serene Seasons, inne) | 670 | brak | nie do przeniesienia: mody Javy nie działają w Horizon |
 | `mixin` (Fabric) | ok. 25 klas | mixiny `horizon-mixins` | punkt po punkcie, gdy trzeba |
 
+**Dane z datagenu.** `src/main/generated` ma już większość treści moda treści: 450 stanów bloków, ok. 2200 modeli
+bloków, 433 opisy przedmiotów, 420 tabel łupów, 240 receptur, tagi bloków i przedmiotów, 38 biomów
+(`worldgen/biome`) i cechy z paletami drzewostanu (`worldgen/feature`, `placed_feature`). `pf-content` przepisze je do
+układu `.hmod` (deklaracje `horizon/block/*.json` jako szablony wanilii plus te same modele i tekstury), więc
+zasobów nie trzeba robić od nowa. Planer w Rust czyta palety z tych samych plików JSON.
+
 **Czego nie da się zrobić (dziś):** zgodności z Serene Seasons i innymi modami Javy. Kodu klienta Fabric (shadery,
 ekrany) nie przeniesiemy 1:1. Gwarancji, że adapter zbuduje się na każdym nowym Nightly Horizon, też nie ma.
 
