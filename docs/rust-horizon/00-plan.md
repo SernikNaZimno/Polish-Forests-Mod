@@ -1,0 +1,156 @@
+# Port Polish Forests do Rust dla Horizon: plan
+
+Stan: 2026-12-08. Gałąź `claude/rust-horizon-port-b59662`. Zadanie użytkownika (2026-12-08): „zapuść odrębny czat, który
+będzie przepisywał całego moda na rust po to, aby działał w horizon minecraft”. Port żyje obok wydania 1.0 i go nie
+blokuje: nie zmienia plików Java moda ani dokumentów 1.0.
+
+## 1. Czym jest Horizon (rozpoznanie 2026-12-08)
+
+**Horizon** (`github.com/horizon-rust/horizon`, strona playhorizon.dev) to Minecraft: Java Edition 26.3 napisany od
+nowa w Rust: klient (Vulkan), serwer i launcher, bez Javy w czasie gry. Autor: Ludovic Marie, ok. 12 tys. gwiazdek,
+licencja LGPL-3.0 (organizacja `horizon-rust`). Wersja gry: 26.3, protokół 777. Ta sama wersja co nasz mod, więc
+wersja gry nie wymaga zmian. Gra wymaga własnej kopii Minecrafta: launcher jednorazowo przygotowuje z niej zasoby i
+dane. Repozytorium nie zawiera zasobów Mojanga.
+
+Inne projekty o tej nazwie nie pasują do zadania. Far-Beyond-Dev/Horizon to ogólny serwer gier, a nie Minecraft.
+„Horizon” w CanvasMC to rzecz w Javie.
+
+**Klient gracza.** Gracz gra w kliencie Horizon, a nie w kliencie wanilii. To ważne: Horizon czyta zasoby modów
+(tekstury, modele, `sounds.json` z plikami `.ogg`), więc **własne bloki moda mogą mieć własne tekstury**. Bloki
+zastępcze z wanilii nie są potrzebne. Osobny `horizon-server` (MIT) przyjmuje graczy z tymi samymi modami. Klient z
+innym zestawem treści zostaje odrzucony przy dołączaniu.
+
+**Dwa rodzaje modów** (dokumentacja `docs/mods.md`, `docs/native-mods.md`, `docs/modpacks.md` w repozytorium Horizon):
+
+| Rodzaj | Plik | Co daje | Co to znaczy dla nas |
+|---|---|---|---|
+| Mod treści (API 0.2) | `.hmod` | dane i zasoby, bez kodu: bloki i przedmioty jako JSON kopiujące szablon wanilii (`data/<id>/horizon/block/*.json`), modele, tekstury, loot, receptury, tagi, typy bytów, efekty, struktury, dźwięki | 15 gatunków drewna, liście, sadzonki, runo, mchy, bloki martwego drewna i korzeni, przedmioty, receptury, tagi, dźwięki |
+| Mod natywny | `.hnmod` | paczka `horizon-mixins`: kod Rust wstrzykiwany w źródła gry przed kompilacją (HEAD, RETURN, OVERWRITE…) oraz „trait mod” z numerowanym API haków (`Hooks::…`, ponad 400 wersji) | generator świata, rozmieszczanie drzew i runa, fauna, pory roku, komendy |
+
+Mod natywny buduje się dla **jednego dokładnego commita Horizon** (`[compatibility] horizon_revision` w
+`horizon-mixin.toml`). Launcher kompiluje grę razem z modem na maszynie gracza (`horizon-launcher native-build
+--trust-native-code`). Mody natywne nie mają piaskownicy.
+
+**Generacja świata.** Stabilnego haka do własnego generatora nie ma. Dokumentacja Horizon w sekcji „Pinned to a
+Nightly” opisuje wstrzyknięcie HEAD z możliwością anulowania w
+`horizon_world::worldgen::generator::OverworldGenerator::for_world_with_settings`. Zamiennik musi sam sprawdzić
+wymiar i ziarno oraz dostarczyć spójny teren, biomy, powierzchnię i próbkowanie odległe (LOD). Niezależny precedens to
+port TerraForged (`TheApple05/TerraForged-Horizon`, MIT): moda generacji świata z Javy przeniesiono na Horizon
+właśnie tak. Ma trzy warstwy: `native-core` (czysty Rust, testy przeciw zamrożonym wynikom Javy), `native-adapter`
+(tłumaczenie na typy Horizon) i paczkę mixinów. Własny typ świata na liście „World Type” wymagał tam haka selektora
+presetów dodanego do forka Horizon. Własne biomy przeszły przez nadpisania danych worldgen ładowane przez kod
+natywny. Przy przenoszeniu paczek modów Horizon nie przenosi jeszcze cudzych biomów ani density functions.
+
+**Inne haki, które przydadzą się nam:**
+
+- `native_biome_colors` i `native_refresh_biome_colors` (API 107) zmieniają kolor trawy, liści i wody biomu. Napisano
+  je z myślą o porach roku.
+- `native_play_sound` z własnymi zdarzeniami dźwiękowymi moda (API 25, 61) i `native_play_local_sound` (API 83).
+- Własne stworzenie to zwykły mob wanilii jako baza (ruch, dźwięki, zapis). Model i animacje mod rysuje sam przez
+  `native_draw_cube` w haku rysowania (API 37, 40).
+- `native_random_tick`, `native_tick_block` (wzrost sadzonek planera, opadanie liści), `native_surface_heights` i
+  `native_read_columns` (API 127).
+
+**Ryzyka:**
+
+1. Horizon szybko się zmienia (setki wersji API w dwa miesiące). Wstrzyknięcie generatora nie jest stabilnym hakiem,
+   więc każde podbicie commita Horizon wymaga sprawdzenia adaptera. Dlatego rdzeń jest osobnym crate'em bez typów
+   gry, a cienki adapter przypinamy do commita.
+2. 2026-12-08 API GitHuba raz zwróciło 404 dla `horizon-rust/horizon`, choć repozytorium widać na liście
+   organizacji. Źródła da się też czytać z forków. Rdzeń nie zależy od Horizon wcale.
+3. Licencja: Horizon jest na LGPL-3.0, a mod natywny kompiluje się razem z grą. Nasz kod zostaje na MIT, a zasoby na
+   `LICENSE-assets`. Do sprawdzenia przy pierwszym wydaniu.
+4. Duża część kodu Horizon powstała z pomocą agentów AI i nie wszystko przejrzał człowiek. Zgodność generacji z
+   wanilią jest deklaracją autorów.
+
+## 2. Architektura portu
+
+Workspace Cargo w `rust/` (Rust 2024, stabilny toolchain):
+
+| Crate | Zawartość | Zależy od Horizon? |
+|---|---|---|
+| `pf-core` | deterministyczny rdzeń: szum, hashe, `derive()`, model krajobrazu, klasyfikator siedlisk, planer drzewostanu, plany drzew, runa, martwego drewna i korzeni, normy | nie |
+| `pf-golden` (w `rust/golden/`) | narzędzie do złotych wartości: mały program Java `GoldenDump` kompilowany `javac` z kopii źródeł moda (tylko odczyt, bez Gradle) wypisuje wyniki do plików tekstowych w repozytorium; testy Rust czytają te pliki | nie |
+| `pf-content` (później) | generator moda treści `.hmod`: JSON bloków i przedmiotów, modele, tekstury i dźwięki kopiowane z `src/main/resources` moda, tagi, receptury | nie (format plików) |
+| `pf-horizon` (później) | adapter: generator chunków na `OverworldGenerator`, biomy, powierzchnia, cechy, byty, pory roku | tak, przypięty do commita |
+| `horizon-mixin.toml` + helpery (później) | paczka moda natywnego | tak |
+
+**Zasada determinizmu.** Rust daje te same plany co Java dla tego samego ziarna:
+
+- `Noise.derive(salt)` używa `String.hashCode()` z Javy. Odtwarzamy go dokładnie (UTF-16, `i32` z zawijaniem).
+- Arytmetyka `long` to `i64` z `wrapping_*`, a `>>>` to przesunięcie na `u64`.
+- `(long) Math.floor` daje `floor() as i64` (oba nasycają, NaN daje 0).
+- Funkcje `Math.sin`, `cos`, `pow`, `exp`, `log`, `atan2` w Javie mogą różnić się od libm o 1 ulp. Tablice zależne
+  od nich (gradienty szumu) bierzemy z Javy jako wzorce bitowe. Tam, gdzie wynik idzie do porównań progowych, testy
+  porównują kody siedlisk dokładnie, a liczby z tolerancją, i zapisują rzadkie rozbieżności na granicy progu.
+- Sole `derive()` i kolejność enumów (`HabitatBiome`, `Species` itd.) są zamrożone tak jak w Javie.
+
+## 3. Mapa modułów Java → Rust i Horizon
+
+Rozmiary to linie Javy 2026-12-08 (cały mod ok. 66 tys. linii).
+
+| Moduł Java | Linie | Odpowiednik | Przeniesienie |
+|---|---|---|---|
+| `worldgen/landscape` (`Noise`, `LandscapeModel`, `RiverNetwork`, `TatraField`, `MeanderField`…) | 11 900 | `pf-core::landscape` | 1:1, czysta Java bez Minecrafta |
+| `worldgen/habitat` (klasyfikator, piętra, strefy nadwodne, lesistość, kalibracja) | 4 300 | `pf-core::habitat` | 1:1 |
+| `worldgen/feature/plan` (`TreeStandPlan`, `ForestBlend`, `Ecotone`, `ColumnPlan`…) i `worldgen/tree` (`ForestStandMap`, `CrownTerritories`, `TreeShapePlan`, `DeadwoodPlan`, `RootPlan`…) | 12 800 | `pf-core::stand`, `pf-core::tree` | 1:1 dla planów. `TreeForm` i `TreeSize` mają zależności od Minecrafta, które trzeba odciąć |
+| `worldgen/norms` (karta norm, spis lasu) | 3 100 | `pf-core::norms` (narzędzie testowe) | 1:1, przydatne do sprawdzania portu |
+| `worldgen/memo` | 150 | `pf-core::memo` | 1:1 (w Rust prościej) |
+| `worldgen/surface` (gleby, mikrorzeźba, brzegi) | 2 000 | `pf-core::surface` + adapter stanów bloków | logika 1:1, stany bloków przez tabelę |
+| `worldgen/cave` | 1 400 | `pf-horizon::cave` | do zmiany: opiera się na density functions i stanach z Minecrafta |
+| `worldgen/chunk` (`PolandChunkGenerator`, `PolandBiomeSource`, presety) | 2 300 | `pf-horizon::generator` przez wstrzyknięcie w `OverworldGenerator` | **do zmiany**: inne API. Kontrakt generatora Horizon (teren, biomy w ćwiartkach, powierzchnia, LOD) |
+| `worldgen/feature` (cechy drzew, runa, martwego drewna, mrowisk, Tatr) | 5 100 | `pf-horizon::features` na danych z planów `pf-core` | do zmiany: zapis bloków przez API regionu Horizon |
+| `worldgen/vanilla` + mixiny wanilii (typ świata „Default + Polish Forests”) | 1 200 + mixiny | mixiny Horizon na dekoracji wanilii | do zmiany, późny etap (w Javie pełna zamiana czeka na 1.1) |
+| `block` (15 gatunków drewna, liście z fazami, runo, mchy, korzenie, martwe drewno) | 4 500 | `pf-content` (`.hmod`) + zachowania w `pf-horizon` | bloki i tekstury przez mod treści. Własne zachowania (fazy liści, wzrost sadzonek, zarastanie) przez haki ticków |
+| `entity` (4 zwierzęta: wiewiórka, sójka, dzik, …, z AI i spawnem) | 8 900 | `pf-horizon::fauna` | **najtrudniejsze**: baza z moba wanilii + własny model rysowany hakiem, AI od nowa na hakach ticków. Bez gwarancji 1:1 zachowania |
+| `sound` (otoczenie lasu, głosy) | 700 | `pf-content` (`sounds.json`, `.ogg`) + `native_play_local_sound` | da się, logika reguł otoczenia 1:1 |
+| `season` (pory roku, krzywe koloru liści, opadanie liści, owoce) | 1 500 | `pf-core::season` + `native_biome_colors` | logika 1:1. Integracji z Serene Seasons nie ma (to mod Javy), więc tylko kalendarz zastępczy |
+| `climate` | 760 | `pf-core::climate` + mixin temperatury biomu | do zmiany |
+| `command` (`/pf` itp.) | 2 200 | `pf-horizon::command` | zależy od haków komend Horizon (do sprawdzenia). Na początek wystarczą narzędzia CLI na rdzeniu (podglądy PNG, sondy) |
+| `compat` (Serene Seasons, inne) | 670 | brak | nie do przeniesienia: mody Javy nie działają w Horizon |
+| `mixin` (Fabric) | ok. 25 klas | mixiny `horizon-mixins` | punkt po punkcie, gdy trzeba |
+
+**Czego nie da się zrobić (dziś):** zgodności z Serene Seasons i innymi modami Javy. Kodu klienta Fabric (shadery,
+ekrany) nie przeniesiemy 1:1. Gwarancji, że adapter zbuduje się na każdym nowym Nightly Horizon, też nie ma.
+
+## 4. Etapy (od najważniejszego dla gracza)
+
+| Etap | Zakres | Gotowe, gdy | Szacunek* |
+|---|---|---|---|
+| R0 | rozpoznanie, plan, workspace, narzędzie złotych wartości | ten dokument, `cargo test` zielone | zrobione w pierwszej turze |
+| R1 | rdzeń: `Noise` (+ `derive`, hashe, fBm, erozja, grzbiety), klasyfikator siedlisk (na próbkach `ColumnSample` z Javy), planer drzewostanu (`ForestStandMap`, `TreeStandPlan`, `ForestBlend`, `Ecotone`) | złote testy: te same kody siedlisk i te same plany dla zestawu ziaren i punktów | 1–2 tyg. |
+| R2 | model krajobrazu: `LandscapeModel`, `RiverNetwork`, `MeanderField`, `TatraField`, `TatraWaters`, pola regionalne | `ColumnSample` z Rust równe Javie (złoty test terenu M1 + pola M2) | 2–3 tyg. |
+| R3 | plany obiektów: `TreeShapePlan`, `CrownTerritories`, `DeadwoodPlan`, `RootPlan`, `CreepingShrubPlan`, runo (`PlantLayer`), mrowiska, powierzchnia i gleby | te same woksele i bloki na złotych chunkach | 2–3 tyg. |
+| R4 | mod treści `.hmod`: bloki, przedmioty, tekstury, modele, tagi, receptury, dźwięki | gra startuje z modem, bloki są w kreatywnym | 1 tydz. |
+| R5 | adapter Horizon: generator świata „Poland” (teren, biomy, powierzchnia, LOD), dekoracja drzewami i runem, typ świata w selektorze | nowy świat „Poland” w kliencie Horizon wygląda jak w Javie (sprawdza użytkownik) | 2–4 tyg. |
+| R6 | pory roku (kolory biomów, fazy liści, opadanie), dźwięki otoczenia | jak w Javie bez Serene Seasons | 1–2 tyg. |
+| R7 | fauna: 4 zwierzęta z modelem, AI i spawnem | zwierzęta w lesie, zachowania zbliżone | 3–4 tyg. |
+| R8 | komendy, typ świata „Default + Polish Forests”, Tatry w szczegółach, jaskinie | zestaw funkcji 1.0 | 2–3 tyg. |
+
+\* Czas pracy agentów obok 1.0, przy ograniczeniach maszyny (pomiary nocne, gametesty). Razem ok. 3–5 miesięcy. Po
+R5 port daje się grać: las, teren i biomy już działają, bez fauny i pór roku.
+
+## 5. Złote wartości z Javy
+
+Bez Gradle i bez klienta gry. `rust/golden/java/GoldenDump.java` kompiluje się `javac` (JDK 26 z `gradle.properties`)
+razem z czystymi pakietami moda (`worldgen/landscape`, `habitat`, `memo`, a później `tree`, `feature/plan`)
+skopiowanymi do katalogu tymczasowego. Pliki w `src/` zostają nietknięte. Wynik trafia do
+`rust/crates/pf-core/tests/golden/*.txt` i jest commitowany. Testy Rust czytają tylko te pliki, więc `cargo test` nie
+potrzebuje Javy. Skrypt `rust/golden/regen.sh` odtwarza pliki, gdy zmieni się Java (po 1.0 rdzeń Javy się zamraża
+razem z solami).
+
+## 6. Decyzje dla użytkownika
+
+- **D-RH1 (duża): sposób przedstawienia własnych bloków.** Zalecenie: mod treści `.hmod` z naszymi teksturami i
+  modelami, bo klient Horizon je czyta. Alternatywa: tylko bloki wanilii jako zastępniki (działa też na
+  `horizon-server` z klientem bez modów, ale traci gatunki drewna). Do czasu odpowiedzi prace idą na rdzeniu, którego
+  ta decyzja nie dotyczy.
+- **D-RH2 (średnia): typ świata w selektorze.** Własny wpis „World Type: Poland” wymaga haka, którego w oficjalnym
+  Horizon może nie być (TerraForged dodał go w forku). Domyślnie: na początek tryb przez ustawienie generatora w
+  zapisie świata lub flagę, a PR do Horizon z hakiem selektora rozważymy później. Wysłanie PR to publikacja, więc
+  tylko za zgodą użytkownika.
+- **D-RH3 (mała, przyjęta domyślnie): kolejność etapów** jak w §4.
+
+## 7. Dziennik
+
+- 2026-12-08: rozpoznanie, ten plan, workspace `rust/`, start R1 (szum).
