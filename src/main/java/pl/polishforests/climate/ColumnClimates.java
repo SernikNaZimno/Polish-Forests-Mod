@@ -2,7 +2,6 @@ package pl.polishforests.climate;
 
 import java.util.concurrent.atomic.LongAdder;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -24,6 +23,14 @@ import pl.polishforests.PolishForests;
  * every player tracking the chunk (Fabric sends it right after the chunk packet). Only chunks with a habitat biome on the
  * surface get one; the "Poland" world never writes it.
  *
+ * <p><b>Sync rule</b> (step F1 of the 1.0 plan, DP-220, {@link ColumnClimateSync}): the value never changes after the
+ * TERRAIN stage, so the only copy a client needs is the one Fabric sends with the chunk packet. Fabric's move from the
+ * proto-chunk to the level chunk (the FULL stage) is a "change" it sends at once to every player whose view holds the
+ * chunk, before the chunk is ready to send and so before the client has it: the client logs "Received attachment change
+ * for unknown target!" for each (4049 times at a view distance of 56). The predicate lets a value through only for a
+ * level chunk that is the one its holder sends ({@code ChunkMap#getChunkToSend}), on the server thread; Fabric's own
+ * check that the chunk is in the player's view and not pending for it ({@code PlayerLookup.tracking}) does the rest.
+ *
  * <p><b>Lookup</b> (pure reads, no chunk loading, no sampling of the vanilla biome source), in this order:
  * <ol>
  * <li>a thread inside the decoration of a chunk of that world (the FEATURES stage, {@code freeze_top_layer}) reads the
@@ -40,7 +47,7 @@ import pl.polishforests.PolishForests;
 public final class ColumnClimates {
 	/** The attachment: persistent and synchronized with the client. */
 	public static final AttachmentType<ColumnClimate> TYPE = AttachmentRegistry.create(PolishForests.id("column_climate"),
-			b -> b.persistent(ColumnClimate.CODEC).syncWith(ColumnClimate.STREAM_CODEC, AttachmentSyncPredicate.all()));
+			b -> b.persistent(ColumnClimate.CODEC).syncWith(ColumnClimate.STREAM_CODEC, ColumnClimateSync::clientHasChunk));
 
 	/** Chunks that got a column climate (diagnostics of the game test). */
 	public static final LongAdder ATTACHED = new LongAdder();

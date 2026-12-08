@@ -394,6 +394,8 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		// Step FA6: the Eurasian jay.
 		builder.add(ModEntities.eurasianJay(), polish ? "Sójka" : "Eurasian Jay");
 		builder.add(ModEntities.eurasianJaySpawnEgg(), polish ? "Jajo przyzywające sójkę" : "Eurasian Jay Spawn Egg");
+		// Step F1 of the 1.0 plan (CP1-c): the title of the creative tab with the mod's items.
+		builder.add(pl.polishforests.item.ModCreativeTab.TITLE, "Polish Forests"); // the mod's name, as in its Polish game rule names
 		if (polish) {
 			polish(builder);
 		} else {
