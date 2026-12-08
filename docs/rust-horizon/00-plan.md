@@ -165,3 +165,4 @@ razem z solami).
   zestawów (obie skale, ziarna A i B, z Tatrami): kody siedlisk i DGW. Tryb PRESENT_DAY czeka na model krajobrazu (R2);
   w Rust czyta go przez cechę `ReliefSource`. Złote pliki: `rust/golden/regen.sh` (javac z kopii pakietów, biblioteki
   adnotacji z pamięci podręcznej Gradle, bez uruchamiania Gradle).
+- 2026-12-08: R1 część 2: planer drzewostanu (`TreeStandPlan`, `ForestStandMap`, `CrownTerritories`, `ForestBlend`, paleta z `tree_stand.json`) zgodny z Javą bit w bit na 117 fragmentach czterech światów (1248 drzew, plany, mapa drzewostanów, korony); głębokość luki różni się na ostatnich bitach (`Math.sin/cos/atan2` HotSpota), bez wpływu na decyzje.

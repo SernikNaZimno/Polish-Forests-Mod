@@ -8,6 +8,9 @@
 pub mod habitat;
 pub mod jmath;
 pub mod landscape;
+pub mod memo;
 pub mod noise;
+pub mod stand;
+pub mod tree;
 
 pub use noise::Noise;
