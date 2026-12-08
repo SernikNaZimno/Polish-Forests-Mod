@@ -12,7 +12,9 @@ import net.minecraft.client.gui.screens.worldselection.PresetEditor;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
@@ -26,6 +28,7 @@ import pl.polishforests.client.HabitatDebugEntry;
 import pl.polishforests.client.screen.PolandPresetEditor;
 import pl.polishforests.client.screen.PolandWorldOptionsScreen;
 import pl.polishforests.command.PolishForestsCommands;
+import pl.polishforests.item.ModCreativeTab;
 import pl.polishforests.worldgen.chunk.LooseCover;
 import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
 import pl.polishforests.worldgen.chunk.PolandScale;
@@ -53,6 +56,29 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 		optionsScreen(context, POLAND, PolandScale.REALISTIC, "ui_options_realistic");
 		optionsScreen(context, POLAND_GAMEPLAY, PolandScale.GAMEPLAY, "ui_options_gameplay");
 		commands(context);
+		creativeTab(context);
+	}
+
+	/**
+	 * Step F1 of the 1.0 plan (CP1-c, batch P6): the creative tab of the mod is registered, its title is translated and it
+	 * lists items. The log line is read by the batch run (the tab is drawn by vanilla's inventory screen).
+	 */
+	private static void creativeTab(ClientGameTestContext context) {
+		String problem = context.computeOnClient(mc -> {
+			if (!BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(ModCreativeTab.KEY)) {
+				return "the creative tab " + ModCreativeTab.KEY.identifier() + " is not registered";
+			}
+			if (!Language.getInstance().has(ModCreativeTab.TITLE)) {
+				return "no translation of " + ModCreativeTab.TITLE;
+			}
+			int items = ModCreativeTab.contents().size();
+			PolishForests.LOG.info("[ui] creative tab {}: registered, title \"{}\", {} items", ModCreativeTab.KEY.identifier(),
+					Language.getInstance().getOrDefault(ModCreativeTab.TITLE), items);
+			return items > 0 ? null : "the creative tab lists no items";
+		});
+		if (problem != null) {
+			throw new AssertionError("[ui] " + problem);
+		}
 	}
 
 	/** Fails when the options column runs over the header or the footer of the screen (step K1, review round 1). */

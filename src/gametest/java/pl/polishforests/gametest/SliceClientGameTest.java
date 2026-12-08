@@ -100,6 +100,8 @@ import pl.polishforests.worldgen.surface.ChunkSurface;
  * I1, {@link RootSamples}).
  * {@code -Psites=planks} checks the derived planks of the wood sets in the block atlas and the models of the wood sets (step
  * P2, {@link PlankSamples}).
+ * {@code -Psites=snow_under_trees} checks Snow Under Trees in the forests of this mod in winter (step F3 of the 1.0 plan,
+ * {@link SnowUnderTreesSamples}; with the whole pack).
  * {@code -Psites=axe} strips and thins every trunk block at every radius with the axe, checks the hitboxes and fells
  * stripped trees (step P1, {@link AxeSamples}).
  */
@@ -201,6 +203,10 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 		}
 		if (only.equals("planks")) {
 			PlankSamples.run(context);
+			return;
+		}
+		if (only.equals("snow_under_trees")) {
+			SnowUnderTreesSamples.run(context);
 			return;
 		}
 		boolean screenshots = !only.equals("none");

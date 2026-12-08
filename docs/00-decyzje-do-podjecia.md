@@ -2002,3 +2002,40 @@ Uwagi użytkownika:
 - **CP1-e (śnieg pod drzewami):** zimą śnieg nie pada pod drzewami; integracja z modem dającym śnieg pod drzewami i dodanie go do paczki. Kandydat: *Snow Under Trees* (bl4ckscor3, MIT, Fabric 26.3 v1.7.1, wspiera Serene Seasons).
 
 **Decyzja użytkownika (2026-12-08): 1.0 teraz, reszta w 1.1.** CP1-b (drzewa moda we wszystkich biomach wanilii i 10 brakujących lasów, reszta DR4) zostaje pierwszym krokiem 1.1. Do 1.0 wchodzi runda poprawek rc.2: CP1-c, CP1-d, CP1-e, poprawka spamu DP-220 i zbadanie CP1-a (zmiana paczki albo znany problem z zaleceniem zasięgu), potem rc.2, krótkie sprawdzenie przez użytkownika i wydanie.
+
+### I.15 Drobne wybory kroku F1 (tor HG, partia P6, runda poprawek rc.2, 2026-12-08; termin CP-1.0-2)
+
+Źródło: `docs/research/v1/tory/hg/F1.md`; stan w `docs/06` „Stan po partii P6”.
+
+- **F1-a:** zakładka trybu kreatywnego poza migawką PW-11 — nie jest w zapisie świata (świat przechowuje przedmioty, nie zakładki); identyfikator `polishforests:polishforests` nowy i niezmienny.
+- **F1-b:** tytuł zakładki „Polish Forests” także w `pl_pl` (nazwa własna moda, jak w nazwach reguł gry).
+- **F1-c:** ikona — sadzonka pierwszego gatunku (`TreeFoliage.SCOTS_PINE`).
+- **F1-d:** w zestawie drewna drzwi i klapa po furtce, potem tabliczki, półka i łodzie (porządek rodziny drewna z wanilii, cały gatunek w jednym miejscu); przedmiot moda spoza listy trafia na koniec zakładki, JUnit pilnuje, że lista wymienia wszystkie.
+- **F1-e:** DP-220 naprawione własnym predykatem synchronizacji (`ColumnClimateSync.clientHasChunk`: tylko chunk wysyłany przez holder, na wątku serwera), bez mixinu w Fabric API i bez wpisu na listę dozwolonych ostrzeżeń; poza wątkiem serwera predykat odmawia (wartość przychodzi z pakietem chunka).
+
+### I.16 Drobne wybory kroku F2 (tor W1, partia P6, 2026-12-08; termin CP-1.0-2)
+
+Źródło: `docs/research/v1/tory/w1/F2.md`.
+
+- **F2-a:** łańcuch kłody ucinany przed pierwszym niepodpartym blokiem (bez nawisu na końcu), bez wariantu „segmenty na wysokości gruntu kolumny” (schodki z cienkich pni wyglądałyby jak połamane kawałki); strata ok. 6% leżących obiektów na falującym gruncie (JUnit), w lasach wycinka mniej.
+- **F2-b:** bloki „leżące” to pień, konary obrócone płasko, pęd korzeni u podstawy kłody i nasada wykrotu; konary uniesione, posusz, złom stojący, talerz z korzeniami i kołnierz nad dołem bez tego wymogu (stoją na pniu albo należą do talerza, V11).
+- **F2-c:** blok pod kłodą sprawdzany także w świecie przy zapisie (`DeadwoodFeature.supports`), nie tylko w planie — dół sąsiedniego wykrotu albo wcześniejsza cecha mogą otworzyć powietrze, którego model terenu nie zna.
+- **F2-d:** podpiera blok, który nie jest powietrzem, płynem, liśćmi ani `#replaceable_by_trees` / `#replaceable` (kamień, głaz i cudze drewno podpierają).
+
+### I.17 Drobne wybory kroku F3 (tor WY, partia P6, 2026-12-08; termin CP-1.0-2)
+
+Źródło: `docs/research/v1/tory/wy/F3.md`.
+
+- **F3-a:** Snow Under Trees w paczce jako **wymagany** (instaluje się domyślnie; prośba użytkownika), w wersji **1.7** do czasu aktualizacji Serene Seasons w paczce (wtedy razem SS ≥ 26.1.2.0.11 i SUT 1.7.1; 1.7.1 z SS 26.1.2.0.7 kończy się `NoSuchFieldError` przy pierwszym opadzie).
+- **F3-b:** SUT nie zastępuje śniegiem bloków moda (runo, ściółka, dywan mchu moda) — śnieg pod drzewami leży na gołej ziemi, darni i mchu między roślinami; w gęstej borówce mniej śniegu, za to runo przeżywa zimę (odwilż SS zamieniałaby śnieg w powietrze). Trawa wanilii pod drzewami — według SUT.
+- **F3-c:** CP1-a jako znany problem z zaleceniem (zasięg 12–24 + Distant Horizons; Nvidium wyłączyć powyżej 32 chunków), Nvidium nie usunięty z paczki; bez nadpisywania `options.txt` i konfiguracji Nvidium w paczce.
+
+### I.18 Drobne wybory INT w etapie 1 partii P6 (scalenie i przygotowanie przebiegów, 2026-12-08/09; termin CP-1.0-2)
+
+Źródło: zlecenie partii P6; stan w `docs/06` „Stan po partii P6”.
+
+- **P6-a (determinizm przy zmianie martwego drewna):** `determinism` bez paczki wobec referencji P5b w trybie KF-3 (`-PdeterminismStepZones`): teren wszędzie dokładnie, dekoracja może się różnić tylko w lasach, ich pasach i zasięgu (martwe drewno jest tylko w lasach); osobnej flagi „krok martwego drewna” nie dodajemy. Wynik tej budowy (`handoff/v1/INT/P6/determinism/plain.txt`) to nowa referencja dla 1.0 z opisem różnych kolumn na obszar.
+- **P6-b (zakres przebiegów):** zestaw ze zlecenia plus zamówienia torów zamiast pełnego `test_plan.py f7b0ecb --end`, który przez 1 linię rejestracji zakładki w `PolishForests.java` wybiera prawie wszystkie obszary; F1–F3 nie dotykają terenu, Tatr, fauny, dźwięków ani renderu. Karta norm opcjonalna (nr 9).
+- **P6-c (strażnik gry):** `game.ps1` partii nie liczy jako gry procesów uruchomionych z katalogu repozytorium (np. testy Rust drugiej pracy w `.claude/worktrees/…`, których ścieżka pasuje do wzorca `.minecraft` przez „lasy minecraft” — dwa fałszywe przerwania kontrolnego W1 w nocy 8/9) ani samego `horizon-launcher` (propozycja F1; sam launcher to nie gra, decyzja z 2026-11-24). Gra `javaw` nadal łapana pierwszą częścią wzorca.
+- **P6-d (gametest Snow Under Trees):** `slice -Psites=snow_under_trees` liczy bloki, bez zrzutów: GAMEPLAY, działki `fresh_pine_natural_1` i `oak_hornbeam_natural_1`, 64 × 64 kolumn; po 120 s deszczu w `mid_winter` asercje: śnieg pod koronami moda > 0, 0 bloków moda zamienionych w śnieg, hak odmówił co najmniej raz (gdy roślin moda w miejscach pod koronami ≥ 20); po 60 s `late_spring` (pogoda bezchmurna, `random_tick_speed` 300) tylko raport. Wymaga Snow Under Trees i Serene Seasons (`-PfullPack`, które od P6 dodaje SUT 1.7 i Forge Config API Port).
+- **P6-e (pomiary P5b nr 13–15):** wyniki nocy 8/9 (kontrolny W1 1,062 / 0,827, MSPT ≤ 0,05, koszt PASS 0,978) wpisane z `night.log` i logów P5b, bo uruchamiacz nie dopisał ich do `results.md` P5b; werdykt PASS, więc bez zdania w „Known issues”.

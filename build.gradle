@@ -131,6 +131,10 @@ dependencies {
 			'dynamic-fps:Jwq069rR',       // Dynamic FPS 3.11.10
 			'modmenu:kyy7dbrZ',           // Mod Menu 21.0.0
 			'placeholder-api:lXytLqWj',   // Placeholder API 3.2.0+26.3 (required by Mod Menu)
+			// Step F3 (CP1-e, batch P6): Snow Under Trees v1.7 (v1.7.1 needs Serene Seasons 26.1.2.0.11 or newer) and Forge
+			// Config API Port 26.3.1, which it requires; slice -Psites=snow_under_trees checks it.
+			'snow-under-trees:FAIO7HK2',  // Snow Under Trees 1.7
+			'forge-config-api-port:JpKvrr9J', // Forge Config API Port 26.3.1
 		]
 	}
 	if (project.hasProperty('distantHorizons')) {
