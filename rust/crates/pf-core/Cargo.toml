@@ -10,3 +10,6 @@ publish.workspace = true
 # The tree palette of the generated data (stand::palette); arbitrary_precision keeps a number's text, so floats are
 # parsed from it as Java's Float.parseFloat does (no rounding through f64).
 serde_json = { version = "1", features = ["arbitrary_precision"] }
+
+[dev-dependencies]
+sha2 = "0.10"
