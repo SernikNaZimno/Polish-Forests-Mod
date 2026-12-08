@@ -159,4 +159,9 @@ razem z solami).
 
 ## 7. Dziennik
 
-- 2026-12-08: rozpoznanie, ten plan, workspace `rust/`, start R1 (szum).
+- 2026-12-08: rozpoznanie, ten plan, workspace `rust/`, start R1.
+- 2026-12-08: R1 część 1: `Noise` zgodny z Javą bit w bit (tablica gradientów skopiowana z Javy, bo `cos` libm różni
+  się na ostatnim bicie), klasyfikator siedlisk w trybie NATURAL zgodny bit w bit na 3960 kolumnach z czterech
+  zestawów (obie skale, ziarna A i B, z Tatrami): kody siedlisk i DGW. Tryb PRESENT_DAY czeka na model krajobrazu (R2);
+  w Rust czyta go przez cechę `ReliefSource`. Złote pliki: `rust/golden/regen.sh` (javac z kopii pakietów, biblioteki
+  adnotacji z pamięci podręcznej Gradle, bez uruchamiania Gradle).

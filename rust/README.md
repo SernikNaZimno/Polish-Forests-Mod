@@ -1,0 +1,21 @@
+# Polish Forests in Rust (Horizon port)
+
+Cargo workspace of the Rust port of the Polish Forests mod for [Horizon](https://github.com/horizon-rust/horizon),
+the Rust rewrite of Minecraft: Java Edition 26.3. Plan and status: `docs/rust-horizon/00-plan.md` (Polish).
+
+| Crate | Contents |
+|---|---|
+| `crates/pf-core` | deterministic world-generation core without game types: noise, landscape types, habitat classifier (stage R1), stand planner (next) |
+
+Golden tests compare the core with the Java mod: `golden/regen.sh` compiles a copy of the mod's pure-Java worldgen
+packages with `javac` (no Gradle, no Minecraft) and writes `crates/pf-core/tests/golden/*.txt`, which are committed,
+so `cargo test` needs no Java.
+
+```sh
+cd rust
+cargo test -p pf-core
+```
+
+Determinism rules: Java `Math.max/min/clamp` → `pf_core::jmath` (NaN and signed zero as in Java), `long` → `i64`
+with wrapping arithmetic, `derive()` salts hashed with Java's `String.hashCode()`, enum order frozen (ordinals are
+packed into codes), floating-point expressions kept in Java's evaluation order (no FMA, no algebraic rewrites).

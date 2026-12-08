@@ -1,0 +1,9 @@
+[package]
+name = "pf-core"
+description = "Polish Forests: deterministic world-generation core (no game types)"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]

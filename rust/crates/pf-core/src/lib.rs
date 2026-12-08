@@ -1,0 +1,13 @@
+//! Polish Forests deterministic world-generation core.
+//!
+//! A port of the pure-Java parts of the Fabric mod (`pl.polishforests.worldgen.*`). The core has no game types:
+//! the Horizon adapter translates its plans into blocks, biomes and features. For the same seed it gives the same
+//! results as the Java mod: `derive()` salts and enum orders are frozen, and the golden tests in `tests/` compare
+//! with values dumped from the Java code (`rust/golden/`).
+
+pub mod habitat;
+pub mod jmath;
+pub mod landscape;
+pub mod noise;
+
+pub use noise::Noise;
