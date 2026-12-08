@@ -29,6 +29,8 @@ public final class PolishForests implements ModInitializer {
 		// Step FA4: the sound events of tools/sound (before the animals that use them) and the forest ambience.
 		pl.polishforests.sound.ModSounds.register();
 		ModEntities.register();
+		// Step F1 of the 1.0 plan (CP1-c): the creative tab with the mod's items alone, after every item is registered.
+		pl.polishforests.item.ModCreativeTab.register();
 		pl.polishforests.sound.ForestAmbience.register();
 		PolishForestsWorldgen.register();
 		PolishForestsCommands.register();
