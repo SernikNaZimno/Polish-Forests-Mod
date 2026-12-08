@@ -1989,3 +1989,16 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **P5b-f (etap 2, R-13):** nieudane automatyczne otwarcie 4 starych światów przez `--quickPlaySingleplayer` (log kończy się po wczytaniu pakietów danych świata, 0 awarii, 0 ERROR moda, 0 błędów rejestru) nie blokuje rc.1; bez powtórki i bez obejść, punkt na listę wieczoru gry (V1-d15). Kopie `run/saves/r13_*` zostają (usuwanie za zgodą); po `rc.2` z poprawkami zapisu lub rejestru R-13 też ręcznie.
 - **P5b-g (etap 2):** pomiary w ciszy nr 13–15 (kontrolny W1, MSPT fauny, `costTest` wobec DR0) w kolejce INT na noc 4/5 według `runs.md` P5b; ich wynik dopisuje kolejny etap INT (krok pack albo P6), a werdykt `REPORT` idzie do znanych problemów, bez kroku poprawek przed 1.0 (ZP-3).
 - **P5b-h (etap 2): commit RC = `1d28a51`** — reguła rc.1 spełniona (nr 2 identyczny z P3, pełny `test` 823 PASS, nr 12 bez awarii i błędów rejestru); paczkę rc.1 buduje krok pack z `-Pmod_version=1.0.0-rc.1` tylko w poleceniu.
+
+### I.14 Uwagi z wieczoru gry na 1.0.0-rc.1 i decyzja użytkownika (CP-1.0-1, 2026-12-08)
+
+Źródło: wiadomość użytkownika z 2026-12-08 (dwa zrzuty ekranu z rc.1, profil Modrinth `Polish-Forests-1.0.0-rc.1`, zasięg rysowania 56 chunków, Distant Horizons 256 chunków, Nvidium włączone).
+
+Uwagi użytkownika:
+- **CP1-a (dziury w terenie przy dużym zasięgu):** przy wysokim zasięgu rysowania w terenie są dziury z widokiem na jaskinie, gra mocno ścina; na 16 chunkach grywalnie. W logu: `Setting server view distance to 56`, 4049 ostrzeżeń „Received attachment change for unknown target!” dla `polishforests:column_climate` (DP-220, ostrzeżenie moda), ostrzeżenie DH o Chunky. Prawdopodobnie głównie paczka (Nvidium, DH, skrajny zasięg), ale spam DP-220 jest po stronie moda.
+- **CP1-b (drzewa w innych biomach W1):** w świecie *Default + Polish Forests* drzewa w pozostałych biomach wanilii nie są zamienione na drzewa moda.
+- **CP1-c (zakładka trybu kreatywnego):** potrzebna zakładka z rzeczami tylko z moda (zmienia wybór FA7-f).
+- **CP1-d (lewitujące leżące pnie):** naturalnie generowane leżące pnie mają leżeć na ziemi, nie wisieć w powietrzu.
+- **CP1-e (śnieg pod drzewami):** zimą śnieg nie pada pod drzewami; integracja z modem dającym śnieg pod drzewami i dodanie go do paczki. Kandydat: *Snow Under Trees* (bl4ckscor3, MIT, Fabric 26.3 v1.7.1, wspiera Serene Seasons).
+
+**Decyzja użytkownika (2026-12-08): 1.0 teraz, reszta w 1.1.** CP1-b (drzewa moda we wszystkich biomach wanilii i 10 brakujących lasów, reszta DR4) zostaje pierwszym krokiem 1.1. Do 1.0 wchodzi runda poprawek rc.2: CP1-c, CP1-d, CP1-e, poprawka spamu DP-220 i zbadanie CP1-a (zmiana paczki albo znany problem z zaleceniem zasięgu), potem rc.2, krótkie sprawdzenie przez użytkownika i wydanie.
