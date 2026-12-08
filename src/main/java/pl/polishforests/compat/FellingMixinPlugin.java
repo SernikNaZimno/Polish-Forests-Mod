@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /**
  * Applies the compatibility mixins of step G1 ({@code polishforests.compat.mixins.json}) only when their mod is loaded:
- * {@code FallingTree*} with FallingTree, {@code TreeHarvester*} with Tree Harvester. The injections do not require their
+ * {@code FallingTree*} with FallingTree, {@code TreeHarvester*} with Tree Harvester, and since step F3 of the 1.0 plan
+ * {@code SnowUnderTrees*} with Snow Under Trees ({@link SnowUnderTreesCompat}). The injections do not require their
  * targets: a renamed method in a new version of the mod turns the compatibility off instead of stopping the game (the
  * game test {@code -Pgametest=slice -Psites=felling} shows it).
  */
@@ -31,6 +32,9 @@ public final class FellingMixinPlugin implements IMixinConfigPlugin {
 		}
 		if (name.startsWith("TreeHarvester")) {
 			return FabricLoader.getInstance().isModLoaded(FellingCompat.TREE_HARVESTER);
+		}
+		if (name.startsWith("SnowUnderTrees")) {
+			return FabricLoader.getInstance().isModLoaded(SnowUnderTreesCompat.MOD_ID);
 		}
 		return false;
 	}

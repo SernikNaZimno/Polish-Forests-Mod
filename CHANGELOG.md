@@ -21,7 +21,7 @@ First stable release. The world, the forests, the wood, the animals and the seas
 - **Managed stand types:** managed forests now have birch stands, and in the present-day mode also pine stands on broadleaved sites and planted spruce stands outside the natural range of spruce. Larch grows as an admixture of the canopy outside the Tatras too.
 - **Red wood ant mounds** in pine forests (on edges, in gaps and in light old stands) and more ground flora, among them two-block tall nettle and yellow iris.
 - **Commands:** `/polishforests find <target>`, `find biome <id>`, `find zone <id>`, `find stand <type>`, `elevation`, `highest` and `fauna [radius]` (operators, permission level 2), and for everyone `list` and `here`. F3 shows the habitat.
-- **Requires** Minecraft 26.3, Fabric Loader 0.19.5 or newer, Java 25, Fabric API 0.161.0 or newer, GeckoLib and SmartBrainLib. Optional: Serene Seasons, FallingTree, Tree Harvester; recommended: Sodium, Lithium, C2ME, and Chunky for pre-generation. FallingTree stops at 100 blocks by default, which is too small for old trees: raise `maxSize` and `maxScanSize`.
+- **Requires** Minecraft 26.3, Fabric Loader 0.19.5 or newer, Java 25, Fabric API 0.161.0 or newer, GeckoLib and SmartBrainLib. Optional: Serene Seasons, Snow Under Trees, FallingTree, Tree Harvester; recommended: Sodium, Lithium, C2ME, and Chunky for pre-generation. FallingTree stops at 100 blocks by default, which is too small for old trees: raise `maxSize` and `maxScanSize`.
 
 ### Changes since 0.2.0-alpha.2
 
@@ -38,6 +38,8 @@ First stable release. The world, the forests, the wood, the animals and the seas
 
 The recommended modpack (Sodium, Lithium, C2ME, Serene Seasons, FallingTree, Mod Menu, Dynamic FPS, Nvidium and the rest of its mods) ran with the mod in automated tests in all three world types, without crashes or errors from the mod. FallingTree and Tree Harvester fell the mod's trees whole.
 
+**Snow under trees:** [Snow Under Trees](https://modrinth.com/mod/snow-under-trees) (optional, now in the modpack) lays snow under the crowns of the mod's trees while it snows, also in Serene Seasons' winter. It leaves the mod's ground flora and litter in place instead of covering them, as vanilla snowfall does in the open, so the snow lies on the bare ground, grass and moss between the plants. With Serene Seasons 26.1.2.0.7 (the version in the modpack) use Snow Under Trees 1.7; its version 1.7.1 needs Serene Seasons 26.1.2.0.11 or newer and crashes the game with older ones.
+
 ### Known issues
 
 - A `/locate structure` for a structure that is not near you can freeze the server for 5 to 30 seconds (vanilla search).
@@ -48,6 +50,7 @@ The recommended modpack (Sodium, Lithium, C2ME, Serene Seasons, FallingTree, Mod
 - In the first few days of a new world a few oaks, ashes, beeches and lindens still have bare or brownish crown parts; from about the fourth day all crowns are green.
 - `/polishforests find waterfall`, `karst_spring` and `cave_mouth` can point to a place where the ground did not hold the detail, so there may be nothing there; try another one nearby.
 - A frog that the mod spawned by forest waters disappears when you go far away and its chunk unloads, even if you fed or bred it; name it with a name tag (or leash it) to keep it.
+- With [Nvidium](https://modrinth.com/mod/nvidium) a render distance far above 32 chunks can leave holes in the terrain through which you see caves. Nvidium keeps the terrain within a fixed video memory budget and drops whole regions when the budget is full (its *Max gpu memory* setting); the worlds of this mod are 2 to 5 times taller than vanilla ones and fill it much sooner. The holes stay until you reload the chunks (F3+A). Very high render distances are also slow, because the server generates and ticks all those tall chunks. Keep the render distance at 12 to 24 chunks and use Distant Horizons for distant views, or turn Nvidium off when you play above 32 chunks.
 - Distant Horizons 3.3.2 generated its level-of-detail data for the mod's worlds without errors in an automated test, but closing the world hung the test environment; how it behaves when you leave a world in normal play is not verified. Iris and shader packs have not been tested. A dedicated server has not been tested yet.
 
 ## [0.2.0-alpha.2]
