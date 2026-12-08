@@ -1,3 +1,4 @@
 /target
 /golden/build
 /golden/regen.log
+/test-*.log
