@@ -1,8 +1,11 @@
+stan: zamknięty
+commit: 4cc7355e6e2aeb2eee92ec1dd6c308e1377114c0
+
 # Tor W1, krok DR4a: okno W1 w `determinism` (DP-208)
 
 Propozycja toru W1 dla INT (plan `docs/06` §2.1, §3; `docs/05` DR4 „Etap 1 (najpierw zabezpieczenie)”). Plików tylko INT tor nie zmieniał; poniżej wpisy do przeniesienia.
 
-- **commit:** `6c586e8` (commit kroku: kod, test i ta propozycja; partia scala ten commit; ta linia dopisana osobnym commitem)
+- **commity kroku:** `6c586e8` (kod, test, propozycja), `4cc7355` (poprawka: brak okna W1 w referencji z innego zestawu modów to ostrzeżenie); partia scala je oba
 - **baza kroku:** `3144ab4` (`main` z DR1 po `git merge origin/main`)
 - **gałąź:** `v1/w1`
 
@@ -77,7 +80,7 @@ Ryzyka do obejrzenia w wyniku P1: udział różnic kolejności swobodnej w oknac
 
 ## Do sprawdzenia w grze
 
-Brak: krok nie zmienia niczego widocznego (sam kod gametestu).
+Krok nie zmienia niczego widocznego (sam kod gametestu). Opcjonalnie sprawdzić, że okna leżą na właściwych biomach: nowy świat „Default + Polish Forests”, `/polishforests find biome oak_hornbeam_forest`, `/polishforests find biome plains`, `/polishforests find biome meadow`, `/polishforests find biome grove` (współrzędne zbliżone do narożników okien z logu `w1window`).
 
 ## Projekt DR4-lite (szkic do `docs/05`, INT przenosi)
 
@@ -109,3 +112,18 @@ Brak: krok nie zmienia niczego widocznego (sam kod gametestu).
 - Slot light (`compileGametestJava`, `test --tests *W1WindowsTest* *DeterminismWindowsTest* *PerformanceThresholdsTest* -PtestForks=1`): kompilacja OK; `W1WindowsTest` 8/8, `DeterminismWindowsTest` 2 + 1 pominięty (tryb `find`).
 - Slot heavy, `tools/dev/run-tests fastTest -PtestForks=2` (drzewo `879494a1dcf7`, 1946 s): 658 testów, 655 zielonych, 8 pominiętych, **3 czerwone tylko z powodu środowiska**: `PerformanceThresholdsTest` czyta `docs/wycinek/f7/ab_f7.md`, a worktree `pl-v1-w1` ma sparse checkout z wyłączonym `/docs/wycinek/` (`NoSuchFileException`). Z plikiem chwilowo przywróconym z `HEAD` (i usuniętym po teście) `PerformanceThresholdsTest` 4/4 + 3 pominięte, PASS. Krok nie dotyka ani tego testu, ani jego pliku. Propozycja dla INT: w worktree torów dopuścić `docs/wycinek/f7/` w sparse checkout albo pominąć ten test w lekkim reżimie torów.
 - Czekanie: kod napisany 22:52–23:05 (dzień 0); Gradle w torach zakazany w nocy do paczki DR1, `sprawdz/DR1.md` pojawił się o 03:22 (ok. 4 h 15 min czekania). Potem `git merge origin/main` (DR1, `3144ab4`, konflikt w `DeterminismClientGameTest` z `STEP_STANDS` rozwiązany ponownym nałożeniem zmian DR4a na wersję z DR1). Gra użytkownika: strażnik przed każdym przebiegiem i co 45 s w trakcie `fastTest`, 0 min czekania.
+
+## Otwarte sprawy
+
+- Pierwszy przebieg P1 pokaże liczby kolumn W/F w oknach W1 (patrz drobne 3); decyzja INT o limicie lub wpisie `KNOWN_TERRAIN` po porównaniu z C2ME.
+- Sparse checkout worktree torów bez `/docs/wycinek/` (opis w Wynikach).
+
+## Problemy blokujące
+
+[]
+
+## Drobne do kroku porządkowego
+
+1. `DeterminismClientGameTest` ok. linii 338: `exactFloor = !set.w1()` rozluźnia limit `FLOOR_FREE` (0) w całym oknie W1, także w strefie `F` (własny las moda), a DR4a-d mówi, że tam limit 0 zostaje. Poprawka: zostawić limit 0 dla kolumn `F` stref W1 (przekazać strefę do `compare`) albo poprawić brzmienie DR4a-d.
+2. `DeterminismClientGameTest` ok. linii 1270: `TerrainBlocks.known` i `terrainLimit` dostają `AREA_NAMES` (nazwy „Polska”) dla każdego klucza, także W1; wpis W1 w `KNOWN_TERRAIN` (DR4a-e) nigdy by nie zadziałał, a „w1 default 0” rozwiązuje się do `AREA_NAMES[0]`. Poprawka: przy `W1Windows.isW1(areaKey)` przekazać `W1Windows.NAMES`, albo opisać, że wpis W1 wymaga tej zmiany.
+3. `W1Windows` ok. linii 45: nic nie sprawdza, że znalezione okno naprawdę zawiera swój biom na powierzchni (`findClosestBiome3d` szuka na wszystkich Y od 64; gdy (0,0) leży w lesie, `forest_edge` może nie mieć brzegu). Strażnik DR4-lite mógłby przejść bez sprawdzenia. Poprawka: po `w1Zones` w świecie 1 zalogować liczbę kolumn W lub F w każdym oknie i ostrzec/porazić poniżej np. 5% okna.

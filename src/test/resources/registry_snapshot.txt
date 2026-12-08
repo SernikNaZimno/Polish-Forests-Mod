@@ -1954,3 +1954,52 @@ entity polishforests:sycamore_maple_chest_boat saved=
 entity polishforests:white_willow_boat saved=
 entity polishforests:white_willow_chest_boat saved=
 entity polishforests:wild_boar saved=Male,Seniority
+biome polishforests:alder_carr
+biome polishforests:alpine_grassland
+biome polishforests:arable_land
+biome polishforests:ash_alder_forest
+biome polishforests:beach
+biome polishforests:bog_woodland
+biome polishforests:coastal_pine_forest
+biome polishforests:dry_pine_forest
+biome polishforests:dwarf_pine_scrub
+biome polishforests:dystrophic_lake
+biome polishforests:elm_ash_forest
+biome polishforests:fen
+biome polishforests:fresh_pine_forest
+biome polishforests:gray_alder_forest
+biome polishforests:gray_dune
+biome polishforests:hay_meadow
+biome polishforests:heath
+biome polishforests:lagoon
+biome polishforests:lake
+biome polishforests:lowland_beech_forest
+biome polishforests:mixed_forest
+biome polishforests:mixed_pine_forest
+biome polishforests:moist_pine_forest
+biome polishforests:montane_beech_forest
+biome polishforests:montane_spruce_forest
+biome polishforests:mountain_tarn
+biome polishforests:oak_hornbeam_forest
+biome polishforests:raised_bog
+biome polishforests:reedbed
+biome polishforests:river
+biome polishforests:sea
+biome polishforests:stream
+biome polishforests:subnival_rocks
+biome polishforests:upland_fir_forest
+biome polishforests:wet_meadow
+biome polishforests:white_dune
+biome polishforests:willow_poplar_forest
+biome polishforests:willow_scrub
+dimension_type polishforests:poland
+dimension_type polishforests:poland_gameplay
+world_preset polishforests:default_polish_forests
+world_preset polishforests:poland
+world_preset polishforests:poland_gameplay
+gamerule polishforests:boar_rooting type=boolean default=true
+gamerule polishforests:forest_ambience type=boolean default=true
+gamerule polishforests:forest_fauna type=boolean default=true
+attachment polishforests:berry_season
+attachment polishforests:chunk_habitats
+attachment polishforests:column_climate

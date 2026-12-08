@@ -60,6 +60,29 @@ class ChunkHabitatsTest {
 	}
 
 	@Test
+	void openTreesMaskRoundTripsAndIsAbsentBeforeStepDr4Lite() {
+		long[] blocked = {-1L, -1L, -1L, -1L};
+		long[] open = new long[4];
+		open[2] = 1L << 9 | 1L;
+		ChunkHabitats h = habitats(ChunkHabitats.NO_CAVES);
+		ChunkHabitats withOpen = new ChunkHabitats(h.codes(), h.top(), h.water(), h.oceanicity(), h.mountainInfluence(),
+				h.structures(), h.caveOpened(), blocked, open);
+		assertTrue(withOpen.anyOpenTrees());
+		JsonObject json = ChunkHabitats.CODEC.encodeStart(JsonOps.INSTANCE, withOpen).getOrThrow().getAsJsonObject();
+		ChunkHabitats back = ChunkHabitats.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertArrayEquals(open, back.openTrees());
+		assertTrue(back.openTrees(128));
+		assertTrue(back.openTrees(128 + 9));
+		assertFalse(back.openTrees(129));
+		assertTrue(back.blocked(128), "an open-trees column stays blocked for every other feature");
+		json.remove("open_trees");
+		ChunkHabitats old = ChunkHabitats.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertArrayEquals(ChunkHabitats.NO_OPEN_TREES, old.openTrees());
+		assertFalse(old.anyOpenTrees());
+		assertArrayEquals(ChunkHabitats.NO_OPEN_TREES, h.openTrees(), "the constructor of before DR4-lite: no open land");
+	}
+
+	@Test
 	void attachmentsSavedBeforeTheCavesHaveNoOpenedTops() {
 		JsonObject json = ChunkHabitats.CODEC.encodeStart(JsonOps.INSTANCE, habitats(new long[] {1, 2, 3, 4})).getOrThrow()
 				.getAsJsonObject();

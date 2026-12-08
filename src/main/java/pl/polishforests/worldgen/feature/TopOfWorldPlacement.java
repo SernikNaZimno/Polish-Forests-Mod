@@ -48,7 +48,7 @@ public final class TopOfWorldPlacement implements PlacementModifier {
 	}
 
 	/** Index of the first column whose code is a habitat biome of the world type "Default + Polish Forests", or -1. */
-	static int firstForest(ChunkHabitats habitats) {
+	public static int firstForest(ChunkHabitats habitats) {
 		int[] codes = habitats.codes();
 		for (int i = 0; i < 256; i++) {
 			if (VanillaForests.present(pl.polishforests.worldgen.habitat.Habitat.biome(codes[i]))) {

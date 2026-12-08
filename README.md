@@ -2,9 +2,25 @@
 
 <p align="center"><img src="docs/logo/logo_horizontal.png" alt="Polish Forests" width="640"></p>
 
-Mod do Minecrafta 26.3 (Fabric), który generuje proceduralne krajobrazy Polski w skali 1:1 z przyrodniczo wiernymi lasami, florą i fauną oraz integracją z porami roku Serene Seasons.
+**Polish Forests** is a Fabric mod for Minecraft 26.3 that generates a procedural Poland: the Baltic coast, outwash plains, moraine uplands with lakes and bogs, river valleys, the foothills, the Beskids and the Tatras. Every column of the world gets a habitat from Polish phytosociology, and the habitat decides the biome, the soil and the plants.
 
-Stan (2026-10-14): za nami M0, M1, skala rozgrywki, etap rzek, dolin i morza oraz M2 (biomy, siedliska, gleby i temperatura, kroki S0–S10). Świat ma 36 własnych biomów, strefy nadwodne, piętra Beskidów z kosodrzewiną i halą, gleby i półkę brzegową, zastępczą roślinność z płynnymi przejściami między siedliskami, tryb „dzisiejsza Polska” i komendy szukania biomów i stref. Budżety wydajności i determinizm generacji (także z C2ME) są sprawdzone. Na akceptację użytkownika czekają zrzuty punktów kontrolnych i pięć decyzji (`docs/00-decyzje-do-podjecia.md` E). Następny etap to pionowy wycinek: jeden kompletny las z drzewami, runem, martwym drewnem i kilkoma zwierzętami. Kod i teksty w grze są po angielsku (polski jako tłumaczenie), dokumentacja po polsku. Licencja: kod na MIT, grafika i inne zasoby na CC BY 4.0 (niżej). Plan i decyzje są w katalogu `docs`.
+## For players
+
+- **Three world types.** *Poland (1:1 Scale)* has real distances and heights; *Poland (Gameplay Scale)* has smaller landscapes and lower mountains for normal play. *Default + Polish Forests* keeps vanilla terrain, caves and structures and swaps the vanilla forests for the mod's forests.
+- **38 habitat biomes**, among them **18 forest types**, with **19 tree species** of the mod (Scots and stone pine, spruce, fir, larch, birch, oak, hornbeam, linden, beech, ash, Norway maple, sycamore, elm, black and gray alder, white willow, poplar, rowan) and three shrubs. Trees are built of thin trunk blocks and have roots, seasonal leaves and saplings. **15 new kinds of wood** (oak, birch and spruce keep the vanilla wood) have a full set: planks, stairs, doors, signs, shelves, boats and more.
+- **Forest floor:** ground flora, mosses, leaf litter, deadwood and windthrows, red wood ant mounds in pine forests.
+- **Animals and sounds:** four new animals (roe deer, wild boar, red squirrel and Eurasian jay) and the common frog, a new variant of the vanilla frog that the mod also spawns by forest waters; birdsong and other forest sounds. All sounds are synthesized, none is a recording.
+- **Seasons:** with [Serene Seasons](https://modrinth.com/mod/serene-seasons) (optional) or the built-in calendar. A new world starts in late spring.
+- **Rivers, coast and mountains:** meandering rivers with oxbow lakes, beaches, dunes, cliffs and lagoons, caves as in vanilla, and the Tatras with tarns, waterfalls and scree.
+- **Commands:** `/polishforests list` and `here` for everyone; `find <target>`, `find biome|zone|stand <id>`, `fauna`, `elevation` and `highest` for operators (the target names are listed in the Polish section "W grze" below).
+- **Needs** Minecraft 26.3, Fabric Loader 0.19.5+, Java 25, [Fabric API](https://modrinth.com/mod/fabric-api) 0.161.0+, [GeckoLib](https://modrinth.com/mod/geckolib) and [SmartBrainLib](https://modrinth.com/mod/smartbrainlib), on both client and server. Optional: Serene Seasons, [FallingTree](https://modrinth.com/mod/fallingtree) or [Tree Harvester](https://modrinth.com/mod/tree-harvester) (fell a whole tree with one cut; see the table of dependencies below).
+- **Known limits:** start a new world after updating (older worlds can show a seam between old and new chunks; caves, thin loose cover and the Tatras are only in new worlds). New forests are heavier to draw and to generate: [Sodium](https://modrinth.com/mod/sodium), [Lithium](https://modrinth.com/mod/lithium) and [C2ME](https://modrinth.com/mod/c2me-fabric) are recommended, and the gameplay scale suits weaker computers. Dedicated servers, Distant Horizons and Iris have not been tested yet.
+
+Code: MIT. Art, models and sounds: CC BY 4.0. Source and issues: [GitHub](https://github.com/SernikNaZimno/Polish-Forests-Mod). The rest of this file is the developer documentation, in Polish.
+
+## Stan
+
+Wersja 1.0.0 (przygotowanie, grudzień 2026): świat Polski w skali 1:1 i skali rozgrywki z Tatrami, jaskiniami wanilii, 38 biomami, 18 typami lasu z drzewostanem planera (z typami składu wydzieleń gospodarczych i modrzewiem z DR1), 19 gatunkami drzew moda, 15 rodzajami nowego drewna z pełnym zestawem wyrobów, runem, mchami, martwym drewnem, porami roku, czterema nowymi zwierzętami (sarna, dzik, wiewiórka, sójka) i żabą trawną (wanilia) ze spawnerem moda oraz dźwiękami lasu. Typy świata: „Polska (skala 1:1)”, „Polska (skala rozgrywki)” i „Domyślny + polskie lasy”. Kod i teksty w grze są po angielsku (polski jako tłumaczenie), dokumentacja po polsku. Licencja: kod na MIT, grafika i inne zasoby na CC BY 4.0 (niżej). Plan i decyzje są w katalogu `docs` (stan kroków: `docs/BRIEF.md`, plan wydania: `docs/06-wersja-1-0.md`).
 
 ## Dokumentacja
 
@@ -13,7 +29,9 @@ Stan (2026-10-14): za nami M0, M1, skala rozgrywki, etap rzek, dolin i morza ora
 | `docs/00-decyzje-do-podjecia.md` | decyzje projektowe, podjęte i otwarte |
 | `docs/01-architektura.md` | architektura i kamienie milowe |
 | `docs/02-wydajnosc.md` | pomiary wydajności, zalecana paczka modów i ustawienia |
-| `docs/03-m2-biomy.md` | plan kamienia milowego M2: 36 biomów, strefy nadwodne, piętra, gleby, temperatura |
+| `docs/03-m2-biomy.md` | plan kamienia milowego M2: biomy, strefy nadwodne, piętra, gleby, temperatura |
+| `docs/06-wersja-1-0.md` | plan wydania 1.0 |
+| `docs/modrinth/` | opis strony Modrinth i instrukcja publikacji |
 | `docs/research/` | raporty badawcze: geografia, lasy, fauna, klimat, technika |
 | `docs/m1/` | podglądy modelu krajobrazu i zrzuty ekranu z gry po M1 |
 | `docs/rzeki-i-morze/` | podglądy i zrzuty po etapie rzek, dolin i morza |
@@ -75,25 +93,27 @@ Tekstury bloków powstają proceduralnie w `tools/art` (przepisy gatunków, pale
 
 ## W grze
 
-Świat tworzy się na zakładce „Świat”. Do wyboru są dwa typy świata:
+Świat tworzy się na zakładce „Świat”. Do wyboru są dwa typy świata „Polska” (niżej) i trzeci, „Default + Polish Forests” (`polishforests:default_polish_forests`, po polsku „Domyślny + polskie lasy”): teren, jaskinie, budowle i biomy wanilii, a zamiast lasów, tajg i bagien wanilii lasy moda.
 
 | Typ świata | Krajobrazy | Wysokości | Dla kogo |
 |---|---|---|---|
 | Poland (1:1 Scale), po polsku „Polska (skala 1:1)”, `polishforests:poland` | rzeczywiste, makroregiony ok. 64 km | 1:1 do ok. 900 m, Rysy na Y 2000 | wierność i dalekie wyprawy |
 | Poland (Gameplay Scale), po polsku „Polska (skala rozgrywki)”, `polishforests:poland_gameplay` | ok. 1,4 km, ok. 2 razy więcej niż biom wanilijny | obniżone proporcjonalnie, Rysy na Y ok. 690 | zwykła gra, słabszy komputer |
 
-Przycisk „Dostosuj” otwiera opcje generowania: skalę, rozmiar regionów, tryb krajobrazu, udział lasów gospodarczych, pokrywę osadów (cienka: na nizinach 4–10 bloków gleby, piasku albo gliny nad kamieniem, domyślna; realistyczna: dziesiątki bloków, jak w światach sprzed tej opcji), jaskinie (jak w zwykłym Minecrafcie, domyślnie włączone; światy sprzed tej opcji są bez jaskiń) i gatunki obce.
+Przycisk „Dostosuj” otwiera opcje generowania: skalę, rozmiar regionów, tryb krajobrazu, udział lasów gospodarczych, pokrywę osadów (cienka: na nizinach 4–10 bloków gleby, piasku albo gliny nad kamieniem, domyślna; realistyczna: dziesiątki bloków, jak w światach sprzed tej opcji), jaskinie (jak w zwykłym Minecrafcie, domyślnie włączone; światy sprzed tej opcji są bez jaskiń) i Tatry (domyślnie włączone).
 
 | Komenda | Działanie |
 |---|---|
 | `/polishforests find <target>` | najbliższy krajobraz lub forma terenu z klikalnymi współrzędnymi |
 | `/polishforests list` | klikalna lista celów `find` w grupach (krajobrazy, piętra górskie, wody, wybrzeże, formy terenu, Tatry, szczegóły Tatr, dno lasu) oraz biomów i stref |
-| `/polishforests find biome <biom>`, `find zone <strefa>` | najbliższe siedlisko (np. `oak_hornbeam_forest`, `fresh_pine_forest`) albo strefa (np. `bare_rock`) |
+| `/polishforests find biome <biom>`, `find zone <strefa>`, `find stand <typ>` | najbliższe siedlisko (np. `oak_hornbeam_forest`, `fresh_pine_forest`), strefa (np. `bare_rock`) albo wydzielenie gospodarcze danego typu składu (`birch`, `pine_planted`, `spruce_planted`) |
 | `/polishforests find anthill` | najbliższe mrowisko rudnicy w borze; we wczytanym chunku kopiec, który tam stoi, w niewczytanym pozycja z planu (po teleporcie ponowne `find anthill` wskaże stojący kopiec) |
 | `/polishforests elevation <from> <to>` | najbliższy teren o wysokości w przedziale, w m n.p.m. |
 | `/polishforests highest [radius_km]` | najwyższy punkt w okolicy |
 | `/polishforests here` | krajobraz, wysokość, podłoże, wody i formy terenu pod graczem |
 | `/polishforests fauna [radius]` | zwierzęta moda i wanilii w promieniu (domyślnie 64 bloki) według gatunku i stanu |
+
+Komendy `find`, `elevation`, `highest` i `fauna` wymagają uprawnień operatora (poziom 2; `fauna` od 1.0, V1-d4), `list` i `here` są dla wszystkich.
 
 ### Zwierzęta i dźwięki lasu
 

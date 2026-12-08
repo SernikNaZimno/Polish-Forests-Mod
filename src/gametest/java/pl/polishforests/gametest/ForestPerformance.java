@@ -655,4 +655,118 @@ final class ForestPerformance {
 	static Optional<int[]> place(boolean real, String name) {
 		return SliceSites.of(real, false).stream().filter(p -> p.name().equals(name)).map(SliceSites.Place::middle).findFirst();
 	}
+
+	// ------------------------------------------------------------------ track W1, step DR4-lite
+
+	/** Step DR4-lite (M3-19): the seed of the W1 control run (the seed of the performance worlds). */
+	private static final String W1_SEED = "20260927";
+	/** The world preset "Default + Polish Forests" (by id: the class keeps to vanilla classes). */
+	private static final net.minecraft.resources.ResourceKey<net.minecraft.world.level.levelgen.presets.WorldPreset> W1_PRESET =
+			net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.WORLD_PRESET,
+					net.minecraft.resources.Identifier.fromNamespaceAndPath("polishforests", "default_polish_forests"));
+
+	/**
+	 * Step DR4-lite ({@code -Pgametest=performance -Psites=w1}, docs/05 DR4 "Pomiar", M3-19): the control run of two places of
+	 * the world type "Default + Polish Forests" against the same places of a Default world (the mod changes nothing there):
+	 * {@code w1_plains} (the nearest vanilla plains from (3072, 3072): the planner's lone trees and copses) and
+	 * {@code w1_oak_hornbeam} (the nearest oak-hornbeam forest of the mod from (-3072, -3072)). The load of new terrain
+	 * around three teleports (chunks per second, as in {@link #flights}), in the W1 world first, then in the Default world at
+	 * the same coordinates; a report, no threshold. Vanilla classes only (the preset and the biomes by id).
+	 */
+	static void w1(ClientGameTestContext context) {
+		register();
+		String[] names = {"w1_plains", "w1_oak_hornbeam"};
+		int[][] places = new int[2][];
+		double[][] rates = new double[2][2];
+		for (int world = 0; world < 2; world++) {
+			boolean w1 = world == 0;
+			String name = w1 ? "default_polish_forests" : "default";
+			try (TestSingleplayerContext sp = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(ui -> {
+				ui.setSeed(W1_SEED);
+				ui.setAllowCommands(true);
+				for (net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry e : ui.getNormalPresetList()) {
+					if (e.preset() != null && e.preset().is(w1 ? W1_PRESET : net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL)) {
+						ui.setWorldType(e);
+						return;
+					}
+				}
+				throw new AssertionError("Missing preset for " + name);
+			}).create()) {
+				sp.getServer().runCommand("gamerule advance_time false");
+				sp.getServer().runCommand("gamerule advance_weather false");
+				sp.getServer().runCommand("gamerule spawn_mobs false");
+				sp.getServer().runCommand("time set 6000");
+				sp.getServer().runCommand("weather clear");
+				sp.getServer().runCommand("gamemode spectator @a");
+				context.waitTicks(600);
+				if (w1) {
+					places[0] = sp.getServer().computeOnServer(s -> nearest(s.overworld(), "minecraft", "plains", 3072, 3072));
+					places[1] = sp.getServer().computeOnServer(s -> nearest(s.overworld(), "polishforests", "oak_hornbeam_forest", -3072,
+							-3072));
+				}
+				for (int i = 0; i < 2; i++) {
+					if (places[i] == null) {
+						PolishForests.LOG.warn("[performance] {} / {}: place not found", name, names[i]);
+						continue;
+					}
+					rates[world][i] = load(context, sp, places[i][0], places[i][1], name + " / " + names[i]);
+				}
+			}
+		}
+		for (int i = 0; i < 2; i++) {
+			if (places[i] == null) {
+				continue;
+			}
+			PolishForests.LOG.info(String.format(Locale.ROOT, "[performance] W1 control run %s at (%d, %d): %.1f chunks/s in "
+					+ "Default + Polish Forests, %.1f in Default, ratio %.3f (report, no threshold)", names[i], places[i][0], places[i][1],
+					rates[0][i], rates[1][i], rates[1][i] == 0 ? 0 : rates[0][i] / rates[1][i]));
+		}
+	}
+
+	/** The nearest column of a biome (by id) from (x, z), {x, z}, or null. */
+	private static int @org.jspecify.annotations.Nullable [] nearest(ServerLevel level, String namespace, String path, int x, int z) {
+		var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME,
+				net.minecraft.resources.Identifier.fromNamespaceAndPath(namespace, path));
+		var found = level.findClosestBiome3d(h -> h.is(key), new BlockPos(x, 64, z), 6400, 32, 64);
+		return found == null ? null : new int[] {found.getFirst().getX(), found.getFirst().getZ()};
+	}
+
+	/**
+	 * The load of new terrain around three teleports 450 blocks apart (east of the place, then north and south of it), as in
+	 * {@link #flights}: chunks per second the client holds of the view around each target, summed up over the three.
+	 */
+	private static double load(ClientGameTestContext context, TestSingleplayerContext sp, int x, int z, String label) {
+		int[][] targets = {{x + ORBIT_RADIUS, z}, {x, z - 450}, {x, z + 450}};
+		int all = (2 * RENDER_DISTANCE + 1) * (2 * RENDER_DISTANCE + 1);
+		int target = (int) (0.9 * all);
+		int loadedAll = 0;
+		double secondsAll = 0;
+		for (int[] t : targets) {
+			int tx = t[0] >> 4;
+			int tz = t[1] >> 4;
+			int ty = sp.getServer().computeOnServer(s -> s.overworld().getChunkSource().getGenerator().getBaseHeight(t[0], t[1],
+					Heightmap.Types.WORLD_SURFACE_WG, s.overworld(), s.overworld().getChunkSource().randomState()));
+			long t0 = System.nanoTime();
+			sp.getServer().runCommand(String.format(Locale.ROOT, "tp @a %d %d %d 0 -90", t[0], ty + CANOPY_FLIGHT, t[1]));
+			int loaded = 0;
+			for (int i = 0; i < 6000 && loaded < target; i++) {
+				context.waitTick();
+				loaded = context.computeOnClient(mc -> {
+					int n = 0;
+					for (int dx = -RENDER_DISTANCE; dx <= RENDER_DISTANCE; dx++) {
+						for (int dz = -RENDER_DISTANCE; dz <= RENDER_DISTANCE; dz++) {
+							n += mc.level.getChunkSource().getChunk(tx + dx, tz + dz, ChunkStatus.FULL, false) != null ? 1 : 0;
+						}
+					}
+					return n;
+				});
+			}
+			loadedAll += loaded;
+			secondsAll += (System.nanoTime() - t0) / 1e9;
+		}
+		double rate = loadedAll / secondsAll;
+		PolishForests.LOG.info(String.format(Locale.ROOT, "[performance] %s at (%d, %d): new terrain, client has %d of the %d chunks "
+				+ "around three teleports after %.2f s, %.1f chunks/s", label, x, z, loadedAll, 3 * all, secondsAll, rate));
+		return rate;
+	}
 }

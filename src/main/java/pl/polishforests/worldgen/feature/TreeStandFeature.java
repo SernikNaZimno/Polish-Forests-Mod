@@ -39,6 +39,7 @@ import pl.polishforests.worldgen.tree.TreeForm;
 import pl.polishforests.worldgen.tree.TreeRequest;
 import pl.polishforests.worldgen.tree.TreeShapePlan;
 import pl.polishforests.worldgen.tree.TreeVoxels;
+import pl.polishforests.worldgen.vanilla.VanillaForests;
 
 /**
  * Tree stand dispatcher {@code polishforests:tree_stand} (docs/03-m2-biomy.md §8.2): one placed feature in step 9 of
@@ -135,6 +136,8 @@ public final class TreeStandFeature implements Feature {
 	public static final java.util.concurrent.atomic.LongAdder TWINS = new java.util.concurrent.atomic.LongAdder();
 	/** Planned trees on a blocked column of the world type "Default + Polish Forests" (step W1, diagnostics). */
 	public static final java.util.concurrent.atomic.LongAdder SKIPPED_BLOCKED = new java.util.concurrent.atomic.LongAdder();
+	/** Step DR4-lite: planned trees on the open land with trees of that world type (diagnostics). */
+	public static final java.util.concurrent.atomic.LongAdder OPEN_LAND = new java.util.concurrent.atomic.LongAdder();
 	private final TreeStandPlan.Palette plan;
 	private volatile @Nullable Noises noises;
 
@@ -412,10 +415,15 @@ public final class TreeStandFeature implements Feature {
 				proc = procedural[twin];
 				TWINS.increment();
 			}
-			if (habitats.blocked(column)) {
+			if (habitats.blocked(column) && !(habitats.openTrees(column) && VanillaForests.openLandCode(codes[column]))) {
 				// Step W1: a column of a vanilla biome, too steep or without soil in the world type "Default + Polish Forests".
+				// Step DR4-lite: the open land with trees (the vanilla plains, meadows and groves) takes the trees of its own
+				// open-land rule; a forest rule that an ecotone gives it still plants nothing there (the forest edge as before).
 				SKIPPED_BLOCKED.increment();
 				continue;
+			}
+			if (habitats.blocked(column)) {
+				OPEN_LAND.increment();
 			}
 			if (proc == null) {
 				if (habitats.buildingDistance(column) <= BUILDING_GAP || habitats.pieceDistance(column) <= PIECE_GAP) {
@@ -600,8 +608,9 @@ public final class TreeStandFeature implements Feature {
 				return TreeShapePlan.Ground.UNKNOWN;
 			}
 			int i = ChunkHabitats.index(x & 15, z & 15);
-			return h.hasWater(i) || h.pieceDistance(i) <= PIECE_GAP || h.caveOpened(i) || h.blocked(i) ? TreeShapePlan.Ground.UNKNOWN
-					: h.top()[i];
+			// Step DR4-lite: the open land with trees holds the roots of its trees.
+			return h.hasWater(i) || h.pieceDistance(i) <= PIECE_GAP || h.caveOpened(i) || h.blocked(i) && !h.openTrees(i)
+					? TreeShapePlan.Ground.UNKNOWN : h.top()[i];
 		}
 
 		/** Whether world column (x, z) is in the structure mask of the crowns (by a building or on a piece). */
