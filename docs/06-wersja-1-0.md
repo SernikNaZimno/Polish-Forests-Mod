@@ -649,3 +649,110 @@ Czubek gałęzi `origin/v1/w1` (`1964e05`) ma po commicie kroku tylko dopisek pr
 3. `/locate structure minecraft:village_plains`: wieś na równinie bez drzew w zabudowie i na ulicach.
 4. `/polishforests find biome oak_hornbeam_forest`: brzeg grądu przy równinie z płaszczem krzewów, bez wanilijnych dębów; samotne drzewa dalej na równinie.
 5. `/locate biome minecraft:meadow`: łąka górska z rzadkimi drzewami planera, czasem duży dąb wanilii z ulem; `/polishforests here` na kępie pokazuje „kępa drzew na otwartym terenie”.
+
+## Stan po partii P5a (2026-12-04, dzień 3; etap 1 INT: scalenie i przygotowanie przebiegów, etap 2: ocena wyników i zamknięcie)
+
+**Baza partii:** `33af49a` (`main` po partii P3). Partia łączy krok WY2 z **przeglądem przed wydaniem cz. 1** (§4.1 dzień 4, §5.1: obszary niezależne od DR4). Bramka DR4 zapadła w P3 (zielona), więc przegląd cz. 1 rusza w dzień 3 zamiast w dzień 4 po 12:00. Zamrożenie zakresu i napisów 2026-12-06 23:00 (V1-d11).
+
+**Scalone** (`git merge --no-ff`, bez konfliktów):
+
+| Krok | Tor | Commit | Propozycja | Co wnosi |
+|---|---|---|---|---|
+| WY2 (teksty wydania, cz. 2) | WY | `b2b3ce0` | `docs/research/v1/tory/wy/WY2.md` | `CHANGELOG.md` `[1.0.0]`: bez komentarza szkicu WY1, pełna linia *Requires*, sekcja *Compatibility* (R-14), wynik Distant Horizons (R-15) w znanych problemach, z „Changes since 0.2.0-alpha.2” usunięte trzy punkty o rzeczach nowych w 1.0; opis Modrinth: mody przetestowane według R-14, status DH 3.3.2, Iris nieprzetestowany; `docs/02` „Testy zgodności” z wynikami R-14 i R-15 (serwer i Iris niesprawdzone, poprawione trzy typy świata i świat kontroli żab DP-219); w galerii opcjonalny kadr otwartego terenu „Default + Polish Forests” |
+
+Czubek gałęzi `origin/v1/wy` (`8987525`) ma po commicie kroku tylko propozycję; plik propozycji skopiowany na `main` w scaleniu. Krok bez zmian kodu i zasobów gry; sprawdzenia faktów w kodzie opisane w propozycji (`fabric.mod.json`, `release.yml`, 38 biomów, uprawnienia komend, `FrogSpawner.dropsOnUnload`).
+
+**W scaleniu (INT):**
+- `runDatagen` i `checkDatagen` (slot heavy, strażnik gry pusty o 11:28; 11:29–11:31): `runDatagen` 4638 plików, 0 zapisanych (0 zmian w `src/main/generated`), `checkDatagen`: 4638 plików bez zmian.
+- Migawka rejestru bez zmian (partia bez bloków i przedmiotów; bez `-PwriteRegistrySnapshot`).
+- Awk notatek wydania z `release.yml` (sekcja `[1.0.0]`): 45 wierszy, jak w propozycji.
+- `python tools/dev/test_plan.py 33af49a --end`: „no tests needed” (same dokumenty). Kod gry i testów identyczny z `69ee271` (pełny `run-tests test` PASS w P3); testy czytają z `docs/` tylko `docs/wycinek/`.
+- Dokumenty: `docs/00` I.12 (WY2-a … WY2-c), BRIEF; `docs/04` bez zmian (krok bez wpisów DP); `docs/mapa-testow.md` i `tools/dev/test_plan.py` bez zmian (propozycja ich nie wnosi).
+
+**Przebiegi partii** (kolejka INT, polecenia w `handoff/v1/INT/P5a/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; zakres przeglądu cz. 1 z §5.1; WY2 nie zamawia gametestów):
+
+| # | Przebieg | Slot | Oczekiwane | Wynik |
+|---|---|---|---|---|
+| 1 | `tatra` (obie skale) | machine | EXIT 0 (DR1: 43 min); cele `find` znalezione (w tym `tatra_foreland`, `foreland_gorge`), szczyt 2450–2530 m, łaty złotego pliku zgodne z modelem, KF-1 0 kłód wanilii, stawy bez przecieków | **EXIT 0** (2. próba, 44 min; 1. przerwana po 33 min fałszywym alarmem strażnika), 0 `FAIL` w `report.txt`; szczyt 2504,8 m REAL i 2520,1 m GAMEPLAY; `find` `tarn`, `snow_patch`, `tatra_foreland`, `foreland_gorge` znalezione; łaty modelu bez szczytów poza modelem; KF-1 0 kłód wanilii w 7 + 7 próbkach (10,6–15,0 pni na chunk, kosodrzewina 0,7–1,9) |
+| 2 | `fauna -Psites=habitats` | machine | EXIT 0 bez `FAIL`; KFA-5 12/12 w paśmie ×20–50 (P2: ×22,6–×44,3) | **EXIT 0** (2. próba, 48 min; 1. przerwana po 4 min, gra użytkownika), 0 `FAIL`; KFA-5 w paśmie ×22,6–×43,0 w 11 z 12 zestawień; wyjątek: świat *Default + Polish Forests*, sarna ×11,3 (raport „few”: 4 zwierzęta na 6,5 ha, bez progu) |
+| 3 | `fauna -Psites=sound` | machine | EXIT 0 bez `FAIL` (dopuszczalny tylko DP-219: żaby w grądzie świata W1); żaby w olsach 4–8 (P2: 6/7/4); ptaki tylko raport; pierwszy przebieg po DR4-lite | **EXIT 0**, 26 min, 0 `FAIL`; żaby w olsach 6 / 6 / 4 (GAMEPLAY / REAL / Default), w grądzie 1 / 1 / 1 (bez porażki DP-219); alarm sójki słyszany przez 6 / 12 / 5 zwierząt, bliskie tak, dalekie nie |
+| 4 | `habitats` (obie skale) | machine | EXIT 0; BIOMES w budżetach M2-10, gleby 11 miejsc zgodne, mrowiska ok. 0,66–0,68 / ha (norma 0,65 ± 35%) | **EXIT 0** dopiero w 3. przebiegu `p5a_habitats_r3` z `-PtimingsReportOnly` (20 min 41 s). r1 i r2 bez tej flagi: **EXIT 1** na limicie czasu BIOMES (beskids 0,312 ms przy 0,3; lowland 0,218 ms przy 0,2), bez usterki funkcjonalnej. W r3: BIOMES ponad budżetem M2-10 (tylko raport) — REAL lowland 0,216 / 0,169, beskids 0,307 / 0,289, river 0,252 / 0,260 ms; GAMEPLAY 0,231 / 0,308, 0,353 / 0,334, 0,259 / 0,242 ms; mrowiska 0,66 / ha (REAL) i 0,68 / ha (GAMEPLAY) w borach (norma 0,65 ± 35%), zapisane 0,68 i 0,63 (WRITTEN_SHARE 0,66 ± 0,15); gleby zgodne we wszystkich miejscach obu skal; `generator.validate()` i 38 biomów zielone; `release_check` EXIT 0 |
+| 5 | `present_day` (obie skale) | machine | EXIT 0; wsie z 5 punktów, w trybie D żadna w lesie, kontrole wsi zielone, tryb po ponownym otwarciu ten sam | **EXIT 0**, 6 min; wsie znalezione w obu trybach (GAMEPLAY: wieś `village_taiga` 360 bloków od startu, leśna wieś w `mixed_pine_forest` 89%), kontrole wsi zielone, `locate` 0–170 ms |
+| 6 | `ecotones` (obie skale) | machine | EXIT 0; 7 granic znalezionych w obu skalach (zrzuty bez oceny, G.36) | **EXIT 0**, 7 min; wszystkie granice znalezione w obu skalach, każda z linią kamery (zrzuty bez oceny) |
+| 7 | `probes` w 2 zestawach (wanilia z SS, `-Poptimization` z SS) | machine | 2 × EXIT 0 (P5: 6 × EXIT 0) | **2 × EXIT 0** (po ok. 4 min); 6 linii przebiegów (wanilia / Sodium / Nvidium × SS / bez SS), 0 `FAIL` |
+| 8 | `ui` + `release_check.py log` | machine | EXIT 0; 0 niedozwolonych wpisów logu; zależność `fabric-api >=0.161.0` bez błędu | **EXIT 0**, 2 min; `fabric-api 0.161.0+26.3` załadowane bez błędu zależności; 0 niedozwolonych wpisów logu |
+
+**Odstępstwa (etap 1):** (1) Scalony commit kroku z listy zlecenia, nie czubek gałęzi (czubek to tylko propozycja, przeniesiona plikiem). (2) Bez pełnego `run-tests test` w P5a (wbrew §5.2 pkt 5): kod gry i testów identyczny z `69ee271` (P3: PASS, 823 testy), a pełny `test` biegnie w przeglądzie cz. 2 (noc 4/5) na commicie RC. (3) Bez RV-7: `release.yml` i `fabric.mod.json` bez zmian od P2 (RV-7 zielone w P2); awk notatek sprawdzony w scaleniu; RV-7 na wersji `1.0.0` w dniu 6 (§4.1). (4) `probes` w 2 z 6 zestawów (kod renderu bez zmian od P5, gdzie przeszło 6 zestawów); `-PnoSeasons` i `-PnoNvidium` poza zakresem. (5) Przegląd cz. 1 w dzień 3, nie w dzień 4 (bramka DR4 już zielona, P3).
+
+**Czekanie na grę użytkownika (etap 1):** 0 min (strażnik pusty przed slotem heavy o 11:28; `kill-stale-gametest --list` i `slot.sh status` puste).
+
+**Ocena (etap 2, kod `3e99295`, czyste drzewo):** 8 z 8 przebiegów przeglądu cz. 1 zielonych funkcjonalnie, bez `git revert` i bez zmian kodu. Jedyna porażka to `habitats` r1 i r2 na limitach czasu BIOMES (M2-10), w różnych miejscach i o mały margines (4–9%). Przyczyna po stronie zlecenia: polecenie w `runs.md` nie miało `-PtimingsReportOnly`, choć maszyna nie była cicha (działał VS Code z serwerem języka Java), a zasady każą tak uruchamiać testy czasowe. Runda poprawek: jedna powtórka `p5a_habitats_r3` z flagą w slocie machine (15:53–16:14) — EXIT 0, reszta testu (`locate`, gleby, mrowiska, ziele wysokie, półka brzegu) zielona. Czasy BIOMES zostają raportem (P5a-c, `docs/00` I.12): koszt generowania w tygodniu 1.0 ocenia bramka kosztu (`costTest` w przeglądzie cz. 2), a kod biomów nie zmienił się od zamknięcia M3.
+
+**Log (`release_check.py log`):** 0 raportów awarii poza zamierzonym zakończeniem `habitats` r1/r2 po asercji (`Minecraft has crashed!` po `FormattedException`), 0 wpisów ERROR moda. EXIT 1 tylko przez wpisy znane: DP-220 `AttachmentChange` (1572 w `fauna -Psites=habitats`, 372 w `sound`), w `probes -Poptimization` ModernFix, anulowane mixiny asyncparticles, refmap entityculling i ostrzeżenia Resolution, w `tatra` jeden nowy łagodny WARN „Failed to deliver packet, sending fallback system_chat” (P5a-d). EXIT 0: `ecotones`, `present_day`, `probes` wanilia, `ui`, `habitats` r3. Linie wyjątków tylko środowisko (Realms SignedJWT, HTTP 401, JNA `Win32Exception`).
+
+**Odstępstwa (etap 2):** (1) `habitats` w 3 przebiegach zamiast 1 (r1, r2 bez `-PtimingsReportOnly`; r3 z flagą); wyniki r1/r2 tylko jako pomiar na niecichej maszynie. (2) `tatra` i `fauna -Psites=habitats` po dwa starty (przerwania strażnika). (3) Strażnik gry (`game.ps1` w scratchpadzie) wziął `java.exe` rozszerzenia VS Code `redhat.java` za grę; dopisane wykluczenie `vscode.extensions` (tylko kopia w scratchpadzie; wzorzec strażnika w zleceniach do poprawki przy następnej partii). (4) Etap 2 bez zmian kodu; ostatni commit (dokumentacja) opiera się na pełnym teście kodu `69ee271` (P3), pełny `test` w przeglądzie cz. 2.
+
+**Cofnięcia:** brak.
+
+**Czekanie na grę użytkownika (etap 2):** 74 min — 59 min (13:09–14:09, War Thunder; `fauna -Psites=habitats` przerwany po 4 min i ponowiony) i 15 min (12:06–12:21, fałszywy alarm: serwer języka Java VS Code; `tatra` przerwany po 33 min). Czas maszyny przeglądu cz. 1 z powtórkami: ok. 4,5 h (11:33–16:14).
+
+**Do sprawdzenia w grze (wieczór gry, CP-1.0-1; z propozycji WY2):**
+1. Świat „Polska”: `/polishforests find tatra`, `find tarn`, `find waterfall` — cele istnieją, teleport działa.
+2. `/polishforests find anthill` w borze: mrowisko widoczne na skraju albo w luce.
+3. Świat „Default + Polish Forests”: drzewa na otwartym terenie, żaby przy wodzie.
+4. Konto bez uprawnień operatora: `/polishforests fauna` odmawia.
+
+## Stan po partii P5b (2026-12-04, dzień 3; etap 1 INT: przygotowanie przebiegów, etap 2: ocena wyników, decyzja o rc.1)
+
+**Baza partii:** `5943bf0` (`main` po partii P5a). Partia to **przegląd przed wydaniem cz. 2** (§4.1 noc 4/5, §5.1, §5.2) na commicie RC. **Bez scaleń:** lista kroków partii pusta (żaden tor nie ma nowego kroku „stan: zamknięty”), więc bez propozycji do przeniesienia i bez zamówionych gametestów torów. Kod gry, testów, `build.gradle` i `tools/` identyczny z `69ee271` (P3: pełny `run-tests test` PASS, 823 testy); od P3 zmieniały się tylko dokumenty. Partia gotowa w dzień 3 (16:30), dzień przed planem (P5a i bramka DR4 zamknięte w dzień 3); przebiegi w kolejce INT, pomiary tylko w nocy w ciszy.
+
+**W etapie 1 (INT):**
+- `runDatagen` i `checkDatagen` (slot heavy, strażnik gry pusty o 16:23; 16:23–16:25): `runDatagen` 4638 plików, 0 zapisanych; `checkDatagen`: 4638 plików bez zmian.
+- Migawka rejestru bez zmian (partia bez bloków i przedmiotów; bez `-PwriteRegistrySnapshot`).
+- `python tools/dev/test_plan.py 5943bf0 --end`: „no tests needed” (0 zmienionych plików); przebiegi to zakres przeglądu cz. 2, nie skutek zmian.
+- Narzędzia przebiegów w scratchpadzie workflow (`handoff/v1/INT/P5b/`): kopie `guarded.sh`, `logsum.sh`, `game.ps1` (z wykluczeniem `vscode.extensions` z P5a), `kill_gradle.ps1`; nowe: `r13.sh` i `r13_kill.ps1` (R-13: otwarcie starych światów w kliencie deweloperskim z `-Pmod_version=1.0.0-rc.1` przez `--quickPlaySingleplayer`, P5b-a) i `cost_vs_dr0.py` (porównanie `costTest -PstandCostSet=all` z `docs/wycinek/dr0/koszt-bazowy-all.txt`, P5b-b).
+- Dokumenty: `docs/00` I.13 (P5b-a … P5b-d), BRIEF (1 linia). `docs/04`, `docs/05`, `docs/mapa-testow.md`, `tools/dev/test_plan.py` bez zmian (brak propozycji).
+
+**Przebiegi partii** (kolejka INT, polecenia w `handoff/v1/INT/P5b/runs.md` scratchpadu workflow; strażnik gry przed każdym i co 60 s; nr 13–15 tylko w nocy w slocie quiet):
+
+| # | Przebieg | Slot | Oczekiwane | Wynik |
+|---|---|---|---|---|
+| 1 | pełny `tools/dev/run-tests test` | machine | PASS (P3: 823 testy, 0 porażek, 6 pominiętych; ten sam kod) | **PASS**: pierwsze wywołanie 2 s (Gradle `UP-TO-DATE`, te same wejścia co PASS z 11:16), więc dodatkowo `run-tests test --rerun` 33 min 46 s: 823 testy, 0 porażek, 0 błędów, 6 pominiętych, 158 plików wyników |
+| 2 | `determinism` bez paczki wobec P3 (`handoff/v1/INT/P3/determinism/plain.txt`) | machine | EXIT 0; „Polska” 72/72 i okna W1: teren i dekoracja 0 różnic (ten sam kod), stała kolejność 0, swobodna ≤ 0,5% | **EXIT 0**, 32 min: „Polska” 72/72 porównań teren i dekoracja identyczne z P3; 4 okna W1 teren identyczny, dekoracja 0/16 384 kolumn; stała kolejność 0; swobodna (limit na blokach): `forest_edge` 0/171 044, `plains` 10/187 858 (0,005%), `meadow` 0/228 705, `grove` 6/204 058 (0,003%) bloków — te same liczby co P3; w kolumnach (raport) 0,01 / 0,07 / 0,00 / 1,83% (P3 0,00 / 0,06 / 0,03 / 0,20%), `river` w „Polsce” 1,29% kolumn i 0 bloków |
+| 3 | `determinism -Poptimization` (C2ME) wobec nr 2 | machine | EXIT 0; teren poza znanymi ≤ 16 bloków na obszar, `w1 plains` ok. 10 883 (limit 13 059), okno powierzchni ≤ 32 kolumny | **EXIT 0**, 22 min: `w1 plains` 10 883 bloki (limit 13 059, jak P3), teren poza znanymi ≤ 9 bloków na obszar (limit 16, jak P3), okno powierzchni ≤ 19 kolumn (limit 32, jak P3); 36 wpisów `IntegratedWatchdog` (P3: 39, znane P3-d); 0 ERROR moda |
+| 4 | `determinism -PdeterminismSpawnMobs` wobec nr 2 | machine | EXIT 0; bloki jak nr 2, zwierzęta w obu światach stałej kolejności identyczne | **EXIT 0**, 32 min: zwierzęta stałej kolejności identyczne we wszystkich obszarach (np. `oak_hornbeam` 27, `floodplain` 34–41); odwrócona kolejność różna w `oak_hornbeam` i `floodplain` (tylko raport) |
+| 5 | karta `slice -Psites=none` + `table.py --compare` karta DR1 `--fail-on-new` | machine | EXIT 0; 11 134 komórki, ✗ 245, 0 nowych i 0 znikłych | **EXIT 0**, 26 min: 11 134 komórki, ✗ 245 = DR1 245, nowe ✗ 0, znikłe 0, zmienione werdykty 0; `table.py` EXIT 0 |
+| 6 | `vanilla_forests` | machine | EXIT 0, PASS; liczby jak P3 (drewno wanilii 0 na otwartym terenie, DP-125 ≥ 30) | **EXIT 0**, 3 min, PASS: wiersze raportu (`locate`, miary lasów, drewno wanilii 0 na otwartym terenie) jak P3 poza czasami; liczniki sesji zależne od liczby chunków (972 wobec 969): drzewa 9179 / 9150, DR4-lite planer 128 / 121, pominięte cechy wanilii 791 / 787 |
+| 7 | `vegetation` | machine | EXIT 0 bez `FAIL` | **EXIT 0**, 7 min, bez `FAIL` |
+| 8 | `caves` | machine | EXIT 0 | **EXIT 0**, 8,5 min, bez `FAIL` |
+| 9 | `cave_biomes` | machine | EXIT 0 | **EXIT 0**, 3,5 min |
+| 10 | `checkDatagen`, `checkArt`, `checkSound`, `tools/art/lint.py` | heavy | BUILD SUCCESSFUL, lint EXIT 0, drzewo czyste | **EXIT 0**, 3 min: `checkDatagen` 4638 plików bez zmian, `checkArt`, `checkSound`, lint 243 tekstury; drzewo czyste |
+| 11 | build RC `build -x test -Pmod_version=1.0.0-rc.1` + `release_check.py jar` | heavy | jar `polishforests-1.0.0-rc.1.jar`, kontrola OK, `gradle.properties` bez zmian | **EXIT 0**, 15 s: `polishforests-1.0.0-rc.1.jar`, `release_check.py jar` OK (5832 wpisy, bez klas i punktów wejścia gametestów, `fabric-api >=0.161.0`); `gradle.properties` bez zmian |
+| 12 | R-13: 4 stare światy (2 × dev.38, 2 × alpha.2) w kliencie RC (`r13.sh`) | machine | 4 × wejście gracza, `polishforests 1.0.0-rc.1`, 0 ERROR moda, 0 awarii, bez błędów rejestru | **EXIT 1** (21 min, bez obejść, bez powtórki): 4/4 światy bez wejścia gracza w 300 s, klient żywy; moduł `polishforests 1.0.0-rc.1`, 0 ERROR moda, 0 raportów awarii, linie „registry” to tylko szum OSHI/JNA (Perflib); log kończy się na „Loaded 2108 advancements” (pakiety danych świata wczytane, `session.lock` założony) — najpewniej ekran potwierdzenia → lista wieczoru gry (V1-d15, P5b-f) |
+| 13 | (cisza) przebieg kontrolny W1 `performance -Psites=w1 -PtimingsReportOnly` | quiet | linia `W1 control run` z ilorazem (raport, M3-19; zastrzeżenie DR4L-k) | nieuruchomiony (koniec łańcucha 19:47, poza 23–8) → noc 4/5 (P5b-g) |
+| 14 | (cisza) MSPT `fauna -Psites=mspt -PtimingsReportOnly` | quiet | ≤ 0,05 ms na zwierzę i tick (PD1: 0,008–0,050) | nieuruchomiony → noc 4/5 (P5b-g) |
+| 15 | (cisza) `costTest -PstandCostSet=all` + `cost_vs_dr0.py` | quiet | `VERDICT PASS` (mediana ilorazów miejsc ≤ 1,04, P5b-b) wobec DR0 1,107 ms | nieuruchomiony → noc 4/5 (P5b-g) |
+
+**Odstępstwa (etap 1):** (1) Partia bez scaleń (lista pusta), więc bez przenoszenia propozycji. (2) Bez `tatra`, `habitats`, `ecotones`, `present_day`, `probes`, `ui`, `fauna -Psites=habitats|sound` — przegląd cz. 1 (P5a) na tym samym kodzie gry. (3) R-13 w kliencie deweloperskim (`runClient`) z wersją RC zamiast w jarze RC w osobnym launcherze: te same źródła co jar nr 11, bez Modrinth App i bez pobierania (P5b-a). (4) MSPT i kontrolny W1 zawsze z `-PtimingsReportOnly` (budżet ocenia etap 2 z liczb; P5b-c). (5) Paczki `.mrpack` rc.1 nie buduje łańcuch przebiegów: robi ją krok pack po etapie 2 z `-Pmod_version=1.0.0-rc.1` tylko w poleceniu budowy (bez commitu `gradle.properties`).
+
+**Czekanie na grę użytkownika (etap 1):** 0 min (strażnik pusty o 16:23; `kill-stale-gametest --list` i `slot.sh status` puste).
+
+**Reguła rc.1 (§4.1) i znane problemy (propozycja dla WY):** rc.1 powstaje z tego, co przejdzie w P5b. Blokujące: różnica w nr 2 wobec P3 (determinizm przy tym samym kodzie), porażka pełnego `test` poza środowiskiem, błąd rejestru albo awaria przy otwarciu starego świata w nr 12. Nieblokujące (do „Known issues” `CHANGELOG.md` `[1.0.0]` i opisu Modrinth, jeśli wystąpią): R-13 niezautomatyzowane dla świata (punkt wieczoru gry), `costTest` z werdyktem `REPORT` (norma „na progu”, ZP-3), MSPT żaby ponad 0,05 w raporcie, nowe ✗ karty przy identycznym świecie.
+
+**Ocena (etap 2, kod `1d28a51`, czyste drzewo; przebiegi 16:26–19:45 jednym łańcuchem pod strażnikiem gry, wyniki w `handoff/v1/INT/P5b/results.md`, ocena 19:50):** 11 z 12 przebiegów dziennych zgodnych z oczekiwaniami, bez usterki kodu, bez rundy poprawek i bez `git revert`. Determinizm przy tym samym kodzie potwierdzony: nr 2 identyczny z P3 w terenie i dekoracji wszystkich 72 porównań „Polski” i 4 okien W1. Zgłoszone przez uruchamiacz odchylenie swobodnej kolejności w `grove` (1,83% kolumn wobec 0,20% w P3) nie jest odchyleniem: limit 0,5% w `DeterminismClientGameTest` (`FREE_ORDER_TOLERANCE_PLAIN`) dotyczy bloków niepowietrznych okna, a tych różni się 6 z 204 058 (0,003%), dokładnie jak w P3 (te same rodzaje: `snow/short_grass`, `grass_block`); procent kolumn to raport zależny od kolejności wątków (P5b-e). Karta norm, `vanilla_forests`, jaskinie, kontrole zasobów i jar RC zielone. **R-13 (nr 12)** nie otworzył żadnego świata automatycznie, ale bez sygnału blokującego (0 awarii, 0 ERROR moda, 0 błędów rejestru; pakiety danych każdego świata wczytane) — według P5b-a i V1-d15 punkt przechodzi na listę wieczoru gry. Pomiary w ciszy (nr 13–15) czekają na noc 4/5.
+
+**Decyzja rc.1:** reguła rc.1 spełniona — brak różnic w nr 2, pełny `test` PASS (823), brak błędu rejestru i awarii w nr 12. **Commit RC = `1d28a51`** (kod gry jak `69ee271`); ten commit etapu 2 zmienia tylko dokumenty. Paczkę `1.0.0-rc.1` (jar i `.mrpack`) buduje krok pack (`./gradlew build -x test -Pmod_version=1.0.0-rc.1`, `python tools/build_mrpack.py`, `release_check.py jar`), bez commitu `gradle.properties`; nic nie jest publikowane.
+
+**Znane problemy (propozycja dla WY do „Known issues” `CHANGELOG.md` `[1.0.0]` i opisu Modrinth):** na dziś żaden punkt z listy nieblokujących nie potwierdził się jako problem moda — R-13 to brak automatyzacji, nie usterka (wpis tylko, jeśli wieczór gry pokaże kłopot ze starym światem). `costTest` (werdykt `REPORT`) i MSPT żaby dochodzą po nocy 4/5.
+
+**Log (`release_check.py log`):** 0 raportów awarii we wszystkich przebiegach, 0 wpisów ERROR moda. EXIT 1 w nr 2, 3, 4 i 6 tylko przez znane wpisy (DP-220 `AttachmentChange`, ModernFix, `IntegratedWatchdog` z paczką); linie wyjątków tylko środowisko (Realms SignedJWT, HTTP 401, JNA `Win32Exception`, OSHI Perflib).
+
+**Odstępstwa (etap 2):** (1) Pełny test drugi raz z `--rerun` (pierwsze wywołanie zwróciło PASS z pamięci Gradle `UP-TO-DATE` w 2 s); wynik oceniany z przebiegu `--rerun`. (2) R-13 bez powtórki i bez obejść (P5b-a): przyczyna nieustalona, najpewniej ekran potwierdzenia po wczytaniu danych świata (P5b-f). (3) Nr 13–15 nieuruchomione w etapie 2 (łańcuch skończył się o 19:47, pomiary tylko 23–8 w slocie quiet): zostają w kolejce INT na noc 4/5 według `runs.md`; przy braku ciszy do 07:30 raport z `-PtimingsReportOnly`, werdykt kosztu w nocy 5/6 (P5b-d, P5b-g). (4) Liczniki sesji `vanilla_forests` (drzewa, DR4-lite) nieporównywane wprost z P3 — zależą od liczby chunków sesji; wiersze raportu niezależne od sesji identyczne.
+
+**Cofnięcia:** brak.
+
+**Czekanie na grę użytkownika (etap 2):** 0 min (`waits.log` pusty, bez przerwań; łańcuch 16:26–19:45). Etap 2 bez przebiegów Gradle.
+
+**Do sprawdzenia w grze (wieczór gry, CP-1.0-1; z P5b):**
+1. R-13 ręcznie: własny stary świat (paczka dev albo `0.2.0-alpha.2`) otwarty w rc.1 — jeśli pojawi się ekran potwierdzenia (np. ustawienia eksperymentalne albo kopia zapasowa), zanotuj jego treść i przejdź dalej; gra wchodzi do świata, lasy i bloki moda na miejscu, `/polishforests here` działa.
+2. W rc.1 `/polishforests list` i `/polishforests find biome oak_hornbeam_forest`: teleport działa, w menu modów wersja `1.0.0-rc.1`.

@@ -1963,3 +1963,42 @@ Stan przy akceptacji: workflow M3 (run wf_2711ca0c-d61) zatrzymał się z końce
 - **P3-c:** dąb z ulem łąki (DR4L-n, runda 1) nie trafił się w spisie `vanilla_forests` (ok. 34 chunki łąki, oczekiwane ok. 0,3 przy 1 na 100 chunków): bez wpisu DP i bez osobnego przebiegu; sprawdzenie w grze (lista „Do sprawdzenia w grze”, punkt łąki).
 - **P3-d:** 13 wpisów `IntegratedWatchdog` w `determinism -Poptimization` (pełna paczka; tick > 40 s przy generowaniu obszaru testu w jednym ticku) i swobodna kolejność z C2ME 4–49% kolumn okien W1 (tylko raport) uznane za znane zachowanie przebiegu z paczką (P1: 14 wpisów, `river` 33,7%), bez wpisu DP.
 - **P3-e:** wpis DR4-lite w `CHANGELOG.md` `[1.0.0]` i w opisie Modrinth dopisany do punktu „Three world types” (bez osobnego punktu); przebieg kontrolny W1 `-Psites=w1` (nr 7, opcjonalny) w przeglądzie cz. 2 (noc 4/5).
+
+### I.12 Drobne wybory kroku WY2 (tor WY, partia P5a, 2026-12-04; termin CP-1.0-1)
+
+Źródło: propozycja `docs/research/v1/tory/wy/WY2.md` (scalona w P5a, commit `b2b3ce0`); stan w `docs/06` „Stan po partii P5a”.
+
+- **WY2-a:** w „Changes since 0.2.0-alpha.2” (`CHANGELOG.md` `[1.0.0]`) tylko zmiany wobec tej wersji; rzeczy nowe w 1.0 (świat „Default + Polish Forests”, fauna, dźwięk, `fauna` tylko dla operatorów) opisane w „What is in this version” i „Three world types”.
+- **WY2-b:** sekcja „Compatibility” mówi o zalecanej paczce (wymienione mody i reszta jej modów w testach automatycznych R-14), nie o gwarancji zgodności z modami spoza listy.
+- **WY2-c:** „około 3% terenu” (wartość wewnętrzna kęp DR4-lite z `docs/05`) nie trafia do tekstów dla gracza.
+- **P5a-a (INT, scalenie):** P5a bez pełnego `run-tests test` i bez RV-7 (kod gry i testów = `69ee271`, PASS w P3; `release.yml` i `fabric.mod.json` bez zmian od P2); pełny `test` w przeglądzie cz. 2, RV-7 na `1.0.0` w dniu 6. `probes` w 2 zestawach (wanilia i `-Poptimization`, oba z SS).
+- **P5a-b (INT, etap 2): partia P5a zamknięta bez cofnięć.** Przegląd cz. 1 zielony (8/8 przebiegów funkcjonalnie, kod `3e99295`); jedna runda poprawek to powtórka `habitats` z `-PtimingsReportOnly`.
+- **P5a-c:** przekroczenia budżetów BIOMES M2-10 w `habitats` na niecichej maszynie (o 4–54%, najwięcej GAMEPLAY lowland w ciepłym cache 0,308 ms przy 0,2) tylko raport, bez wpisu DP i bez zmiany limitów; koszt generowania ocenia `costTest` przeglądu cz. 2 w ciszy. Testy czasowe przeglądu cz. 2 poza ciszą zawsze z `-PtimingsReportOnly`.
+- **P5a-d:** jednorazowy WARN „Failed to deliver packet, sending fallback system_chat” w `tatra` (fallback wysyłki wiadomości czatu systemowego w kliencie testu) uznany za łagodny; bez dopisywania do `tools/dev/log-allowlist.txt`, chyba że wróci w przeglądzie cz. 2.
+- **P5a-e:** sarna ×11,3 w świecie *Default + Polish Forests* (`fauna -Psites=habitats`, raport „few”, 4 zwierzęta na 6,5 ha) bez progu i bez wpisu DP: mała próbka losowego spawnera; P2 miał 12/12 w paśmie przy tym samym kodzie fauny.
+
+### I.13 Drobne wybory INT w etapie 1 partii P5b (przegląd przed wydaniem cz. 2, 2026-12-04; termin CP-1.0-1)
+
+Źródło: zlecenie partii P5b (bez scaleń); stan w `docs/06` „Stan po partii P5b”.
+
+- **P5b-a (R-13):** stare światy (P1: 2 × świat równoważny `0.3.0-dev.38`, 2 × `0.2.0-alpha.2`, Minecraft 26.3) otwiera klient deweloperski `./gradlew runClient -Pmod_version=1.0.0-rc.1 --args="--quickPlaySingleplayer <świat>"` (te same źródła co jar RC), na kopiach w `run/saves/r13_*`; wynik z logu (wejście gracza, wersja moda, ERROR moda, linie rejestru, raporty awarii), bez zrzutów. Świat, który się nie otworzy (ekran potwierdzenia), przechodzi na listę wieczoru gry (V1-d15), bez obejść.
+- **P5b-b (bramka kosztu RC wobec DR0, G-5):** jedna sesja `costTest -PstandCostSet=all` wobec bazy innej sesji (nie ABBA): PASS, gdy mediana ilorazów 36 miejsc ≤ 1,04 (bramka DR1 1,018 plus ±2% rozrzutu między sesjami) i żadne miejsce nie ma ilorazu > 1,10 z minimum RC powyżej maksimum DR0; inaczej raport do etapu 2, bez automatycznego kroku (DR-R po 1.0, ZP-3).
+- **P5b-c:** MSPT fauny i przebieg kontrolny W1 zawsze z `-PtimingsReportOnly` (także w slocie quiet): budżet MSPT 0,05 ms ocenia etap 2 z liczb, żeby nieidealna cisza nie dała fałszywej porażki (lekcja P5a-c).
+- **P5b-d:** przegląd cz. 2 bez obszarów przeglądu cz. 1 (P5a) — ten sam kod gry od `69ee271`; partia rusza w dzień 3, a pomiary (nr 13–15) tylko w nocy; przy braku ciszy do 07:30 raport z `-PtimingsReportOnly` i werdykt kosztu w nocy 5/6 (§5.3).
+- **P5b-e (etap 2, swobodna kolejność):** w ocenie `determinism` bez paczki miarą swobodnej kolejności jest odsetek bloków niepowietrznych okna (limit 0,5%, `FREE_ORDER_TOLERANCE_PLAIN`), nie odsetek kolumn; kolumny (np. `grove` 1,83% w P5b wobec 0,20% w P3 przy tych samych 6 blokach) tylko raport zależny od kolejności wątków, bez wpisu DP.
+- **P5b-f (etap 2, R-13):** nieudane automatyczne otwarcie 4 starych światów przez `--quickPlaySingleplayer` (log kończy się po wczytaniu pakietów danych świata, 0 awarii, 0 ERROR moda, 0 błędów rejestru) nie blokuje rc.1; bez powtórki i bez obejść, punkt na listę wieczoru gry (V1-d15). Kopie `run/saves/r13_*` zostają (usuwanie za zgodą); po `rc.2` z poprawkami zapisu lub rejestru R-13 też ręcznie.
+- **P5b-g (etap 2):** pomiary w ciszy nr 13–15 (kontrolny W1, MSPT fauny, `costTest` wobec DR0) w kolejce INT na noc 4/5 według `runs.md` P5b; ich wynik dopisuje kolejny etap INT (krok pack albo P6), a werdykt `REPORT` idzie do znanych problemów, bez kroku poprawek przed 1.0 (ZP-3).
+- **P5b-h (etap 2): commit RC = `1d28a51`** — reguła rc.1 spełniona (nr 2 identyczny z P3, pełny `test` 823 PASS, nr 12 bez awarii i błędów rejestru); paczkę rc.1 buduje krok pack z `-Pmod_version=1.0.0-rc.1` tylko w poleceniu.
+
+### I.14 Uwagi z wieczoru gry na 1.0.0-rc.1 i decyzja użytkownika (CP-1.0-1, 2026-12-08)
+
+Źródło: wiadomość użytkownika z 2026-12-08 (dwa zrzuty ekranu z rc.1, profil Modrinth `Polish-Forests-1.0.0-rc.1`, zasięg rysowania 56 chunków, Distant Horizons 256 chunków, Nvidium włączone).
+
+Uwagi użytkownika:
+- **CP1-a (dziury w terenie przy dużym zasięgu):** przy wysokim zasięgu rysowania w terenie są dziury z widokiem na jaskinie, gra mocno ścina; na 16 chunkach grywalnie. W logu: `Setting server view distance to 56`, 4049 ostrzeżeń „Received attachment change for unknown target!” dla `polishforests:column_climate` (DP-220, ostrzeżenie moda), ostrzeżenie DH o Chunky. Prawdopodobnie głównie paczka (Nvidium, DH, skrajny zasięg), ale spam DP-220 jest po stronie moda.
+- **CP1-b (drzewa w innych biomach W1):** w świecie *Default + Polish Forests* drzewa w pozostałych biomach wanilii nie są zamienione na drzewa moda.
+- **CP1-c (zakładka trybu kreatywnego):** potrzebna zakładka z rzeczami tylko z moda (zmienia wybór FA7-f).
+- **CP1-d (lewitujące leżące pnie):** naturalnie generowane leżące pnie mają leżeć na ziemi, nie wisieć w powietrzu.
+- **CP1-e (śnieg pod drzewami):** zimą śnieg nie pada pod drzewami; integracja z modem dającym śnieg pod drzewami i dodanie go do paczki. Kandydat: *Snow Under Trees* (bl4ckscor3, MIT, Fabric 26.3 v1.7.1, wspiera Serene Seasons).
+
+**Decyzja użytkownika (2026-12-08): 1.0 teraz, reszta w 1.1.** CP1-b (drzewa moda we wszystkich biomach wanilii i 10 brakujących lasów, reszta DR4) zostaje pierwszym krokiem 1.1. Do 1.0 wchodzi runda poprawek rc.2: CP1-c, CP1-d, CP1-e, poprawka spamu DP-220 i zbadanie CP1-a (zmiana paczki albo znany problem z zaleceniem zasięgu), potem rc.2, krótkie sprawdzenie przez użytkownika i wydanie.
