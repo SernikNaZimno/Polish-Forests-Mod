@@ -19,9 +19,20 @@ import pl.polishforests.worldgen.habitat.Species;
  * @param cover     moss or leaf litter at the level of the base (packed offsets, dy 0)
  * @param coverType {@link DeadwoodPlan#COVER_MOSS} or {@link DeadwoodPlan#COVER_LITTER} of each cover block
  * @param coverWood the wood index of the lying stem block each cover block lies beside
+ * @param resting   step F2 of docs/06-wersja-1-0.md (CP1-d), by wood index: whether the block lies flat on the ground (the
+ *                  lying stem, the limbs turned flat, the stub of roots at a stem base, the stem base of a windthrow): the
+ *                  planner put it right above the ground of its column, and the feature writes it only on solid ground
+ *                  ({@link #writable}), so no lying wood hangs in the air; the wood standing on it (limbs turned up, a snag,
+ *                  the roots on a root plate) is not marked
  */
 public record DeadwoodVoxels(DeadwoodPlan.Kind kind, Species species, int direction, TreeVoxels wood, int[] soil, byte[] soilType,
-		int[] pit, int[] cover, byte[] coverType, int[] coverWood) {
+		int[] pit, int[] cover, byte[] coverType, int[] coverWood, boolean[] resting) {
+	public DeadwoodVoxels {
+		if (resting.length != wood.woodCount()) {
+			throw new IllegalArgumentException("resting flags: " + resting.length + " for " + wood.woodCount() + " wood blocks");
+		}
+	}
+
 	/** Whether nothing was planned. */
 	public boolean empty() {
 		return wood.woodCount() == 0;
@@ -29,8 +40,9 @@ public record DeadwoodVoxels(DeadwoodPlan.Kind kind, Species species, int direct
 
 	/**
 	 * The wood blocks that can be written, in the planner's order from the root: a block is written when its place is
-	 * free ({@code free}, by wood index) and its parent was written (a block whose parent could not be written is left out
-	 * with its descendants, as the feature writes them).
+	 * free ({@code free}, by wood index; for a {@link #resting} block also with solid ground below it, step F2) and its
+	 * parent was written (a block whose parent could not be written is left out with its descendants, as the feature
+	 * writes them: a chain is cut at its first block without ground below).
 	 */
 	public boolean[] writable(java.util.function.IntPredicate free) {
 		int n = wood.woodCount();
