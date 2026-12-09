@@ -43,12 +43,8 @@ impl ChunkDecoration {
         world: &mut dyn ExternalFeatureWorld,
         origin: [i32; 3],
     ) -> Result<DecorationStats, PlacementQueryError> {
-        let objects = ChunkObjects::plan(&self.world, origin[0] >> 4, origin[2] >> 4);
-        if objects.objects.is_empty() {
-            return Ok(DecorationStats::default());
-        }
         let mut w = FeatureWorld::new(world, &self.blocks)?;
-        objects.write(&mut w)
+        ChunkObjects::decorate(&self.world, &mut w, origin[0] >> 4, origin[2] >> 4)?.map_err(PlacementQueryError::Failed)
     }
 }
 
@@ -90,14 +86,16 @@ struct FeatureWorld<'a> {
     world: &'a mut dyn ExternalFeatureWorld,
     blocks: &'a BlockStates,
     seed: i64,
+    min_y: i32,
     max_y: i32,
 }
 
 impl<'a> FeatureWorld<'a> {
     fn new(world: &'a mut dyn ExternalFeatureWorld, blocks: &'a BlockStates) -> Result<Self, PlacementQueryError> {
         let seed = world.world_seed()?;
+        let min_y = world.min_y()?;
         let max_y = world.max_y()?;
-        Ok(FeatureWorld { world, blocks, seed, max_y })
+        Ok(FeatureWorld { world, blocks, seed, min_y, max_y })
     }
 }
 
@@ -108,8 +106,21 @@ impl ObjectWorld for FeatureWorld<'_> {
         self.seed
     }
 
+    fn min_y(&self) -> i32 {
+        self.min_y
+    }
+
     fn max_y(&self) -> i32 {
         self.max_y
+    }
+
+    fn block(&mut self, pos: [i32; 3]) -> Result<Arc<BlockKey>, PlacementQueryError> {
+        let id = self.world.block_state(pos)?;
+        self.blocks.key(id).map_err(PlacementQueryError::Failed)
+    }
+
+    fn is(&mut self, pos: [i32; 3], tag: &str) -> Result<bool, PlacementQueryError> {
+        self.world.block_matches_tag(pos, tag)
     }
 
     fn probe(&mut self, pos: [i32; 3]) -> Result<Probe, PlacementQueryError> {

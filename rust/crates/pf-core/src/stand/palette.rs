@@ -4,14 +4,14 @@
 //! its alternative; the layers in the order managed canopy, subcanopy, regeneration, gap regeneration, the composition
 //! canopies, the admixture).
 //!
-//! Floats are read as the game's codecs read them: `Float.parseFloat` of the JSON number's text (serde_json keeps the
-//! text with `arbitrary_precision`), then widened to `f64` where the Java record holds a double.
+//! Floats are read as the game's codecs read them: `Float.parseFloat` of the JSON number's text ([`Json`] keeps the
+//! text), then widened to `f64` where the Java record holds a double.
 
 use super::habitat_match::HabitatMatch;
 use super::tree_stand_plan::{Admixture, Layers, Palette, Rule};
 use crate::habitat::{Association, ForestSiteType, HabitatBiome, Soil, Species, Zone};
 use crate::tree::stand_composition::StandComposition;
-use serde_json::{Map, Value};
+use crate::json::Json;
 
 /// The resolved palette and its tree list.
 #[derive(Clone, Debug)]
@@ -23,21 +23,21 @@ pub struct TreePalette {
     pub species: Vec<Species>,
 }
 
-type Obj = Map<String, Value>;
+type Obj = Json;
 
 impl TreePalette {
     /// Reads the configured feature JSON (`{"type": "polishforests:tree_stand", "rules": [...]}`).
     pub fn from_json(text: &str) -> Result<TreePalette, String> {
-        let root: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-        let rules = root.get("rules").and_then(Value::as_array).ok_or("no rules")?;
+        let root = Json::parse(text)?;
+        let rules = root.get("rules").and_then(Json::as_array).ok_or("no rules")?;
         let mut p = TreePalette { plan: Palette::new(Vec::new()), trees: Vec::new(), species: Vec::new() };
         let mut out = Vec::new();
         for r in rules {
-            let r = r.as_object().ok_or("rule is not an object")?;
+            r.as_object().ok_or("rule is not an object")?;
             let matcher = matcher(r)?;
             let per_chunk = float(r.get("trees_per_chunk").ok_or("no trees_per_chunk")?)?;
             let mut rule = p.rule(matcher, per_chunk, array(r, "trees"))?;
-            if let Some(s) = r.get("stand").and_then(Value::as_object) {
+            if let Some(s) = r.get("stand").filter(|s| s.as_object().is_some()) {
                 let managed = array(s, "managed_canopy");
                 let managed = if managed.is_empty() { None } else { Some(p.rule(matcher, per_chunk, managed)?) };
                 let subcanopy = p.rule(matcher, per_chunk, array(s, "subcanopy"))?;
@@ -58,15 +58,15 @@ impl TreePalette {
                 );
                 let mut compositions: Option<Vec<Option<Rule>>> = None;
                 for c in array(s, "compositions") {
-                    let c = c.as_object().ok_or("composition is not an object")?;
-                    let id = c.get("type").and_then(Value::as_str).ok_or("no composition type")?;
+                    c.as_object().ok_or("composition is not an object")?;
+                    let id = c.get("type").and_then(Json::as_str).ok_or("no composition type")?;
                     let kind = StandComposition::by_id(id)
                         .filter(|&k| k != StandComposition::BASIC)
                         .ok_or_else(|| format!("Unknown composition type: {id}"))?;
                     let canopy = p.rule(matcher, per_chunk, array(c, "canopy"))?;
                     compositions.get_or_insert_with(|| vec![None; StandComposition::ALL.len()])[kind.ordinal()] = Some(canopy);
                 }
-                let admixture = match s.get("admixture").and_then(Value::as_object) {
+                let admixture = match s.get("admixture").filter(|a| a.as_object().is_some()) {
                     Some(a) => {
                         let trees = p.rule(matcher, per_chunk, array(a, "trees"))?;
                         let managed = float(a.get("managed_share").ok_or("no managed_share")?)? as f64;
@@ -74,7 +74,7 @@ impl TreePalette {
                             Some(v) => float(v)? as f64,
                             None => 0.0,
                         };
-                        let larch = match a.get("range").and_then(Value::as_str) {
+                        let larch = match a.get("range").and_then(Json::as_str) {
                             None | Some("none") => false,
                             Some("larch") => true,
                             Some(other) => return Err(format!("Unknown admixture range: {other}")),
@@ -97,18 +97,18 @@ impl TreePalette {
         Self::from_json(&text)
     }
 
-    fn rule(&mut self, matcher: HabitatMatch, per_chunk: f32, entries: &[Value]) -> Result<Rule, String> {
+    fn rule(&mut self, matcher: HabitatMatch, per_chunk: f32, entries: &[Json]) -> Result<Rule, String> {
         let n = entries.len();
         let (mut index, mut weights, mut flags) = (vec![0; n], vec![0; n], vec![0; n]);
         let (mut alternatives, mut alternative_flags, mut depth) = (vec![-1; n], vec![0; n], vec![0; n]);
         for (i, e) in entries.iter().enumerate() {
-            let e = e.as_object().ok_or("entry is not an object")?;
+            e.as_object().ok_or("entry is not an object")?;
             let s = species(e)?;
             index[i] = self.index(text(e, "tree")?, s);
             weights[i] = int(e, "weight")?.ok_or("no weight")?;
             let ramp = e.get("range_ramp").map_or(Ok(true), |v| v.as_bool().ok_or("bad range_ramp"))?;
             flags[i] = if ramp { s.flag() } else { 0 };
-            if let Some(a) = e.get("alternative").and_then(Value::as_object) {
+            if let Some(a) = e.get("alternative").filter(|a| a.as_object().is_some()) {
                 let alt = species(a)?;
                 alternatives[i] = self.index(text(a, "tree")?, alt);
                 alternative_flags[i] = alt.flag();
@@ -130,14 +130,14 @@ impl TreePalette {
     }
 }
 
-const EMPTY: &[Value] = &[];
+const EMPTY: &[Json] = &[];
 
-fn array<'a>(o: &'a Obj, key: &str) -> &'a [Value] {
-    o.get(key).and_then(Value::as_array).map_or(EMPTY, Vec::as_slice)
+fn array<'a>(o: &'a Obj, key: &str) -> &'a [Json] {
+    o.get(key).and_then(Json::as_array).unwrap_or(EMPTY)
 }
 
 fn text<'a>(o: &'a Obj, key: &str) -> Result<&'a str, String> {
-    o.get(key).and_then(Value::as_str).ok_or_else(|| format!("no {key}"))
+    o.get(key).and_then(Json::as_str).ok_or_else(|| format!("no {key}"))
 }
 
 fn int(o: &Obj, key: &str) -> Result<Option<i32>, String> {
@@ -148,15 +148,15 @@ fn int(o: &Obj, key: &str) -> Result<Option<i32>, String> {
 }
 
 /// `Float.parseFloat` of the number's text.
-fn float(v: &Value) -> Result<f32, String> {
-    match v {
-        Value::Number(n) => n.to_string().parse::<f32>().map_err(|e| format!("{n}: {e}")),
-        _ => Err(format!("not a number: {v}")),
+fn float(v: &Json) -> Result<f32, String> {
+    match v.number_text() {
+        Some(n) => n.parse::<f32>().map_err(|e| format!("{n}: {e}")),
+        None => Err(format!("not a number: {v:?}")),
     }
 }
 
 /// Three chances by age class, floats widened to doubles (`TreeStandFeature.chances`).
-fn chances(a: &[Value]) -> Result<[f64; 3], String> {
+fn chances(a: &[Json]) -> Result<[f64; 3], String> {
     if a.len() != 3 {
         return Err("three chances".into());
     }
@@ -172,7 +172,7 @@ fn species(o: &Obj) -> Result<Species, String> {
 fn matcher(r: &Obj) -> Result<HabitatMatch, String> {
     let biomes = array(r, "biomes")
         .iter()
-        .map(|v| v.as_str().and_then(HabitatBiome::by_id).ok_or_else(|| format!("Unknown habitat biome: {v}")))
+        .map(|v| v.as_str().and_then(HabitatBiome::by_id).ok_or_else(|| format!("Unknown habitat biome: {v:?}")))
         .collect::<Result<Vec<_>, _>>()?;
     let zones = names(array(r, "zones"), Zone::ALL, Zone::name)?;
     let site_types = names(array(r, "site_types"), ForestSiteType::ALL, ForestSiteType::name)?;
@@ -181,11 +181,11 @@ fn matcher(r: &Obj) -> Result<HabitatMatch, String> {
     Ok(HabitatMatch::of(&biomes, &zones, &site_types, &associations, &soils))
 }
 
-fn names<E: Copy>(a: &[Value], all: &[E], name: fn(E) -> &'static str) -> Result<Vec<E>, String> {
+fn names<E: Copy>(a: &[Json], all: &[E], name: fn(E) -> &'static str) -> Result<Vec<E>, String> {
     a.iter()
         .map(|v| {
             let id = v.as_str().unwrap_or_default();
-            all.iter().copied().find(|&e| name(e).to_lowercase() == id).ok_or_else(|| format!("Unknown value: {v}"))
+            all.iter().copied().find(|&e| name(e).to_lowercase() == id).ok_or_else(|| format!("Unknown value: {v:?}"))
         })
         .collect()
 }

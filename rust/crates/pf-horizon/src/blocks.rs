@@ -8,13 +8,13 @@ use super::hw::registry::{BlockRegistry, BlockStateId};
 use super::place::blocks::{self as keys, BlockKey};
 use pf_core::surface::Material;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// The id of a key's state: its block's default state with the key's properties set.
 pub fn resolve_in(registry: &BlockRegistry, key: &BlockKey) -> Result<BlockStateId, String> {
     let mut properties = BlockProperties::new();
     for (k, v) in &key.properties {
-        properties.insert((*k).to_owned(), v.clone());
+        properties.insert(k.to_string(), v.clone());
     }
     registry
         .resolve(&BlockState { name: key.name.clone(), properties })
@@ -28,6 +28,7 @@ pub struct BlockStates {
     air: [Option<BlockStateId>; 3],
     water: BlockStateId,
     cache: Mutex<HashMap<BlockKey, BlockStateId>>,
+    keys: Mutex<HashMap<BlockStateId, Arc<BlockKey>>>,
 }
 
 impl std::fmt::Debug for BlockStates {
@@ -58,7 +59,7 @@ impl BlockStates {
         }
         let air = ["minecraft:air", "minecraft:cave_air", "minecraft:void_air"].map(|n| registry.default_state(n));
         let water = materials[Material::WATER.ordinal()];
-        Ok(BlockStates { registry, materials, air, water, cache: Mutex::new(HashMap::new()) })
+        Ok(BlockStates { registry, materials, air, water, cache: Mutex::new(HashMap::new()), keys: Mutex::new(HashMap::new()) })
     }
 
     pub fn registry(&self) -> &'static BlockRegistry {
@@ -76,6 +77,21 @@ impl BlockStates {
 
     pub fn is_air(&self, id: BlockStateId) -> bool {
         self.air.contains(&Some(id))
+    }
+
+    /// The key of a state id (the world's blocks as the writers read them; cached).
+    pub fn key(&self, id: BlockStateId) -> Result<Arc<BlockKey>, String> {
+        if let Some(k) = self.keys.lock().unwrap_or_else(|p| p.into_inner()).get(&id) {
+            return Ok(k.clone());
+        }
+        let state = self.registry.state(id).ok_or_else(|| format!("unknown block state id {}", id.0))?;
+        let mut key = BlockKey::of(state.name.clone());
+        for (k, v) in state.properties.iter() {
+            key = key.with_owned(k.clone().into(), v.clone());
+        }
+        let key = Arc::new(key);
+        self.keys.lock().unwrap_or_else(|p| p.into_inner()).insert(id, key.clone());
+        Ok(key)
     }
 
     /// The state of any key (cached).

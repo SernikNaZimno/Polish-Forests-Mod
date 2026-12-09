@@ -7,8 +7,14 @@ use pf_core::habitat::{Habitat, HabitatBiome, HabitatClassifier};
 use pf_core::landscape::{ColumnSample, LandscapeModel};
 use pf_core::surface::vertical::DEEP_ROCK_Y;
 use pf_core::surface::{ChunkSurface, SurfaceBuilder, VerticalScale};
-use std::sync::Arc;
+use super::forest::Forest;
+use super::habitats::ChunkHabitats;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// Chunk habitats kept per world (the decoration of a chunk reads its 8 neighbours').
+const HABITATS_KEPT: usize = 4096;
 
 /// The habitat codes and the surface plan of one chunk (columns `i = x << 4 | z`).
 #[derive(Clone, Debug)]
@@ -34,18 +40,29 @@ pub struct PolandWorld {
     seed: i64,
     settings: PolandSettings,
     model: Arc<LandscapeModel>,
-    classifier: HabitatClassifier,
+    classifier: Arc<HabitatClassifier>,
     surface: SurfaceBuilder,
     quarts: QuartBiomes,
+    forest: OnceLock<Result<Forest, String>>,
+    habitats: Mutex<HashMap<(i32, i32), Arc<ChunkHabitats>>>,
 }
 
 impl PolandWorld {
     /// Builds the world of a seed (the model's grids take a moment: build it once per world, not per chunk).
     pub fn new(seed: i64, settings: PolandSettings) -> Self {
         let model = Arc::new(LandscapeModel::new(seed, settings.scale.landscape(), settings.region_scale, settings.tatra));
-        let classifier = HabitatClassifier::with_model(seed, model.clone(), settings.mode());
+        let classifier = Arc::new(HabitatClassifier::with_model(seed, model.clone(), settings.mode()));
         let surface = SurfaceBuilder::new(seed, settings.scale.vertical(), settings.cover_in_blocks, settings.loose_cover, false);
-        PolandWorld { seed, settings, model, classifier, surface, quarts: QuartBiomes::new(1 << 16) }
+        PolandWorld {
+            seed,
+            settings,
+            model,
+            classifier,
+            surface,
+            quarts: QuartBiomes::new(1 << 16),
+            forest: OnceLock::new(),
+            habitats: Mutex::new(HashMap::new()),
+        }
     }
 
     pub fn seed(&self) -> i64 {
@@ -64,7 +81,7 @@ impl PolandWorld {
         &self.model
     }
 
-    pub fn classifier(&self) -> &HabitatClassifier {
+    pub fn classifier(&self) -> &Arc<HabitatClassifier> {
         &self.classifier
     }
 
@@ -110,7 +127,34 @@ impl PolandWorld {
         }
         let outside = |x: i32, z: i32| self.sample(x, z);
         let surface = self.surface.build(&columns, &codes, min_x, min_z, min_y, max_y, DEEP_ROCK_Y, &outside);
-        ChunkPlan { chunk_x, chunk_z, codes, surface }
+        let plan = ChunkPlan { chunk_x, chunk_z, codes, surface };
+        self.keep_habitats(&plan);
+        plan
+    }
+
+    /// The forest objects of the world (built on first use; `Err` when the embedded data does not parse).
+    pub fn forest(&self) -> Result<&Forest, String> {
+        self.forest.get_or_init(|| Forest::new(self)).as_ref().map_err(Clone::clone)
+    }
+
+    /// The habitats of a chunk (Java `ChunkHabitats`, attached in `fill`): from the cache, else from its plan.
+    pub fn habitats(&self, chunk_x: i32, chunk_z: i32, min_y: i32, max_y: i32) -> Arc<ChunkHabitats> {
+        if let Some(h) = self.habitats.lock().unwrap_or_else(|p| p.into_inner()).get(&(chunk_x, chunk_z)) {
+            return h.clone();
+        }
+        let plan = self.chunk(chunk_x, chunk_z, min_y, max_y);
+        self.keep_habitats(&plan)
+    }
+
+    fn keep_habitats(&self, plan: &ChunkPlan) -> Arc<ChunkHabitats> {
+        let center = self.sample(plan.min_x() + 8, plan.min_z() + 8);
+        let h = Arc::new(ChunkHabitats::of(plan, &center));
+        let mut cache = self.habitats.lock().unwrap_or_else(|p| p.into_inner());
+        if cache.len() >= HABITATS_KEPT {
+            cache.clear();
+        }
+        cache.insert((plan.chunk_x, plan.chunk_z), h.clone());
+        h
     }
 }
 

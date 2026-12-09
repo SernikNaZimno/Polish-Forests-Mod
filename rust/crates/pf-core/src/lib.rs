@@ -8,6 +8,7 @@
 pub mod fdlibm;
 pub mod habitat;
 pub mod jmath;
+pub mod json;
 pub mod landscape;
 pub mod memo;
 pub mod noise;

@@ -51,10 +51,29 @@ def check(path: Path, text: str) -> None:
             raise SystemExit(f"{path}:{n}: path not allowed in packed sources: {line.strip()}")
 
 
+INCLUDE_STR = re.compile(r'include_str!\("([^"]+)"\)')
+
+
+def raw_string(text: str) -> str:
+    """`text` as a Rust raw string literal (enough `#` that it cannot end early)."""
+    hashes = "#"
+    while f'"{hashes}' in text:
+        hashes += "#"
+    return f'r{hashes}"{text}"{hashes}'
+
+
+def inline_includes(path: Path, text: str) -> str:
+    """Each `include_str!("relative/path")` of a module as the file's text (the bundle has no repository files)."""
+    def literal(m: re.Match) -> str:
+        return raw_string((path.parent / m.group(1)).resolve().read_text(encoding="utf-8"))
+    return INCLUDE_STR.sub(literal, text)
+
+
 def inline_module(vis: str, name: str, directory: Path) -> str:
     path = directory / f"{name}.rs"
     text = path.read_text(encoding="utf-8")
     check(path, text)
+    text = inline_includes(path, text)
     sub = directory / name
     lines = []
     for line in text.splitlines():

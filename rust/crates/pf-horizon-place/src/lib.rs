@@ -12,8 +12,16 @@
 pub mod biomes;
 pub mod blocks;
 pub mod columns;
+pub mod data;
 pub mod decoration;
+pub mod forest;
+pub mod habitats;
 pub mod preset;
+pub mod random;
 pub mod settings;
+pub mod shrubs;
+pub mod soil;
+pub mod stand;
+pub mod tree_extras;
 pub mod trees;
 pub mod world;

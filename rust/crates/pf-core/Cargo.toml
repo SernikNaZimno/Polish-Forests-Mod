@@ -7,9 +7,9 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
-# The tree palette of the generated data (stand::palette); arbitrary_precision keeps a number's text, so floats are
-# parsed from it as Java's Float.parseFloat does (no rounding through f64).
-serde_json = { version = "1", features = ["arbitrary_precision"] }
+# The mod's generated data (json, stand::palette): raw_value gives each value's text, so floats are parsed from it as
+# Java's Float.parseFloat does (no rounding through f64). Horizon enables raw_value too: no behaviour change there.
+serde_json = { version = "1", features = ["raw_value"] }
 
 [dev-dependencies]
 sha2 = "0.10"

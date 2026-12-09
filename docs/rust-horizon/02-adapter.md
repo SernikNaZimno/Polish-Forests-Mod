@@ -54,8 +54,18 @@ zbudowany dokładnie z tej wersji, inaczej pakiet się nie nałoży (albo, gorze
 | liście | `polishforests:<gatunek>_leaves[distance,persistent=false,phase(,marcescent=true)]`. Faza i marcescencja liczone z soli Javy |
 | powietrze i zastępowalne | `minecraft:air`/`cave_air`/`void_air`, tagi `minecraft:replaceable_by_trees` i `minecraft:leaves` |
 
-Klucze sprawdza test z migawką rejestru Javy (`src/test/resources/registry_snapshot.txt`). Martwe drewno, rośliny i
-mrowiska dojdą w R5b, razem z ich mapowaniem.
+| nabieg korzeniowy (R5b) | `polishforests:<gatunek>_root_flare[parent,radius=1..7]` dla 19 gatunków `RootFlare` (kosodrzewina bez) |
+| korzeń w glebie, odsłonięty, ziemia przerośnięta (R5b) | `polishforests:tree_root[parent,radius]`, `minecraft:rooted_dirt`, pod spodem `minecraft:hanging_roots` |
+| mech, bielica, kępa, chmiel (R5b) | `polishforests:forest_moss_carpet`, `polishforests:mossy_podzol`, `minecraft:rooted_dirt` + `polishforests:tussock_sedge`, `polishforests:hop[facing]` |
+| krzewy waniliowego kształtu (R5b) | dostawcy z konfiguracji `shrub/*.json` (np. `polishforests:white_willow_trunk[parent,radius=1]`, `polishforests:osier_leaves[distance,persistent,phase,waterlogged]`, `minecraft:oak_log[axis=y]`), pod pniem `minecraft:dirt` |
+| mieszanie gleb (R5b) | materiał na materiał (`SoilBlend.tops`), tylko gdy w świecie leży wciąż gleba własna kolumny |
+
+Klucze sprawdza test z migawką rejestru Javy (`src/test/resources/registry_snapshot.txt`). Test `decorate_chunk.rs`
+dekoruje trzy całe chunki i sprawdza każdy zapisany blok: nasz musi mieć w migawce te właściwości i wartości,
+waniliowy musi być na krótkiej liście z właściwościami wanilii. Kształt i płyny bloków (`isFaceSturdy(UP)`,
+`isSolidRender`, stan płynu) liczy `blocks::shape` po nazwie i stanie. Tagi (`replaceable_by_trees`, `leaves`, `logs`,
+`dirt`, `sand`, `supports_vegetation`, `cannot_replace_below_tree_trunk`) czyta świat Horizon
+(`block_matches_tag`). Martwe drewno, rośliny i mrowiska dojdą razem z warstwami roślin (R5b-2).
 
 ## 5. Biomy i wysokość
 
@@ -73,8 +83,12 @@ mrowiska dojdą w R5b, razem z ich mapowaniem.
 ## 6. Kod
 
 - `rust/crates/pf-horizon-place` jest w workspace, bez typów Horizon, z testami. Zawiera klucze bloków, biomy,
-  ustawienia, preset z bramką, `PolandWorld` (plan chunka, biomy kwartów, spawn), przebiegi kolumn i zapis drzew na
-  `ObjectWorld`.
+  ustawienia, preset z bramką, `PolandWorld` (plan chunka, biomy kwartów, spawn, siedliska chunków z pamięcią,
+  las świata), przebiegi kolumn i zapis drzew na `ObjectWorld`. Od R5b także: `habitats` (`ChunkHabitats`,
+  `Around`), `forest` (paleta, mieszanie lasów, mapa drzewostanów, terytoria koron, szumy, rodzaje drzew palety),
+  `stand` (`TreeStandFeature.plant`), `shrubs` (`FastTreeFeature`, `CreepingShrubFeature`), `tree_extras`
+  (`TreeRoots`, `TreeMoss`, `TreeHop`), `soil` (`blendSoil`), `random` (`WorldgenRandom` na Xoroshiro128++) i `data`
+  (dane moda przez `include_str!`; `pack.py` wkleja je jako surowe napisy, bo pakiet nie ma plików repozytorium).
 - `rust/crates/pf-horizon` jest poza workspace (`exclude`, własny `[workspace]` i `Cargo.lock` skopiowany z Horizon).
   Zależy ścieżką od `rust/.horizon` (gitignore) i zawiera adapter na publicznym API Horizon.
 - `rust/horizon-bundle/` to szkielet pakietu natywnego. Zawiera `horizon-mixin.toml`, `polish_forests/pipeline.rs`
@@ -106,9 +120,9 @@ mrowiska dojdą w R5b, razem z ich mapowaniem.
 6. **Wydajność.** Plan chunka liczy próbkę modelu i klasyfikację dla 256 kolumn. `BlockKey` alokuje się przy
    każdym bloku obiektu, ale stany są w pamięci podręcznej. Biomy kwartów mają pamięć podręczną. Pomiar dopiero w
    grze.
-7. **`arbitrary_precision`.** `pf-core` włącza tę cechę `serde_json`. W budowie gry ujednolicenie cech włączy ją
-   też dla Horizon, a to zmienia reprezentację liczb JSON w całym kliencie. Propozycja: przejść w `pf-core` na
-   `RawValue` (Horizon już ma `raw_value`).
+7. **`arbitrary_precision`** (rozwiązane w R5b). `pf-core` czyta dane moda przez `pf_core::json` na `RawValue`
+   (cecha `raw_value`, którą Horizon i tak włącza): liczby zachowują tekst i floaty liczy `str::parse::<f32>` jak
+   `Float.parseFloat`. Złote testy `pf-core` są bit w bit jak przedtem.
 8. **Serwer dedykowany.** Rejestracja presetu jest w kliencie. Serwer czyta pień z `level.dat`, a ścieżka
    `server.properties` dla presetu nie jest sprawdzona.
 9. **Zapis bez modu.** Pień ma `settings: minecraft:overworld`, więc świat otwarty bez pakietu dostanie teren
@@ -121,7 +135,8 @@ mrowiska dojdą w R5b, razem z ich mapowaniem.
 | Podetap | Zakres | Stan |
 |---|---|---|
 | R5a | ten projekt, `pf-horizon-place` (testy), `pf-horizon` (sprawdzony z Horizon), szkielet pakietu (sprawdzony w kopii `horizon-world`), teren, biomy zastępcze, LOD, zapis drzew, preset | **zrobione 2026-12-09** |
-| R5b | `ChunkObjects::plan`: orkiestracja `TreeStandFeature`, `DeadwoodFeature`, `PlantLayerFeature`, `AnthillFeature`, `CreepingShrubFeature`, `TreeRoots`, `TreeMoss`, `TreeHop` z `pf-core`; mapowanie bloków martwego drewna, korzeni, roślin i mrowisk; złote chunki z Javy (te same bloki) | następny |
+| R5b | `ChunkObjects::decorate`: mieszanie gleb, `TreeStandFeature` (plan, terytoria koron, wakaty, ekotony, drzewa proceduralne z korzeniami, mchem, kępą i chmielem, krzewy waniliowego kształtu, kosodrzewina); `serde_json` bez `arbitrary_precision`; złota kontrola planu drzew z Javą | **zrobione 2026-12-09** (sekcja 10) |
+| R5b-2 | warstwy roślin (`PlantLayerFeature`: martwe drewno i pniaki przez `DeadwoodFeature`, podszyt, strefy nadwodne, runo, rośliny wodne), `AnthillFeature`, ich mapowanie bloków | następny |
 | R5c | własne biomy (hak `Biomes::load` i `GeneratorData`); rudy, lochy i geody przez dekoder typów `polishforests:*` albo przez cechy wanilii w naszych biomach; `freeze_top_layer` | |
 | R5d | wysoki świat (pakiet danych kształtu), jaskinie, struktury na naszym terenie, pełniejsza próbka LOD | |
 | R5e | pierwsza budowa `horizon-launcher` u użytkownika, sprawdzenie w grze, pomiar wydajności | wymaga użytkownika |
@@ -132,6 +147,57 @@ mrowiska dojdą w R5b, razem z ich mapowaniem.
 - Wysoki świat: pakiet danych ze zmienionym kształtem `minecraft:overworld` dołączony do pakietu, czy na razie
   -64..319.
 - Zgoda na przypięcie do forka 62e533e (gracz buduje klienta z tej wersji).
-- `pf-core`: zamiana `arbitrary_precision` na `RawValue` przed pierwszą budową gry.
 - Czy zostawić zapasowy pień wanilii (`settings: minecraft:overworld`), czy wymagać modu (świat bez modu się nie
   otworzy).
+
+## 10. R5b: co dostaje chunk i czego jeszcze nie ma
+
+Każdy chunk dekoruje `ChunkObjects::decorate` (z `ExternalFeature` i z przebiegu potoku), w kolejności Javy:
+
+1. **Mieszanie gleb** (`PolandChunkGenerator.blendSoil`): `SoilBlend.tops` z regionu ekotonów i mieszania lasów;
+   wierzch suchej kolumny zmienia się tylko, gdy w świecie leży jeszcze materiał własny kolumny.
+2. **Drzewostan** (`TreeStandFeature.plant`): kody ekotonów (`ChunkEcotones.trees`), głębokości wody z siedlisk
+   (`ChunkSurface`: półka brzegowa i mikrorelief, nie przybliżenie z `StandDump`), rampa zasięgów z O i P środka
+   chunka, luki, mapa drzewostanów, terytoria koron i pole zasięgu modrzewia z wysokości wierzchów. Potem po kolei
+   każde drzewo planu:
+   - **zastępcze** (`shrub/*`): losowanie `WorldgenRandom(Xoroshiro)` z ziarnem pozycji (`DecorationRandom.seed`,
+     `TREE_SALT`), filtr `would_survive` sadzonki dębu (wierzba też na piasku i żwirze), wzrost `FastTreeFeature`
+     (pień prosty albo kępa, liście fancy, bush albo spruce, odległości liści przeszukaniem od pni, dekorator
+     chmielu); kosodrzewina przez `CreepingShrubFeature` z wierzchów siedlisk;
+   - **proceduralne** (`tree/*`): pominięte nad wodą; terytorium z wakatami drzewostanu (`StandVacancies` z wodą i
+     rampą sąsiadów); podstawa pnia sprawdzona w świecie (powietrze albo `replaceable_by_trees`, pod spodem pełna
+     góra albo pole uprawne), więc drzewo widzi drzewa zapisane wcześniej, też z chunków sąsiednich; wiek (młodnik w
+     luce, samotne co najmniej dojrzałe), forma (wiatrowa ku zawietrznej `leeAzimuth`), `TreeShapePlan`, zapis
+     `writeCounted`, potem bielica omszona, korzenie i nabiegi (`RootPlan`, `TreeRoots`, torf na bagnie), kępa olszy
+     w olsie naturalnym, mech (`TreeMoss`) i chmiel (`TreeHop`).
+
+**Zgodność z Javą.** `tests/stand_golden.rs` liczy plan drzew (kolumna, drzewo palety = pozycja, gatunek, forma,
+warstwa korony) dla wszystkich 117 chunków czterech światów złotych danych `stand_*.txt` (dwa ziarna, obie skale) z
+własnego świata adaptera. Kody ekotonów są równe we wszystkich chunkach. Plan liczony z głębokościami zrzutu jest
+równy planowi Javy we wszystkich chunkach (sama orkiestracja). Plan z głębokościami siedlisk jest równy w 111 ze 117
+chunków; 6 chunków różni się wyłącznie przez głębokości wody (zrzut brał `max(1, ceil(woda - powierzchnia))` z
+próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to wynik `TreeShapePlan` z `pf-core`
+(złote testy kształtu w R3a); zapis do świata zależy od bloków już leżących w świecie, tak jak w Javie.
+
+**Luki i przybliżenia.**
+
+- **Warstwy roślin i mrowiska** (R5b-2): martwe drewno i pniaki (w Javie przez paletę `deadwood.json` warstwy
+  roślin), podszyt, strefy nadwodne, runo, rośliny wodne i mrowiska jeszcze się nie zapisują; `pf-core` ma ich
+  planery (`plant_layer`, `DeadwoodPlan`, `AnthillPlan`), brakuje orkiestracji i mapowania bloków.
+- **Losowość Minecrafta.** `WorldgenRandom` nad `XoroshiroRandomSource` (`random.rs`) jest napisany ze
+  standardowego algorytmu Xoroshiro128++ i `next(bits)`/`nextInt(bound)` w stylu `java.util.Random`, sprawdzony
+  wektorami referencyjnymi i z implementacją Horizon (`horizon-core/src/random*.rs`), nie z bitami gry. Używają go
+  tylko krzewy zastępcze (wysokość, kępy, rogi liści bush, spruce).
+- **Kawałki wanilii krzewów** (wysokość pnia, `maxFreeTreeHeight`, pień prosty, trzy placery liści,
+  `tryPlaceLeaf`) idą za algorytmami z drzew Horizon; reguła `minecraft:soil_beneath_tree` (ziemia pod pniem, chyba
+  że blok jest w `#cannot_replace_below_tree_trunk`) jest odtworzona z pamięci, nie z danych gry. Kolejność bloków
+  dekoratora chmielu krzewów: Java iteruje `HashSet`, adapter posortowane pozycje (różnica tylko, gdy dwie podpory
+  dzielą ten sam blok powietrza).
+- **Kształt bloków po nazwie.** `blocks::shape` zna gleby, skały, nasze bloki i rośliny wanilii, które piszą cechy;
+  blok spoza tej listy liczy się jako pełny. Bloki innych modów mogą dać inną podstawę niż w Javie.
+- **Brak struktur, jaskiń i kolumn zablokowanych** w siedliskach (świat „Polska” w Horizon ich nie ma): odstępy od
+  struktur i gałęzie biomów wanilii z Javy nigdy nie działają.
+- **Pamięć siedlisk** trzyma 4096 chunków na świat i czyści się w całości po przepełnieniu (siedliska liczy się
+  wtedy od nowa z planu chunka, wynik ten sam).
+- **Wysokość świata w testach**: -64..319; świat realistyczny wyższy niż 319 czeka na R5d.
+
