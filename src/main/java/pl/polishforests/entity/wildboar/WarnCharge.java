@@ -33,6 +33,8 @@ public class WarnCharge extends ExtendedBehaviour<WildBoar> {
 	public static final double STOP_AT = 3.0;
 	public static final int CHARGE_TICKS = 40;
 	public static final int STAND_TICKS = 25;
+	/** Share of the horizontal speed kept per tick while she stands ({@link #brake}). */
+	static final double BRAKE = 0.2;
 	/** Warnings of the sows (for the census of the fauna game test). */
 	public static final LongAdder WARNINGS = new LongAdder();
 	private static final MemoryTest MEMORIES = MemoryTest.builder(1).usesMemories(MemoryModuleType.WALK_TARGET);
@@ -120,6 +122,7 @@ public class WarnCharge extends ExtendedBehaviour<WildBoar> {
 				phaseEnd = now + STAND_TICKS;
 				BrainUtil.clearMemory(boar, MemoryModuleType.WALK_TARGET);
 				boar.getNavigation().stop();
+				brake(boar);
 				boar.setAction(PolishAnimal.Action.ALERT);
 				boar.snort(false);
 				boar.warnStood(p);
@@ -128,8 +131,19 @@ public class WarnCharge extends ExtendedBehaviour<WildBoar> {
 			}
 		}
 		if (standing) {
+			brake(boar);
 			boar.getLookControl().setLookAt(p, 30.0F, 30.0F);
 		}
+	}
+
+	/**
+	 * She plants her feet (track HG, step FA-A of 1.1): most of the run's speed is taken off when she stands and on every
+	 * tick she stands, so that the run-out of the charge (at speed {@value #SPEED} about 1-2 blocks) does not carry her into
+	 * the player she warns (the FA3 census once saw 0.65 blocks, the FA-A one 0.83: touching).
+	 */
+	private static void brake(WildBoar boar) {
+		Vec3 v = boar.getDeltaMovement();
+		boar.setDeltaMovement(v.x * BRAKE, v.y, v.z * BRAKE);
 	}
 
 	@Override

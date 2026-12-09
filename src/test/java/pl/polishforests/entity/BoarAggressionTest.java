@@ -61,8 +61,9 @@ class BoarAggressionTest {
 		assertTrue(BoarAggression.breaksOff(0, 2, MAX * BoarAggression.FLEE_HEALTH, MAX, 3, 40), "half of its health");
 		assertTrue(BoarAggression.breaksOff(0, 2, MAX, MAX, BoarAggression.GIVE_UP + 0.1, 40), "the player too far");
 		assertTrue(BoarAggression.breaksOff(0, 2, MAX, MAX, 3, BoarAggression.ANGER_TICKS), "too long");
-		// A provocation reaches as far as an attack goes on.
-		assertTrue(BoarAggression.PROVOKE_RADIUS <= BoarAggression.GIVE_UP);
+		// An attack goes on a little beyond the reach of a provocation (a boar hit at the edge does not give up at once).
+		assertTrue(BoarAggression.PROVOKE_RADIUS < BoarAggression.GIVE_UP);
+		assertFalse(BoarAggression.breaksOff(0, 2, MAX, MAX, BoarAggression.PROVOKE_RADIUS + 1, 2), "pushed back past the reach");
 		assertTrue(BoarAggression.DEFENDERS >= 1 && BoarAggression.DEFENDERS <= 3, "a moderate sounder defence");
 	}
 

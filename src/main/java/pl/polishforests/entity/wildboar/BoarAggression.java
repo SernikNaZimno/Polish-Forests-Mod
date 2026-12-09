@@ -22,8 +22,11 @@ package pl.polishforests.entity.wildboar;
 public final class BoarAggression {
 	/** Distance (blocks) from a boar to the player within which a hit provokes it (and its sounder). */
 	public static final double PROVOKE_RADIUS = 20;
-	/** Distance (blocks) of the player at which an attacking boar gives up. */
-	public static final double GIVE_UP = 20;
+	/**
+	 * Distance (blocks) of the player at which an attacking boar gives up: a little beyond {@value #PROVOKE_RADIUS}, so that a
+	 * boar provoked near the edge (and pushed back by the hit) does not give up at once.
+	 */
+	public static final double GIVE_UP = 24;
 	/** Most boars of one sounder that attack after one hit. */
 	public static final int DEFENDERS = 3;
 	/** Most strikes of one attack. */

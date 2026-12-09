@@ -608,6 +608,11 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 		standTime = level().getGameTime();
 	}
 
+	/** Whether the sow stands after her warning charge, watching the warned player (the fauna game test). */
+	public boolean standsWarning() {
+		return warning && warnedPlayer != null;
+	}
+
 	/** The real charge of a warning sow at a player who came closer ({@link BoarAggression#chargesAfterWarning}). */
 	private void watchWarned(ServerLevel level) {
 		java.util.UUID id = warnedPlayer;

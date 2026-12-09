@@ -401,6 +401,7 @@ final class BoarTrials {
 		}
 		float health0 = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
 		double minDist = Double.MAX_VALUE;
+		double minWarning = Double.MAX_VALUE;
 		double startDist = sp.getServer().computeOnServer(s -> (double) sow.distanceTo(s.overworld().players().getFirst()));
 		// The player walks up to the sow where she is now (she may have gone to her bed meanwhile), 1.5 blocks every 10 ticks,
 		// until 5 blocks from her or until she warns; then he stands (one who walked on into the charge could come closer
@@ -424,17 +425,20 @@ final class BoarTrials {
 			}
 			for (int t = 0; t < 10; t += 2) {
 				context.waitTicks(2);
-				double d = sp.getServer().computeOnServer(s -> sow.isAlive() ? (double) sow.distanceTo(s.overworld().players().getFirst())
-						: Double.MAX_VALUE);
-				minDist = Math.min(minDist, d);
+				double[] d = sp.getServer().computeOnServer(s -> sow.isAlive() ? new double[] {sow.distanceTo(s.overworld().players().getFirst()),
+						sow.isWarning() ? 1 : 0} : new double[] {Double.MAX_VALUE, 0});
+				minDist = Math.min(minDist, d[0]);
+				if (d[1] > 0) {
+					minWarning = Math.min(minWarning, d[0]);
+				}
 			}
 		}
 		float health1 = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
 		sp.getServer().runCommand("gamerule fall_damage true");
 		long warnings = WarnCharge.WARNINGS.sum() - warnings0;
-		census.line("%s wild boar warning: sow holding her ground %s (%s), player from %.1f blocks to %.0f; warnings %d, closest %.2f blocks;"
-				+ " player health %.1f -> %.1f", label, holds, state, startDist, APPROACH_TO, warnings, minDist,
-				health0, health1);
+		census.line("%s wild boar warning: sow holding her ground %s (%s), player from %.1f blocks to %.0f; warnings %d, closest %.2f blocks"
+				+ " (in the warning %.2f); player health %.1f -> %.1f", label, holds, state, startDist, APPROACH_TO, warnings, minDist,
+				minWarning, health0, health1);
 		if (warnings < 1 || minDist < 1.0 || health1 < health0) {
 			census.fail("%s wild boar warning: warnings %d, closest %.2f (at least 1), health %.1f -> %.1f (no loss)", label, warnings, minDist,
 					health0, health1);
@@ -500,7 +504,8 @@ final class BoarTrials {
 
 	/**
 	 * One provocation: a lone male (or a sounder of two sows and two young) {@value #PROVOKE_FROM} blocks from the standing
-	 * player, the male (or the first young one) hit by the player; watched for {@value #PROVOKE_TICKS} ticks or until a trial
+	 * player; after 40 ticks (in which it may flee from him, as in 1.0) the player steps up to {@value #PROVOKE_FROM} blocks of
+	 * the male (or the first young one) and hits it; watched for {@value #PROVOKE_TICKS} ticks or until a trial
 	 * boar flees after the attacks ended.
 	 */
 	private void provoked(TestSingleplayerContext sp, String label, int x, int z, int[] side, String what, boolean sounder, boolean harm) {
@@ -543,6 +548,8 @@ final class BoarTrials {
 			return out;
 		});
 		context.waitTicks(40);
+		// A boar flees from a standing survival player (as in 1.0): the player comes up to the boar he hits, as a hunter would.
+		stepTo(sp, trial.getFirst(), PROVOKE_FROM);
 		float health0 = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
 		boolean hit = sp.getServer().computeOnServer(s -> {
 			ServerLevel level = s.overworld();
@@ -635,7 +642,7 @@ final class BoarTrials {
 		boolean standing = false;
 		for (int t = 0; t < 120 && !standing; t += 2) {
 			context.waitTicks(2);
-			standing = sp.getServer().computeOnServer(s -> sow.isWarning() && sow.action() == PolishAnimal.Action.ALERT);
+			standing = sp.getServer().computeOnServer(s -> sow.standsWarning());
 		}
 		float healthWarned = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
 		double standDist = sp.getServer().computeOnServer(s -> (double) sow.distanceTo(s.overworld().players().getFirst()));
