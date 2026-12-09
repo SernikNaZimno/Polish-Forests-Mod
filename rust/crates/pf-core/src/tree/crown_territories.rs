@@ -3,10 +3,13 @@
 //! candidates and canopy gaps are markers the crowns next to them lean over. Positions are columns and weights integers
 //! in sixteenths of a block squared, so the ownership of a column is an exact comparison.
 //!
-//! Not ported here: `Session.trunks()` and `Session.rootKinds()` return types of the tree and root planners (stage R3);
-//! [`Session::for_each_trunk`] and [`Session::candidate_site`] give the same data.
+//! `Session.trunks()` and `Session.rootKinds()` are [`Session::trunks`]: one view implementing both [`Trunks`] and
+//! [`RootKinds`].
 
+use super::root_plan::{self, RootKinds};
 use super::stand_map::{AgeClass, CrownLayer, StandMap};
+use super::tree_request::Trunks;
+use std::cell::RefCell;
 use crate::jmath;
 use crate::memo::MemoTable;
 use crate::noise::{self, Noise};
@@ -189,6 +192,30 @@ pub struct Session<'a> {
     edge: bool,
 }
 
+/// A view of a session: the kept candidates as [`Trunks`] and their root kinds as [`RootKinds`].
+pub struct SessionTrunks<'s, 'a> {
+    session: RefCell<&'s mut Session<'a>>,
+}
+
+impl Trunks for SessionTrunks<'_, '_> {
+    fn trunk(&self, x: i32, z: i32) -> bool {
+        self.session.borrow().candidate(x, z)
+    }
+
+    fn for_each(&self, min_x: i32, min_z: i32, max_x: i32, max_z: i32, visitor: &mut dyn FnMut(i32, i32)) {
+        self.session.borrow_mut().for_each_trunk(min_x, min_z, max_x, max_z, visitor);
+    }
+}
+
+impl RootKinds for SessionTrunks<'_, '_> {
+    fn kind(&self, x: i32, z: i32) -> i32 {
+        match self.session.borrow_mut().candidate_site(x, z) {
+            None => root_plan::FLARES,
+            Some(s) => root_plan::kind_of(s.layer, s.age),
+        }
+    }
+}
+
 const MAX_TILES: usize = 256;
 const TILE_REACH: i32 = SEARCH / 16;
 
@@ -218,6 +245,12 @@ impl<'a> Session<'a> {
     /// The kept candidates in [minX, maxX] × [minZ, maxZ] as the trunks of the tree planner, in the order of the cells.
     pub fn for_each_trunk(&mut self, min_x: i32, min_z: i32, max_x: i32, max_z: i32, visitor: impl FnMut(i32, i32)) {
         self.candidates.for_each_masked(min_x, min_z, max_x, max_z, visitor, &mut self.kept_masks);
+    }
+
+    /// The session as the trunks of the tree and root planners and the kinds of the root planner (`Session.trunks()`,
+    /// `Session.rootKinds()`).
+    pub fn trunks(&mut self) -> SessionTrunks<'_, 'a> {
+        SessionTrunks { session: RefCell::new(self) }
     }
 
     /// Sites of the kept candidates of the chunk, memoized in the session and in the cache shared by the sessions.

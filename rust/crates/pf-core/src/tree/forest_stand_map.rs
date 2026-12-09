@@ -4,6 +4,7 @@
 //! (step TT3). A pure function of the world seed, k, the managed share, the profile field and the park.
 
 use super::stand_composition::StandComposition;
+use super::split_memo::SplitMemo;
 use super::stand_map::{AgeClass, StandMap};
 use super::stand_profile::{StandProfile, StandProfileField, UniformProfile};
 use crate::habitat::{Habitat, Species};
@@ -125,6 +126,8 @@ pub struct ForestStandMap {
     gap_chance_max: [f64; 3],
     nest_chance_max: [f64; 3],
     park: Option<Box<dyn Park>>,
+    /// Step OP1: the split surfaces of the tree planner on this map, made on the first request.
+    split_memo: std::sync::OnceLock<SplitMemo>,
 }
 
 impl ForestStandMap {
@@ -167,6 +170,7 @@ impl ForestStandMap {
             gap_chance_max,
             nest_chance_max,
             park: None,
+            split_memo: std::sync::OnceLock::new(),
         }
     }
 
@@ -175,6 +179,7 @@ impl ForestStandMap {
         self.park = park;
         self.park_cache.clear();
         self.stand_cache.clear();
+        self.split_memo = std::sync::OnceLock::new();
         self
     }
 
@@ -411,6 +416,10 @@ impl ForestStandMap {
 }
 
 impl StandMap for ForestStandMap {
+    fn split_memo(&self, world_seed: i64) -> Option<&SplitMemo> {
+        (world_seed == self.world_seed).then(|| self.split_memo.get_or_init(|| SplitMemo::new(world_seed)))
+    }
+
     fn age_class(&self, x: i32, z: i32) -> AgeClass {
         self.stand(x, z).age
     }

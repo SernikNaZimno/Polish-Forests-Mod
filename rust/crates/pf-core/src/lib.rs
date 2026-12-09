@@ -5,6 +5,7 @@
 //! results as the Java mod: `derive()` salts and enum orders are frozen, and the golden tests in `tests/` compare
 //! with values dumped from the Java code (`rust/golden/`).
 
+pub mod fdlibm;
 pub mod habitat;
 pub mod jmath;
 pub mod landscape;

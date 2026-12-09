@@ -2,7 +2,7 @@
 # Regenerates the golden files of the Rust port from the Java mod (read-only use of src/main/java).
 # Compiles a copy of the pure-Java worldgen packages with javac (no Gradle, no Minecraft) plus GoldenDump.
 #
-# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand; default all)
+# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand tree; default all)
 # On this machine run it through the slot tool: slot.sh run light -- bash rust/golden/regen.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

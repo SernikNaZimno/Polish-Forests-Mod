@@ -22,8 +22,9 @@ import pl.polishforests.worldgen.landscape.Noise;
  * <p>Doubles are written with {@link Double#toString}, the shortest decimal that round-trips, which Rust parses back to
  * the same bits. Enums are written as ordinals, booleans as 0/1, Java null as -1.
  *
- * <p>Usage: {@code java -cp <classes> golden.GoldenDump <out dir> [sections...]}; sections: noise, habitat, stand
- * (the stand section reads the generated tree palette from the path in the system property {@value #PALETTE_PROPERTY}).
+ * <p>Usage: {@code java -cp <classes> golden.GoldenDump <out dir> [sections...]}; sections: noise, habitat, stand, tree
+ * (the stand section reads the generated tree palette from the path in the system property {@value #PALETTE_PROPERTY};
+ * the tree section, {@link TreeDump}, the per-tree object planners).
  */
 public final class GoldenDump {
 	static final long SEED_A = 20260927L;
@@ -32,7 +33,7 @@ public final class GoldenDump {
 	public static void main(String[] args) throws IOException {
 		Path out = Path.of(args[0]);
 		Files.createDirectories(out);
-		List<String> sections = args.length > 1 ? List.of(args).subList(1, args.length) : List.of("noise", "habitat", "stand");
+		List<String> sections = args.length > 1 ? List.of(args).subList(1, args.length) : List.of("noise", "habitat", "stand", "tree");
 		if (sections.contains("noise")) {
 			noise(out.resolve("noise.txt"));
 		}
@@ -48,6 +49,9 @@ public final class GoldenDump {
 			StandDump.dump(out, palette, LandscapeScale.GAMEPLAY, SEED_B, "gameplay_b", 8_000, true);
 			StandDump.dump(out, palette, LandscapeScale.REALISTIC, SEED_A, "realistic_a", 150_000, false);
 			StandDump.dump(out, palette, LandscapeScale.REALISTIC, SEED_B, "realistic_b", 150_000, true);
+		}
+		if (sections.contains("tree")) {
+			TreeDump.dump(out.resolve("tree.txt"));
 		}
 	}
 

@@ -1,5 +1,6 @@
 //! `AgeClass`, `CrownLayer` and the `StandMap` interface of `pl.polishforests.worldgen.tree`.
 
+use super::split_memo::SplitMemo;
 use super::stand_composition::StandComposition;
 
 crate::landscape::types::java_enum!(
@@ -38,6 +39,12 @@ pub trait StandMap: Send + Sync {
     /// Step DR1: the admixture draw of the stand at column (x, z) in [0, 1). By default one half.
     fn admixture_draw(&self, _x: i32, _z: i32) -> f64 {
         0.5
+    }
+
+    /// Step OP1: the memo of the tree planner's split surfaces of a world's stand map for the seed, shared by the
+    /// threads (`ForestStandMap.splitMemo`); none for the maps made per request.
+    fn split_memo(&self, _world_seed: i64) -> Option<&SplitMemo> {
+        None
     }
 }
 
