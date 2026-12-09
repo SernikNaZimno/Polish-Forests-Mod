@@ -2039,3 +2039,12 @@ Uwagi użytkownika:
 - **P6-c (strażnik gry):** `game.ps1` partii nie liczy jako gry procesów uruchomionych z katalogu repozytorium (np. testy Rust drugiej pracy w `.claude/worktrees/…`, których ścieżka pasuje do wzorca `.minecraft` przez „lasy minecraft” — dwa fałszywe przerwania kontrolnego W1 w nocy 8/9) ani samego `horizon-launcher` (propozycja F1; sam launcher to nie gra, decyzja z 2026-11-24). Gra `javaw` nadal łapana pierwszą częścią wzorca.
 - **P6-d (gametest Snow Under Trees):** `slice -Psites=snow_under_trees` liczy bloki, bez zrzutów: GAMEPLAY, działki `fresh_pine_natural_1` i `oak_hornbeam_natural_1`, 64 × 64 kolumn; po 120 s deszczu w `mid_winter` asercje: śnieg pod koronami moda > 0, 0 bloków moda zamienionych w śnieg, hak odmówił co najmniej raz (gdy roślin moda w miejscach pod koronami ≥ 20); po 60 s `late_spring` (pogoda bezchmurna, `random_tick_speed` 300) tylko raport. Wymaga Snow Under Trees i Serene Seasons (`-PfullPack`, które od P6 dodaje SUT 1.7 i Forge Config API Port).
 - **P6-e (pomiary P5b nr 13–15):** wyniki nocy 8/9 (kontrolny W1 1,062 / 0,827, MSPT ≤ 0,05, koszt PASS 0,978) wpisane z `night.log` i logów P5b, bo uruchamiacz nie dopisał ich do `results.md` P5b; werdykt PASS, więc bez zdania w „Known issues”.
+
+### I.19 Drobne wybory INT w etapie 2 partii P6 (ocena wyników i rc.2, 2026-12-09; termin CP-1.0-2)
+
+Źródło: wyniki partii (`handoff/v1/INT/P6/results.md`); stan w `docs/06` „Stan po partii P6”.
+
+- **P6-f (referencja determinizmu 1.0):** `handoff/v1/INT/P6/determinism/plain.txt` (kod `613ace9`) zastępuje referencję P5b dla następnych porównań bloków; różnice wobec P5b tylko w dekoracji lasów i ich pasa (martwe drewno F2), teren identyczny, `elsewhere 0`.
+- **P6-g (mały udział śniegu w borze):** 3,1% miejsc pod koronami `fresh_pine` (wobec 29,7% w grądzie) przyjęte jako skutek F3-b (SUT nie zastępuje runa i mchu moda, a bór ma gęstą borówkę i mech), nie usterka; próg asercji zostaje „> 0”.
+- **P6-h (R-13 po rc.2):** bez powtórki otwarcia starych światów — F1–F3 nie zmieniają formatu zapisu, pakietów ani rejestru (V1-d15).
+- **P6-i (commit rc.2):** commit etapu 2 partii P6 (kod gry jak `613ace9`); paczkę `1.0.0-rc.2` buduje krok pack z `-Pmod_version=1.0.0-rc.2` tylko w poleceniu budowy.
