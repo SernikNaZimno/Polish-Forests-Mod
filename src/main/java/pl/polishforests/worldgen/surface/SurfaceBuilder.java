@@ -184,6 +184,16 @@ public final class SurfaceBuilder {
 	}
 
 	/**
+	 * Step W1S: the soil profile ({@link SoilBlocks}) of a dry column at world (x, z) for the habitat code {@code code}, with
+	 * the same patch noises as {@link #soilTop(int, int, int)}, whose block is the profile's top.
+	 */
+	public int soilProfile(int code, int x, int z) {
+		double q1 = LandscapeModel.noiseQuantile(soil.at(x, z, SOIL_WAVELENGTH));
+		double q2 = LandscapeModel.noiseQuantile(soil.at(x + 1_013.0, z - 517.0, SOIL_MINOR_WAVELENGTH));
+		return SoilBlocks.dry(Habitat.soil(code), Habitat.zone(code), Habitat.biome(code), q1, q2, turf(code, x, z), 1);
+	}
+
+	/**
 	 * The tops of the soil profiles of two codes at world (x, z) ({@link #soilTop(int, int, int)} with the patch noises
 	 * evaluated once), packed as {@code own << 8 | other} ({@link Material} ordinals), or -1 when they are the same block.
 	 */

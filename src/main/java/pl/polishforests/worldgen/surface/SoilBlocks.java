@@ -71,6 +71,24 @@ public final class SoilBlocks {
 		return profile >>> 3 * M + 4 & 15;
 	}
 
+	/**
+	 * Step W1S: the block of a dry column {@code depth} blocks under its top (0: the top block): the soil profile, then the
+	 * deposits of {@code deposit}, as {@code ChunkSurface.material} gives them above the rock (no gravel patch).
+	 */
+	public static Material at(int profile, int depth, pl.polishforests.worldgen.landscape.Substrate deposit) {
+		if (depth == 0) {
+			return top(profile);
+		}
+		int l1 = layer1Depth(profile);
+		if (depth <= l1) {
+			return layer1(profile);
+		}
+		if (depth <= l1 + layer2Depth(profile)) {
+			return layer2(profile);
+		}
+		return ChunkSurface.deposit(deposit, depth, false);
+	}
+
 	/** Blocks of the soil profile: the top block and both layers. */
 	static int depth(int profile) {
 		return 1 + layer1Depth(profile) + layer2Depth(profile);
