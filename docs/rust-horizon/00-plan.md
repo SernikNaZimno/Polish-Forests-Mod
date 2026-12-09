@@ -170,6 +170,8 @@ razem z solami).
   wersji `62e533e009eb2fa58cbe10948f2e453fa00b94f2`** (oficjalne `horizon-rust/horizon` nie daje się sklonować bez
   logowania). Pakiet natywny ma `horizon_revision` równe tej wersji; Horizon gracza musi być zbudowany z niej.
   Przepięcie na nowszą wersję (np. oficjalny Nightly) to osobny krok z ponownym sprawdzeniem adaptera.
+  Uwaga (2026-12-09): launcher buduje mody na commitach oficjalnych Nightly/wydań, a `62e533e` to scalenie z
+  forka; przed pierwszą budową przepinamy na Nightly zainstalowany przez użytkownika (`03-pierwsza-gra.md` §2).
 
 ## 7. Dziennik
 
