@@ -427,8 +427,10 @@ public final class PolishForestsCommands {
 		PointClimate climate = PointClimate.of(source.getLevel(), biome, net.minecraft.core.BlockPos.containing(pos));
 		source.sendSuccess(climate::line, false);
 		int code = world.code(biome);
-		if (pl.polishforests.worldgen.vanilla.VanillaForestWorld.forest(code)) {
-			HabitatInfo info = HabitatInfo.vanilla(source.getLevel(), code, x, (int) Math.floor(pos.y), z);
+		// Step DR4R: on a vanilla wooded biome with the stand of a forest of the mod (stage 1) the habitat of that stand.
+		int stand = world.standCode(biome);
+		if (pl.polishforests.worldgen.vanilla.VanillaForestWorld.forest(code) || stand != 0) {
+			HabitatInfo info = HabitatInfo.vanilla(source.getLevel(), stand != 0 ? stand : code, x, (int) Math.floor(pos.y), z);
 			source.sendSuccess(info::line, false);
 		}
 		return 1;
