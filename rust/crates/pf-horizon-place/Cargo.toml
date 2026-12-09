@@ -1,0 +1,11 @@
+[package]
+name = "pf-horizon-place"
+description = "Polish Forests: the pure half of the Horizon adapter (block keys, biome table, world settings, chunk plans, object writers); no Horizon types"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+pf-core = { path = "../pf-core" }
+serde_json = "1"

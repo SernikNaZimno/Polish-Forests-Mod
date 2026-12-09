@@ -1,0 +1,58 @@
+# Polish Forests: the native bundle of the Rust world generation (stage R5, docs/rust-horizon/02-adapter.md).
+# A SKELETON: never built with horizon-launcher yet. The key names of [[injection]], [[crate]] and [compatibility]
+# follow Horizon's docs/native-mods.md; those of [[module]] (horizon-mixins' README, not in the pinned source) are
+# a guess and must be checked against horizon-mixins before the first build.
+#
+# Before a build:
+#   python rust/crates/pf-horizon/pack.py          -> polish_forests/module.rs (pf-horizon-place + pf-horizon + pipeline.rs)
+#   copy rust/crates/pf-core to engine/             (the [[crate]]: bundle crates cannot have path dependencies)
+# Type-check without horizon-mixins: bash rust/crates/pf-horizon/stage-check.sh (emulates the module and the hook).
+
+[mod]
+id = "polishforests"
+version = "0.1.0"
+
+# The world-generation constructor is a revision-pinned target, not a numbered stable hook: the bundle only applies
+# to this exact Horizon revision (fork TheApple05/horizon).
+[compatibility]
+horizon_revision = "62e533e009eb2fa58cbe10948f2e453fa00b94f2"
+
+# Our modules as horizon_world::worldgen::generator::polish_forests: a child of the generator module, so the glue
+# reaches Pipeline, SeededPipeline, WorkerState and ProtoChunk.
+[[module]]
+file = "crates/horizon-world/src/worldgen/generator.rs"
+name = "polish_forests"
+source = "polish_forests/module.rs"
+
+# A "Poland" overworld replaces the vanilla pipeline before it is built; every other dimension, preset and seed
+# continues into the vanilla constructor.
+[[injection]]
+id = "generator"
+target = "horizon_world::worldgen::generator::OverworldGenerator::for_world_with_settings"
+kind = "HEAD"
+cancellable = true
+helper = "polish_forests/generator_head.rs"
+bindings = [
+    { name = "data", ty = "&std::sync::Arc<crate::worldgen::generator::GeneratorData>", value = "&data" },
+    { name = "seed", ty = "i64", value = "seed" },
+    { name = "preset", ty = "&str", value = "preset" },
+    { name = "dimension", ty = "&str", value = "dimension" },
+    { name = "with_structures", ty = "bool", value = "with_structures" },
+    { name = "saved_stem", ty = "Option<&serde_json::Value>", value = "saved_stem" },
+]
+
+# The "Poland" world type on the create-world screen (horizon_client::save::custom_presets), registered once at the
+# first frame, before the screen reads the catalog.
+[[injection]]
+id = "preset"
+hook = "frame"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/register_preset.rs"
+bindings = [{ name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" }]
+
+# pf-core (terrain model, habitats, surface, trees), vendored from rust/crates/pf-core at build time.
+[[crate]]
+id = "engine"
+path = "engine"
+dependent = "horizon-world"

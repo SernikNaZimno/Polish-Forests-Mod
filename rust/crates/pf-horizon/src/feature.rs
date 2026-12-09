@@ -1,0 +1,164 @@
+//! The chunk decoration as a Horizon external feature ("Seed-derived native world features"): one object per world,
+//! bound by the world's decoder to the feature type [`CHUNK_DECORATION`]; it plans the objects of the chunk at its
+//! origin and writes them through `ExternalFeatureWorld` (generation-chunk writes with heightmap updates, no
+//! neighbour notifications). The pipeline also calls it directly after the structures (`pipeline.rs`).
+
+use super::blocks::BlockStates;
+use super::hw::worldgen::DecodeError;
+use super::hw::worldgen::anchor::WorldGenerationContext;
+use super::hw::worldgen::feature_region::TerrainRegion;
+use super::hw::worldgen::terrain::{TerrainBlockStates, TerrainChunk};
+use horizon_core::position::ChunkPos;
+use super::hw::worldgen::block_feature::FeatureBlockBindings;
+use super::hw::worldgen::external_feature::{ExternalFeature, ExternalFeatureDecoder, ExternalFeatureWorld};
+use super::hw::worldgen::placement::PlacementQueryError;
+use super::place::blocks::BlockKey;
+use super::place::decoration::{ChunkObjects, DecorationStats, ObjectWorld, Probe};
+use super::place::world::PolandWorld;
+use std::sync::Arc;
+
+/// The feature type our decoder claims (a configured feature `{"type": "polishforests:chunk_decoration"}`).
+pub const CHUNK_DECORATION: &str = "polishforests:chunk_decoration";
+
+/// The decoration of a "Poland" world.
+pub struct ChunkDecoration {
+    world: Arc<PolandWorld>,
+    blocks: Arc<BlockStates>,
+}
+
+impl std::fmt::Debug for ChunkDecoration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChunkDecoration").field("seed", &self.world.seed()).finish_non_exhaustive()
+    }
+}
+
+impl ChunkDecoration {
+    pub fn new(world: Arc<PolandWorld>, blocks: Arc<BlockStates>) -> Self {
+        ChunkDecoration { world, blocks }
+    }
+
+    /// Plans and writes the objects of the chunk holding `origin`.
+    pub fn decorate(
+        &self,
+        world: &mut dyn ExternalFeatureWorld,
+        origin: [i32; 3],
+    ) -> Result<DecorationStats, PlacementQueryError> {
+        let objects = ChunkObjects::plan(&self.world, origin[0] >> 4, origin[2] >> 4);
+        if objects.objects.is_empty() {
+            return Ok(DecorationStats::default());
+        }
+        let mut w = FeatureWorld::new(world, &self.blocks)?;
+        objects.write(&mut w)
+    }
+}
+
+impl ChunkDecoration {
+    /// Decorates the centre of a 3×3 region of terrain chunks (the pipeline's own pass, after the vanilla structure
+    /// pieces): the chunks become a `TerrainRegion` bound to the world's block tags and seed, and come back in X-then-Z
+    /// order. When the region cannot be built the chunks are lost and the error fails the chunk, as in Horizon's own
+    /// decoration.
+    pub fn decorate_region<'r, B: TerrainBlockStates>(
+        &self,
+        chunks: Vec<TerrainChunk<'r, B>>,
+        bindings: &FeatureBlockBindings<'r>,
+        generation: WorldGenerationContext,
+        seed: i64,
+        center: ChunkPos,
+    ) -> (Vec<TerrainChunk<'r, B>>, Result<DecorationStats, String>) {
+        let region = TerrainRegion::new(chunks, generation)
+            .and_then(|r| r.with_block_bindings(bindings))
+            .map(|r| r.with_world_seed(seed));
+        let mut region = match region {
+            Ok(region) => region,
+            Err(e) => return (Vec::new(), Err(e.to_string())),
+        };
+        let origin = [center.x.wrapping_mul(16), generation.min_y, center.z.wrapping_mul(16)];
+        let result = self.decorate(&mut region, origin).map_err(|e| format!("{e:?}"));
+        (region.into_chunks(), result)
+    }
+}
+
+impl ExternalFeature for ChunkDecoration {
+    fn place(&self, world: &mut dyn ExternalFeatureWorld, origin: [i32; 3]) -> Result<bool, PlacementQueryError> {
+        let stats = self.decorate(world, origin)?;
+        Ok(stats.wood + stats.leaves > 0)
+    }
+}
+
+/// `ExternalFeatureWorld` as the writers' world.
+struct FeatureWorld<'a> {
+    world: &'a mut dyn ExternalFeatureWorld,
+    blocks: &'a BlockStates,
+    seed: i64,
+    max_y: i32,
+}
+
+impl<'a> FeatureWorld<'a> {
+    fn new(world: &'a mut dyn ExternalFeatureWorld, blocks: &'a BlockStates) -> Result<Self, PlacementQueryError> {
+        let seed = world.world_seed()?;
+        let max_y = world.max_y()?;
+        Ok(FeatureWorld { world, blocks, seed, max_y })
+    }
+}
+
+impl ObjectWorld for FeatureWorld<'_> {
+    type Error = PlacementQueryError;
+
+    fn seed(&self) -> i64 {
+        self.seed
+    }
+
+    fn max_y(&self) -> i32 {
+        self.max_y
+    }
+
+    fn probe(&mut self, pos: [i32; 3]) -> Result<Probe, PlacementQueryError> {
+        let id = self.world.block_state(pos)?;
+        if self.blocks.is_air(id) {
+            return Ok(Probe { air: true, ..Probe::default() });
+        }
+        Ok(Probe {
+            air: false,
+            replaceable_by_trees: self.world.block_matches_tag(pos, "minecraft:replaceable_by_trees")?,
+            leaves: self.world.block_matches_tag(pos, "minecraft:leaves")?,
+        })
+    }
+
+    fn set(&mut self, pos: [i32; 3], block: &BlockKey) -> Result<(), PlacementQueryError> {
+        let id = self.blocks.resolve(block).map_err(PlacementQueryError::Failed)?;
+        self.world.set_chunk_block(pos, id)
+    }
+}
+
+/// The world's decoder: binds [`CHUNK_DECORATION`] to the world's decoration object; every other type is left to the
+/// ordinary decoder. Step R5c adds the Java feature types of our biomes here (`polishforests:tree_stand`, ...).
+pub struct PolandFeatures {
+    decoration: Arc<ChunkDecoration>,
+}
+
+impl std::fmt::Debug for PolandFeatures {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PolandFeatures").finish_non_exhaustive()
+    }
+}
+
+impl PolandFeatures {
+    pub fn new(decoration: Arc<ChunkDecoration>) -> Self {
+        PolandFeatures { decoration }
+    }
+
+    pub fn decoration(&self) -> &Arc<ChunkDecoration> {
+        &self.decoration
+    }
+}
+
+impl ExternalFeatureDecoder for PolandFeatures {
+    fn decode(
+        &self,
+        kind: &str,
+        _json: &str,
+        _blocks: &FeatureBlockBindings<'_>,
+    ) -> Option<Result<Arc<dyn ExternalFeature>, DecodeError>> {
+        (kind == CHUNK_DECORATION).then(|| Ok(self.decoration.clone() as Arc<dyn ExternalFeature>))
+    }
+}

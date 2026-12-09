@@ -1,0 +1,227 @@
+//! A "Poland" world bound to its seed (Java `PolandChunkGenerator.model(seed)`): the landscape model, the habitat
+//! classifier and the surface builder, and the chunk plan the generator fills blocks from.
+
+use super::biomes;
+use super::settings::PolandSettings;
+use pf_core::habitat::{Habitat, HabitatBiome, HabitatClassifier};
+use pf_core::landscape::{ColumnSample, LandscapeModel};
+use pf_core::surface::vertical::DEEP_ROCK_Y;
+use pf_core::surface::{ChunkSurface, SurfaceBuilder, VerticalScale};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// The habitat codes and the surface plan of one chunk (columns `i = x << 4 | z`).
+#[derive(Clone, Debug)]
+pub struct ChunkPlan {
+    pub chunk_x: i32,
+    pub chunk_z: i32,
+    pub codes: [i32; 256],
+    pub surface: ChunkSurface,
+}
+
+impl ChunkPlan {
+    pub fn min_x(&self) -> i32 {
+        self.chunk_x.wrapping_shl(4)
+    }
+
+    pub fn min_z(&self) -> i32 {
+        self.chunk_z.wrapping_shl(4)
+    }
+}
+
+/// One world's model, classifier and surface builder. Shared by every generation thread.
+pub struct PolandWorld {
+    seed: i64,
+    settings: PolandSettings,
+    model: Arc<LandscapeModel>,
+    classifier: HabitatClassifier,
+    surface: SurfaceBuilder,
+    quarts: QuartBiomes,
+}
+
+impl PolandWorld {
+    /// Builds the world of a seed (the model's grids take a moment: build it once per world, not per chunk).
+    pub fn new(seed: i64, settings: PolandSettings) -> Self {
+        let model = Arc::new(LandscapeModel::new(seed, settings.scale.landscape(), settings.region_scale, settings.tatra));
+        let classifier = HabitatClassifier::with_model(seed, model.clone(), settings.mode());
+        let surface = SurfaceBuilder::new(seed, settings.scale.vertical(), settings.cover_in_blocks, settings.loose_cover, false);
+        PolandWorld { seed, settings, model, classifier, surface, quarts: QuartBiomes::new(1 << 16) }
+    }
+
+    pub fn seed(&self) -> i64 {
+        self.seed
+    }
+
+    pub fn settings(&self) -> &PolandSettings {
+        &self.settings
+    }
+
+    pub fn vertical(&self) -> VerticalScale {
+        self.settings.scale.vertical()
+    }
+
+    pub fn model(&self) -> &Arc<LandscapeModel> {
+        &self.model
+    }
+
+    pub fn classifier(&self) -> &HabitatClassifier {
+        &self.classifier
+    }
+
+    pub fn surface_builder(&self) -> &SurfaceBuilder {
+        &self.surface
+    }
+
+    /// The model's sample of the column at block (x, z).
+    pub fn sample(&self, x: i32, z: i32) -> ColumnSample {
+        self.model.sample(x as f64, z as f64)
+    }
+
+    /// The habitat code of a column at block (x, z).
+    pub fn code(&self, s: &ColumnSample, x: i32, z: i32) -> i32 {
+        self.classifier.classify(s, x as f64, z as f64)
+    }
+
+    /// The habitat biome of a quart column (classified through its centre, cached).
+    pub fn quart_biome(&self, quart_x: i32, quart_z: i32) -> HabitatBiome {
+        if let Some(b) = self.quarts.get(quart_x, quart_z) {
+            return b;
+        }
+        let (x, z) = (biomes::quart_center(quart_x), biomes::quart_center(quart_z));
+        let b = Habitat::biome(self.code(&self.sample(x, z), x, z));
+        self.quarts.put(quart_x, quart_z, b);
+        b
+    }
+
+    /// The chunk plan, exactly as the Java `fill()` computes it before the caves and structures: the 256 samples
+    /// (reusing those the surface builder cached for its neighbours), the codes and the surface plan for the level's
+    /// build range `min_y..=max_y`.
+    pub fn chunk(&self, chunk_x: i32, chunk_z: i32, min_y: i32, max_y: i32) -> ChunkPlan {
+        let min_x = chunk_x.wrapping_shl(4);
+        let min_z = chunk_z.wrapping_shl(4);
+        let mut columns = Vec::with_capacity(256);
+        for i in 0..256 {
+            let (x, z) = (min_x + (i >> 4), min_z + (i & 15));
+            columns.push(self.surface.reuse(x, z).unwrap_or_else(|| self.sample(x, z)));
+        }
+        let mut codes = [0i32; 256];
+        for (i, code) in codes.iter_mut().enumerate() {
+            *code = self.code(&columns[i], min_x + (i as i32 >> 4), min_z + (i as i32 & 15));
+        }
+        let outside = |x: i32, z: i32| self.sample(x, z);
+        let surface = self.surface.build(&columns, &codes, min_x, min_z, min_y, max_y, DEEP_ROCK_Y, &outside);
+        ChunkPlan { chunk_x, chunk_z, codes, surface }
+    }
+}
+
+impl PolandWorld {
+    /// A spawn column: the first dry column (no water in the model sample) on a square spiral of chunk centres around
+    /// the origin, up to `radius_chunks`; the origin when none is dry. (The vanilla spawn finder searches the
+    /// multi-noise climate, which a "Poland" world does not use.)
+    pub fn spawn_column(&self, radius_chunks: i32) -> [i32; 2] {
+        for [cx, cz] in square_spiral(radius_chunks) {
+            let (x, z) = (cx * 16 + 8, cz * 16 + 8);
+            if !self.sample(x, z).has_water() {
+                return [x, z];
+            }
+        }
+        [8, 8]
+    }
+}
+
+/// The positions of a square spiral around (0, 0), ring by ring, out to `radius` (inclusive).
+pub fn square_spiral(radius: i32) -> impl Iterator<Item = [i32; 2]> {
+    (0..=radius.max(0)).flat_map(|r| {
+        let ring: Vec<[i32; 2]> = if r == 0 {
+            vec![[0, 0]]
+        } else {
+            let mut v = Vec::with_capacity(8 * r as usize);
+            for i in -r..r {
+                v.push([i, -r]);
+            }
+            for i in -r..r {
+                v.push([r, i]);
+            }
+            for i in (-r + 1..=r).rev() {
+                v.push([i, r]);
+            }
+            for i in (-r + 1..=r).rev() {
+                v.push([-r, i]);
+            }
+            v
+        };
+        ring.into_iter()
+    })
+}
+
+/// A lock-free direct-mapped cache of quart-column biomes: the biome mapper asks for every quart of a column (one
+/// per four blocks of height), the answer is the column's.
+struct QuartBiomes {
+    slots: Vec<AtomicU64>,
+}
+
+impl QuartBiomes {
+    fn new(size: usize) -> Self {
+        assert!(size.is_power_of_two());
+        QuartBiomes { slots: (0..size).map(|_| AtomicU64::new(0)).collect() }
+    }
+
+    /// Entry: 1 valid bit, 8 bits of biome ordinal, 27 + 27 bits of quart coordinates (the world's ±30 million blocks
+    /// are ±7.5 million quarts, inside 2^26).
+    fn key(qx: i32, qz: i32) -> u64 {
+        ((qx as u64) & 0x7FF_FFFF) << 27 | ((qz as u64) & 0x7FF_FFFF)
+    }
+
+    fn slot(&self, qx: i32, qz: i32) -> &AtomicU64 {
+        let h = (qx as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (qz as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+        &self.slots[(h >> 40) as usize & (self.slots.len() - 1)]
+    }
+
+    fn get(&self, qx: i32, qz: i32) -> Option<HabitatBiome> {
+        let e = self.slot(qx, qz).load(Ordering::Relaxed);
+        if e >> 63 == 1 && e & ((1 << 54) - 1) == Self::key(qx, qz) {
+            Some(HabitatBiome::of(((e >> 54) & 0xFF) as usize))
+        } else {
+            None
+        }
+    }
+
+    fn put(&self, qx: i32, qz: i32, b: HabitatBiome) {
+        let e = 1u64 << 63 | (b.ordinal() as u64) << 54 | Self::key(qx, qz);
+        self.slot(qx, qz).store(e, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_send_sync<T: Send + Sync>() {}
+
+    #[test]
+    fn the_world_is_shared_across_threads() {
+        assert_send_sync::<PolandWorld>();
+    }
+
+    #[test]
+    fn the_spiral_visits_every_position_of_its_square_once() {
+        let v: Vec<[i32; 2]> = square_spiral(3).collect();
+        assert_eq!(v.len(), 49);
+        assert_eq!(v[0], [0, 0]);
+        let set: std::collections::BTreeSet<[i32; 2]> = v.iter().copied().collect();
+        assert_eq!(set.len(), 49);
+        assert!(v.iter().all(|p| p[0].abs() <= 3 && p[1].abs() <= 3));
+    }
+
+    #[test]
+    fn quart_cache_round_trip() {
+        let c = QuartBiomes::new(64);
+        assert_eq!(c.get(5, -7), None);
+        c.put(5, -7, HabitatBiome::MIXED_FOREST);
+        assert_eq!(c.get(5, -7), Some(HabitatBiome::MIXED_FOREST));
+        c.put(-1_000_000, 7_000_000, HabitatBiome::MOUNTAIN_TARN);
+        assert_eq!(c.get(-1_000_000, 7_000_000), Some(HabitatBiome::MOUNTAIN_TARN));
+        assert_ne!(QuartBiomes::key(1, 0), QuartBiomes::key(0, 1));
+        assert_ne!(QuartBiomes::key(-1, 0), QuartBiomes::key(0, -1));
+    }
+}

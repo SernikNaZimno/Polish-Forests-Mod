@@ -1,0 +1,41 @@
+//! The world preset for Horizon's create-world screen ("Native world presets", decision D-RH2): the callbacks of a
+//! `horizon_client::save::custom_presets::CustomPreset`, which the bundle registers once at the first frame
+//! (`rust/horizon-bundle/polish_forests/register_preset.rs`). `CustomPreset` itself lives in `horizon-client`, which
+//! this crate does not build (wgpu, winit...); its fields are `id`, `label`, `overworld: fn() -> Result<Tag, String>`
+//! and `recognizes: fn(&Tag) -> bool`.
+
+use super::hw::nbt::Tag;
+use super::place::preset::{self, SETTINGS_KEY};
+use super::place::settings::PolandSettings;
+use serde_json::Value;
+
+pub use super::place::preset::{PRESET_ID, PRESET_LABEL};
+
+/// JSON as NBT the way vanilla's `JsonOps` → `NbtOps` conversion stores it: booleans as bytes, integers as ints (or
+/// longs), other numbers as doubles, arrays as lists, objects as compounds.
+pub fn json_to_tag(v: &Value) -> Tag {
+    match v {
+        Value::Null => Tag::End,
+        Value::Bool(b) => Tag::Byte(*b as i8),
+        Value::Number(n) => match n.as_i64() {
+            Some(i) if i32::try_from(i).is_ok() => Tag::Int(i as i32),
+            Some(i) => Tag::Long(i),
+            None => Tag::Double(n.as_f64().unwrap_or(0.0).to_bits()),
+        },
+        Value::String(s) => Tag::String(s.as_str().into()),
+        Value::Array(a) => Tag::List(a.iter().map(json_to_tag).collect()),
+        Value::Object(o) => Tag::compound(o.iter().map(|(k, v)| (k.as_str(), json_to_tag(v)))),
+    }
+}
+
+/// `CustomPreset::overworld`: the overworld level stem of a new "Poland" world (realistic scale, the Java `poland`
+/// preset's settings).
+pub fn overworld() -> Result<Tag, String> {
+    Ok(json_to_tag(&preset::overworld_stem(&PolandSettings::PRESET)))
+}
+
+/// `CustomPreset::recognizes`: a saved overworld generator that carries our settings (narrow on purpose: the
+/// built-in presets keep priority).
+pub fn recognizes(generator: &Tag) -> bool {
+    matches!(generator.get(SETTINGS_KEY), Some(Tag::Compound(_)))
+}

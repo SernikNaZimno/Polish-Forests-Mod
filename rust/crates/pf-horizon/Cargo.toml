@@ -1,0 +1,26 @@
+[package]
+name = "pf-horizon"
+description = "Polish Forests: the Horizon adapter (block states, biome mapper, external feature, terrain, world preset), pinned to one Horizon revision"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Standalone on purpose: it needs the pinned Horizon source in rust/.horizon (gitignored), so it stays out of the main
+# workspace and `cargo test` of pf-core/pf-content/pf-horizon-place never needs Horizon. From the worktree root:
+#   cargo check --manifest-path rust/crates/pf-horizon/Cargo.toml --target-dir rust/.horizon-target
+#   bash rust/crates/pf-horizon/stage-check.sh     (the bundle module compiled inside a staged copy of horizon-world)
+# Cargo.lock started as a copy of Horizon's, so the dependency versions are the game build's.
+[workspace]
+
+[dependencies]
+pf-core = { path = "../pf-core" }
+pf-horizon-place = { path = "../pf-horizon-place" }
+# Horizon revision 62e533e009eb2fa58cbe10948f2e453fa00b94f2 (fork TheApple05/horizon, 2026-11-08), see
+# docs/rust-horizon/02-adapter.md.
+horizon-world = { path = "../../.horizon/crates/horizon-world" }
+horizon-core = { path = "../../.horizon/crates/horizon-core" }
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
