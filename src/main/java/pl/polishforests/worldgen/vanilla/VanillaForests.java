@@ -3,6 +3,7 @@ package pl.polishforests.worldgen.vanilla;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -81,9 +82,25 @@ public final class VanillaForests {
 		return REPLACEMENTS.get(vanillaPath);
 	}
 
-	/** Whether a habitat biome replaces some vanilla forest in that world. */
+	/**
+	 * Whether a habitat biome grows in that world: it replaces some vanilla forest, or (step DR4R, stage 2) it is a site
+	 * forest ({@link VanillaSites#FORESTS}).
+	 */
 	public static boolean present(HabitatBiome biome) {
 		return CODES.containsKey(biome);
+	}
+
+	/** Step DR4R, stage 2: whether a habitat biome is a site forest of that world ({@link VanillaSites}). */
+	public static boolean site(HabitatBiome biome) {
+		return VanillaSites.FORESTS.contains(biome);
+	}
+
+	/**
+	 * Step DR4R, stage 2: the habitat biomes that grow in that world, the replacements of the vanilla forests first, then the
+	 * site forests (the 18 forests of the mod).
+	 */
+	public static List<HabitatBiome> presentBiomes() {
+		return java.util.stream.Stream.concat(REPLACEMENTS.values().stream().distinct(), VanillaSites.FORESTS.stream()).toList();
 	}
 
 	/**
@@ -98,6 +115,10 @@ public final class VanillaForests {
 			case MIXED_PINE_FOREST -> Species.FLAG_SPRUCE;
 			case MONTANE_SPRUCE_FOREST -> Species.FLAG_SPRUCE | Species.FLAG_FIR;
 			case MONTANE_BEECH_FOREST -> Species.FLAG_BEECH | Species.FLAG_FIR | Species.FLAG_SPRUCE;
+			// Step DR4R, stage 2: the site forests (minor choice DR4R-i): fir and beech in the upland fir forest, spruce in the
+			// moist pine forest, the bog woodland, the gray alder forest and the dwarf pine scrub (as their stands in Poland).
+			case UPLAND_FIR_FOREST -> Species.FLAG_FIR | Species.FLAG_BEECH | Species.FLAG_SPRUCE;
+			case MOIST_PINE_FOREST, BOG_WOODLAND, GRAY_ALDER_FOREST, DWARF_PINE_SCRUB -> Species.FLAG_SPRUCE;
 			default -> 0;
 		};
 	}
@@ -129,18 +150,18 @@ public final class VanillaForests {
 
 	private static Map<HabitatBiome, Integer> codes() {
 		Map<HabitatBiome, Integer> m = new EnumMap<>(HabitatBiome.class);
-		for (HabitatBiome b : REPLACEMENTS.values()) {
+		for (HabitatBiome b : java.util.stream.Stream.concat(REPLACEMENTS.values().stream(), VanillaSites.FORESTS.stream()).toList()) {
 			m.put(b, Habitat.pack(b, Zone.NONE, siteType(b), Association.TYPICAL, LandCover.forBiome(b), flags(b),
 					Soil.forBiome(b, Zone.NONE)));
 		}
 		return m;
 	}
 
-	/** The canonical code of a habitat biome of {@link #REPLACEMENTS}. */
+	/** The canonical code of a habitat biome of {@link #REPLACEMENTS} or (step DR4R, stage 2) of a site forest. */
 	public static int code(HabitatBiome biome) {
 		Integer c = CODES.get(biome);
 		if (c == null) {
-			throw new IllegalArgumentException(biome + " replaces no vanilla forest");
+			throw new IllegalArgumentException(biome + " does not grow in the world type Default + Polish Forests");
 		}
 		return c;
 	}

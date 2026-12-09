@@ -36,19 +36,35 @@ final class W1Windows {
 	static final String SCALE = "w1";
 	static final String MODE = "default";
 	/** The names of the windows by index. */
-	static final String[] NAMES = {"forest_edge", "plains", "meadow", "grove"};
-	/** The vanilla biomes (paths in the {@code minecraft} namespace) whose nearest place is the center of each window. */
+	static final String[] NAMES = {"forest_edge", "plains", "meadow", "grove", "river", "snowy_slopes", "jungle"};
+	/**
+	 * The vanilla biomes (paths in the {@code minecraft} namespace) whose nearest place is the center of each window. Step
+	 * DR4R, stage 2: three windows after the four of DR4a (whose corners stay, the search goes in order): {@code river} (the
+	 * bank of a vanilla river, the floodplain site forests), {@code snowy_slopes} (the dwarf pine scrub) and {@code jungle}
+	 * (the stand of the elm-ash forest of stage 1); a reference written before DR4R has no entries for them (a warning).
+	 */
 	static final List<Set<String>> BIOMES = List.of(Set.of("forest", "flower_forest"), Set.of("plains", "sunflower_plains"),
-			Set.of("meadow"), Set.of("grove"));
+			Set.of("meadow"), Set.of("grove"), Set.of("river"), Set.of("snowy_slopes"), Set.of("jungle"));
 	/** The search origins (blocks) of the windows, apart, so that the windows rarely meet. */
-	static final int[][] ORIGINS = {{0, 0}, {3_072, 0}, {0, 3_072}, {-3_072, 0}};
+	static final int[][] ORIGINS = {{0, 0}, {3_072, 0}, {0, 3_072}, {-3_072, 0}, {3_072, 3_072}, {-3_072, -3_072}, {3_072, -3_072}};
 	/**
 	 * The vanilla biomes whose decoration DR4-lite and DR4R change (the trees of the planner instead of the vanilla trees;
 	 * step DR4R: every vanilla biome that stays and lists a vanilla tree feature, {@link VanillaForests#TREE_BIOMES}): zone
 	 * {@code W} of the W1 windows, where {@code -PdeterminismStepW1} lets the decoration differ from a reference of the build
 	 * before the change.
 	 */
-	static final Set<String> CHANGED = VanillaForests.TREE_BIOMES;
+	static final Set<String> CHANGED = changed();
+
+	/**
+	 * {@link VanillaForests#TREE_BIOMES} and (step DR4R, stage 2) the vanilla hosts of the site forests that list no vanilla
+	 * tree feature (the snowy slopes of the dwarf pine scrub); a column of a site forest is zone {@code W} by its biome of the
+	 * mod ({@code DeterminismClientGameTest.w1Zones}).
+	 */
+	private static Set<String> changed() {
+		Set<String> s = new java.util.HashSet<>(VanillaForests.TREE_BIOMES);
+		s.add("snowy_slopes");
+		return Set.copyOf(s);
+	}
 	/** The search as {@code /locate biome}: radius, horizontal and vertical step (blocks), origin height. */
 	static final int SEARCH_RADIUS = 6_400;
 	static final int SEARCH_STEP = 32;

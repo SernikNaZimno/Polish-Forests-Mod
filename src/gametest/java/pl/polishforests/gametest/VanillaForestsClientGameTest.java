@@ -125,6 +125,9 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 					failures.add(line);
 				}
 			}
+			// Step DR4R, stage 2 (KD of DR4): each of the 18 forests of the mod by /polishforests find biome in W1 (the site
+			// forests by the climate of the vanilla maps), and where it was found.
+			Map<HabitatBiome, BlockPos> sites = findForests(context, sp, report, failures);
 			// Probe: the habitats of a fresh chunk of the mixed forest at the end of TERRAIN (before any feature).
 			BlockPos probeAt = located.get(HabitatBiome.MIXED_FOREST);
 			if (probeAt != null) {
@@ -174,6 +177,13 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 						: sp.getServer().computeOnServer(s -> deepCenter(s.overworld(), b, found));
 				sp.getServer().runOnServer(s -> area(s.overworld(), b, at, report, failures));
 			}
+			// Step DR4R, stage 2: the site forests around the place find biome gave, as the forests of the steps F (the vanilla-log
+			// checks hold; N1 and the trunks per 1,000 dry columns are reported, the norms of the site forests come at CP-M3-1).
+			for (Map.Entry<HabitatBiome, BlockPos> e : sites.entrySet()) {
+				HabitatBiome b = e.getKey();
+				BlockPos at = sp.getServer().computeOnServer(s -> deepCenter(s.overworld(), b, e.getValue()));
+				sp.getServer().runOnServer(s -> area(s.overworld(), b, at, report, failures));
+			}
 			// Step DR4-lite: the open land with trees (the vanilla plains, meadow and grove): the planner's trees, no vanilla tree.
 			// Step DR4R (V11-2 b): also the heath of the savanna and the snowy plains, the meadow of the windswept hills and the
 			// stands of the jungle and the cherry grove; those are optional (a seed may hold none within the search radius).
@@ -194,6 +204,7 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 				}
 				sp.getServer().runOnServer(s -> openLandArea(s.overworld(), path, found, report, failures));
 			}
+			report.append("site forests: chunks whose biomes got a site forest ").append(VanillaForestWorld.SITE_CHUNKS.sum()).append('\n');
 			// 5. Step C2: snow and ice by the column climate, the client against the server, a chunk without the attachment.
 			VanillaSnowCheck.run(context, sp, report, failures);
 			report.append(String.format(Locale.ROOT, "counters: column climates %d, border snow %d, border ice %d, habitats attached %d, soil tops %d, soil blended %d, trees %d, "
@@ -242,6 +253,84 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		if (!failures.isEmpty()) {
 			throw new AssertionError("vanilla_forests: " + String.join("; ", failures));
 		}
+	}
+
+	/** Step DR4R, stage 2: the longest wait for the searches of {@link #findForests} (the command gives up after 60 s). */
+	private static final long FIND_WAIT_MS = 150_000;
+	private static final java.util.regex.Pattern COORDINATES = java.util.regex.Pattern.compile("\\[(-?\\d+), (-?\\d+), (-?\\d+)\\]");
+
+	/**
+	 * Step DR4R, stage 2 (KD of DR4 "Ukończony, gdy"): {@code /polishforests find biome} of each of the 18 forests of the mod
+	 * from the origin, all at once (the searches run off the server thread), a failure for any not found; returns where the
+	 * site forests were found ({@code VanillaSites}).
+	 */
+	private static Map<HabitatBiome, BlockPos> findForests(ClientGameTestContext context, TestSingleplayerContext sp,
+			StringBuilder report, List<String> failures) {
+		Map<HabitatBiome, List<Component>> answers = new java.util.LinkedHashMap<>();
+		long t0 = System.nanoTime();
+		for (HabitatBiome b : VanillaForests.presentBiomes()) {
+			answers.put(b, sp.getServer().computeOnServer(s -> asyncMessages(s, BlockPos.ZERO.atY(100), "polishforests find biome " + b.id())));
+		}
+		while (System.nanoTime() - t0 < FIND_WAIT_MS * 1_000_000L && answers.values().stream().anyMatch(m -> m.size() < 2)) {
+			context.waitTicks(20);
+		}
+		Map<HabitatBiome, BlockPos> sites = new java.util.LinkedHashMap<>();
+		int found = 0;
+		for (Map.Entry<HabitatBiome, List<Component>> e : answers.entrySet()) {
+			HabitatBiome b = e.getKey();
+			List<Component> m;
+			synchronized (e.getValue()) {
+				m = List.copyOf(e.getValue());
+			}
+			Component last = m.isEmpty() ? null : m.getLast();
+			boolean ok = m.size() >= 2 && last.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+					&& t.getKey().startsWith("polishforests.command.found");
+			String line = "find biome " + b.id() + (VanillaForests.site(b) ? " (site forest)" : "") + ": "
+					+ (last == null ? "no message" : last.getString());
+			report.append(line).append('\n');
+			PolishForests.LOG.info("[vanilla_forests] DR4R " + line);
+			if (!ok) {
+				failures.add(line + " (KD of DR4: each of the 18 forests by find biome)");
+				continue;
+			}
+			found++;
+			java.util.regex.Matcher c = COORDINATES.matcher(last.getString());
+			if (VanillaForests.site(b) && c.find()) {
+				sites.put(b, new BlockPos(Integer.parseInt(c.group(1)), Integer.parseInt(c.group(2)), Integer.parseInt(c.group(3))));
+			}
+		}
+		String summary = String.format(Locale.ROOT, "find biome: %d of %d forests of the mod found (%.0f s)", found, answers.size(),
+				(System.nanoTime() - t0) / 1e9);
+		report.append(summary).append('\n');
+		PolishForests.LOG.info("[vanilla_forests] DR4R " + summary);
+		return sites;
+	}
+
+	/** The messages of a command, also those its search sends later from the server thread (a synchronized list). */
+	private static List<Component> asyncMessages(MinecraftServer server, BlockPos at, String command) {
+		List<Component> messages = java.util.Collections.synchronizedList(new ArrayList<>());
+		server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSource(new CommandSource() {
+			@Override
+			public void sendSystemMessage(Component message) {
+				messages.add(message);
+			}
+
+			@Override
+			public boolean acceptsSuccess() {
+				return true;
+			}
+
+			@Override
+			public boolean acceptsFailure() {
+				return true;
+			}
+
+			@Override
+			public boolean shouldInformAdmins() {
+				return false;
+			}
+		}).withLevel(server.overworld()).withPosition(Vec3.atCenterOf(at)), command);
+		return messages;
 	}
 
 	private static void select(WorldCreationUiState ui, ResourceKey<WorldPreset> preset, boolean ours) {
@@ -684,7 +773,8 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		// Step F3 (deviation F3-k): the windswept forest of W1 lies on the steep rocky hills, whose blocked columns lower the
 		// trunks per chunk of any area; its N1 is reported only (the planner trunks per 1,000 unblocked columns above, the
 		// vanilla-log check and "no trunk of the mod" still hold).
-		boolean reportOnly = biome == HabitatBiome.MONTANE_BEECH_FOREST;
+		// Step DR4R, stage 2: the site forests too (their first census; the norms of the site forests come at CP-M3-1).
+		boolean reportOnly = biome == HabitatBiome.MONTANE_BEECH_FOREST || VanillaForests.site(biome);
 		if (reportOnly) {
 			report.append(biome.id()).append(": N1 reported only (").append(String.format(Locale.ROOT, "%.1f", deepPerChunk))
 					.append(" per chunk on the dry deep columns)").append('\n');
@@ -724,7 +814,7 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 				+ "from %d columns)", biome.id(), perThousandDry, ownDryTrunks, ownDryColumns, DRY_TRUNKS_MIN, DRY_COLUMNS_MIN);
 		report.append(dryLine).append('\n');
 		PolishForests.LOG.info("[vanilla_forests] DP-125 " + dryLine);
-		if (ownDryColumns >= DRY_COLUMNS_MIN && perThousandDry < DRY_TRUNKS_MIN) {
+		if (ownDryColumns >= DRY_COLUMNS_MIN && perThousandDry < DRY_TRUNKS_MIN && !VanillaForests.site(biome)) {
 			failures.add(dryLine + " below the bound (DP-125)");
 		}
 		String openLine = String.format(Locale.ROOT, "%s far columns near the open land with trees: %d, blocks of the mod there: "

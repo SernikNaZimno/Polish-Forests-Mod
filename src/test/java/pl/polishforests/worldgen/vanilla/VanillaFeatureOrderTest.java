@@ -145,4 +145,40 @@ class VanillaFeatureOrderTest {
 			}
 		}
 	}
+
+	/**
+	 * Step DR4R, stage 2: the site forests ({@link VanillaSites#FORESTS}) join the possible biomes of the source after the
+	 * others ({@code VanillaForestsBiomeSource.collectPossibleBiomes}); they list the same features as the habitat biomes
+	 * before them, so the plain vanilla sort keeps the index (the seed) of every feature, in both orders of the biomes.
+	 */
+	@Test
+	void theSiteForestsMoveNoFeature() {
+		Map<String, List<List<String>>> lists = new HashMap<>();
+		LinkedHashSet<String> before = new LinkedHashSet<>();
+		for (String b : VanillaForestsTest.tag("is_overworld")) {
+			HabitatBiome target = VanillaForests.replacement(b);
+			String id = target == null ? b : "polishforests:" + target.id();
+			if (before.add(id)) {
+				lists.put(id, target == null ? vanillaSteps(b) : BiomeDecoration.steps(target));
+			}
+		}
+		LinkedHashSet<String> after = new LinkedHashSet<>(before);
+		for (HabitatBiome site : VanillaSites.FORESTS) {
+			String id = "polishforests:" + site.id();
+			assertTrue(after.add(id), id + " is no biome of the source");
+			lists.put(id, BiomeDecoration.steps(site));
+		}
+		for (boolean reversed : new boolean[] {false, true}) {
+			List<String> b0 = reversed ? List.copyOf(before).reversed() : List.copyOf(before);
+			// The source's own biomes keep their order, the site forests come after them.
+			List<String> a0 = new ArrayList<>(b0);
+			a0.addAll(VanillaSites.FORESTS.stream().map(s -> "polishforests:" + s.id()).toList());
+			List<FeatureSorter.StepFeatureData> old = FeatureSorter.buildFeaturesPerStep(b0, b -> sets(lists.get(b)), false);
+			List<FeatureSorter.StepFeatureData> now = assertDoesNotThrow(
+					() -> FeatureSorter.buildFeaturesPerStep(a0, b -> sets(lists.get(b)), false));
+			for (int step = 0; step < old.size(); step++) {
+				assertEquals(old.get(step).features(), now.get(step).features(), "step " + step + (reversed ? " (reversed)" : ""));
+			}
+		}
+	}
 }
