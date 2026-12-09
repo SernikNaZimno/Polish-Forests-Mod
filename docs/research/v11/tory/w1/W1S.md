@@ -1,5 +1,5 @@
-stan: zamknięty (etap 2, 2026-12-09)
-commit: etap 1 `f063456` (WIP), etap 2: ostatni commit gałęzi `v11/w1` z tytułem „W1S stage 2”
+stan: zamknięty (runda poprawek 1, 2026-12-09)
+commit: 99ea056
 
 # Tor W1, krok W1S (plan 1.1): opcja „Gleby moda” w świecie „Default + Polish Forests”
 
@@ -75,3 +75,23 @@ Etap 2 (≤ 10 min każdy, `scratchpad/handoff/v11/W1/W1S/runs.md`, wszystkie zr
 
 
 Runda poprawek 1: (1) mieszanie gleb przy opcji obejmuje otwarty teren i drzewostany (Z10; sawanna z równiną); (2) równiny śnieżne zachowują glebę wanilii (docs/07 §2.5). Do sprawdzenia w grze: `/locate biome minecraft:savanna` obok równin — granica gleby to pas, nie linia; `/locate biome minecraft:snowy_plains` — trawa pod śniegiem bez zmian, bok bloku biały przy stopniach terenu.
+
+## Otwarte sprawy i problemy blokujące (po rundzie 1)
+
+Problemy blokujące: [].
+
+Przy CP-M3-1 do rozstrzygnięcia W1S-a (sawanna: wrzosowisko z piaskiem pod spodem zamiast gleby wanilii). Sprzeczność brzmienia: docs/07 §2.5 mówi „biomy pustynne, śnieżne, morskie i górskie skały bez zmian”, a równiny śnieżne są uprawnione jako wrzosowisko; runda 1 zostawia je wanilii (maska `snowy[]`). Jeśli biomy śnieżne mają zostać wanilii także w innych miejscach, wyłączyć kolumny HEATH ze śnieżnym wierzchem w `W1Soils.eligible` albo `soilProfiles`. Resztka: kolumna równin śnieżnych tuż przy wrzosowisku może w teorii dostać zmieszany wierzch.
+
+### Do kroku porządkowego (drobne)
+
+1. `W1Soils.java:524`: sprzeczność brzmienia specyfikacji (patrz wyżej); rozstrzyga W1S-a.
+2. `VanillaForestWorld.soilProfiles` (ok. 757): profil zapisywany także w kolumnach zablokowanych (strome, nie-grunt), a `blendSoil` je pomija; w pasie ekotonu stroma kolumna leśna zachowuje wierzch lasu, sąsiedzi biorą wierzch drugiej strony (pojedyncze „plamki” na stokach, tylko z bliska). Włączyć zablokowane kolumny leśne do maski mieszania.
+3. `W1Soils.java:536`: profil wrzosowiska (podpodzol, piasek od głębokości 1 do 7) kładzie piasek na odsłoniętych ścianach płaskowyżu sawanny i stoków wietrznej sawanny, gdzie wanilia miała ziemię; zgodne ze specyfikacją, ale widoczna zmiana (patrz „Do sprawdzenia w grze” pkt 6).
+4. `W1OptionsTest.java:36`: test „stary świat ma gleby wyłączone” dekoduje tylko `W1Options.MAP_CODEC`, nie pełny `VanillaForestsBiomeSource.CODEC` z `RegistryOps` ani prawdziwego `level.dat` sprzed W1S. Opcjonalnie: test lub gametest dekodujący JSON źródła biomów z presetu 1.0 bez `mod_soils` (oczekiwane `options()==OLD_WORLD`, `modSoils()==false`).
+5. `W1SoilCensus.java:257`: `replacedTop` czyta każdy nieluźny wierzch gleby świata 2 (mech, piasek, żwir, glina) jako zastąpioną trawę, bez sprawdzenia, że to `soilTop` kodu gospodarza w tej kolumnie; osłabia kontrolę „obcego bloku”. Dodać warunek `off.window()[i][0] == MaterialStates.of(world.soilBuilder().soilTop(hostCode, x, z))` albo kodu leśnego DR4R.
+6. `VanillaForestWorld.blendSoil` (ok. 819): mieszany jest tylko wierzch, więc pod pasami ekotonu podłoże profilu (piasek pod borem, glina pod grądem) zmienia się linią kodów siedlisk; widoczne tylko w przekrojach pionowych. Opcjonalnie przesunąć profil razem z mieszanym wierzchem albo uznać za przyjęte uproszczenie.
+7. Serwer dedykowany: `level-type=polishforests:default_polish_forests` ma opcję zawsze włączoną (preset pisze `mod_soils:true`), a `W1PresetEditor` istnieje tylko na kliencie; kod serwerowy działa poprawnie (`W1Options`, `W1Soils` w `main`). Do dokumentacji: świat z opcją wył. na serwerze = `level.dat` utworzony na kliencie albo paczka danych z własnym presetem. Niepotrzebne w 1.1.
+
+### Do sprawdzenia w grze (uzupełnienie rundy 1)
+
+6. `/locate biome minecraft:savanna_plateau`: piasek na ścianach cięć pod wrzosowiskiem; ocenić, czy do przyjęcia (W1S-a).
