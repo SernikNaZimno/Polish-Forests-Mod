@@ -1,0 +1,130 @@
+# Wersja 1.1.0. Plan wykonawczy
+
+Data: 2026-12-09 (wersja 1, szkic do akceptacji). Status: **do akceptacji (CP-1.1-0)**. Prośba użytkownika: „zaplanuj wersję 1.1.0” (2026-12-09, w trakcie przepływu `Release` dla 1.0.0). Plan stoi na `docs/05` (kroki DR2, DR3, DR4, A/B nr 1, DR-R, CP-M3-1), `docs/06` §2.2 (zakres 1.1) i `docs/00` I.14 (CP1-b: „1.0 teraz, reszta w 1.1”, pełna podmiana drzew wanilii jako **pierwszy krok** 1.1). Silnik torów i reguły pracy jak w tygodniu 1.0 (`docs/06` §3, §5, §8), chyba że niżej napisano inaczej.
+
+Skróty: **W1** = świat „Default + Polish Forests”; **DR4R** = reszta DR4 (krok tego planu); **Dbb** = dąb bezszypułkowy; **[S]** = szacunek; **[Ź]** = źródło.
+
+## 0. Decyzje dla użytkownika
+
+### 0.1 Decyzje do CP-1.1-0
+
+| # | Sprawa | Warianty | Rekomendacja |
+|---|---|---|---|
+| **V11-1** | Zakres 1.1 | (a) **pełny M3 do CP-M3-1**: DR4R (drzewa moda we wszystkich biomach wanilii z drzewami + 10 brakujących lasów w W1), DR2 (osika, Dbb), DR3 (zręby, uprawy, młodniki), A/B nr 1, CP-M3-1, DR-R według reguły `docs/05` §5.3. Ok. 10–14 dni kalendarzowych [S]. (b) **szybkie 1.1**: tylko DR4R (+ poprawki 1.0.x), wydanie po ok. 4–6 dniach; DR2, DR3 i A/B nr 1 w 1.2 (dalsze numery przesuwają się o jeden). (c) pełny M3 do CP-M3-1 plus DR5 (grusza, czereśnia): ok. 13–18 dni | **(a)**. To zakres z `docs/06` §2.2; DR4R idzie pierwszy, więc to, o co prosiłeś (CP1-b), jest gotowe po ok. 2–3 dniach i trafia na pierwszą paczkę dev. Wariant (b) ma sens, jeśli chcesz szybko pokazać graczom poprawkę W1 |
+| **V11-2** | Które biomy wanilii dostają drzewa moda (CP1-b) | (a) **wszystkie biomy klimatu umiarkowanego i chłodnego z drzewami wanilii**: poza dzisiejszymi lasami i otwartym terenem z DR4-lite także `snowy_plains`, `windswept_hills`, `windswept_gravelly_hills` i `wooded_badlands` (dęby na płaskowyżu) [S: lista do potwierdzenia spisem]; zostają wanilijne biomy tropikalne i „baśniowe”: dżungle, namorzyny, sawanny (akacje), gaj wiśniowy, blady ogród, `dappled_forest`. (b) **wszystko**: także dżungle, sawanny, gaj wiśniowy, blady ogród i `dappled_forest` dostają drzewa moda albo tracą drzewa (W1 bez żadnego drzewa wanilii). (c) jak (a), ale `dappled_forest` (jesienny las topolowy 26.3) też zamieniony na las moda | **(a)**. Drzewa moda to gatunki Polski; dżungla z sosnami i dębami albo sawanna z brzozami wyglądałaby gorzej niż oryginał. Lista „klimat umiarkowany” powstaje ze spisu cech drzew wanilii w kroku (etap 1 DR4R), więc ostateczne nazwy biomów wpiszemy do `docs/00` jako drobne wybory |
+| **V11-3** | Gdzie w W1 pojawiają się brakujące lasy | (a) **typ siedliskowy z map wanilii** (`docs/05` DR4): wysokość, klimat kolumny, odległość od rzek wanilii; bory suche na piaszczystych wyżynach i przy plażach, bór bagienny i łęgi przy wodzie, jedlina i olszyna górska w górach, kosodrzewina nad granicą lasu. Wymaga zastąpienia części biomów nieleśnych wanilii (np. część `windswept_hills` → jedlina, `stony_peaks`/`snowy_slopes` przy granicy lasu → kosodrzewina). (b) bez zmiany biomów nieleśnych: brakujące lasy tylko jako odmiany istniejących zamienników (np. `old_growth_pine_taiga` raz bór świeży, raz suchy) — prościej, ale kosodrzewiny i łęgów nad rzekami nie będzie | **(a)**. Teren W1 zostaje bez zmian (zmienia się tylko biom i drzewa), co pilnuje okno W1 w `determinism` |
+| **V11-4** | Wydanie pośrednie 1.0.1 | (a) **tylko na zgłoszenia**: jeśli gracze zgłoszą błąd w 1.0.0, robimy 1.0.1 z gałęzi `release/1.0.0` (bez zmian generacji); drobiazgi znane dziś (§2.3) idą do 1.1. (b) 1.0.1 od razu po ok. 1–2 dniach z drobiazgami z §2.3 (cienkie leżące pnie, nowsze Serene Seasons i Snow Under Trees 1.7.1). (c) bez 1.0.x do 1.1 | **(a)** |
+
+### 0.2 Decyzje domyślne (do potwierdzenia przy CP-M3-1, chyba że napisano inaczej)
+
+| # | Sprawa | Domyślnie |
+|---|---|---|
+| V11-d1 | Stare światy | Jak V1-d1: teren bez zmian, szew drzewostanu w nowych chunkach starych światów; w W1 dodatkowo szew zmienionych biomów (stare chunki zostają z drzewami wanilii). Zdanie w CHANGELOG |
+| V11-d2 | Rejestr | Tylko dopisane identyfikatory (PW-11): osika i Dbb dostają nowe bloki na końcu `ModBlocks` (ok. +24 [Ź `docs/05` DR2]), nowe biomy siedlisk tylko jako dopisane; `RegistrySnapshotTest` z opisem różnic |
+| V11-d3 | Sole i stałe | Nowe sole `feature.stand.aspen_clone`, `feature.stand.young`, `feature.stand.thicket` (z `docs/05`), dla DR4R nowe sole z przedrostkiem `vanilla_forests.`; żadna istniejąca sól ani kolejność stałych się nie zmienia |
+| V11-d4 | Worktree | Istniejące `pl-v1-w1`, `pl-v1-hg`, `pl-v1-wy` używane dalej (nowe gałęzie `v11/*` od `main`), plus jedno nowe `pl-v11-dr` (ok. 0,5 GB). Usunięcie czegokolwiek tylko za osobną zgodą |
+| V11-d5 | Reżim testów | Lekki reżim V1-3 (a) jak w tygodniu 1.0, ale z **pełnym spisem fauny raz** przed CP-M3-1 (nowe kształty drzew: wiewiórka na osice i młodnikach) |
+| V11-d6 | Wieczór gry | Jeden wieczór (CP-M3-1) na paczce `1.1.0-rc.1`, lista ≤ 10 punktów; wcześniej paczki dev po DR4R i po DR2 bez obowiązku gry |
+| V11-d7 | Port Rust | Port w sesji „port do Rust pod Horizon” trzyma się semantyki 1.0 (złote hasze z Javy 1.0). Po wydaniu 1.1 port dogania zmiany generacji osobno; 1.1 nie czeka na port i port nie blokuje 1.1. Testy Rust nie mogą biec w czasie pomiarów w ciszy (strażnik, §5.3) |
+
+## 1. Cel i definicja „1.1 gotowe”
+
+**Cel:** w świecie W1 gracz nie widzi drzew wanilii w biomach klimatu umiarkowanego i spotyka wszystkie 18 typów lasu moda; w świecie „Polska” las gospodarczy ma zręby, uprawy w rzędach i młodniki, a jesienią czerwone kępy osik; wydajność potwierdza A/B nr 1.
+
+| # | Warunek | Dowód |
+|---|---|---|
+| G11-1 | DR4R, DR2, DR3 zamknięte (KD-1 … KD-8 z `docs/05`), każdy jako zamknięty krok, nie WIP | „Stan po …” w `docs/05` |
+| G11-2 | W1: 0 bloków drewna wanilii jako pni drzew w biomach z listy V11-2 poza strukturami; każdy z 18 lasów osiągalny przez `find biome` w W1 dla ziarna testowego | `vanilla_forests`, spis otwartego terenu |
+| G11-3 | Teren okna W1 bez różnic wobec referencji 1.0 (P6-f), poza świadomie zastąpionymi biomami (tylko biom i dekoracja); „Polska” zmienia się tylko w wydzieleniach gospodarczych (DR3) i domieszkach (DR2) | `determinism` z oknem W1 i trybem KF-3 |
+| G11-4 | A/B nr 1 wykonane, werdykt według `docs/05` §5.3–5.4; DR-R wykonany, jeśli reguła go włącza | `docs/wycinek/…/ab_*.md`, `PerformanceThresholdsTest` |
+| G11-5 | Pełny `run-tests test`, `checkDatagen`, `checkArt`, `checkSound` PASS na commicie RC; `RegistrySnapshotTest` tylko z dopisanymi wierszami | wyniki partii |
+| G11-6 | Wieczór gry CP-M3-1 i decyzje z niego zapisane w `docs/00` | `docs/00` |
+| G11-7 | Materiały: `CHANGELOG.md` `## [1.1.0]` (z „Changes since 1.0.0” i znanymi problemami), opis Modrinth z nowymi liczbami, `release.yml` bez zmian albo z opisanymi | `git diff` |
+| G11-8 | Zgoda użytkownika na publikację (CP-1.1-1) w `docs/00`; `Release` uruchamia użytkownik z gałęzi `release/1.1.0` | `docs/00`, tag `v1.1.0` |
+
+## 2. Zakres
+
+### 2.1 Kroki 1.1
+
+| Krok | Treść | Dni pracy [S] | Tier |
+|---|---|---|---|
+| **DR4R** (CP1-b) | Etap 1: spis cech drzew wanilii we wszystkich biomach W1 (które biomy jeszcze sadzą drzewa wanilii; lista do V11-2), filtr drzew wanilii rozszerzony z `trees_plains`, `trees_meadow`, `trees_grove` na cechy biomów z listy; drzewa planera w tych biomach (samotne, kępy, gaje według typu biomu). Etap 2: 10 brakujących lasów W1 (bór suchy, wilgotny, bagienny, bażynowy, łęg wierzbowo-topolowy, łęg jesionowo-olszowy, łęg wiązowo-jesionowy, jedlina, olszyna górska, kosodrzewina) przez typ siedliskowy z map wanilii (V11-3); zasięgi Dbb i modrzewia w W1 zależne od wysokości H (M3-11); przebieg kontrolny W1 | 2–3 | high (mixiny, zmiana biomów W1) |
+| **DR2** | Osika (`ASPEN`) z pełnym zestawem bloków, grupy klonalne; dąb bezszypułkowy (`SESSILE_OAK`); `SpeciesTraits`; usunięcie martwego kodu zastępstw M2 (M3-26) — według `docs/05` DR2 | 2–2,5 | high (nowe bloki, datagen) |
+| **DR3** | Zręby, uprawy w rzędach, młodniki (12% wydzieleń gospodarczych) — według `docs/05` DR3 | 2,5–3,5 | high (wszystkie lasy gospodarcze) |
+| **A/B nr 1** | Dwie sesje w nocy: `load` 6 rund ABBA, jaskinie 4, `stages` 4; przed nim poprawki próbnika DP-211 i DP-212 | 2 noce (ok. 9–10 h maszyny) | — |
+| **DR-R** (warunkowo) | Szybszy kształt drzewa bez zmiany świata, gdy reguła `docs/05` §5.3 go włączy („najpewniej się włączy”) | 2–3 (+4 h) | high |
+| **CP-M3-1** | Wieczór gry na `1.1.0-rc.1` | 1 wieczór + 1–4 dni czekania | — |
+
+### 2.2 Kolejność i zależności
+
+- **DR4R pierwszy** (prośba użytkownika, I.14) i równolegle **DR2**. Oba dopisują własne bloki na końcu `ModVegetation` i kluczy językowych (wzór toru W1 z 1.0); DR4R dotyka `worldgen/vanilla/*` i mixinów, DR2 `worldgen/tree/*`, `block/*`, `tools/art`.
+- **DR3 po DR2** w tym samym torze: oba zmieniają `plan/TreeStandPlan` i `DeadwoodPlan`.
+- **A/B nr 1 po scaleniu DR3 i DR4R** (pomiar musi widzieć pełny kod 1.1).
+- **DR-R** zaraz po A/B nr 1, jeśli reguła go włącza; potem rc.1 i CP-M3-1.
+
+### 2.3 Drobiazgi 1.0.x (tor HG, tylko gdy nie zmieniają generacji)
+
+- Cienkie leżące pnie rysowane na środku bloku (kilka pikseli przerwy pod kłodą, uwaga recenzenta F2): opuszczenie kształtu leżącego `TrunkBlock` do podłoża.
+- Serene Seasons ≥ 26.1.2.0.11 i Snow Under Trees 1.7.1 w paczce (F3-a), gdy wyjdą wersje dla 26.3.
+- R-13: automatyczne otwarcie starego świata w kliencie RC (P5b nr 12, EXIT 1 bez wejścia gracza) — naprawa skryptu `r13.sh`, żeby kontrola starych światów działała przy 1.1.
+- Strażnik gry: wykluczenie procesów z `.claude\worktrees` (testy Rust, P6-c) we wszystkich kopiach `game.ps1` i w szablonie silnika.
+- DP-225, DP-226 (stare zapisy W1 bez `open_trees`, Y 319), DP-223 … DP-227 z listy „Do kroku porządkowego”.
+- Serwer dedykowany: jeden przebieg startu i wejścia (R-17 nie był wykonany w 1.0).
+
+### 2.4 Nie wchodzi do 1.1
+
+DR5–DR9, A/B nr 2, CP-M3-2, opcje DR-O1 … DR-O3, Iris i shadery, ekran „Dostosuj” w W1, render z listy porządkowej, zmiana zakresu M4–M9. Numery 1.2+ według `docs/06` §2.2 (przy V11-1 b przesuwają się o jeden).
+
+## 3. Tory pracy
+
+| Tor | Kroki | Katalog, gałąź | Agenci naraz |
+|---|---|---|---|
+| **W1** | DR4R | `pl-v1-w1`, `v11/w1` | 2–3: wykonawca (Opus, high), 2 recenzentów (Opus, high), poprawki (Sonnet) |
+| **DR** | DR2, potem DR3 | `pl-v11-dr` (nowy), `v11/dr` | 2–3 jak wyżej |
+| **HG** | drobiazgi §2.3, potem poprawki z CP-M3-1 | `pl-v1-hg`, `v11/hg` | 1–2 (Opus medium, recenzent) |
+| **WY** | CHANGELOG `[1.1.0]`, opis Modrinth, README, lista galerii, teksty `find stand clearcut/plantation/thicket` | `pl-v1-wy`, `v11/wy` | 1 (Sonnet) |
+| **INT** | partie, przebiegi, A/B nr 1, paczki, `release/1.1.0` | `main` | 1–2 |
+
+Szczyt: 8 agentów (MAXAGENTS jak w 1.0), jeden klient gry naraz, pomiary tylko w ciszy.
+
+## 4. Harmonogram (wariant V11-1 a)
+
+Dzień 0 = dzień akceptacji CP-1.1-0.
+
+| Dzień [S] | W1 | DR | HG / WY | INT / maszyna |
+|---|---|---|---|---|
+| 0 | start DR4R (spis cech wanilii) | start DR2 etap 1 | HG drobiazgi, WY szkic | INT-0: gałęzie `v11/*`, worktree `pl-v11-dr`, strażnik z wykluczeniem `.claude\worktrees` |
+| 1–2 | DR4R etap 1 → 2 | DR2 etap 1 → 2 | HG | partia Q1 (HG), referencje `determinism` z P6-f |
+| 2–3 | DR4R zamknięty | DR2 zamknięty | WY | partia Q2: DR4R + DR2, **paczka dev 1** (W1 bez drzew wanilii, osika, Dbb) |
+| 3–6 | (poprawki z partii) | DR3 etap 1 → 2 | | gametesty DR3 |
+| 6–7 | | DR3 zamknięty | | partia Q3: DR3, pełny spis fauny (noc) |
+| 7–9 | | | | DP-211/DP-212, **A/B nr 1 (2 noce)** |
+| 9–11 | | DR-R (jeśli reguła) | | partia Q4, **rc.1** |
+| 11–14 | | | HG poprawki z wieczoru | **CP-M3-1** (wieczór gry), rc.2, CP-1.1-1, `release/1.1.0` |
+
+Wydanie ok. 11–14 dni od akceptacji (bez DR-R ok. 9–11). Przy akceptacji 2026-12-09/10 to ok. 21–24 grudnia; jeśli wieczór gry wypadnie w święta, wydanie przesuwa się na koniec grudnia (bez skracania testów).
+
+**Stop-lista** (gdy krok przekracza górny szacunek o > 30%): (1) DR3 bez młodników (zostają zręby i uprawy; młodniki do 1.2); (2) DR4R bez kosodrzewiny i łęgów (wymagają zmiany biomów nieleśnych), zostaje podmiana drzew we wszystkich biomach i 6 lasów przez odmiany zamienników; (3) DR2 bez grup klonalnych (osika pojedynczo). Nie skracamy: podmiany drzew wanilii (CP1-b), okna W1 w `determinism`, A/B nr 1.
+
+## 5. Testy i pomiar
+
+- Lekki reżim jak w 1.0 (V1-3 a) z mapą testów `test_plan.py`; krok zmieniający generację wszystkich lasów (DR3) idzie w partii sam.
+- `determinism` w trybie KF-3 wobec referencji 1.0 (P6-f); okno W1 przed DR4R liczone na `main` (referencja „przed zmianą”).
+- Bramka kosztu ABBA w każdym kroku drzewostanu (≤ 1,02, w DR3 ≤ 1,00), budżety nowych miejsc `StandCostTest` (uprawa, młodnik, zrąb) według `docs/05` §5.3.
+- A/B nr 1 i ewentualny DR-R według `docs/05` §5.3–5.4; warunek ciszy obejmuje testy portu Rust (V11-d7).
+- Karta norm: liczba ✗ nie wyższa niż 245 (stan 1.0), nowe kolumny DR3 bez ✗ w N1, N2, N10.
+- R-13 (stare światy 1.0 → 1.1) po naprawie skryptu (§2.3); R-14 cała paczka; R-17 serwer dedykowany.
+
+## 6. Wykonanie
+
+Maker `make_v11.py` na wzór `make_v1.py` (silnik torów, `laneStep`, `batch`, bramki, strażnik), z krokami DR4R, DR2, DR3, HG1, WY1, partiami Q1–Q4 i nocnym sterownikiem A/B na wzór `make_v1night.py` (nohup, bo agenci nie czekają godzinami). Ponowne uruchomienia zawsze przez regenerację makera, bez `resumeFromRunId` między turami użytkownika. Po każdej partii paczka dev i krótka lista w `.dev-handoff/sprawdz/`.
+
+## 7. Ryzyka
+
+| Ryzyko | Skutek | Odpowiedź |
+|---|---|---|
+| Zmiana biomów nieleśnych W1 rusza teren albo struktury wanilii | szwy, wsie bez drzew w złym miejscu | biom zmienia się tylko po wyliczeniu terenu (jak dziś zamienniki lasów); okno W1 w `determinism` i `vanilla_forests` pilnują terenu i struktur |
+| DR-R włącza się na pewno (zapas G.78) | +2–3 dni | już w górnej granicy kalendarza |
+| A/B nr 1 zakłócone (gra użytkownika, testy Rust, emulator) | powtórka nocy | strażnik z wykluczeniami, sesje tylko w nocy, poprawka próbnika DP-211 przed A/B |
+| Święta: brak wieczoru gry | wydanie przesunięte | paczki dev bez obowiązku gry; rc.1 czeka na wieczór, nic nie publikujemy bez CP-1.1-1 |
+| Kolizje w `ModVegetation` i plikach językowych (W1 i DR naraz) | konflikty scalania | własne bloki na końcu plików dla każdego toru (wzór 1.0) |
