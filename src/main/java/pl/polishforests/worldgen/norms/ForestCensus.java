@@ -165,7 +165,9 @@ public final class ForestCensus {
 	public static final Set<String> OTHER_PLANTS = Set.of("minecraft:brown_mushroom", "minecraft:red_mushroom", "minecraft:snow",
 			"minecraft:rose_bush", "minecraft:dead_bush", "minecraft:vine", "polishforests:hop");
 	/** Conifers among the tree species (ids). */
-	public static final Set<String> CONIFERS = Set.of("scots_pine", "spruce", "fir", "larch", "yew", "stone_pine");
+	public static final Set<String> CONIFERS = java.util.Arrays.stream(Species.values())
+			.filter(s -> !s.shrub() && pl.polishforests.worldgen.tree.SpeciesTraits.of(s).conifer()).map(Species::id)
+			.collect(java.util.stream.Collectors.toUnmodifiableSet());
 
 	/** What an object is. */
 	public enum Kind {

@@ -47,7 +47,9 @@ public enum StrippedTrunk {
 	/** Step TT4: Swiss stone pine, a light yellowish to pinkish white sapwood around a pale reddish brown heartwood. */
 	STONE_PINE(TreeTrunk.STONE_PINE, MapColor.TERRACOTTA_WHITE),
 	/** Step TT4: European larch, a narrow yellowish sapwood around a red-brown heartwood. */
-	LARCH(TreeTrunk.LARCH, MapColor.TERRACOTTA_ORANGE);
+	LARCH(TreeTrunk.LARCH, MapColor.TERRACOTTA_ORANGE),
+	/** Step DR2: aspen, a white to pale greenish cream soft wood without a colored heartwood. */
+	ASPEN(TreeTrunk.ASPEN, MapColor.SAND);
 
 	private final TreeTrunk trunk;
 	private final MapColor mapColor;
@@ -105,6 +107,7 @@ public enum StrippedTrunk {
 			case ROWAN -> ModBlocks.wood(WoodSet.ROWAN).strippedLog();
 			case STONE_PINE -> ModBlocks.wood(WoodSet.STONE_PINE).strippedLog();
 			case LARCH -> ModBlocks.wood(WoodSet.LARCH).strippedLog();
+			case ASPEN -> Blocks.STRIPPED_POPLAR_LOG;
 		};
 	}
 

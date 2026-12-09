@@ -154,6 +154,13 @@ public final class FoliageCurve {
 		// twigs with the knobs of the short shoots (the leafless window of the broadleaf species, steps V13 and Z2).
 		broadleaf(Species.LARCH, 5.9, 0xC2E070, 0x94D08C, keys(20.6, 0, 0, 21.6, 0xE2B83A, 0.85, 22.8, 0xD49A30, 0.9), 23.6,
 				0xB0A088, 0xD0C6B4, 0);
+		// Step DR2 (docs/research 08, research-ekologia §3.2): the aspen leafs out in the 3rd decade of April with the birch
+		// (the young leaves bronze-tinged, then a fresh yellow green), a mid, slightly grayish green in summer (the pale
+		// undersides of the trembling leaves), golden yellow early in October, then the orange to red of its clones in the
+		// middle of the month (the "red aspens" of the edges), bare at the end of October. Twig haze: the glossy gray-brown
+		// shoots with the pointed, resinous buds.
+		broadleaf(Species.ASPEN, 4.9, 0xC0D25E, 0x5CB06C,
+				keys(20.4, 0, 0, 21.4, 0xE6C232, 0.85, 22.3, 0xE0882C, 0.9, 23.0, 0xC8502C, 0.9), 23.6, 0x9A9284, 0xBCB4A8, 0);
 	}
 
 	private FoliageCurve() {

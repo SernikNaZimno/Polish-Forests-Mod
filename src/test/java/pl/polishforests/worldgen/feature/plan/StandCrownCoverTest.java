@@ -86,7 +86,8 @@ class StandCrownCoverTest {
 				}
 				if (layer == CrownLayer.CANOPY) {
 					poles[0]++;
-					boolean conifer = species == Species.SCOTS_PINE || species == Species.SPRUCE;
+					// Step DR2 (DP-10): a conifer by the planner's archetype, as TreeShapePlan sleeves a sparse crown.
+					boolean conifer = SpeciesShape.of(species).archetype().conifer();
 					if (CrownCover.pole(v) || !conifer && height(v) >= 12 && c.sparseCrown()) {
 						poles[1]++;
 					}

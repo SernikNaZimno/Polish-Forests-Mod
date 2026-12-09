@@ -25,10 +25,10 @@ import pl.polishforests.block.ModBlocks;
 import pl.polishforests.block.SpeciesLeavesBlock;
 import pl.polishforests.block.TreeFoliage;
 import pl.polishforests.block.TreeTrunk;
-import pl.polishforests.season.FoliageCurve;
 import pl.polishforests.worldgen.landscape.Noise;
 import pl.polishforests.worldgen.feature.config.TreePalette;
 import pl.polishforests.worldgen.habitat.Species;
+import pl.polishforests.worldgen.tree.SpeciesTraits;
 import pl.polishforests.worldgen.tree.AgeClass;
 import pl.polishforests.worldgen.tree.CrownLayer;
 import pl.polishforests.worldgen.tree.SpeciesShape;
@@ -230,17 +230,18 @@ public record ProceduralTreeFeature(Species species, CrownLayer layer, AgeClass 
 	 * oak, stage 2 0.35 and 0.25). A pole-stage tree includes one grown from a sapling.
 	 */
 	public static double marcescentChance(Species species, CrownLayer layer, AgeClass age) {
-		if (!FoliageCurve.marcescent(species)) {
+		// Step DR2: the chances of each species in SpeciesTraits (rule ZM-8).
+		SpeciesTraits.Marcescence m = SpeciesTraits.of(species).marcescence();
+		if (m == null) {
 			return 0.0;
 		}
-		boolean oak = species == Species.OAK;
 		if (age == AgeClass.POLE_STAGE) {
-			return oak ? 0.5 : 0.75;
+			return m.poleChance();
 		}
 		if (layer == CrownLayer.SUBCANOPY) {
 			return 0.0;
 		}
-		return species == Species.BEECH ? 0.25 : 0.0;
+		return m.canopyChance();
 	}
 
 	/**
@@ -255,9 +256,9 @@ public record ProceduralTreeFeature(Species species, CrownLayer layer, AgeClass 
 			return 0.0;
 		}
 		if (age == AgeClass.POLE_STAGE) {
-			return species == Species.OAK ? 0.4 : 0.6;
+			return java.util.Objects.requireNonNull(SpeciesTraits.of(species).marcescence()).poleShare();
 		}
-		return 0.15;
+		return SpeciesTraits.Marcescence.CANOPY_SHARE;
 	}
 
 	/**

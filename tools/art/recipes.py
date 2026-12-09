@@ -787,6 +787,19 @@ ROWAN_SPRITES = [
     ["221", "111", "111", "113"],
 ]
 
+# Step DR2: the aspen, round, finely toothed leaves on long flattened stalks, turned every way (they tremble in the wind),
+# smaller and rounder clumps than the broadleaf tile, a looser crown.
+ASPEN_SPRITES = [
+    ["0210", "2111", "1113", "0130"],
+    ["0220", "2111", "2111", "0133"],
+    ["021", "211", "113", "030"],
+    ["2210", "1111", "0113"],
+    ["0221", "2111", "1113", "0300"],
+    ["120", "2111", "1113", "0310"],
+    ["021", "2111", "0113"],
+    ["0210", "2113", "1130"],
+]
+
 
 def leaves_score(tex):
     """Score of a leaves candidate (V3 review round 1): the spread of the visible pixels over the columns and rows (the
@@ -2121,6 +2134,87 @@ TEXTURES = [
             note='top of an anthill of the red wood ant (step FA8): the drier, lighter needles and twigs of the dome with '
                  'the openings of the galleries'),
 ]
+
+
+# ---------------------------------------------------------------------------------------------------- species (DR2)
+# Step DR2 of docs/05-m3-drzewa.md (R-tech §2.3 F): from DR2 a new species is one dictionary of SPECIES_ART, not entries
+# spread over the lists above: its bark (the recipe, the palette, the parameters of the base and of each variant), the bark
+# of the thick base of the old trees (optional), its leaves (optional: without them the species takes broadleaf_leaves),
+# the bare wood of its stripped trunk, its sapling and its bare twigs. The ends of its trunk are those of the log it drops
+# (a vanilla log by id, or a wood set's log top in WOOD_LOG_TOPS). species_textures() turns an entry into textures that go
+# to the end of TEXTURES, so the textures of the species before DR2 are made exactly as before (bit for bit).
+# Keys of an entry:
+#   bark       dict(make, palette, params, variants=[params of each further variant], expect, palette_use, note)
+#   base_bark  the same as bark, the textures <species>_base_bark[_n] (the thick radii of the trunk, ModBlockModels)
+#   leaves     dict(params, expect, note): the broadleaf recipe for the foliage tint (<species>_leaves)
+#   stripped   (four colors dark to light, expect, note): stripped_<species>_trunk
+#   sapling    (params of wood.sapling, note): <species>_sapling
+#   twigs      (tint, opacity, zigzag, branch length, side length, fork, tries, note): <species>_twigs
+# Step DR2: the aspen. The bark smooth and greenish gray (the beech recipe with a greener cast, the dark diamond-shaped
+# lenticels as its dark branch scars, faint algae), at the base of the old trees dark gray, furrowed into narrow
+# ridges (the furrowed recipe, darker and grayer than the elm); the bare wood white to pale cream with a faint greenish
+# cast; the sapling a straight gray-green stem with round leaves on long stalks; the twigs glossy gray-brown.
+ASPEN = dict(BEECH, lichen=1, scars=2, algae=0.04, lums=(126, 136, 144, 152, 162), sat=0.12, hue_shift=44,
+             algae_lum=128, algae_sat=0.12, algae_hue_shift=56, streak=0.55)
+ASPEN_VARIANT = dict(ASPEN, scars=1, lichen=2, lock=1)
+ASPEN_EXPECT = {'luma': (128, 156), 'dark': 0.02, 'grain': 1.2, 'std': 18}
+ASPEN_BASE = dict(lines=5, amp=1.0, wave=3, jitter=0.6, plate=(3, 7), cross='diag', band=3, furrow_tone=0, deep=0,
+                  face_split=0.5, lums=(56, 66, 74, 82, 92, 98), right_tone=2, sat=0.07, hue=60, tries=48)
+ASPEN_BASE_EXPECT = {'luma': (62, 90), 'dark': 0.08, 'grain': 1.5, 'distinct': (('black_alder_bark', 4), ('elm_bark', 6))}
+SAPLING_SHAPE_ASPEN = dict(SAPLING_SHAPE, leaf='aspen', leaf_every=2, zigzag=0.0, shoot_len=(2, 3),
+                           colors=['#5e6258', '#7e8476', '#3a6a2a', '#4b8034', '#62983f'])
+SPECIES_ART = {
+    'aspen': dict(
+        bark=dict(make=bark_beech, palette='beech_bark', params=ASPEN, variants=[ASPEN_VARIANT], expect=ASPEN_EXPECT,
+                  palette_use='hue of the beech bark photo, made greener and a little darker by the recipe',
+                  note='aspen: smooth greenish gray bark with dark diamond-shaped lenticels and faint algae'),
+        base_bark=dict(make=bark_furrowed, palette='oak_bark', params=ASPEN_BASE, variants=[ASPEN_BASE],
+                       expect=ASPEN_BASE_EXPECT, palette_use='hue of the oak bark photo, made dark gray by the recipe',
+                       note='aspen, the thick base of an old tree: dark gray bark furrowed into narrow ridges'),
+        leaves=dict(params=dict(opacity=0.6, gray=(116, 210), candidates=6, tries=32, sprites=ASPEN_SPRITES),
+                    expect={'min_line': 7},
+                    note='aspen leaves for the foliage tint and the species color curve (step DR2): small round leaves on '
+                         'long stalks turned every way, a looser crown than the broadleaf tile'),
+        stripped=(['#cbc3a6', '#d2caae', '#d9d1b6', '#dfd8be'], {'luma': (180, 215), 'hue': (40, 62)},
+                  'stripped aspen trunk: white to pale cream soft wood with a faint greenish cast'),
+        sapling=(SAPLING_SHAPE_ASPEN, 'young aspen: round leaves on long stalks along a straight gray-green stem'),
+        twigs=('#bcb4a8', 0.24, 0.20, (8, 14), (3, 5), 0.35, 96,
+               'aspen: glossy gray-brown shoots with pointed, resinous buds'),
+    ),
+}
+
+
+def species_textures(name, d):
+    """The textures of a species of SPECIES_ART, in the order bark, base bark, leaves, stripped trunk, sapling, twigs."""
+    out = []
+    for key, prefix in (('bark', f'{name}_bark'), ('base_bark', f'{name}_base_bark')):
+        b = d.get(key)
+        if b is None:
+            continue
+        out.append(Texture(prefix, 'bark', b['make'], f'{prefix}/1', b['palette'], params=b['params'], expect=b['expect'],
+                           palette_use=b['palette_use'], note=b['note']))
+        for k, params in enumerate(b.get('variants', ()), start=2):
+            out.append(Texture(f'{prefix}_{k}', 'bark', b['make'], f'{prefix}_{k}/1', b['palette'], variant_of=prefix,
+                               params=params, expect=b['expect'], palette_use=f'as {prefix}',
+                               note=f'variant {k} of the {name.replace("_", " ")} {key.replace("_", " ")}, same edge rows'))
+    if d.get('leaves') is not None:
+        lv = d['leaves']
+        out.append(Texture(f'{name}_leaves', 'leaves', leaves_broadleaf, f'{name}_leaves/1', None, tint='foliage',
+                           mcmeta=LEAVES_MCMETA, params=lv['params'], expect=lv['expect'], note=lv['note']))
+    colors, expect, note = d['stripped']
+    out.append(Texture(f'stripped_{name}_trunk', 'stripped', wood.stripped_side, f'stripped_{name}_trunk/1', None,
+                       params=dict(colors=colors, streak=0, tries=64), expect=expect, palette_use=None, note=note))
+    params, note = d['sapling']
+    out.append(Texture(f'{name}_sapling', 'sapling', wood.sapling, f'{name}_sapling/1', None, params=params, note=note))
+    color, opacity, zigzag, length, side, fork, tries, note = d['twigs']
+    out.append(Texture(f'{name}_twigs', 'twigs', twigs, f'{name}_twigs/1', None, tint=color, mcmeta=LEAVES_MCMETA,
+                       params=dict(opacity=opacity, zigzag=zigzag, length=length, side=side, fork=fork, tip=2, gray=TWIG_GRAY,
+                                   tries=tries, max_visible=1.0),
+                       expect={'min_line': 2}, note=note))
+    return out
+
+
+TEXTURES += [tex for name, d in SPECIES_ART.items() for tex in species_textures(name, d)]
 
 TEXTURES_BY_NAME = {tx.name: tx for tx in TEXTURES}
 # The painter of each plated bark (a variant rebuilds its base with the base's own painter, so it gets the structure

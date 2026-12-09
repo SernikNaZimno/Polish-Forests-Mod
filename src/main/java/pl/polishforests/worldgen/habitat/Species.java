@@ -2,8 +2,10 @@ package pl.polishforests.worldgen.habitat;
 
 /**
  * Tree and shrub species: placed feature identifiers {@code polishforests:tree/<id>} (the procedural tree of the tree
- * planner, step V9; only for the species with a planner shape), {@code polishforests:tree_substitute/<id>} (the vanilla
- * placeholder of M2, decision PW-3) and {@code polishforests:shrub/<id>} (§8.4) and range rules ({@link SpeciesRanges}).
+ * planner, step V9; only for the species with a planner shape) and {@code polishforests:shrub/<id>} (§8.4) and range rules
+ * ({@link SpeciesRanges}); the traits of a species are in {@code SpeciesTraits} (step DR2, rule ZM-8). The placeholder
+ * trees of M2 ({@code tree_substitute/<id>}, decision PW-3) left the palettes in step F7 and their path with step DR2
+ * (M3-26).
  * Four species have a flag in the habitat code (4 bits): beech, fir, native spruce and hornbeam. New constants only at
  * the end.
  */
@@ -39,7 +41,9 @@ public enum Species {
 	/** Bird cherry, Prunus padus (the shrub layer and a2 of the ash-alder and alder forests, step F2). */
 	BIRD_CHERRY("bird_cherry", true, -1),
 	/** Swiss stone pine, Pinus cembra (the spruce-stone pine forest of the upper Tatra regiel and single trees in the dwarf pine, step TT4). */
-	STONE_PINE("stone_pine", false, -1);
+	STONE_PINE("stone_pine", false, -1),
+	/** Aspen, Populus tremula (step DR2 of docs/05-m3-drzewa.md: the pioneer of the edges and gaps in clonal groups). */
+	ASPEN("aspen", false, -1);
 
 	/** Species flags in the habitat code: bit 0 beech, 1 fir, 2 native spruce, 3 hornbeam. */
 	public static final int FLAG_BEECH = 1;
@@ -59,11 +63,6 @@ public enum Species {
 
 	public String id() {
 		return id;
-	}
-
-	/** Path of the placeholder tree of M2 (decision PW-3): {@code tree_substitute/<id>}; for a shrub its {@link #path}. */
-	public String substitutePath() {
-		return shrub ? path() : "tree_substitute/" + id;
 	}
 
 	/** Whether the species is a shrub ({@code shrub/<id>}). */

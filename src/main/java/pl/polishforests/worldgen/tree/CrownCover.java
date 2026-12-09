@@ -109,7 +109,8 @@ public record CrownCover(int crownWood, int bare, int exposed, int sparse) {
 	/**
 	 * A bare pole (review of V9, round 2): a tree of at least 12 blocks whose leaves are fewer than 12 or fewer than one per
 	 * two blocks of its height, a thin trunk with a tuft. The crown cover above counts only the wood at or above the lowest
-	 * leaf, so for such a tree the whole trunk is "bole" and passes; this catches it.
+	 * leaf, so for such a tree the whole trunk is "bole" and passes; this catches it. Step DR2 (DP-10): the thresholds are
+	 * those of the planner ({@code TreeShapePlan.SUPPRESSED_HEIGHT}, {@code SUPPRESSED_LEAVES}), not copies of them.
 	 */
 	public static boolean pole(TreeVoxels v) {
 		int top = 0;
@@ -117,7 +118,8 @@ public record CrownCover(int crownWood, int bare, int exposed, int sparse) {
 			top = Math.max(top, v.woodY(i));
 		}
 		int height = top + 1;
-		return v.woodCount() > 0 && height >= 12 && v.leafCount() < Math.max(12, height / 2);
+		return v.woodCount() > 0 && height >= TreeShapePlan.SUPPRESSED_HEIGHT
+				&& v.leafCount() < Math.max(TreeShapePlan.SUPPRESSED_LEAVES, height / 2);
 	}
 
 	/**

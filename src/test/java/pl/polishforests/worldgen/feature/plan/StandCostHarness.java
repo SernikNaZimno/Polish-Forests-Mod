@@ -64,8 +64,6 @@ final class StandCostHarness {
 	private static final String GAP_SALT = "feature.tree_stand.gaps";
 	/** Salt of the stand map of the world type "Default + Polish Forests" ({@code VanillaForestWorld.STAND_SALT}). */
 	private static final String VANILLA_STAND_SALT = "vanilla_forests.stands";
-	/** Salt of the draw of a planner twin ({@code TreeStandFeature.TWIN_SALT}). */
-	private static final long TWIN_SALT = 0x7B1C_4E2A_95D3L;
 
 	/** A site of the performance game test (step F7, {@code ForestPerformance}, {@code slice_sites.txt}). */
 	record Site(String name, PolandScale scale, int x, int z) {
@@ -499,15 +497,8 @@ final class StandCostHarness {
 			int tree = TreeStandPlan.tree(p);
 			int x = minX + (column >> 4);
 			int z = minZ + (column & 15);
+			// Step DR2 (M3-26): no placeholder trees and no planner twins any more (as TreeStandFeature).
 			boolean procedural = GENERATED.procedural(tree);
-			if (!procedural) {
-				int twin = twin(tree);
-				if (twin >= 0 && TreeStandPlan.layer(p) == CrownLayer.CANOPY && !habitats.hasWater(column)
-						&& region.blend() != null && twinDraw(region, column >> 4, column & 15, x, z)) {
-					tree = twin;
-					procedural = true;
-				}
-			}
 			if (!procedural || habitats.pieceDistance(column) <= 2 || habitats.hasWater(column)) {
 				continue;
 			}
@@ -601,26 +592,6 @@ final class StandCostHarness {
 			return null;
 		}
 		return near[(dx + 1) * 3 + dz + 1];
-	}
-
-	/** The planner twin of a placeholder (as {@code TreeStandFeature.procedural}), or -1. */
-	private static int twin(int tree) {
-		String id = GENERATED.trees.get(tree);
-		Species of = GENERATED.species.get(tree);
-		if (!id.equals("polishforests:" + of.substitutePath())) {
-			return -1;
-		}
-		for (int j = 0; j < GENERATED.trees.size(); j++) {
-			if (GENERATED.procedural(j) && GENERATED.species.get(j) == of && GENERATED.forms.get(j) == TreeForm.Kind.NORMAL) {
-				return j;
-			}
-		}
-		return -1;
-	}
-
-	private static boolean twinDraw(Ecotone.Region region, int localX, int localZ, int worldX, int worldZ) {
-		double chance = Math.min(1, 2 * region.blendTotal(localX, localZ));
-		return chance > 0 && ForestBlend.draw(SEED, TWIN_SALT, worldX, worldZ, 1) < chance;
 	}
 
 	static long hash(TreeVoxels v) {

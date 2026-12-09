@@ -784,4 +784,10 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		ASSOCIATIONS.put("field_copse", new String[] {"copse on the open land", "kępa drzew na otwartym terenie"});
 		ASSOCIATIONS.put("grove_spruces", new String[] {"spruces of the snowy grove", "świerki ośnieżonego gaju"});
 	}
+
+	// Track DR, step DR2: the name of the aspen ({@code here}); the names of its blocks come from TreeTrunk, StrippedTrunk,
+	// RootFlare and TreeFoliage.
+	static {
+		SPECIES.put("aspen", new String[] {"aspen", "osika"});
+	}
 }
