@@ -60,7 +60,12 @@ public enum TreeFoliage {
 	 * Step DR2: the round, finely toothed leaves of the aspen on long flattened stalks (they tremble in the slightest
 	 * wind), yellow to red-orange in autumn.
 	 */
-	ASPEN(Species.ASPEN, "Aspen", "osiki");
+	ASPEN(Species.ASPEN, "Aspen", "osiki"),
+	/**
+	 * Step DR2: the leaves of the sessile oak (longer stalked, evenly lobed, crowded at the shoot tips), brown in autumn
+	 * and kept dry over the winter by the young trees (marcescence as the pedunculate oak's).
+	 */
+	SESSILE_OAK(Species.SESSILE_OAK, "Sessile Oak", "dębu bezszypułkowego");
 
 	private final Species species;
 	private final String englishName;

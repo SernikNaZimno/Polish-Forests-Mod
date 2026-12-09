@@ -812,6 +812,10 @@ final class FaunaCensus {
 				trials.jays.mspt(sp, "gameplay/natural " + first.name(), first.x(), first.z());
 				return;
 			}
+			if (FaunaTrials.SQUIRRELS_ONLY) {
+				trials.squirrels.mspt(sp, "gameplay/natural " + first.name(), first.x(), first.z());
+				return;
+			}
 			trials.mspt(sp, "gameplay/natural " + first.name(), first.x(), first.z());
 			// Step FA3: the same with 40 wild boars (the roe deer removed).
 			trials.boars.mspt(sp, "gameplay/natural " + first.name(), first.x(), first.z());

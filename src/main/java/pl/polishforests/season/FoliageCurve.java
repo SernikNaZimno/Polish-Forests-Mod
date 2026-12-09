@@ -161,6 +161,11 @@ public final class FoliageCurve {
 		// shoots with the pointed, resinous buds.
 		broadleaf(Species.ASPEN, 4.9, 0xC0D25E, 0x5CB06C,
 				keys(20.4, 0, 0, 21.4, 0xE6C232, 0.85, 22.3, 0xE0882C, 0.9, 23.0, 0xC8502C, 0.9), 23.6, 0x9A9284, 0xBCB4A8, 0);
+		// Step DR2: the sessile oak leafs out a few days after the pedunculate oak, its leaves a darker, glossier green in
+		// summer; yellow-brown to russet late in autumn, the dry brown leaves kept over the winter by the young trees (as the
+		// pedunculate oak's). Twig haze as the oak's.
+		broadleaf(Species.SESSILE_OAK, 6.4, 0xB8C466, 0x485830,
+				keys(22.2, 0, 0, 23.8, 0xB49A3A, 0.75, 25.2, 0x946A32, 0.85), 26.6, 0x9A8577, 0xBAA89C, 0xB89068);
 	}
 
 	private FoliageCurve() {

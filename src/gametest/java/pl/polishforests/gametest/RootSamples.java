@@ -106,7 +106,7 @@ final class RootSamples {
 				// Step F6.
 				Species.GRAY_ALDER, Species.ROWAN, Species.STONE_PINE, Species.LARCH,
 				// Step DR2.
-				Species.ASPEN);
+				Species.ASPEN, Species.SESSILE_OAK);
 	}
 
 	/** A view of the board: a name and a camera (feet position, yaw, pitch). */

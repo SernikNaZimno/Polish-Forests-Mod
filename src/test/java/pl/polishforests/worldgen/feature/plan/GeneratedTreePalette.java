@@ -58,6 +58,26 @@ final class GeneratedTreePalette {
 				if (compositions != null || admixture != null) {
 					rule = rule.withLayers(rule.layers().with(compositions, admixture));
 				}
+				// Step DR2: the clonal groups of the aspen and the split of the oaks, as TreeStandFeature reads them.
+				TreeStandPlan.Clones clones = null;
+				if (s.has("clones")) {
+					JsonObject c = s.getAsJsonObject("clones");
+					clones = new TreeStandPlan.Clones(rule(match, perChunk, c.getAsJsonArray("trees")), c.get("managed_share").getAsFloat(),
+							c.get("natural_share").getAsFloat());
+				}
+				TreeStandPlan.Split split = null;
+				if (s.has("split")) {
+					JsonObject sp = s.getAsJsonObject("split");
+					JsonObject from = sp.getAsJsonObject("from");
+					JsonArray to = new JsonArray();
+					to.add(sp.getAsJsonObject("to"));
+					split = new TreeStandPlan.Split(index(from.get("tree").getAsString(), species(from.get("species").getAsString())),
+							rule(match, perChunk, to), sp.get("share").getAsFloat(),
+							sp.has("range") && sp.get("range").getAsString().equals("sessile_oak"));
+				}
+				if (clones != null || split != null) {
+					rule = rule.withLayers(rule.layers().withDr2(clones, split));
+				}
 			}
 			rules.add(rule);
 		}

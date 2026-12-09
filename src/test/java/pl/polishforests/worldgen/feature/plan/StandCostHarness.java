@@ -436,6 +436,11 @@ final class StandCostHarness {
 			stand = stand.withLarchRange(pl.polishforests.worldgen.feature.plan.SpeciesRamp.larchField(part, habitats.top(),
 					w.scale.vertical()::metersAboveSea, cx << 4, cz << 4));
 		}
+		// Step DR2: the range of the sessile oak, as TreeStandFeature.plant (in W1 the O and P part alone).
+		double sessile = SpeciesRamp.sessileOak(habitats.oceanicity(), habitats.mountainInfluence(),
+				f.ramp.at((cx << 4) + 8, (cz << 4) + 8, SpeciesRamp.WAVELENGTH * k));
+		stand = stand.withSessileOakRange(SpeciesRamp.sessileOakField(sessile, habitats.top(),
+				f.standSeed == StandSeed.POLAND ? w.scale.vertical()::metersAboveSea : null, cx << 4, cz << 4));
 		int[] depth = new int[256];
 		for (int i = 0; i < 256; i++) {
 			depth[i] = habitats.hasWater(i) ? habitats.water()[i] - habitats.top()[i] : 0;

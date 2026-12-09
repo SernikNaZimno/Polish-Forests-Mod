@@ -87,6 +87,11 @@ final class FaunaTrials {
 	 * scene), for quick runs while its flight is tuned; the full runs go without it.
 	 */
 	static final boolean JAYS_ONLY = "jay".equals(System.getProperty("polishforests.fauna.only", ""));
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md (R-M3-13): {@code -PfaunaOnly=squirrel} runs only the trials of the red squirrel
+	 * (life in the trees, the flight, the board of aspens and sessile oaks, the MSPT scene).
+	 */
+	static final boolean SQUIRRELS_ONLY = "squirrel".equals(System.getProperty("polishforests.fauna.only", ""));
 	/** Times of day of the activity trial: dawn 6:30, noon, dusk 18:30, midnight. */
 	static final int[] TIMES = {500, 6000, 12500, 18000};
 	static final String[] TIME_NAMES = {"dawn", "noon", "dusk", "night"};
@@ -116,6 +121,10 @@ final class FaunaTrials {
 	void all(TestSingleplayerContext sp, String label, int x, int z, List<SubSeason> lookSeasons, boolean boarExtras) {
 		if (JAYS_ONLY) {
 			jays.all(sp, label, x, z);
+			return;
+		}
+		if (SQUIRRELS_ONLY) {
+			squirrels.all(sp, label, x, z);
 			return;
 		}
 		SeasonDates.set(sp, SubSeason.MID_SUMMER, 0, label);

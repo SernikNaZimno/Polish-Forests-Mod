@@ -174,6 +174,15 @@ public final class TreeStandFeature implements Feature {
 				if (compositions != null || admixture != null) {
 					rule = rule.withLayers(rule.layers().with(compositions, admixture));
 				}
+				// Step DR2: the clonal groups of the aspen and the split of the oaks (the sessile oak).
+				TreeStandPlan.Clones clones = st.clones().map(c -> new TreeStandPlan.Clones(rule(r.condition().match(),
+						r.treesPerChunk(), c.trees()), c.managedShare(), c.naturalShare())).orElse(null);
+				TreeStandPlan.Split split = st.split().map(sp -> new TreeStandPlan.Split(treeIndex(sp.from().tree(), sp.from().species()),
+						rule(r.condition().match(), r.treesPerChunk(), List.of(sp.to())), sp.share(),
+						sp.range() == TreePalette.Admixture.Range.SESSILE_OAK)).orElse(null);
+				if (clones != null || split != null) {
+					rule = rule.withLayers(rule.layers().withDr2(clones, split));
+				}
 			}
 			rules.add(rule);
 		}
@@ -320,6 +329,12 @@ public final class TreeStandFeature implements Feature {
 			stand = stand.withLarchRange(SpeciesRamp.larchField(part, habitats.top(), vertical::metersAboveSea, pos.getMinBlockX(),
 					pos.getMinBlockZ()));
 		}
+		// Step DR2 (M3-11): the range of the sessile oak, the chunk's O and P part times the H part by column (in W1, without
+		// an elevation model, the O and P part alone).
+		double sessile = SpeciesRamp.sessileOak(habitats.oceanicity(), habitats.mountainInfluence(), n.ramp().at(
+				pos.getMiddleBlockX(), pos.getMiddleBlockZ(), SpeciesRamp.WAVELENGTH * k));
+		stand = stand.withSessileOakRange(SpeciesRamp.sessileOakField(sessile, habitats.top(),
+				vertical != null ? vertical::metersAboveSea : null, pos.getMinBlockX(), pos.getMinBlockZ()));
 		int[] planned = TreeStandPlan.of(codes, VegetationColumns.waterDepth(habitats), plan, level.getSeed(), pos.x(), pos.z(),
 				stand);
 		if (planned.length == 0) {

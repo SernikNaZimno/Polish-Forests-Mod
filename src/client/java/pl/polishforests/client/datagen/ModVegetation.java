@@ -377,7 +377,9 @@ final class ModVegetation {
 				.alt(Species.SPRUCE, 100, Species.BIRCH).add(Species.OAK, 50)
 				.composition(StandComposition.SPRUCE_PLANTED).full(Species.SPRUCE, 850).add(Species.SCOTS_PINE, 100)
 				.add(Species.BIRCH, 50)
-				.admixture(0.10F, 0.10F).add(Species.LARCH, 1000);
+				.admixture(0.10F, 0.10F).add(Species.LARCH, 1000)
+				.split(Species.OAK, Species.SESSILE_OAK, BMSW_SESSILE)
+				.clones(ASPEN_MANAGED, ASPEN_NATURAL).add(Species.ASPEN, 1000);
 		t.planned(HabitatCondition.biomes(MIXED_FOREST), 9).add(Species.OAK, 400).add(Species.SCOTS_PINE, 300)
 				.alt(Species.BEECH, 150, Species.SPRUCE).alt(Species.HORNBEAM, 100, Species.LINDEN).add(Species.BIRCH, 50)
 				.managed().add(Species.OAK, 350).add(Species.SCOTS_PINE, 400).alt(Species.BEECH, 120, Species.SPRUCE)
@@ -393,7 +395,9 @@ final class ModVegetation {
 				.composition(StandComposition.PINE_PLANTED).add(Species.SCOTS_PINE, 880).add(Species.OAK, 60).add(Species.BIRCH, 60)
 				.composition(StandComposition.SPRUCE_PLANTED).full(Species.SPRUCE, 850).add(Species.SCOTS_PINE, 80)
 				.add(Species.BIRCH, 40).add(Species.OAK, 30)
-				.admixture(0.20F, 0.15F).add(Species.LARCH, 1000);
+				.admixture(0.20F, 0.15F).add(Species.LARCH, 1000)
+				.split(Species.OAK, Species.SESSILE_OAK, LMSW_SESSILE)
+				.clones(ASPEN_MANAGED, ASPEN_NATURAL).add(Species.ASPEN, 1000);
 		// Oak-hornbeam forest: natural stands two-storied (a1 oak, linden, hornbeam (review of V9, round 1: the name-giving
 		// tree of Tilio-Carpinetum, about a fifth of the a1 trunks), maple and ash, beech in the west and spruce in the
 		// north-east by their range flags; a2 hornbeam with linden), managed ones dominated by oak; regeneration of hornbeam
@@ -410,7 +414,9 @@ final class ModVegetation {
 				.add(Species.ASH, 100).add(Species.HAZEL, 150)
 				.chances(new float[] {0.85F, 0.72F, 0.62F}, new float[] {1.0F, 1.0F, 1.0F}, 0.9F)
 				.composition(StandComposition.PINE_PLANTED).add(Species.SCOTS_PINE, 850).add(Species.OAK, 100).add(Species.BIRCH, 50)
-				.admixture(0.08F, 0.06F).add(Species.LARCH, 1000);
+				.admixture(0.08F, 0.06F).add(Species.LARCH, 1000)
+				.split(Species.OAK, Species.SESSILE_OAK, OAK_HORNBEAM_SESSILE)
+				.clones(ASPEN_MANAGED / 2, ASPEN_NATURAL * 0.75F).add(Species.ASPEN, 1000);
 		// Lowland beech forest (step F1, docs/04 §6 card of the beech forest, research/06 §4.3): a1 beech 70–100% (the
 		// biome already lies within the beech range, O and P, so beech keeps its full weight there; with the ramp a beech
 		// forest at the range edge had 40% oak, S7 review), a weak a2 (the subcanopy at a third of the chance: the beech
@@ -429,7 +435,8 @@ final class ModVegetation {
 				.regeneration().full(Species.BEECH, 850).add(Species.ROWAN, 150)
 				.gapRegeneration().full(Species.BEECH, 650).add(Species.BIRCH, 150).add(Species.ROWAN, 100).add(Species.OAK, 100)
 				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.35F)
-				.admixture(0.05F, 0.04F).add(Species.LARCH, 1000);
+				.admixture(0.05F, 0.04F).add(Species.LARCH, 1000)
+				.split(Species.OAK, Species.SESSILE_OAK, BEECH_SESSILE);
 		t.planned(HabitatCondition.biomes(LOWLAND_BEECH_FOREST), 12)
 				.full(Species.BEECH, 800).add(Species.OAK, 70).add(Species.ASH, 40).add(Species.NORWAY_MAPLE, 45)
 				.add(Species.LINDEN, 45).add(Species.SYCAMORE_MAPLE, 30)
@@ -441,7 +448,8 @@ final class ModVegetation {
 				.gapRegeneration().full(Species.BEECH, 650).add(Species.ASH, 100).add(Species.NORWAY_MAPLE, 100)
 				.add(Species.HAZEL, 150).add(Species.SYCAMORE_MAPLE, 50)
 				.chances(new float[] {0.90F, 0.72F, 0.62F}, new float[] {0.95F, 0.95F, 0.95F}, 0.8F).subcanopyChance(0.35F)
-				.admixture(0.05F, 0.04F).add(Species.LARCH, 1000);
+				.admixture(0.05F, 0.04F).add(Species.LARCH, 1000)
+				.split(Species.OAK, Species.SESSILE_OAK, BEECH_SESSILE);
 		// Step F2 (docs/04 "Projekt F2", research/06 §4.5-4.6, research 08). Alder carr (Ribeso nigri-Alnetum on the
 		// eutrophic peat, Ol): a1 black alder 80-100% with birch and some ash on the drier tussocks, a weak a2 of alder and
 		// birch, an open canopy (N4 60-80%), the alder regenerating on the tussocks and in the gaps with birch and alder
@@ -667,6 +675,11 @@ final class ModVegetation {
 		private List<TreePalette.Entry> admixtureTrees;
 		private float admixtureManaged;
 		private float admixtureNatural;
+		/** Step DR2: the clonal groups of the aspen and the split of the oaks of a planned rule. */
+		private List<TreePalette.Entry> cloneTrees;
+		private float cloneManaged;
+		private float cloneNatural;
+		private TreePalette.Split split;
 		private List<TreePalette.Entry> target;
 		private float[] managedChance;
 		private float[] naturalChance;
@@ -693,6 +706,8 @@ final class ModVegetation {
 			subcanopyChance = 1;
 			compositions = new ArrayList<>();
 			admixtureTrees = null;
+			cloneTrees = null;
+			split = null;
 			managed = new ArrayList<>();
 			subcanopy = new ArrayList<>();
 			regeneration = new ArrayList<>();
@@ -737,6 +752,28 @@ final class ModVegetation {
 			admixtureManaged = managedShare;
 			admixtureNatural = naturalShare;
 			target = admixtureTrees;
+			return this;
+		}
+
+		/**
+		 * Step DR2: the clonal groups of the aspen (TreePalette.Clones): the share of the trees of the basic canopy and of the
+		 * inner part of the gaps that the groups take in the managed and in the natural stands; the trees follow.
+		 */
+		Trees clones(float managedShare, float naturalShare) {
+			cloneTrees = new ArrayList<>();
+			cloneManaged = managedShare;
+			cloneNatural = naturalShare;
+			target = cloneTrees;
+			return this;
+		}
+
+		/**
+		 * Step DR2: a share of the trees of {@code from} in every layer becomes {@code to} within the range of the sessile
+		 * oak (TreePalette.Split); the target of the next trees does not change.
+		 */
+		Trees split(Species from, Species to, float share) {
+			split = new TreePalette.Split(new TreePalette.Entry(from, tree(path(from)), 1000),
+					new TreePalette.Entry(to, tree(path(to)), 1000), share, TreePalette.Admixture.Range.SESSILE_OAK);
 			return this;
 		}
 
@@ -812,9 +849,11 @@ final class ModVegetation {
 					Optional<TreePalette.Admixture> admixture = admixtureTrees == null ? Optional.empty()
 							: Optional.of(new TreePalette.Admixture(List.copyOf(admixtureTrees), admixtureManaged, admixtureNatural,
 									TreePalette.Admixture.Range.LARCH));
+					Optional<TreePalette.Clones> clones = cloneTrees == null ? Optional.empty()
+							: Optional.of(new TreePalette.Clones(List.copyOf(cloneTrees), cloneManaged, cloneNatural));
 					stand = Optional.of(new TreePalette.Stand(List.copyOf(managed), List.copyOf(subcanopy), List.copyOf(regeneration),
 							List.copyOf(gapRegeneration), floats(managedChance), floats(naturalChance), gapChance, subcanopyChance,
-							types, admixture));
+							types, admixture, clones, Optional.ofNullable(split)));
 				}
 				rules.add(new TreePalette.Rule(condition, perChunk, List.copyOf(entries), stand));
 				condition = null;
@@ -1790,4 +1829,17 @@ final class ModVegetation {
 		t.rule(HabitatCondition.biomes(HAY_MEADOW).withAssociations(Association.GROVE_SPRUCES), 7)
 				.form(Species.SPRUCE, TreeForm.Kind.MONTANE, 850).add(Species.SPRUCE, 150);
 	}
+
+	// Track DR, step DR2 of docs/05-m3-drzewa.md (ZM-9: the shares without an exact source in one place, easy to retune
+	// after the game). The aspen's clonal groups take about 2% of the basic canopy of the managed and 4% of the natural
+	// mixed pine and mixed forests (the oak-hornbeam forest 1% and 3%; Os 1-5%, a pioneer of the edges and gaps
+	// [S R-eko §3.2]); the sessile oak is within its range 80% of the oaks of the mixed pine forest (So 70 / Dbb 20 of the
+	// managed stands, Dbb at least a third of the oaks [Ź R-eko §2.1 N3]), 55% of the mixed forest's, 40% of the oak-hornbeam
+	// forest's (Galio-Carpinetum in the west and the south) and 50% of the lowland beech forest's admixture [Ź R-eko §2.5].
+	static final float ASPEN_MANAGED = 0.02F;
+	static final float ASPEN_NATURAL = 0.04F;
+	static final float BMSW_SESSILE = 0.8F;
+	static final float LMSW_SESSILE = 0.55F;
+	static final float OAK_HORNBEAM_SESSILE = 0.4F;
+	static final float BEECH_SESSILE = 0.5F;
 }

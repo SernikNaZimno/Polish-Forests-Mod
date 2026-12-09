@@ -215,6 +215,8 @@ SAPLING_LEAVES = {
     'gray_alder': [["0020", "0211", "2121", "1113", "0130", "0010"], ["020", "212", "111", "113", "010"]],
     # Step DR2: the aspen round with a short point, on a long stalk (the stalk row at the bottom).
     'aspen': [["0220", "2111", "2111", "1113", "0130", "0010", "0010"], ["020", "211", "113", "030", "010"]],
+    # Step DR2: the oak (the sessile oak's sapling) obovate with rounded lobes in pairs, on a stalk (the bottom row).
+    'oak': [["0220", "2112", "0211", "2111", "0113", "0130", "0010"], ["020", "212", "011", "213", "010", "010"]],
 }
 
 

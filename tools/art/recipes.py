@@ -2147,9 +2147,11 @@ TEXTURES = [
 #   bark       dict(make, palette, params, variants=[params of each further variant], expect, palette_use, note)
 #   base_bark  the same as bark, the textures <species>_base_bark[_n] (the thick radii of the trunk, ModBlockModels)
 #   leaves     dict(params, expect, note): the broadleaf recipe for the foliage tint (<species>_leaves)
-#   stripped   (four colors dark to light, expect, note): stripped_<species>_trunk
+#   stripped   (four colors dark to light, expect, note): stripped_<species>_trunk (optional: without it the species takes
+#              another species' stripped side, ModBlockModels.strippedSide)
 #   sapling    (params of wood.sapling, note): <species>_sapling
-#   twigs      (tint, opacity, zigzag, branch length, side length, fork, tries, note): <species>_twigs
+#   twigs      (tint, opacity, zigzag, branch length, side length, fork, tries, note): <species>_twigs (optional: without it
+#              the species takes another species' twigs, ModBlockModels.twigsTexture)
 # Step DR2: the aspen. The bark smooth and greenish gray (the beech recipe with a greener cast, the dark diamond-shaped
 # lenticels as its dark branch scars, faint algae), at the base of the old trees dark gray, furrowed into narrow
 # ridges (the furrowed recipe, darker and grayer than the elm); the bare wood white to pale cream with a faint greenish
@@ -2163,6 +2165,12 @@ ASPEN_BASE = dict(lines=5, amp=1.0, wave=3, jitter=0.6, plate=(3, 7), cross='dia
 ASPEN_BASE_EXPECT = {'luma': (62, 90), 'dark': 0.08, 'grain': 1.5, 'distinct': (('black_alder_bark', 4), ('elm_bark', 6))}
 SAPLING_SHAPE_ASPEN = dict(SAPLING_SHAPE, leaf='aspen', leaf_every=2, zigzag=0.0, shoot_len=(2, 3),
                            colors=['#5e6258', '#7e8476', '#3a6a2a', '#4b8034', '#62983f'])
+SESSILE_OAK = dict(OAK, lines=5, amp=0.7, wave=5, jitter=0.4, plate=(4, 8), cross='diag',
+                   lums=(66, 82, 86, 99, 108, 110), sat=0.3, hue_shift=-6)
+SESSILE_OAK_VARIANT = dict(SESSILE_OAK, variant_offset=0.3, tries=200)
+SESSILE_OAK_EXPECT = {'luma': (80, 102), 'dark': 0.05, 'grain': 2.0, 'distinct': (('oak_bark', 4), ('elm_bark', 4))}
+SAPLING_SHAPE_SESSILE_OAK = dict(SAPLING_SHAPE, leaf='oak', leaf_every=2, zigzag=0.15, shoot_len=(2, 3),
+                                 colors=['#5c4c3c', '#7a6650', '#3c5e2a', '#4e7434', '#64883e'])
 SPECIES_ART = {
     'aspen': dict(
         bark=dict(make=bark_beech, palette='beech_bark', params=ASPEN, variants=[ASPEN_VARIANT], expect=ASPEN_EXPECT,
@@ -2180,6 +2188,16 @@ SPECIES_ART = {
         sapling=(SAPLING_SHAPE_ASPEN, 'young aspen: round leaves on long stalks along a straight gray-green stem'),
         twigs=('#bcb4a8', 0.24, 0.20, (8, 14), (3, 5), 0.35, 96,
                'aspen: glossy gray-brown shoots with pointed, resinous buds'),
+    ),
+    # Step DR2: the sessile oak. Its bark of the oak's furrowed recipe, finer and more regular: more and shallower,
+    # straighter longitudinal ridges, longer platelets, a little grayer and lighter than the pedunculate oak's; its
+    # sapling with the oak's lobed leaves on longer stalks. Its leaves (broadleaf_leaves), stripped wood (the oak's own
+    # stripped trunk) and bare twigs (the oak's) are the pedunculate oak's, so the entry has no such keys.
+    'sessile_oak': dict(
+        bark=dict(make=bark_furrowed, palette='oak_bark', params=SESSILE_OAK, variants=[SESSILE_OAK_VARIANT],
+                  expect=SESSILE_OAK_EXPECT, palette_use='hue of the oak bark photo, made finer and grayer by the recipe',
+                  note='sessile oak: fine, regular longitudinal ridges, shallower and less broken than the pedunculate oak bark'),
+        sapling=(SAPLING_SHAPE_SESSILE_OAK, 'young sessile oak: lobed leaves on longer stalks along a straight gray-brown stem'),
     ),
 }
 
@@ -2201,11 +2219,14 @@ def species_textures(name, d):
         lv = d['leaves']
         out.append(Texture(f'{name}_leaves', 'leaves', leaves_broadleaf, f'{name}_leaves/1', None, tint='foliage',
                            mcmeta=LEAVES_MCMETA, params=lv['params'], expect=lv['expect'], note=lv['note']))
-    colors, expect, note = d['stripped']
-    out.append(Texture(f'stripped_{name}_trunk', 'stripped', wood.stripped_side, f'stripped_{name}_trunk/1', None,
-                       params=dict(colors=colors, streak=0, tries=64), expect=expect, palette_use=None, note=note))
+    if d.get('stripped') is not None:
+        colors, expect, note = d['stripped']
+        out.append(Texture(f'stripped_{name}_trunk', 'stripped', wood.stripped_side, f'stripped_{name}_trunk/1', None,
+                           params=dict(colors=colors, streak=0, tries=64), expect=expect, palette_use=None, note=note))
     params, note = d['sapling']
     out.append(Texture(f'{name}_sapling', 'sapling', wood.sapling, f'{name}_sapling/1', None, params=params, note=note))
+    if d.get('twigs') is None:
+        return out
     color, opacity, zigzag, length, side, fork, tries, note = d['twigs']
     out.append(Texture(f'{name}_twigs', 'twigs', twigs, f'{name}_twigs/1', None, tint=color, mcmeta=LEAVES_MCMETA,
                        params=dict(opacity=opacity, zigzag=zigzag, length=length, side=side, fork=fork, tip=2, gray=TWIG_GRAY,

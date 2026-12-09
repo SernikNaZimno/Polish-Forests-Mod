@@ -45,11 +45,13 @@ class AspenStepDr2Test {
 
 	@Test
 	void aspenConstantsAreAtTheEnds() {
+		// Appended after the stone pine (Species) and the larch (the block enums); stage 2 appended the sessile oak's blocks
+		// after the aspen's (the species constant of the sessile oak is older, ordinal 17).
 		assertSame(Species.ASPEN, Species.values()[Species.values().length - 1]);
-		assertSame(TreeTrunk.ASPEN, TreeTrunk.values()[TreeTrunk.values().length - 1]);
-		assertSame(StrippedTrunk.ASPEN, StrippedTrunk.values()[StrippedTrunk.values().length - 1]);
-		assertSame(RootFlare.ASPEN, RootFlare.values()[RootFlare.values().length - 1]);
-		assertSame(TreeFoliage.ASPEN, TreeFoliage.values()[TreeFoliage.values().length - 1]);
+		assertEquals(TreeTrunk.LARCH.ordinal() + 1, TreeTrunk.ASPEN.ordinal());
+		assertEquals(StrippedTrunk.LARCH.ordinal() + 1, StrippedTrunk.ASPEN.ordinal());
+		assertEquals(RootFlare.LARCH.ordinal() + 1, RootFlare.ASPEN.ordinal());
+		assertEquals(TreeFoliage.LARCH.ordinal() + 1, TreeFoliage.ASPEN.ordinal());
 		assertEquals("aspen_trunk", TreeTrunk.ASPEN.id());
 		assertEquals("stripped_aspen_trunk", StrippedTrunk.ASPEN.id());
 		assertEquals("aspen_root_flare", RootFlare.ASPEN.id());

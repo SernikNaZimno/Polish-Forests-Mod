@@ -106,6 +106,8 @@ final class ModBlockModels extends FabricModelProvider {
 			case LARCH -> List.of(own("larch_bark"), own("larch_bark_2"));
 			// Step DR2: the aspen's smooth greenish gray bark with dark diamond lenticels (the thick radii: thickBarks).
 			case ASPEN -> List.of(own("aspen_bark"), own("aspen_bark_2"));
+			// Step DR2: the sessile oak's fine, regular gray-brown ridges.
+			case SESSILE_OAK -> List.of(own("sessile_oak_bark"), own("sessile_oak_bark_2"));
 		};
 	}
 
@@ -137,7 +139,7 @@ final class ModBlockModels extends FabricModelProvider {
 			case SCOTS_PINE, SCOTS_PINE_UPPER, SCOTS_PINE_TRANSITION, SCOTS_PINE_TRANSITION_UPPER -> own("scots_pine_log_top");
 			case SPRUCE -> vanilla("spruce_log_top");
 			case BIRCH -> vanilla("birch_log_top");
-			case OAK -> vanilla("oak_log_top");
+			case OAK, SESSILE_OAK -> vanilla("oak_log_top");
 			// Step DR2: the aspen drops the vanilla poplar log, so its ends are the poplar log's top.
 			case POPLAR, ASPEN -> vanilla("poplar_log_top");
 			case HORNBEAM, LINDEN, BEECH, ASH, NORWAY_MAPLE, BLACK_ALDER, ELM, FIR, SYCAMORE_MAPLE, WHITE_WILLOW, GRAY_ALDER, ROWAN,
@@ -166,6 +168,8 @@ final class ModBlockModels extends FabricModelProvider {
 			case SPRUCE -> vanilla("stripped_spruce_log");
 			case BIRCH -> vanilla("stripped_birch_log");
 			case POPLAR -> vanilla("stripped_poplar_log");
+			// Step DR2: the sessile oak's wood is the oak's (the oak's own stripped trunk).
+			case SESSILE_OAK -> own(pl.polishforests.block.StrippedTrunk.OAK.id());
 			default -> own(t.id());
 		};
 	}
@@ -176,7 +180,7 @@ final class ModBlockModels extends FabricModelProvider {
 			case SCOTS_PINE -> own("stripped_scots_pine_log_top");
 			case SPRUCE -> vanilla("stripped_spruce_log_top");
 			case BIRCH -> vanilla("stripped_birch_log_top");
-			case OAK -> vanilla("stripped_oak_log_top");
+			case OAK, SESSILE_OAK -> vanilla("stripped_oak_log_top");
 			case POPLAR, ASPEN -> vanilla("stripped_poplar_log_top");
 			case HORNBEAM, LINDEN, BEECH, ASH, NORWAY_MAPLE, BLACK_ALDER, ELM, FIR, SYCAMORE_MAPLE, WHITE_WILLOW, GRAY_ALDER, ROWAN,
 					STONE_PINE, LARCH ->
@@ -456,6 +460,11 @@ final class ModBlockModels extends FabricModelProvider {
 		};
 	}
 
+	/** The bare twigs of a deciduous species: its own, the sessile oak the pedunculate oak's (step DR2). */
+	static Identifier twigsTexture(TreeFoliage f) {
+		return own((f == TreeFoliage.SESSILE_OAK ? TreeFoliage.OAK : f).species().id() + "_twigs");
+	}
+
 	/** The sapling texture of a species: own, except oak, birch and spruce from vanilla by id (D2). */
 	static Identifier saplingTexture(TreeFoliage f) {
 		return switch (f) {
@@ -481,8 +490,8 @@ final class ModBlockModels extends FabricModelProvider {
 			// Step V13 (T-D5): the bare twigs of the leafless crown, a seasonal alternative of the client (tint index 1);
 			// step TT4: also the larch, the only conifer that sheds its needles.
 			new ModelTemplate(Optional.of(PolishForests.id(GroundTemplates.TWIGS)), Optional.empty(), TextureSlot.ALL)
-					.create(pl.polishforests.client.ClientSeasonModels.twigs(f), TextureMapping.cube(new Material(own(f.species().id()
-							+ "_twigs"))), gen.modelOutput);
+					.create(pl.polishforests.client.ClientSeasonModels.twigs(f), TextureMapping.cube(new Material(twigsTexture(f))),
+							gen.modelOutput);
 		}
 		if (f == TreeFoliage.ROWAN) {
 			// Step F6: the rowan's fruit clusters over its leaves, unripe and ripe (seasonal alternatives of the client).

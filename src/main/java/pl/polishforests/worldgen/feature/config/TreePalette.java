@@ -43,6 +43,9 @@ public record TreePalette(List<Rule> rules) {
 				// Step DR1: the canopies of the composition types and the admixture.
 				st.compositions().forEach(c -> entries.addAll(c.canopy()));
 				st.admixture().ifPresent(a -> entries.addAll(a.trees()));
+				// Step DR2: the aspen of the clonal groups and the sessile oak of the split.
+				st.clones().ifPresent(c -> entries.addAll(c.trees()));
+				st.split().ifPresent(sp -> entries.add(sp.to()));
 			});
 			for (Entry e : entries) {
 				Species s = e.species();
@@ -133,10 +136,12 @@ public record TreePalette(List<Rule> rules) {
 	 *                        beech forest; 1, the default, leaves the field out of the JSON)
 	 * @param compositions    step DR1: the canopies of the composition types of the managed stands (empty: none)
 	 * @param admixture       step DR1: the admixture of the canopy (the larch), or empty
+	 * @param clones          step DR2: the clonal groups of the aspen, or empty
+	 * @param split           step DR2: the sessile oak's share of the oaks, or empty
 	 */
 	public record Stand(List<Entry> managedCanopy, List<Entry> subcanopy, List<Entry> regeneration, List<Entry> gapRegeneration,
 			List<Float> managedChance, List<Float> naturalChance, float gapChance, float subcanopyChance,
-			List<CompositionCanopy> compositions, Optional<Admixture> admixture) {
+			List<CompositionCanopy> compositions, Optional<Admixture> admixture, Optional<Clones> clones, Optional<Split> split) {
 		private static final Codec<List<Float>> CHANCES = Codec.floatRange(0, 1).listOf(3, 3);
 		public static final Codec<Stand> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Entry.CODEC.listOf().optionalFieldOf("managed_canopy", List.of()).forGetter(Stand::managedCanopy),
@@ -150,14 +155,25 @@ public record TreePalette(List<Rule> rules) {
 				// Step DR1 of docs/05-m3-drzewa.md: the canopies of the composition types and the admixture (optional, so the
 				// palettes before DR1 and the rules without them read as before).
 				CompositionCanopy.CODEC.listOf().optionalFieldOf("compositions", List.of()).forGetter(Stand::compositions),
-				Admixture.CODEC.optionalFieldOf("admixture").forGetter(Stand::admixture)
+				Admixture.CODEC.optionalFieldOf("admixture").forGetter(Stand::admixture),
+				// Step DR2: the clonal groups of the aspen and the split of the oaks (optional, as the fields of step DR1).
+				Clones.CODEC.optionalFieldOf("clones").forGetter(Stand::clones),
+				Split.CODEC.optionalFieldOf("split").forGetter(Stand::split)
 		).apply(i, Stand::new));
+
+		/** A stand of step DR1 (without the clonal groups and the split of step DR2). */
+		public Stand(List<Entry> managedCanopy, List<Entry> subcanopy, List<Entry> regeneration, List<Entry> gapRegeneration,
+				List<Float> managedChance, List<Float> naturalChance, float gapChance, float subcanopyChance,
+				List<CompositionCanopy> compositions, Optional<Admixture> admixture) {
+			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managedChance, naturalChance, gapChance, subcanopyChance,
+					compositions, admixture, Optional.empty(), Optional.empty());
+		}
 
 		/** A stand without composition types and admixture (every stand before step DR1). */
 		public Stand(List<Entry> managedCanopy, List<Entry> subcanopy, List<Entry> regeneration, List<Entry> gapRegeneration,
 				List<Float> managedChance, List<Float> naturalChance, float gapChance, float subcanopyChance) {
 			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managedChance, naturalChance, gapChance, subcanopyChance,
-					List.of(), Optional.empty());
+					List.of(), Optional.empty(), Optional.empty(), Optional.empty());
 		}
 	}
 
@@ -204,7 +220,9 @@ public record TreePalette(List<Rule> rules) {
 
 		/** The range of an admixture in the natural stands. */
 		public enum Range {
-			NONE("none"), LARCH("larch");
+			NONE("none"), LARCH("larch"),
+			/** Step DR2: the range of the sessile oak ({@code SpeciesRanges.sessileOak} through the range ramp). */
+			SESSILE_OAK("sessile_oak");
 
 			public static final Codec<Range> CODEC = Codec.STRING.comapFlatMap(id -> Arrays.stream(values())
 					.filter(r -> r.id.equals(id)).findFirst().map(DataResult::success)
@@ -215,6 +233,43 @@ public record TreePalette(List<Rule> rules) {
 				this.id = id;
 			}
 		}
+	}
+
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md: the clonal groups of the aspen ({@code TreeStandPlan.Clones}): disks of a few to over
+	 * a dozen blocks where the trees of the basic canopy and of the inner part of the canopy gaps are one of {@code trees};
+	 * the groups take about {@code managed_share} of those trees in the managed stands and {@code natural_share} in the
+	 * natural ones. A tree of a group keeps its place (the clones change the species of a tree, never whether it grows).
+	 *
+	 * @param trees        the species of the clones (the aspen)
+	 * @param managedShare share of the trees the groups take in a managed stand
+	 * @param naturalShare share in a natural stand
+	 */
+	public record Clones(List<Entry> trees, float managedShare, float naturalShare) {
+		public static final Codec<Clones> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Entry.CODEC.listOf().fieldOf("trees").forGetter(Clones::trees),
+				Codec.floatRange(0, 0.2F).fieldOf("managed_share").forGetter(Clones::managedShare),
+				Codec.floatRange(0, 0.2F).fieldOf("natural_share").forGetter(Clones::naturalShare)
+		).apply(i, Clones::new));
+	}
+
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md: a share of the trees of {@code from} (the pedunculate oak) in every layer of a rule
+	 * becomes {@code to} (the sessile oak): {@code share} times the range factor of {@code range} at the column. A tree
+	 * keeps its place.
+	 *
+	 * @param from  the tree that splits (its placed feature)
+	 * @param to    the tree it becomes
+	 * @param share largest share of the {@code from} trees that become {@code to}, within the range
+	 * @param range the range ({@code sessile_oak}: {@code SpeciesRanges.sessileOak} through the range ramp)
+	 */
+	public record Split(Entry from, Entry to, float share, Admixture.Range range) {
+		public static final Codec<Split> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Entry.CODEC.fieldOf("from").forGetter(Split::from),
+				Entry.CODEC.fieldOf("to").forGetter(Split::to),
+				Codec.floatRange(0, 1).fieldOf("share").forGetter(Split::share),
+				Admixture.Range.CODEC.optionalFieldOf("range", Admixture.Range.NONE).forGetter(Split::range)
+		).apply(i, Split::new));
 	}
 
 	/**

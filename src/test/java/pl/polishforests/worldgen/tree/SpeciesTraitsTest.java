@@ -70,7 +70,9 @@ class SpeciesTraitsTest {
 		for (TreeFoliage f : TreeFoliage.values()) {
 			assertEquals(needles.contains(f.species()), f.conifer(), f + " conifer");
 			assertEquals(needles.contains(f.species()) && f != TreeFoliage.LARCH, f.evergreen(), f + " evergreen");
-			assertEquals(f == TreeFoliage.OAK || f == TreeFoliage.HORNBEAM || f == TreeFoliage.BEECH, f.marcescent(), f + " marcescent");
+			// Step DR2 (stage 2): the sessile oak keeps its leaves as the pedunculate oak.
+			assertEquals(f == TreeFoliage.OAK || f == TreeFoliage.HORNBEAM || f == TreeFoliage.BEECH || f == TreeFoliage.SESSILE_OAK,
+					f.marcescent(), f + " marcescent");
 		}
 		assertEquals(Set.of("scots_pine", "spruce", "fir", "larch", "yew", "stone_pine"), ForestCensus.CONIFERS);
 		for (Species s : Species.values()) {
@@ -80,7 +82,7 @@ class SpeciesTraitsTest {
 			assertEquals(s == Species.ROWAN, SpeciesShape.understory(s), s + " understory");
 			assertEquals(s == Species.STONE_PINE, SpeciesShape.longCrown(s), s + " long crown");
 			assertEquals(s == Species.ROWAN, TreeFruit.fruiting(s), s + " fruit");
-			assertEquals(s == Species.OAK || s == Species.ASH, SpeciesTraits.of(s).stagHead(), s + " stag head");
+			assertEquals(s == Species.OAK || s == Species.ASH || s == Species.SESSILE_OAK, SpeciesTraits.of(s).stagHead(), s + " stag head");
 			assertEquals(s == Species.ASPEN, SpeciesTraits.of(s).suckers(), s + " root suckers");
 			if (!s.shrub()) {
 				assertEquals(EnumSet.of(Species.SCOTS_PINE, Species.SPRUCE, Species.FIR, Species.STONE_PINE, Species.LARCH, Species.YEW)
@@ -88,6 +90,7 @@ class SpeciesTraitsTest {
 			}
 		}
 		assertArrayEquals(new double[] {0.45, 0.30, 0.17, 0.08}, forms(Species.OAK));
+		assertArrayEquals(forms(Species.OAK), forms(Species.SESSILE_OAK));
 		assertArrayEquals(new double[] {0.30, 0.30, 0.05, 0.35}, forms(Species.SPRUCE));
 		assertArrayEquals(new double[] {0.35, 0.10, 0.27, 0.28}, forms(Species.WHITE_WILLOW));
 		assertArrayEquals(new double[] {0.30, 0.38, 0.25, 0.07}, forms(Species.STONE_PINE));

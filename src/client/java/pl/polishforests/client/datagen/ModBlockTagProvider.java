@@ -75,7 +75,7 @@ final class ModBlockTagProvider {
 	/** The vanilla block tag a species tag goes into (the item tags all go into {@code #logs_that_burn}). */
 	static BlockItemTagId vanillaParent(Species s) {
 		return switch (s) {
-			case OAK -> BlockItemTags.OAK_LOGS;
+			case OAK, SESSILE_OAK -> BlockItemTags.OAK_LOGS;
 			case BIRCH -> BlockItemTags.BIRCH_LOGS;
 			case SPRUCE -> BlockItemTags.SPRUCE_LOGS;
 			default -> BlockItemTags.LOGS_THAT_BURN;

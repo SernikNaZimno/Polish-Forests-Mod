@@ -40,7 +40,9 @@ public enum RootFlare {
 	/** Step TT4: the larch's buttresses (a deep heart root system, a windfirm tree of the slopes). */
 	LARCH(TreeTrunk.LARCH),
 	/** Step DR2: the aspen's low flares (a wide, shallow root system with sinkers and the root suckers of its clones). */
-	ASPEN(TreeTrunk.ASPEN);
+	ASPEN(TreeTrunk.ASPEN),
+	/** Step DR2: the sessile oak's buttresses (a deep heart root system with a tap root, as the pedunculate oak's). */
+	SESSILE_OAK(TreeTrunk.SESSILE_OAK);
 
 	private final TreeTrunk trunk;
 

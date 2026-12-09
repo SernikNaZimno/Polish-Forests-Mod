@@ -845,6 +845,11 @@ public final class ForestCensus {
 			for (String key : ForestNorms.COMPOSITION_KEYS) {
 				m.put(ForestNorms.COMPOSITION + key, a1.isEmpty() ? Double.NaN : 100.0 * composition.get(key) / a1.size());
 			}
+			// Step DR2: the sessile oak's share of the oaks of a1 (a check).
+			// (by the species id, as the groups of the composition norms: ForestNorms.GROUPS).
+			long sessile = a1.stream().filter(t -> t.species() != null && t.species().id().equals("sessile_oak")).count();
+			int a1Oaks = composition.get("oak");
+			m.put(ForestNorms.SESSILE_OAK_OF_OAKS, a1Oaks == 0 ? Double.NaN : 100.0 * sessile / a1Oaks);
 			m.put(ForestNorms.CANOPY, percent(canopy, groundColumns));
 			m.put(ForestNorms.GAP_SHARE, percent(gapColumns, groundColumns));
 			m.put(ForestNorms.GAP_DIAMETER, gapSizes.isEmpty() ? Double.NaN

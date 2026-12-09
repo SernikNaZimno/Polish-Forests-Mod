@@ -102,7 +102,9 @@ public final class SpeciesTraits {
 		// the rowan, a tree of the lower layers with fruit, breaks under the snow and falls whole.
 		put(Species.GRAY_ALDER, new Builder().stool(0.35).death(0.40, 0.25, 0.22, 0.13));
 		put(Species.ROWAN, new Builder().understory().fruiting().death(0.50, 0.15, 0.25, 0.10));
-		put(Species.SESSILE_OAK, new Builder());
+		// Step DR2: the sessile oak as the pedunculate oak (the juvenile marcescence, long-standing snags, stag-headed).
+		put(Species.SESSILE_OAK, new Builder().marcescence(0.5, 0.4, 0.0).death(0.45, 0.30, 0.17, 0.08).snagBreak(0.6, 0.85)
+				.stagHead());
 		// Shrubs (broad-leaved, deciduous).
 		put(Species.OSIER, new Builder());
 		put(Species.HAZEL, new Builder());

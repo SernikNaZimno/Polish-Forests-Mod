@@ -49,7 +49,9 @@ public enum StrippedTrunk {
 	/** Step TT4: European larch, a narrow yellowish sapwood around a red-brown heartwood. */
 	LARCH(TreeTrunk.LARCH, MapColor.TERRACOTTA_ORANGE),
 	/** Step DR2: aspen, a white to pale greenish cream soft wood without a colored heartwood. */
-	ASPEN(TreeTrunk.ASPEN, MapColor.SAND);
+	ASPEN(TreeTrunk.ASPEN, MapColor.SAND),
+	/** Step DR2: sessile oak, a light yellowish sapwood around a brown heartwood (as the pedunculate oak's wood). */
+	SESSILE_OAK(TreeTrunk.SESSILE_OAK, MapColor.WOOD);
 
 	private final TreeTrunk trunk;
 	private final MapColor mapColor;
@@ -108,6 +110,7 @@ public enum StrippedTrunk {
 			case STONE_PINE -> ModBlocks.wood(WoodSet.STONE_PINE).strippedLog();
 			case LARCH -> ModBlocks.wood(WoodSet.LARCH).strippedLog();
 			case ASPEN -> Blocks.STRIPPED_POPLAR_LOG;
+			case SESSILE_OAK -> Blocks.STRIPPED_OAK_LOG;
 		};
 	}
 

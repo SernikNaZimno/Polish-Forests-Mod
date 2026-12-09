@@ -138,6 +138,8 @@ final class SquirrelTrials {
 		int[] at = mixedPine(sp, x, z);
 		life(sp, label, at[0], at[1]);
 		flight(sp, label, at[0], at[1]);
+		// Step DR2 (R-M3-13): the new trees of the step, the slender aspen and the sessile oak, on a cleared board.
+		board(sp, label, at[0], at[1]);
 	}
 
 	/** The nearest mixed pine forest to the place (the search of find biome), or the place itself. */
@@ -176,6 +178,20 @@ final class SquirrelTrials {
 		context.waitTicks(200);
 		long[] since = sp.getServer().computeOnServer(s -> mark());
 		List<RedSquirrel> squirrels = place(sp, LIFE_COUNT);
+		watch(sp, label + " squirrels in a mixed pine forest at " + x + " " + z, label, squirrels, since);
+	}
+
+	/**
+	 * Watches squirrels for {@value #LIFE_TICKS} ticks: where they are every {@value #LIFE_SAMPLE} ticks, whether one is
+	 * stuck in blocks or fell with damage (fails), and at least one sample on a trunk or in a crown; then removes them.
+	 */
+	private void watch(TestSingleplayerContext sp, String title, String label, List<RedSquirrel> squirrels, long[] since) {
+		watch(sp, title, label, squirrels, since, () -> { });
+	}
+
+	/** {@link #watch} with a hook after each sample (on the client thread). */
+	private void watch(TestSingleplayerContext sp, String title, String label, List<RedSquirrel> squirrels, long[] since,
+			Runnable sample) {
 		Map<String, Integer> where = new TreeMap<>();
 		int samples = 0;
 		List<String> stuck = new ArrayList<>();
@@ -196,12 +212,13 @@ final class SquirrelTrials {
 				}
 			});
 			samples++;
+			sample.run();
 		}
 		int all = where.values().stream().mapToInt(Integer::intValue).sum();
 		int inTrees = where.getOrDefault("trunk", 0) + where.getOrDefault("crown", 0);
 		long alive = sp.getServer().computeOnServer(s -> squirrels.stream().filter(Entity::isAlive).count());
-		census.line("%s squirrels in a mixed pine forest at %d %d: %d placed (%d alive after %d ticks), %d samples: %s; in the trees %.1f%%"
-				+ " (trunk %.1f%%, crown %.1f%%); stuck %d; %s", label, x, z, LIFE_COUNT, alive, LIFE_TICKS, samples, where,
+		census.line("%s: %d placed (%d alive after %d ticks), %d samples: %s; in the trees %.1f%%"
+				+ " (trunk %.1f%%, crown %.1f%%); stuck %d; %s", title, squirrels.size(), alive, LIFE_TICKS, samples, where,
 				100.0 * inTrees / Math.max(1, all), 100.0 * where.getOrDefault("trunk", 0) / Math.max(1, all),
 				100.0 * where.getOrDefault("crown", 0) / Math.max(1, all), stuck.size(), counters(since));
 		if (inTrees == 0) {
@@ -216,6 +233,89 @@ final class SquirrelTrials {
 			census.fail("%s: %d falls of squirrels with damage", label, hurt);
 		}
 		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
+	}
+
+	// ------------------------------------------------------------------ the board of the trees of step DR2
+
+	/** Step DR2: the trees of the board, their place from its center (x, z) and species. */
+	private static final int[][] BOARD_TREES = {{0, 0}, {9, 3}, {-8, 5}, {3, -9}, {-6, -7}, {10, -6}, {-10, -2}};
+	private static final int BOARD_HALF = 16;
+	private static final int BOARD_CLEAR = 44;
+
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md (R-M3-13: the squirrel on the new shapes): a cleared board of grass at the place
+	 * with five mature aspens (the slender stem, a high crown of few ascending branches) and two sessile oaks of the
+	 * planner, {@value #LIFE_COUNT} squirrels among them, watched as in {@link #life}: none stuck, none hurt by a fall,
+	 * some in the trees, and at least one sample on an aspen.
+	 */
+	void board(TestSingleplayerContext sp, String label, int x, int z) {
+		int y = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (int cx = (x - BOARD_HALF) >> 4; cx <= (x + BOARD_HALF) >> 4; cx++) {
+				for (int cz = (z - BOARD_HALF) >> 4; cz <= (z + BOARD_HALF) >> 4; cz++) {
+					level.getChunk(cx, cz);
+				}
+			}
+			int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+			for (int dx = -BOARD_HALF; dx <= BOARD_HALF; dx++) {
+				for (int dz = -BOARD_HALF; dz <= BOARD_HALF; dz++) {
+					for (int dy = -4; dy < BOARD_CLEAR; dy++) {
+						net.minecraft.world.level.block.state.BlockState b = dy >= 0 ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+								: dy == -1 ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState()
+								: net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState();
+						level.setBlock(p.set(x + dx, top + dy, z + dz), b, 2);
+					}
+				}
+			}
+			for (int i = 0; i < BOARD_TREES.length; i++) {
+				pl.polishforests.worldgen.habitat.Species species = i < 5 ? pl.polishforests.worldgen.habitat.Species.ASPEN
+						: pl.polishforests.worldgen.habitat.Species.SESSILE_OAK;
+				pl.polishforests.worldgen.tree.TreeVoxels v = pl.polishforests.worldgen.tree.TreeShapePlan.plan(
+						new pl.polishforests.worldgen.tree.TreeRequest(species, pl.polishforests.worldgen.tree.CrownLayer.CANOPY,
+								pl.polishforests.worldgen.tree.AgeClass.MATURE, level.getSeed(), x + BOARD_TREES[i][0], top,
+								z + BOARD_TREES[i][1]));
+				pl.polishforests.worldgen.feature.ProceduralTreeFeature.write(level, v, species,
+						pl.polishforests.worldgen.tree.CrownLayer.CANOPY, pl.polishforests.worldgen.tree.AgeClass.MATURE);
+			}
+			return top;
+		});
+		sp.getServer().runCommand(String.format(Locale.ROOT, "tp @a %.2f %d %.2f", x + 0.5, y, z + BOARD_HALF - 2.5));
+		context.waitTicks(100);
+		long[] since = sp.getServer().computeOnServer(s -> mark());
+		List<RedSquirrel> squirrels = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			List<RedSquirrel> out = new ArrayList<>();
+			for (int i = 0; i < LIFE_COUNT; i++) {
+				int[] t = BOARD_TREES[i % BOARD_TREES.length];
+				RedSquirrel q = ModEntities.redSquirrel().create(level, EntitySpawnReason.COMMAND);
+				q.snapTo(x + t[0] + (i < BOARD_TREES.length ? 4.5 : -3.5), y, z + t[1] + 0.5, level.getRandom().nextFloat() * 360, 0);
+				q.finalizeSpawn(level, level.getCurrentDifficultyAt(q.blockPosition()), EntitySpawnReason.COMMAND, null);
+				level.addFreshEntity(q);
+				out.add(q);
+			}
+			return out;
+		});
+		// Samples on an aspen trunk: a squirrel in the tree mode within a block of the stem of one of the five aspens.
+		int[] onAspen = {0};
+		Runnable count = () -> sp.getServer().runOnServer(s -> {
+			for (RedSquirrel q : squirrels) {
+				if (q.isAlive() && q.inTree()) {
+					for (int i = 0; i < 5; i++) {
+						if (Math.abs(q.getX() - (x + BOARD_TREES[i][0] + 0.5)) <= 1.5 && Math.abs(q.getZ() - (z + BOARD_TREES[i][1] + 0.5)) <= 1.5) {
+							onAspen[0]++;
+							break;
+						}
+					}
+				}
+			}
+		});
+		watch(sp, label + " squirrels on the board of 5 aspens and 2 sessile oaks at " + x + " " + z + " (step DR2)", label, squirrels,
+				since, count);
+		census.line("%s squirrels on the board of step DR2: %d samples on an aspen stem", label, onAspen[0]);
+		if (onAspen[0] == 0) {
+			census.fail("%s: no squirrel on the stem of an aspen of the board of step DR2", label);
+		}
 	}
 
 	// ------------------------------------------------------------------ flight up a tree

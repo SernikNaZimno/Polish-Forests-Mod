@@ -140,6 +140,8 @@ public final class RootPlan {
 			// Step DR2: the aspen, a wide, shallow root system of long laterals with sinkers (the root suckers of its clonal
 			// groups grow from them) and small flares, no tap root.
 			case ASPEN -> new Habit(2, 4, 2, 5, 7, 0.95, 2, 3, 0, true);
+			// Step DR2: the sessile oak, a deep heart root system with a strong tap root, as the pedunculate oak's.
+			case SESSILE_OAK -> new Habit(4, 6, 3, 4, 6, 0.8, 3, 5, 4, true);
 			default -> throw new IllegalArgumentException("no root habit for " + species);
 		};
 	}

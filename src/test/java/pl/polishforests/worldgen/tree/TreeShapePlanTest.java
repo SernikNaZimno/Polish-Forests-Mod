@@ -33,9 +33,17 @@ class TreeShapePlanTest {
 	 * alone (even k) or in the stand form of a uniform stand (odd k).
 	 */
 	private static List<TreeRequest> lone(int perCell) {
+		return lone(perCell, java.util.Set.of());
+	}
+
+	/** {@link #lone} without some species (left out before the draws, so the requests of the others stay). */
+	private static List<TreeRequest> lone(int perCell, java.util.Set<Species> without) {
 		List<TreeRequest> out = new ArrayList<>();
 		Random random = new Random(7);
 		for (Species s : SpeciesShape.species()) {
+			if (without.contains(s)) {
+				continue;
+			}
 			for (CrownLayer layer : CrownLayer.values()) {
 				for (AgeClass age : AgeClass.values()) {
 					for (int k = 0; k < perCell; k++) {
@@ -995,7 +1003,9 @@ class TreeShapePlanTest {
 	@Test
 	void theDefaultFormKeepsTheTreesOfTheEarlierSteps() {
 		long h = 17;
-		for (TreeRequest r : lone(4)) {
+		// Step DR2: the aspen and the sessile oak (whose constant lies between the earlier species) are left out before the
+		// draws of the requests.
+		for (TreeRequest r : lone(4, java.util.Set.of(Species.ASPEN, Species.SESSILE_OAK))) {
 			if (r.species() == Species.WHITE_WILLOW || r.species() == Species.POPLAR || r.species() == Species.GRAY_ALDER
 					|| r.species() == Species.ROWAN || r.species() == Species.STONE_PINE || r.species() == Species.LARCH) {
 				// Steps F5, F6 and TT4: the new species come after the earlier ones in lone() (the gray alder after the black

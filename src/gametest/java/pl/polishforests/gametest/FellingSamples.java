@@ -232,7 +232,7 @@ final class FellingSamples {
 				// Step F6.
 				Species.GRAY_ALDER, Species.ROWAN, Species.STONE_PINE, Species.LARCH,
 				// Step DR2.
-				Species.ASPEN);
+				Species.ASPEN, Species.SESSILE_OAK);
 	}
 
 	/** A board cell as built: the tree to fell, its neighbor, the dead wood beside it. */
