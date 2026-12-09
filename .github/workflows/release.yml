@@ -85,3 +85,4 @@ jobs:
             serene-seasons(optional){modrinth:e0bNACJD}
             fallingtree(optional){modrinth:fallingtree}
             tree-harvester(optional){modrinth:tree-harvester}
+            snow-under-trees(optional){modrinth:snow-under-trees}

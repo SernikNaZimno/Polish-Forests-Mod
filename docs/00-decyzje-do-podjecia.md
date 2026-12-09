@@ -2048,3 +2048,11 @@ Uwagi użytkownika:
 - **P6-g (mały udział śniegu w borze):** 3,1% miejsc pod koronami `fresh_pine` (wobec 29,7% w grądzie) przyjęte jako skutek F3-b (SUT nie zastępuje runa i mchu moda, a bór ma gęstą borówkę i mech), nie usterka; próg asercji zostaje „> 0”.
 - **P6-h (R-13 po rc.2):** bez powtórki otwarcia starych światów — F1–F3 nie zmieniają formatu zapisu, pakietów ani rejestru (V1-d15).
 - **P6-i (commit rc.2):** commit etapu 2 partii P6 (kod gry jak `613ace9`); paczkę `1.0.0-rc.2` buduje krok pack z `-Pmod_version=1.0.0-rc.2` tylko w poleceniu budowy.
+
+### I.20 Decyzja użytkownika o wydaniu 1.0.0 (CP-1.0-2, 2026-12-09)
+
+- **Zgoda na publikację (G-11):** użytkownik napisał „Chciałbym wydać wersję 1.0” po paczce `1.0.0-rc.2` (bez osobnych uwag do listy `sprawdz/P6.md`). Wydanie `1.0.0`, kanał *release*, z gałęzi `release/1.0.0` odciętej od commitu rc.2 `a173d91`. Przepływ `Release` uruchamia użytkownik (najpierw z `dry_run`, potem właściwy).
+- **Pseudonim publiczny (V1-5):** **SernikNaZimno** — jak konto GitHub i `LICENSE`; `fabric.mod.json` `authors` zmienione z „henke”.
+- **Modrinth (V1-5):** według użytkownika projekt `polish-forests` istnieje (może być szkicem), a sekret `MODRINTH_TOKEN` i zmienna `MODRINTH_PROJECT_ID` są ustawione w GitHubie.
+- **Drobne przy odcięciu:** `release.yml` dostaje Snow Under Trees w opcjonalnych zależnościach (jak `suggests` z F3); `mod_version=1.0.0` tylko na `release/1.0.0` (G-10).
+- **Niepotwierdzone automatem:** R-13 (otwarcie starych światów w buildzie RC, P5b nr 12, EXIT 1 bez wejścia gracza) — punkt był na liście wieczoru gry; przyjęte bez osobnej kontroli.
