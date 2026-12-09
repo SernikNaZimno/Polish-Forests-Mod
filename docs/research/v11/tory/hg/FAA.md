@@ -1,5 +1,5 @@
-stan: zamknięty (lekki reżim; czeka na INT: datagen, migawka rejestru, `-Pgametest=fauna` w Q2b)
-commit: zob. „Commity” na końcu (ostatni commit kodu kroku)
+stan: zamknięty
+commit: 8e91f36
 
 # FAA — umiarkowana agresja dzików (tor HG, plan 1.1, `docs/07` §2.5 „FA-A”, `docs/00` I.22 — zmienia C6 z G.3)
 
@@ -89,9 +89,27 @@ Zamykający `tools/dev/run-tests fastTest -PtestForks=2` (heavy, bez lokalnego `
 5. Wejdź na głaz albo pień wyżej niż 1 blok i uderz dzika z góry (np. strzałą): dzik podbiega pod spód, po ok. 10 s rezygnuje i ucieka; na równym gruncie ostatnie metry biegnie prosto na gracza, także między krzewami.
 4. `/difficulty peaceful` albo `/gamerule polishforests:boar_aggression false`: dzik po uderzeniu tylko ucieka (jak w 1.0); w trybie kreatywnym też tylko ucieka.
 
+## Otwarte sprawy
+
+- CP-M3-1: potwierdzić FAA-1…FAA-11 (zwłaszcza limit uderzeń obrony watahy i hamowanie lochy przy wyłączonej regule).
+- Mapa testów: `test_plan.py` bez zmian w torze (wpis w `docs/mapa-testow.md` — wyżej).
+
+## Problemy blokujące
+
+[]
+
+## Drobne do kroku porządkowego
+
+- `WarnCharge.java:360` — hamowanie FAA-11 działa także przy wyłączonej regule / Peaceful, więc wybieg ostrzeżenia nie jest dokładnie 1.0. INT: odnotować w `docs/00` H jako zamierzony wyjątek (albo `brake()` tylko gdy `FaunaRules.aggression(level)`).
+- `BoarAggression.java:109` — najgorszy przypadek obrony watahy: 3 lochy × 2 uderzenia = 6 uderzeń (18 HP Normal, 27 Hard); uderzenie bez trafienia jest powtarzane do 200 ticków. Na CP-M3-1 potwierdzić albo obniżyć (1 uderzenie na lochę lub limit na watahę); dodać do listy w grze „uderz warchlaka na Hard”.
+- `BoarAttack.java:283` — bieg prosto (`rushes()`) nie sprawdza dziur, spadków ani bloków niebezpiecznych (ogień, magma, kaktus, jagody, śnieg sypki, woda, lawa); ryzyko rzadkie (≤ 4 bloki). Opcjonalnie próbkować grunt pod linią.
+- `BoarAttack.java:225` — `checkExtraStartConditions` czyści `ATTACK_TARGET` bez `endAttack()` (brak cooldownu, `plannedStrikes` zostaje); narożny przypadek, tylko diagnostyka.
+- `WildBoar.java:576` — `hurtServer` prowokuje także od obrażeń Thorns odbitych przy uderzeniu lochy; do 2 kolejnych loch atakuje bez winy gracza. Opcjonalnie ignorować `DamageTypes.THORNS`.
+
 ## Commity
 
 - `d536343` FAA (WIP): moderate aggression of the wild boar (etap 1: kod, JUnit, gametest)
 - `0372f46` docs: FAA lane proposal, stage 1
 - `c7105ed` FAA (WIP): fixes after the first aggression game test (etap 2)
 - `8e91f36` FAA: moderate boar aggression, stage 2 (game test fixes) — ostatni commit kodu; gametest przebieg 9 i fastTest na tym kodzie
+- `8d3a653` docs: FAA proposal names its commits
