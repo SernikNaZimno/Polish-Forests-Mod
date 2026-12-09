@@ -18,6 +18,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -522,6 +523,8 @@ public final class VanillaForestWorld implements ForestWorld {
 		BiomeManager zoom = new BiomeManager(quart, BiomeManager.obfuscateSeed(b.seed()));
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		boolean[] ground = new boolean[256];
+		// Step W1S (round 1): the columns of the snowy plains keep their vanilla top (docs/07 section 2.5: the snowy biomes stay).
+		boolean[] snowy = new boolean[256];
 		// Steps DR4-lite and DR4R: the open land with trees of each column (null: none) and the snowy ground of a grove.
 		VanillaForests.OpenLand[] open = new VanillaForests.OpenLand[256];
 		boolean anyOpen = false;
@@ -535,6 +538,7 @@ public final class VanillaForestWorld implements ForestWorld {
 					: ChunkHabitats.NO_WATER;
 			Holder<Biome> biome = zoom.getBiome(at.set(x, top, z));
 			codes[i] = code(biome);
+			snowy[i] = biome.is(Biomes.SNOWY_PLAINS);
 			VanillaForests.OpenLand land = openLand(biome);
 			if (land != null) {
 				open[i] = land;
@@ -571,7 +575,7 @@ public final class VanillaForestWorld implements ForestWorld {
 				anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED, openTrees);
 		if (soil) {
 			if (modSoils()) {
-				soilProfiles(chunk, h, b.soil(), at);
+				soilProfiles(chunk, h, b.soil(), at, snowy);
 			} else {
 				soilTops(chunk, h, b.soil(), at, b);
 			}
@@ -747,14 +751,15 @@ public final class VanillaForestWorld implements ForestWorld {
 	 * ground ({@link #looseGround}): the blocks of the run of loose ground from the top, at most {@link W1Soils#MAX_DEPTH},
 	 * become the blocks of {@link W1Soils#column}.
 	 */
-	private void soilProfiles(ChunkAccess chunk, ChunkHabitats h, SurfaceBuilder soil, BlockPos.MutableBlockPos at) {
+	private void soilProfiles(ChunkAccess chunk, ChunkHabitats h, SurfaceBuilder soil, BlockPos.MutableBlockPos at,
+			boolean[] snowy) {
 		ChunkPos pos = chunk.getPos();
 		int minY = chunk.getMinY();
 		long blocks = 0;
 		int columns = 0;
 		for (int i = 0; i < 256; i++) {
 			int code = h.codes()[i];
-			if (!W1Soils.eligible(code) || h.hasWater(i) || h.pieceDistance(i) <= 1) {
+			if (!W1Soils.eligible(code) || snowy[i] || h.hasWater(i) || h.pieceDistance(i) <= 1) {
 				continue;
 			}
 			int x = pos.getMinBlockX() + (i >> 4);
@@ -847,8 +852,10 @@ public final class VanillaForestWorld implements ForestWorld {
 		boolean[] skip = new boolean[256];
 		boolean any = false;
 		for (int i = 0; i < 256; i++) {
-			skip[i] = habitats.hasWater(i) || habitats.pieceDistance(i) <= 1 || habitats.blocked(i)
-					|| ownSoil != ownCodes && !forest(ownSoil[i]);
+			// Step W1S (round 1, rule Z10): with the mod soils the open land and the stands carry a soil top too, so they blend
+			// at the borders (the savanna heath against the plains); the blend writes only where the column holds its own top.
+			skip[i] = habitats.hasWater(i) || habitats.pieceDistance(i) <= 1
+					|| (own ? !W1Soils.eligible(ownSoil[i]) : habitats.blocked(i) || ownSoil != ownCodes && !forest(ownSoil[i]));
 			any |= !skip[i];
 		}
 		if (!any) {

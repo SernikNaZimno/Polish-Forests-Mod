@@ -43,12 +43,12 @@ Propozycja toru dla INT (plan `docs/07` §2.5 „W1S”, `docs/00` I.22, G11-6b)
 
 | Nr | Wybór | Domyślnie |
 |---|---|---|
-| W1S-a | Które kolumny | Kod siedliska wg `W1Soils.eligible`: lasy moda (z siedliskowymi), drzewostany `STAND`, otwarty teren (łąka, kępa, gaj, wrzosowisko — także sawanny i równiny śnieżne pod śniegiem); nie rzeki, morza, plaże. Zwykły ląd obcy (pustynie, góry) ma kod łąki, ale piasek lub skała na wierzchu go wyklucza |
+| W1S-a | Które kolumny | Kod siedliska wg `W1Soils.eligible`: lasy moda (z siedliskowymi), drzewostany `STAND`, otwarty teren (łąka, kępa, gaj, wrzosowisko — także sawanny; kolumny równin śnieżnych zostają wanilii zgodnie z docs/07 §2.5, runda poprawek 1); nie rzeki, morza, plaże. Zwykły ląd obcy (pustynie, góry) ma kod łąki, ale piasek lub skała na wierzchu go wyklucza |
 | W1S-b | Głębokość | Do 8 bloków, tylko ciągły luźny grunt wanilii od wierzchu; skały nie zastępujemy (profil torfu boru bagiennego bywa płytszy niż w „Polsce”, gdzie torf leży na pokrywie) |
 | W1S-c | Osady pod profilem | Piasek (bory, wrzosowisko), glina zwałowa (gleby brunatne), torf (ols, bór bagienny, mursz), mady (łęgi), flisz (góry) — reguły `ChunkSurface.deposit` |
 | W1S-d | Piasek i żwir nad jaskinią | Najniższy blok zostaje blokiem wanilii |
 | W1S-e | Budowle | Bez zmian w odległości ≤ 1 od elementów budowli (jak `soilTops`) |
-| W1S-f | Przejścia gleb (Z10) | Jak dotąd tylko wierzch kolumn lasów moda (niezablokowanych); przy opcji wszystkie kolumny po własnym kodzie (las siedliskowy z własną glebą) |
+| W1S-f | Przejścia gleb (Z10) | Jak dotąd tylko wierzch kolumn lasów moda (niezablokowanych); przy opcji wszystkie kolumny po własnym kodzie (las siedliskowy z własną glebą). Runda poprawek 1: przy opcji w mieszaniu biorą udział także kolumny otwartego terenu i drzewostanów (wrzosowisko sawanny przechodzi w trawę pasem, nie linią), pomija się tylko wodę, budowle i kody bez gleby moda |
 | W1S-g | Zapis | Pole `mod_soils` w źródle biomów, pisane zawsze; brak = wył.; preset = wł. |
 | W1S-h | Gametest „Polski” | Bez zmian; przełącznik W1 w `determinism` przez `-Pmodes=w1_soils_off` (bez zmiany `build.gradle`) |
 
@@ -72,3 +72,6 @@ Etap 2 (≤ 10 min każdy, `scratchpad/handoff/v11/W1/W1S/runs.md`, wszystkie zr
 3. `/polishforests find biome alder_carr` — błoto od wierzchu; `/polishforests find biome elm_ash_forest` albo `/locate biome minecraft:jungle` — trawa na ziemi (mady); `/locate biome minecraft:savanna` — ziemia gruboziarnista i bielica (wrzosowisko) zamiast trawy.
 4. Pustynia, plaża, stok śnieżny, wioska (`/locate structure minecraft:village_plains`) — bez zmian; krawędzie gleb lasów nie są prostymi liniami.
 5. Stary świat W1 (sprzed W1S) — nowe chunki bez szwu z dawnymi (opcja wył.).
+
+
+Runda poprawek 1: (1) mieszanie gleb przy opcji obejmuje otwarty teren i drzewostany (Z10; sawanna z równiną); (2) równiny śnieżne zachowują glebę wanilii (docs/07 §2.5). Do sprawdzenia w grze: `/locate biome minecraft:savanna` obok równin — granica gleby to pas, nie linia; `/locate biome minecraft:snowy_plains` — trawa pod śniegiem bez zmian, bok bloku biały przy stopniach terenu.
