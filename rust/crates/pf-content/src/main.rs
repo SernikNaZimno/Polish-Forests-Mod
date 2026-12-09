@@ -1,4 +1,4 @@
-//! `pf-content build --repo <root> [--out <dir>] [--vanilla-jar <client.jar>] [--no-pack]`
+//! `pf-content build --repo <root> [--out <dir>] [--vanilla-jar <client.jar>] [--vanilla-assets <dir>] [--no-derive] [--no-pack]`
 use pf_content::build::{Options, build};
 use pf_content::report;
 use std::path::PathBuf;
@@ -8,14 +8,23 @@ const USAGE: &str = "\
 pf-content: builds the Polish Forests content mod for Horizon (.hmod, API 0.2)
 
 Usage:
-  pf-content build --repo <mod root> [--out <dir>] [--vanilla-jar <client jar>] [--no-pack]
+  pf-content build --repo <mod root> [--out <dir>] [--vanilla-jar <client jar>] [--vanilla-assets <dir>]
+                   [--no-derive] [--no-pack]
 
-  --repo         the Polish Forests repository (holds gradle.properties and src/); read only
-  --out          output directory (default <repo>/rust/target/horizon-mod); gets polishforests/ (the mod folder),
-                 polishforests.hmod and pf-content-report.md; never inside <repo>/src
-  --vanilla-jar  a Minecraft 26.3 client jar: its file names check the references into vanilla's namespace
-                 (templates, parent models, textures); nothing is copied from it
-  --no-pack      write the folder and the report, not the .hmod
+  --repo            the Polish Forests repository (holds gradle.properties and src/); read only
+  --out             output directory (default <repo>/rust/target/horizon-mod); gets polishforests/ (the mod folder),
+                    polishforests.hmod and pf-content-report.md; never inside <repo>/src
+  --vanilla-jar     your own Minecraft 26.3 client jar: its file names check the references into vanilla's namespace
+                    (templates, parent models, textures), and the wood set textures (doors, trapdoors, signs, hanging
+                    signs, shelves, their items, boat items, sign editor backgrounds) are derived from its textures
+  --vanilla-assets  a folder of your own Minecraft 26.3 resources holding assets/minecraft/ (Horizon's prepared
+                    resources root or an unpacked client jar): the wood set textures are derived from it
+  --no-derive       with --vanilla-jar: check the references only, derive nothing
+  --no-pack         write the folder and the report, not the .hmod
+
+Derived textures are written only into the local output, which is then marked LOCAL ONLY: it contains textures
+derived from your own Minecraft files - do not distribute it. Without --vanilla-jar/--vanilla-assets (or with
+--no-derive) nothing of vanilla is read for pixels and those textures stay missing (listed in the report).
 ";
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -31,6 +40,8 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut repo = None;
     let mut out = None;
     let mut vanilla_jar = None;
+    let mut vanilla_assets = None;
+    let mut no_derive = false;
     let mut no_pack = false;
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
@@ -38,6 +49,8 @@ fn run(args: &[String]) -> Result<(), String> {
             "--repo" => repo = Some(PathBuf::from(value("--repo")?)),
             "--out" => out = Some(PathBuf::from(value("--out")?)),
             "--vanilla-jar" => vanilla_jar = Some(PathBuf::from(value("--vanilla-jar")?)),
+            "--vanilla-assets" => vanilla_assets = Some(PathBuf::from(value("--vanilla-assets")?)),
+            "--no-derive" => no_derive = true,
             "--no-pack" => no_pack = true,
             "-h" | "--help" => {
                 print!("{USAGE}");
@@ -48,7 +61,11 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     let repo = repo.ok_or_else(|| format!("--repo is required\n\n{USAGE}"))?;
     let out = out.unwrap_or_else(|| repo.join("rust/target/horizon-mod"));
-    let built = build(&Options { repo, out, vanilla_jar, no_pack })?;
+    let derive_textures = !no_derive && (vanilla_jar.is_some() || vanilla_assets.is_some());
+    if no_derive && vanilla_assets.is_some() {
+        return Err("--vanilla-assets is only read for the derived textures; drop it or --no-derive".into());
+    }
+    let built = build(&Options { repo, out, vanilla_jar, vanilla_assets, derive_textures, no_pack })?;
     let c = report::counts(&built.files);
     println!(
         "pf-content: {} blocks ({} declarations), {} other items, {} blockstates, {} block models, {} item models, {} textures, {} sounds",
@@ -62,11 +79,23 @@ fn run(args: &[String]) -> Result<(), String> {
         c.sounds
     );
     println!(
-        "pf-content: {} warnings, {} textures derived in the Java client (missing in Horizon), vanilla refs checked: {}",
+        "pf-content: {} warnings, {} model textures still missing (derived by the Java client), vanilla refs checked: {}",
         built.findings.warnings.len(),
         built.findings.derived_missing.len(),
         built.findings.vanilla_checked
     );
+    if let Some(d) = &built.derivation {
+        println!(
+            "pf-content: {} wood textures derived from your {}; {} not placeable, {} missing or failed",
+            d.derived().count(),
+            d.source.describe(),
+            d.textures.iter().filter(|t| matches!(t.outcome, pf_content::derived::Outcome::Unplaceable(_))).count(),
+            d.textures.iter().filter(|t| matches!(t.outcome, pf_content::derived::Outcome::Missing(_) | pf_content::derived::Outcome::Failed(_))).count()
+        );
+    }
+    if built.manifest.local_only {
+        println!("pf-content: LOCAL ONLY: this build {} (see {})", pf_content::derived::LOCAL_ONLY, pf_content::derived::NOTICE_FILE);
+    }
     println!("pf-content: folder {}", built.mod_dir.display());
     if let Some(h) = &built.hmod {
         println!("pf-content: wrote {}", h.display());

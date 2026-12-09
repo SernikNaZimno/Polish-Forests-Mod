@@ -1,6 +1,8 @@
 //! Builds the content mod from the real repository into a temporary directory and checks the counts, the validation
 //! and the `.hmod`. With the vanilla 26.3 client jar from the Gradle cache (Loom) present, vanilla references and the
-//! template table are checked against its file names too; without it those parts are skipped.
+//! template table are checked against its file names too; without it those parts are skipped. With the jar, one more
+//! build derives the wood set textures from it (decision D-RH4) into a temporary directory, checks them and removes them:
+//! nothing derived is kept or written into the repository.
 use pf_content::build::{Options, build};
 use pf_content::mapping::TEMPLATES;
 use pf_content::report;
@@ -27,7 +29,7 @@ fn count_files(dir: &Path, suffix: &str) -> usize {
 fn builds_the_mod_from_the_repository() {
     let out = std::env::temp_dir().join(format!("pf-content-it-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
-    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: vanilla_jar(), no_pack: false };
+    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: vanilla_jar(), vanilla_assets: None, derive_textures: false, no_pack: false };
     let built = build(&opts).unwrap_or_else(|e| panic!("build failed: {e}"));
     assert!(built.findings.errors.is_empty(), "{:?}", built.findings.errors);
 
@@ -56,6 +58,10 @@ fn builds_the_mod_from_the_repository() {
     // The door, trapdoor, sign, hanging sign and shelf textures and the door, sign, hanging sign, boat and chest boat
     // item textures of each of the 15 wood sets are derived in the Java client.
     assert_eq!(built.findings.derived_missing.len(), 15 * 11);
+    assert!(built.derivation.is_none());
+    assert!(!built.manifest.local_only);
+    assert!(!out.join(pf_content::derived::NOTICE_FILE).exists());
+    assert_eq!(built.wood_sets.len(), 15);
 
     // The folder and the archive.
     assert!(built.mod_dir.join("horizon-mod.toml").is_file());
@@ -85,6 +91,66 @@ fn builds_the_mod_from_the_repository() {
     let again = build(&opts).unwrap();
     assert_eq!(std::fs::read(&hmod).unwrap(), std::fs::read(again.hmod.unwrap()).unwrap());
     let _ = std::fs::remove_dir_all(&out);
+}
+
+/// With the player's own client jar: every placeable wood set texture is derived into the (temporary) output, the
+/// models' derived textures are all there, the sign blocks name their editor backgrounds, and the output is marked
+/// local only. The derived files are removed at the end.
+#[test]
+fn derives_the_wood_textures_from_the_local_jar() {
+    let Some(jar) = vanilla_jar() else {
+        eprintln!("no vanilla 26.3 client jar in the Gradle cache: skipped");
+        return;
+    };
+    /// Removes the output however the test ends.
+    struct Cleanup(PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let out = std::env::temp_dir().join(format!("pf-content-derive-it-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let _cleanup = Cleanup(out.clone());
+    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: Some(jar), vanilla_assets: None, derive_textures: true, no_pack: false };
+    let built = build(&opts).unwrap_or_else(|e| panic!("build failed: {e}"));
+    {
+        assert!(built.findings.errors.is_empty(), "{:?}", built.findings.errors);
+        assert_eq!(built.findings.derived_missing.len(), 0, "{:?}", built.findings.derived_missing);
+        let d = built.derivation.as_ref().expect("derived");
+        use pf_content::derived::Outcome;
+        assert_eq!(d.textures.len(), 15 * 15);
+        // 6 block, 5 item and 2 screen textures per set; the 2 boat entity textures per set have no place.
+        assert_eq!(d.derived().count(), 15 * 13);
+        assert_eq!(d.textures.iter().filter(|t| matches!(t.outcome, Outcome::Unplaceable(_))).count(), 15 * 2);
+        for t in d.derived() {
+            let dest = t.dest.as_ref().unwrap();
+            assert!(built.files.contains(dest), "{dest}");
+            assert!(built.mod_dir.join(dest).is_file(), "{dest}");
+        }
+        assert!(built.manifest.local_only);
+        assert!(std::fs::read_to_string(built.mod_dir.join("horizon-mod.toml")).unwrap().contains("LOCAL ONLY"));
+        assert!(out.join(pf_content::derived::NOTICE_FILE).is_file());
+        assert!(std::fs::read_to_string(&built.report).unwrap().contains("**LOCAL ONLY.**"));
+        let sign = built.blocks.iter().find(|b| b.id == "ash_wall_hanging_sign").unwrap();
+        assert_eq!(sign.json["wood_type"], "polishforests:ash");
+    }
+}
+
+/// Deriving refuses an output inside the repository other than its ignored rust/target.
+#[test]
+fn derived_textures_never_go_into_the_repository() {
+    let opts = Options {
+        repo: repo(),
+        out: repo().join("rust/pf-content-derived-test"),
+        vanilla_jar: None,
+        vanilla_assets: Some(repo().join("rust/no-such-folder")),
+        derive_textures: true,
+        no_pack: true,
+    };
+    let e = build(&opts).unwrap_err();
+    assert!(e.contains("outside the repository"), "{e}");
+    assert!(!repo().join("rust/pf-content-derived-test").exists());
 }
 
 /// The hand-written template table names every property the vanilla blockstate of the template uses.

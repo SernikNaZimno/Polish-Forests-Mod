@@ -21,8 +21,10 @@ modzie treści `.hmod`, bez bloków zastępczych z wanilii.
 - **Sprawdzenie**: ścieżki i płot przestrzeni nazw jak w Horizon, limity, parsowanie JSON i identyfikatory `[a-z0-9_]`.
   Każdy blok musi mieć deklarację, blockstate wiążący się z jego stanami, modele, opis przedmiotu i tabelę łupów.
   Każde odwołanie do modelu, tekstury, dźwięku i przedmiotu musi trafiać do moda albo do wanilii. Z `--vanilla-jar`
-  odwołania do wanilii, szablony i nazwy dźwięków sprawdza po liście plików jara klienta 26.3 (z niego nic nie
-  kopiuje).
+  odwołania do wanilii, szablony i nazwy dźwięków sprawdza po liście plików jara klienta 26.3. Nic z
+  jara nie kopiuje, czyta z niego tylko tekstury bazowe do wyliczeń z D-RH4.
+- **Tekstury pochodne drewna (decyzja D-RH4, przyjęta domyślnie)**: z `--vanilla-jar` albo `--vanilla-assets`
+  generator liczy tekstury drewna, które klient Javy wylicza przy ładowaniu (opis niżej).
 - **Wynik**: folder `polishforests/` (`horizon-mod.toml`, `assets/`, `data/`), plik `polishforests.hmod` (zip:
   najpierw manifest, potem pliki, stałe daty, więc te same wejścia dają te same bajty) i raport
   `pf-content-report.md` z liczbami, tabelą szablonów, listą pominiętych wejść i lukami.
@@ -37,6 +39,62 @@ cargo test -p pf-content        # testy jednostkowe + budowa z prawdziwego repoz
 
 Domyślne wyjście to `rust/target/horizon-mod/`. `--out <katalog>` je zmienia, ale nigdy nie może wskazywać do
 `src/`. `--no-pack` pomija `.hmod`. Przy błędach sprawdzenia generator zapisuje tylko raport.
+
+Opcje tekstur pochodnych:
+
+- `--vanilla-jar <jar>`: sprawdza odwołania do wanilii i liczy tekstury pochodne z tekstur tego jara;
+- `--vanilla-assets <folder>`: liczy je z folderu z `assets/minecraft/` (przygotowane zasoby Horizon albo
+  rozpakowany jar klienta); jeśli podano oba, tekstury pochodzą z folderu, a sprawdzenie z jara;
+- `--no-derive`: z `--vanilla-jar` tylko sprawdza, nic nie liczy (budowa do udostępnienia).
+
+## Tekstury pochodne drewna (D-RH4)
+
+Klient Javy wylicza przy ładowaniu zasobów tekstury części drewna każdego z 15 gatunków z tekstur wanilii gracza
+(`DerivedWoodSource`, `DerivedSignScreens`, `WoodPartTexture`): bazą jest dąb albo świerk (`WoodSet.partsBase()`),
+a piksele drewna dostają paletę desek gatunku według jasności. W Horizon ten kod nie działa. Dlatego `pf-content`
+robi to samo przy budowie moda na maszynie gracza:
+
+1. Czyta po identyfikatorze tekstury części drewna bazowego i jego desek z własnych plików Minecrafta 26.3 gracza
+   (`assets/minecraft/textures/block/oak_door_top.png`, `.../oak_planks.png` itd.).
+2. Liczy je portem `WoodPartTexture` (`rust/crates/pf-content/src/wood.rs`). Port jest wierny 1:1: te same działania
+   na liczbach `double` w tej samej kolejności, `Math.round`, `Math.floor` i `Math.max/min` jak w Javie, bez FMA.
+   Paletę i bazy czyta z `WoodSet.java`.
+3. Zapisuje PNG tylko do lokalnego wyjścia budowy, pod ścieżkami, których szukają modele moda.
+
+| Część (Java `Part`) | Plik w modzie | Liczba |
+|---|---|---|
+| drzwi góra/dół, klapa, znak, wiszący znak, półka | `assets/polishforests/textures/block/<gatunek>_<część>.png` | 6 × 15 = 90 |
+| ikony drzwi, znaku, wiszącego znaku, łodzi, łodzi ze skrzynią | `assets/polishforests/textures/item/<gatunek>_<część>.png` | 5 × 15 = 75 |
+| tła edytora znaku i wiszącego znaku | `assets/polishforests/textures/gui/signs/<gatunek>.png`, `.../hanging_signs/<gatunek>.png` | 2 × 15 = 30 |
+| tekstury bytów łodzi i łodzi ze skrzynią | **nie da się umieścić** | 2 × 15 = 30 |
+
+Razem 195 z 225 tekstur. Obejmuje to wszystkie 165 tekstur, których brakowało modelom. Przy wyliczonych tłach
+znaki (stojące, ścienne, wiszące i wiszące ścienne) dostają `"wood_type": "polishforests:<gatunek>"`, więc edytor
+znaku pokazuje tło gatunku zamiast dębowego. Tekstur bytów łodzi nie ma gdzie dać: mod treści nie deklaruje
+własnych typów łodzi (typy bytów kopiują tylko `minecraft:snowball`). Łodzie z moda stawiają więc dębową łódź
+szablonu z dębową teksturą wanilii. Zrobi to dopiero mod natywny. Tych tekstur generator nawet nie liczy. Jeśli mod
+ma już własny plik w danym miejscu, zostaje on (tak jak własna tekstura z paczki zasobów w Javie). Brak tekstury
+bazowej w plikach gracza zostawia teksturę brakującą i trafia do raportu.
+
+**Tylko lokalnie.** Wyliczone tekstury to przekolorowane tekstury Mojanga. Dlatego:
+
+- nigdy nie trafiają do repozytorium (budowa z wyliczaniem odmawia wyjścia w repozytorium poza ignorowanym
+  `rust/target`), nie są commitowane ani publikowane;
+- wyjście jest oznaczone: plik `LOCAL-ONLY-DO-NOT-DISTRIBUTE.txt` obok folderu moda i w nim, komentarz i dopisek
+  w opisie w `horizon-mod.toml` (widać go w Options > Mods), ramka na początku raportu i komunikat w konsoli:
+  „contains textures derived from your own Minecraft files - do not distribute”;
+- do udostępnienia moda trzeba zbudować go bez `--vanilla-jar`/`--vanilla-assets` (albo z `--no-derive`); każdy
+  gracz liczy wtedy tekstury ze swojej kopii gry;
+- testy nie używają żadnego obrazu wanilii. Złoty test karmi Javę i Rust tymi samymi syntetycznymi obrazami.
+
+**Złoty test.** `rust/golden/regen-wood.sh` (uruchamiać przez narzędzie slotów) kompiluje `javac` kopię dwóch
+czystych klas (`WoodPartTexture`, `PlanksTexture`) w `rust/golden/build/wood/` razem z
+`rust/golden/java/wood/WoodTextureDump.java`. Wynik zapisuje do `rust/crates/pf-content/tests/golden/wood_parts.txt`:
+tabelę gatunków z `WoodSet.java`, części, skróty 225 wyników na deterministycznych obrazach syntetycznych (w tym
+pasek animacji desek i łódź ze skrzynią dzieloną z łodzią), cztery pełne obrazy 16×16, `derive` na wszystkich
+2^24 kolorach dla dwóch gatunków oraz przebiegi `wood`, `luminance` (bity), `tone` i `ramp`. `tests/wood_golden.rs`
+odtwarza te same obrazy w Rust i porównuje: wszystko równe bit w bit. `tests/wood_parts.rs` przenosi testy z
+`WoodPartTextureTest`.
 
 Liczby z 2026-12-09: 450 bloków (398 z przedmiotem), 31 innych przedmiotów, 450 blockstate'ów, 2197 modeli bloków,
 143 modele przedmiotów, 429 opisów przedmiotów, 247 tekstur (+25 `.mcmeta`), 40 dźwięków (15 zdarzeń), 450 tabel
@@ -73,11 +131,9 @@ Horizon nie ma jeszcze żywych bytów z modów (fauna to R7).
 
 ## Luki: co dołoży mod natywny
 
-1. **Tekstury pochodne (165).** Drzwi, klapy, znaki, wiszące znaki, półki oraz ikony drzwi, znaków, łodzi i łodzi ze
-   skrzynią każdego z 15 gatunków klient Javy wylicza przy ładowaniu z tekstur wanilii gracza (`DerivedWoodSource`,
-   `WoodPartTexture`). W modzie nie ma ich jako plików, więc Horizon pokaże w tych miejscach teksturę brakującą.
-   Rozwiązanie: wyliczać je w Rust na maszynie gracza z jego jara (krok launchera lub moda natywnego). Gotowego
-   pliku z takimi teksturami nie wolno publikować. **Do decyzji użytkownika.**
+1. **Tekstury pochodne.** Rozwiązane lokalnie przez D-RH4 (sekcja wyżej): z `--vanilla-jar`/`--vanilla-assets`
+   brakuje już tylko 30 tekstur bytów łodzi, bo łodzie z moda są dębowymi łodziami szablonu. Własne typy łodzi da
+   dopiero mod natywny. Bez flagi 165 tekstur modeli zostaje brakujących, jak wcześniej.
 2. Pory roku: fazy liści, krzywe koloru gatunków, opadanie liści, fazy runa (R6). Na razie liście barwi kolor
    listowia biomu z szablonu.
 3. Wzrost sadzonek w drzewa planera (losowe ticki są wyłączone, ale mączka kostna wciąż wyhoduje dąb z wanilii),
@@ -85,7 +141,8 @@ Horizon nie ma jeszcze żywych bytów z modów (fauna to R7).
    (tu przybliżone pudełkiem pnia), podpora chmielu, cząstki mrówek.
 4. Generacja świata (R5), fauna i jaja spawnu (R7), reguły dźwięków otoczenia (dźwięki są w modzie, ale nic ich nie
    odtwarza).
-5. Kolory mapy drewna według gatunku (na razie dębowe), tło edytora znaków (dębowe, bo tekstura jest pochodna).
+5. Kolory mapy drewna według gatunku (na razie dębowe). Tło edytora znaków jest dębowe tylko w budowie bez
+   tekstur pochodnych.
    Palność, kompost i paliwo zależą od tego, czy Horizon kopiuje wiersze szablonu (niesprawdzone).
 
 Pominięte wejścia (szczegóły w raporcie): `worldgen` i tagi biomów (R5), `sereneseasons` (obca przestrzeń nazw),
@@ -105,6 +162,10 @@ atlasy `derived_*` (kod klienta Javy), GeckoLib i tekstury bytów (R7), cząstki
    - pnie, kłody, deski, liście, sadzonki, runo, mchy i skały mają nasze tekstury;
    - stawianie kłód w osiach, schodów, płyt, płotów i drzwi działa;
    - znak stawiany na ścianie staje się naszym znakiem ściennym;
-   - pień z ekwipunku stoi w grubości domyślnej (`radius=4`) i ma węższy obrys niż pełny blok.
+   - pień z ekwipunku stoi w grubości domyślnej (`radius=4`) i ma węższy obrys niż pełny blok;
+   - przy budowie z `--vanilla-jar`: drzwi, klapy, znaki, wiszące znaki i półki każdego gatunku oraz ich ikony i ikony
+     łodzi mają kolor drewna gatunku (nie fioletowo-czarną teksturę brakującą), a edytor znaku pokazuje tło
+     gatunku; łódź postawiona na wodzie jest dębowa (tak ma być: patrz D-RH4);
+   - `polishforests.hmod` z taką budową zostaje u Ciebie (opis moda w Options > Mods ma dopisek „LOCAL BUILD”).
 5. Jeśli mod się nie załaduje, Horizon pokazuje powód na czerwono w wierszu moda (Options > Mods) i w logu. Ten
    tekst trzeba przekazać dalej.

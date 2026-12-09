@@ -156,6 +156,14 @@ razem z solami).
   zapisie świata lub flagę, a PR do Horizon z hakiem selektora rozważymy później. Wysłanie PR to publikacja, więc
   tylko za zgodą użytkownika.
 - **D-RH3 (mała, przyjęta domyślnie): kolejność etapów** jak w §4.
+- **D-RH4 (przyjęta domyślnie, 2026-12-09): tekstury pochodne drewna liczone lokalnie przy budowie moda.** Klient
+  Javy wylicza tekstury drzwi, klap, znaków, wiszących znaków, półek, łodzi i teł edytora znaków z tekstur wanilii
+  gracza. W Horizon ten kod nie działa, więc `pf-content build --vanilla-jar <jar>` (albo `--vanilla-assets
+  <folder>`) czyta tekstury drewna bazowego z własnego jara Minecrafta 26.3 gracza (lub z przygotowanych zasobów
+  Horizon) i liczy je portem `WoodPartTexture` w Rust, zgodnym z Javą bit w bit. Wynik trafia tylko do lokalnego
+  wyjścia budowy, które jest oznaczone jako lokalne („zawiera tekstury wyliczone z Twoich plików Minecrafta — nie
+  rozpowszechniaj”). Wyliczonych plików nigdy nie zapisujemy w repozytorium, nie commitujemy ani nie publikujemy.
+  Bez flagi budowa zostaje jak wcześniej (brakujące tekstury, lista w raporcie). Szczegóły w `01-mod-tresci.md`.
 
 ## 7. Dziennik
 
@@ -169,3 +177,4 @@ razem z solami).
 - 2026-12-08: R2: model krajobrazu (`LandscapeModel`, sieć rzek, meandry, pola Tatr i wody Tatr, pola zgrubne) w `pf-core::landscape`; `sample` zgodny z Javą na 3960 kolumnach (pola dyskretne i kody PRESENT_DAY równe, pola ciągłe w 98–100 % bit w bit, reszta do 1,8e-12 względnie przez `Math.exp/tanh/sin/cos` HotSpota), a skróty SHA-256 z `golden_terrain_m2.txt` (bez Tatr, także suwak 0,5) i `golden_terrain_tatra.txt` równe na 133 z 133 łat.
 - 2026-12-09: R4: generator moda treści `pf-content` (`cargo run -p pf-content -- build --repo ..`): 450 deklaracji bloków na 38 szablonach wanilii (właściwości spoza szablonu jako `state_properties`), 31 przedmiotów, nasze modele, tekstury, dźwięki, łupy, receptury i tagi, sprawdzenie odwołań i `polishforests.hmod`; luka: 165 tekstur pochodnych z wanilii (drzwi, klapy, znaki, półki, łodzie), opis w `01-mod-tresci.md`.
 - 2026-12-09: R3a: planery obiektów drzewa (`TreeShapePlan`, `SpeciesShape`, `TreeForm`/`TreeSize`, `TreeRequest`, `TreeVoxels`, `CrownCover`, `SplitMemo`, `DeadwoodPlan`, `RootPlan`, `CreepingShrubPlan`, widok `Session.trunks()/rootKinds()`) w `pf-core::tree`, `StrictMath` przez nowy port fdlibm (`pf-core::fdlibm`); zgodne z Javą bit w bit na 859 drzewach (39 094 bloki drewna, 131 425 liści, w tym 99 drzew drzewostanu z terytoriami), 380 obiektach martwego drewna, 411 systemach korzeni i 96 krzewach płożących (`tests/golden/tree.txt`, sekcja `tree` w `GoldenDump`); `Math.sin/cos` HotSpota w korzeniach, wykrotach i krzewach liczone fdlibm, bez różnic na tym zestawie.
+- 2026-12-09: R4, D-RH4: `pf-content` liczy lokalnie tekstury pochodne drewna (`--vanilla-jar`/`--vanilla-assets`, port `WoodPartTexture` w `pf-content::wood`): 195 z 225 (165 tekstur modeli + 30 teł edytora znaków, znaki dostają `wood_type`); 30 tekstur bytów łodzi nie ma gdzie trafić (mod treści nie deklaruje typów łodzi). Złoty test na obrazach syntetycznych (`rust/golden/regen-wood.sh`, `wood_parts.txt`): 225 wyników, wszystkie 2^24 kolorów i przebiegi `wood`/`luminance`/`tone`/`ramp` równe Javie bit w bit.

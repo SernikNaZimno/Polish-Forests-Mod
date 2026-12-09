@@ -214,6 +214,17 @@ fn check_declarations(cx: &Context, f: &mut Findings) {
                 f.error(format!("{}: sounds {sounds} is not a vanilla block", b.id));
             }
         }
+        // A sign's own wood type names the editor background of the mod (docs/mods.md, signs).
+        if let Some(wood) = b.json.get("wood_type").and_then(Value::as_str) {
+            let (ns, name) = split_id(wood);
+            let dir = if t.contains("hanging") { "hanging_signs" } else { "signs" };
+            let path = format!("assets/{ns}/textures/gui/{dir}/{name}.png");
+            if !t.ends_with("_sign") {
+                f.error(format!("{}: wood_type on a template that is not a sign", b.id));
+            } else if ns == NAMESPACE && !cx.files.contains(&path) {
+                f.error(format!("{}: wood_type {wood} has no editor background {path}", b.id));
+            }
+        }
     }
     for i in cx.items {
         if let ItemDecl::Declared { id, template, .. } = i {
@@ -693,6 +704,20 @@ mod tests {
         let f = run(&files, &reg, &blocks, None);
         assert!(f.errors.is_empty(), "{:?}", f.errors);
         assert!(f.derived_missing.contains("polishforests:block/ash_door_top"));
+    }
+
+    #[test]
+    fn a_sign_wood_type_needs_its_editor_background() {
+        let (mut files, reg, _) = fixture();
+        let entry = BlockEntry { id: "ash_hanging_sign".into(), properties: vec![], default: Default::default() };
+        let mut decl = declare::block(&entry, Kind::HangingSign, false).unwrap();
+        decl.json.as_object_mut().unwrap().insert("wood_type".into(), json!("polishforests:ash"));
+        let blocks = vec![decl];
+        let f = run(&files, &reg, &blocks, None);
+        assert!(f.errors.iter().any(|e| e.contains("no editor background assets/polishforests/textures/gui/hanging_signs/ash.png")), "{:?}", f.errors);
+        files.insert("assets/polishforests/textures/gui/hanging_signs/ash.png".into(), Source::Bytes(vec![0])).unwrap();
+        let f = run(&files, &reg, &blocks, None);
+        assert!(!f.errors.iter().any(|e| e.contains("editor background")), "{:?}", f.errors);
     }
 
     #[test]

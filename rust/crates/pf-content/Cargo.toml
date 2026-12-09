@@ -17,3 +17,5 @@ path = "src/main.rs"
 serde_json = "1"
 # The .hmod is a zip (Horizon's horizon_mods::Package::write_files: zip::ZipWriter with the default deflate options).
 zip = { version = "4", default-features = false, features = ["deflate"] }
+# PNG reading and writing of the wood textures derived from the player's vanilla files (decision D-RH4).
+png = "0.18"
