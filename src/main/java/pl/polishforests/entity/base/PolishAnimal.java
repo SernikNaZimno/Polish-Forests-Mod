@@ -354,6 +354,11 @@ public abstract class PolishAnimal<T extends PolishAnimal<T>> extends Animal imp
 		return level().getGameTime() < fleeingUntil;
 	}
 
+	/** Track HG, step FA-A of 1.1: ends a flight at once (a provoked wild boar turns on the player instead). */
+	public void stopFleeing() {
+		fleeingUntil = Math.min(fleeingUntil, level().getGameTime());
+	}
+
 	/** Whether the animal stands alert after an alarm below the flight intensity. */
 	public boolean isAlerted() {
 		return level().getGameTime() < alertUntil;

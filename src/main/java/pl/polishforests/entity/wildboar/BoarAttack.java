@@ -1,0 +1,97 @@
+package pl.polishforests.entity.wildboar;
+
+import java.util.Set;
+import java.util.concurrent.atomic.LongAdder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.player.Player;
+import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
+import net.tslat.smartbrainlib.library.object.MemoryTest;
+import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The attack of a provoked wild boar (track HG, step FA-A of the 1.1 plan; the rules in {@link BoarAggression}): while the
+ * memory of the attack target ({@link MemoryModuleType#ATTACK_TARGET}, set by {@link WildBoar#provoke}) holds a player, the
+ * boar runs at him and strikes when he is within its reach (vanilla's melee reach of a mob), once in
+ * {@value BoarAggression#STRIKE_INTERVAL} ticks, with the damage and the knockback of its attributes. The attack ends when
+ * {@link WildBoar#attackGoesOn} says so (its strikes done, half of its health lost, the player too far or gone, the game rule
+ * off or Peaceful) or after {@value BoarAggression#ANGER_TICKS} ticks; then the boar flees ({@link WildBoar#endAttack}).
+ */
+public class BoarAttack extends ExtendedBehaviour<WildBoar> {
+	/** Attacks started, strikes and real charges of sows (for the census of the fauna game test). */
+	public static final LongAdder ATTACKS = new LongAdder();
+	public static final LongAdder STRIKES = new LongAdder();
+	public static final LongAdder CHARGES = new LongAdder();
+	private static final MemoryTest MEMORIES = MemoryTest.builder(2).hasMemory(MemoryModuleType.ATTACK_TARGET)
+			.usesMemory(MemoryModuleType.WALK_TARGET);
+
+	private long nextStrike;
+
+	public BoarAttack() {
+		runFor(b -> BoarAggression.ANGER_TICKS);
+	}
+
+	@Override
+	public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
+		return MEMORIES;
+	}
+
+	/** The player in the boar's memory of the attack target, or null. */
+	static @Nullable Player target(WildBoar boar) {
+		return BrainUtil.getMemory(boar, MemoryModuleType.ATTACK_TARGET) instanceof Player p ? p : null;
+	}
+
+	@Override
+	protected boolean checkExtraStartConditions(ServerLevel level, WildBoar boar) {
+		Player p = target(boar);
+		if (p == null || !boar.attackGoesOn(p)) {
+			// A target that is no longer valid (or a provocation the boar cannot follow) is dropped at once.
+			BrainUtil.clearMemory(boar, MemoryModuleType.ATTACK_TARGET);
+			return false;
+		}
+		return true;
+	}
+
+	@Override
+	protected void start(WildBoar boar) {
+		nextStrike = boar.level().getGameTime();
+		aim(boar);
+	}
+
+	private static void aim(WildBoar boar) {
+		Player p = target(boar);
+		if (p != null) {
+			BrainUtil.setMemory(boar, MemoryModuleType.WALK_TARGET, new WalkTarget(p, BoarAggression.SPEED, 0));
+		}
+	}
+
+	@Override
+	protected boolean shouldKeepRunning(WildBoar boar) {
+		Player p = target(boar);
+		return p != null && boar.attackGoesOn(p);
+	}
+
+	@Override
+	protected void tick(WildBoar boar) {
+		Player p = target(boar);
+		if (p == null || !(boar.level() instanceof ServerLevel level)) {
+			return;
+		}
+		boar.getLookControl().setLookAt(p, 30.0F, 30.0F);
+		long now = level.getGameTime();
+		if (now >= nextStrike && boar.isWithinMeleeAttackRange(p)) {
+			nextStrike = now + BoarAggression.STRIKE_INTERVAL;
+			boar.strike(level, p);
+		} else if (now % 5 == 0 || !boar.getNavigation().isInProgress()) {
+			aim(boar);
+		}
+	}
+
+	@Override
+	protected void stop(WildBoar boar) {
+		boar.endAttack();
+	}
+}

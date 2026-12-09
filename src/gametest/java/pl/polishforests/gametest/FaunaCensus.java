@@ -74,6 +74,8 @@ import pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource;
  * the natural mode, 4 elsewhere), flight distance and the alarm. {@code -Psites=behaviour} runs only these (without the
  * census of the places and the trials of FA1), {@code -Psites=mspt} only the MSPT scene (KFA-6) in the gameplay world of
  * the natural mode.
+ * <li><b>Aggression</b> (track HG, step FA-A of 1.1, {@link BoarTrials#aggression}): {@code -Psites=aggression} alone, in
+ * a gameplay world of the natural mode at the first oak-hornbeam place (report {@code aggression.txt}).
  * <li><b>By habitat</b> (step FA9, {@link FaunaHabitatCensus}): {@code -Psites=habitats} alone (report
  * {@code build/fauna/habitats.txt}) or with {@code census}: in every world each habitat biome of the four species, the
  * animals per hectare of the biome against the band of KFA-5, pooled by scale and world type at the end.
@@ -121,6 +123,8 @@ final class FaunaCensus {
 	private final boolean places;
 	private final boolean behaviour;
 	private final boolean mspt;
+	/** Track HG, step FA-A of 1.1: the aggression trials of the wild boar alone ({@code -Psites=aggression}). */
+	private final boolean aggression;
 	/** Step FA3: the most wild boars within {@value #CHECK_RADIUS} blocks at the last sample of a place of the current world. */
 	private int worldBoars;
 	/** Step FA5: the most red squirrels within {@value #CHECK_RADIUS} blocks at the last sample of a place of the current world. */
@@ -144,13 +148,15 @@ final class FaunaCensus {
 		this.allSites = sites.contains("all");
 		// Step FA9: -Psites=habitats alone runs only the census by habitat (FaunaHabitatCensus); with census it runs after it.
 		boolean habitatsOnly = sites.contains("habitats") && !sites.contains("census");
-		boolean only = sites.contains("behaviour") || sites.contains("mspt") || habitatsOnly;
+		boolean only = sites.contains("behaviour") || sites.contains("mspt") || habitatsOnly || sites.contains("aggression");
 		this.places = !only;
 		this.behaviour = !only || sites.contains("behaviour");
 		this.mspt = sites.contains("mspt");
+		this.aggression = sites.contains("aggression");
 		this.trials = new FaunaTrials(context, this);
 		this.habitats = sites.contains("habitats") ? new FaunaHabitatCensus(context, this) : null;
-		this.reportName = habitatsOnly && !behaviour && !mspt ? "habitats.txt" : "census.txt";
+		this.reportName = aggression && !behaviour && !mspt ? "aggression.txt" : habitatsOnly && !behaviour && !mspt ? "habitats.txt"
+				: "census.txt";
 	}
 
 	/** Runs every part and returns the failures (the report is written to build/fauna/census.txt). */
@@ -179,6 +185,11 @@ final class FaunaCensus {
 				WildBoar.PROFILE.spawnerDensityPerBlock() / RoeDeer.PROFILE.spawnerDensityPerBlock());
 		if (mspt && !places && !behaviour) {
 			msptWorld();
+			write();
+			return failures;
+		}
+		if (aggression && !places && !behaviour) {
+			aggressionWorld();
 			write();
 			return failures;
 		}
@@ -823,6 +834,22 @@ final class FaunaCensus {
 			FaunaMspt scenes = new FaunaMspt(context, this, trials);
 			scenes.frogs(sp, "gameplay/natural " + first.name(), first.x(), first.z());
 			scenes.mixed(sp, "gameplay/natural " + first.name(), first.x(), first.z());
+		}
+	}
+
+	/**
+	 * Track HG, step FA-A of 1.1: the aggression trials of the wild boar ({@link BoarTrials#aggression}) in a gameplay world
+	 * of the natural mode at the first oak-hornbeam place, the spawners off.
+	 */
+	private void aggressionWorld() {
+		ResourceKey<WorldPreset> preset = ResourceKey.create(Registries.WORLD_PRESET, PolishForests.id("poland_gameplay"));
+		SliceSites.Place first = SliceSites.of(false, false).stream().filter(p -> !p.transect() && p.name().endsWith("_1")).findFirst()
+				.orElseThrow();
+		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(ui -> SliceClientGameTest.select(ui, preset, false))
+				.create()) {
+			prepare(sp, true);
+			sp.getServer().runCommand("gamerule polishforests:forest_fauna false");
+			trials.boars.aggression(sp, "gameplay/natural " + first.name(), first.x(), first.z());
 		}
 	}
 

@@ -108,8 +108,9 @@ public final class FaunaClientGameTest implements FabricClientGameTest {
 			return;
 		}
 		// Step FA9: -Psites=habitats, the census by habitat (FaunaHabitatCensus), a mode of the census.
+		// Track HG, step FA-A of 1.1: -Psites=aggression, the aggression trials of the wild boar, a mode of the census.
 		if (sites.isBlank() || sites.contains("census") || sites.contains("behaviour") || sites.contains("mspt")
-				|| sites.contains("habitats")) {
+				|| sites.contains("habitats") || sites.contains("aggression")) {
 			List<String> censusFailures = new FaunaCensus(context, sites).run();
 			if (!sites.contains("model")) {
 				if (!censusFailures.isEmpty()) {

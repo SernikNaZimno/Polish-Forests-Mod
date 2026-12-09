@@ -21,6 +21,8 @@ import net.minecraft.world.phys.Vec3;
 import pl.polishforests.entity.ModEntities;
 import pl.polishforests.entity.base.PolishAnimal;
 
+import pl.polishforests.entity.wildboar.BoarAggression;
+import pl.polishforests.entity.wildboar.BoarAttack;
 import pl.polishforests.entity.wildboar.BoarRooting;
 import pl.polishforests.entity.wildboar.WarnCharge;
 import pl.polishforests.entity.wildboar.WildBoar;
@@ -46,6 +48,13 @@ import pl.polishforests.season.SubSeason;
  * (a charge), come no closer than 1 block, and the player loses no health.
  * <li><b>MSPT</b> ({@link #mspt}): 40 boars (the roe deer removed), the server ticks of the animals timed: at most
  * {@value FaunaTrials#MSPT_BUDGET} ms per boar and tick (report only with {@code -PtimingsReportOnly}).
+ * <li><b>Aggression</b> ({@link #aggression}; track HG, step FA-A of 1.1, {@code -Psites=aggression} alone): on Normal, a
+ * survival player without regeneration and fall damage; (1) the warning above (no loss of health); (2) a lone male
+ * {@value #PROVOKE_FROM} blocks away hit by the player: at least one attack, 1-2 strikes, a loss of health, then the flight;
+ * (3) a young one of a sounder hit: a grown sow defends it (1 to {@value BoarAggression#DEFENDERS} attacks, a loss of
+ * health, then the flight); (4) the lone male on Peaceful and (5) with {@code polishforests:boar_aggression} off: no attack,
+ * no strike, no loss; (6) a warned player who then steps up to {@value #CHARGE_STEP} blocks of the sow: no loss during the
+ * warning, then exactly one real charge with one strike of hers, a loss of health, then the flight.
  * </ol>
  */
 final class BoarTrials {
@@ -64,6 +73,11 @@ final class BoarTrials {
 	static final double APPROACH_TO = 5;
 	static final double STEP = 1.5;
 	private static final boolean REPORT_ONLY = Boolean.getBoolean("polishforests.timings.reportOnly");
+	/** Step FA-A of 1.1: the distance (blocks) of the provoked boars from the player and the ticks they are watched after the hit. */
+	static final int PROVOKE_FROM = 5;
+	static final int PROVOKE_TICKS = 300;
+	/** Step FA-A of 1.1: how close (blocks) the warned player steps up to the sow for her real charge. */
+	static final double CHARGE_STEP = 1.5;
 
 	private final ClientGameTestContext context;
 	private final FaunaCensus census;
@@ -434,6 +448,234 @@ final class BoarTrials {
 			trial.forEach(Entity::discard);
 		});
 		SeasonDates.set(sp, SubSeason.MID_SUMMER, 0, label);
+	}
+
+	// ------------------------------------------------------------------ aggression (track HG, step FA-A of 1.1)
+
+	/** The aggression trials at one place (see the class comment); the world is left on Easy, creative and invisible. */
+	void aggression(TestSingleplayerContext sp, String label, int x, int z) {
+		FaunaCensus.teleport(sp, x, z);
+		context.waitTicks(200);
+		SeasonDates.setTimeOfDay(sp, 6_000, label);
+		sp.getServer().runOnServer(s -> new ArrayList<>(s.overworld().getEntities(ModEntities.wildBoar(), Entity::isAlive))
+				.forEach(Entity::discard));
+		int[] side = sp.getServer().computeOnServer(s -> FaunaCensus.openSide(s.overworld(), x, z));
+		for (String c : new String[] {"difficulty normal", "gamerule natural_regeneration false", "gamerule polishforests:boar_aggression true"}) {
+			sp.getServer().runCommand(c);
+		}
+		census.line("%s wild boar aggression: rule polishforests:boar_aggression default on, damage %.1f on Normal, open side %d,%d", label,
+				BoarAggression.ATTACK_DAMAGE, side[0], side[1]);
+		// (1) The warning of a sow with young on Normal: still no loss of health (the trial of FA3).
+		warning(sp, label + " (Normal)", x, z);
+		SeasonDates.set(sp, SubSeason.MID_SUMMER, 0, label);
+		// (2) A provoked lone male, (3) a hit young one of a sounder.
+		provoked(sp, label, x, z, side, "lone male, Normal", false, true);
+		provoked(sp, label, x, z, side, "young of a sounder, Normal", true, true);
+		// (4) Peaceful, (5) the game rule off: no attack at all.
+		sp.getServer().runCommand("difficulty peaceful");
+		provoked(sp, label, x, z, side, "lone male, Peaceful", false, false);
+		sp.getServer().runCommand("difficulty normal");
+		sp.getServer().runCommand("gamerule polishforests:boar_aggression false");
+		provoked(sp, label, x, z, side, "lone male, rule off", false, false);
+		sp.getServer().runCommand("gamerule polishforests:boar_aggression true");
+		// (6) The real charge of a warned sow.
+		charge(sp, label, x, z, side);
+		for (String c : new String[] {"gamemode creative @a", "effect give @a minecraft:invisibility infinite 0 true", "gamerule fall_damage true",
+				"gamerule natural_regeneration true", "difficulty easy"}) {
+			sp.getServer().runCommand(c);
+		}
+		SeasonDates.set(sp, SubSeason.MID_SUMMER, 0, label);
+	}
+
+	/** A visible survival player without fall damage at full health. */
+	private static void survival(TestSingleplayerContext sp) {
+		for (String c : new String[] {"gamemode survival @a", "effect clear @a minecraft:invisibility", "gamerule fall_damage false"}) {
+			sp.getServer().runCommand(c);
+		}
+		sp.getServer().runOnServer(s -> {
+			ServerPlayer p = s.overworld().players().getFirst();
+			p.setHealth(p.getMaxHealth());
+		});
+	}
+
+	/**
+	 * One provocation: a lone male (or a sounder of two sows and two young) {@value #PROVOKE_FROM} blocks from the standing
+	 * player, the male (or the first young one) hit by the player; watched for {@value #PROVOKE_TICKS} ticks or until a trial
+	 * boar flees after the attacks ended.
+	 */
+	private void provoked(TestSingleplayerContext sp, String label, int x, int z, int[] side, String what, boolean sounder, boolean harm) {
+		FaunaCensus.teleport(sp, x, z);
+		context.waitTicks(20);
+		survival(sp);
+		long attacks0 = BoarAttack.ATTACKS.sum();
+		long strikes0 = BoarAttack.STRIKES.sum();
+		List<WildBoar> trial = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			int bx = x + side[0] * PROVOKE_FROM;
+			int bz = z + side[1] * PROVOKE_FROM;
+			List<WildBoar> out = new ArrayList<>();
+			WildBoar first = create(level, bx, bz);
+			if (!sounder) {
+				first.becomeSolitary();
+				level.addFreshEntity(first);
+				out.add(first);
+				return out;
+			}
+			first.becomeHerdLeader();
+			first.becomeMother();
+			level.addFreshEntity(first);
+			for (int i = 0; i < 3; i++) {
+				WildBoar b = create(level, bx, bz);
+				b.snapTo(first.getX() + (i - 1) * 0.8, first.getY(), first.getZ() + 0.6, b.getYRot(), 0);
+				b.followLeader(first);
+				if (i == 0) {
+					b.becomeMember();
+				} else {
+					b.setBaby(true);
+					b.setMother(first);
+				}
+				level.addFreshEntity(b);
+				out.add(b);
+			}
+			// The hit one first: a young one of the sounder.
+			out.add(first);
+			out.add(0, out.remove(1));
+			return out;
+		});
+		context.waitTicks(40);
+		float health0 = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
+		boolean hit = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer p = level.players().getFirst();
+			return trial.getFirst().hurtServer(level, level.damageSources().playerAttack(p), 1.0F);
+		});
+		boolean fled = false;
+		int angryMax = 0;
+		double closest = Double.MAX_VALUE;
+		for (int t = 0; t < PROVOKE_TICKS && !fled; t += 2) {
+			context.waitTicks(2);
+			double[] st = sp.getServer().computeOnServer(s -> {
+				ServerPlayer p = s.overworld().players().getFirst();
+				int angry = 0;
+				int fleeing = 0;
+				double near = Double.MAX_VALUE;
+				for (WildBoar b : trial) {
+					if (!b.isAlive()) {
+						continue;
+					}
+					angry += b.isAngry() ? 1 : 0;
+					fleeing += !b.isBaby() && b.isFleeing() ? 1 : 0;
+					if (!b.isBaby()) {
+						near = Math.min(near, b.distanceTo(p));
+					}
+				}
+				return new double[] {angry, fleeing, near};
+			});
+			angryMax = Math.max(angryMax, (int) st[0]);
+			closest = Math.min(closest, st[2]);
+			fled = BoarAttack.ATTACKS.sum() > attacks0 && st[0] == 0 && st[1] > 0;
+			if (!harm && t >= 200) {
+				break;
+			}
+		}
+		float health1 = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
+		long attacks = BoarAttack.ATTACKS.sum() - attacks0;
+		long strikes = BoarAttack.STRIKES.sum() - strikes0;
+		census.line("%s wild boar provoked (%s): hit %s, attacks %d (most at once %d), strikes %d, closest grown boar %.2f blocks, fled"
+				+ " after the attack %s; player health %.1f -> %.1f", label, what, hit, attacks, angryMax, strikes, closest, fled, health0, health1);
+		if (harm) {
+			if (!hit || attacks < 1 || attacks > BoarAggression.DEFENDERS || strikes < 1 || strikes > attacks * BoarAggression.MAX_STRIKES
+					|| !(health1 < health0) || !fled) {
+				census.fail("%s wild boar provoked (%s): attacks %d (1-%d), strikes %d (1-%d), health %.1f -> %.1f (a loss), fled %s", label,
+						what, attacks, BoarAggression.DEFENDERS, strikes, attacks * BoarAggression.MAX_STRIKES, health0, health1, fled);
+			}
+		} else if (!hit || attacks != 0 || strikes != 0 || health1 < health0) {
+			census.fail("%s wild boar provoked (%s): attacks %d, strikes %d (both 0), health %.1f -> %.1f (no loss)", label, what, attacks,
+					strikes, health0, health1);
+		}
+		sp.getServer().runOnServer(s -> trial.forEach(Entity::discard));
+	}
+
+	/**
+	 * The real charge: a sow with two young at her feet 14 blocks off in late spring; once she holds her ground the player
+	 * stands 7 blocks from her, she warns and stands; then he steps up to {@value #CHARGE_STEP} blocks of her. No loss of
+	 * health until he steps up; then exactly one real charge, one strike of hers, a loss, and her flight.
+	 */
+	private void charge(TestSingleplayerContext sp, String label, int x, int z, int[] side) {
+		FaunaCensus.teleport(sp, x, z);
+		context.waitTicks(20);
+		SeasonDates.set(sp, SubSeason.LATE_SPRING, 0, label);
+		long warnings0 = WarnCharge.WARNINGS.sum();
+		long charges0 = BoarAttack.CHARGES.sum();
+		WildBoar sow = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			WildBoar mother = create(level, x + side[0] * 14, z + side[1] * 14);
+			mother.becomeHerdLeader();
+			mother.becomeMother();
+			level.addFreshEntity(mother);
+			for (int i = 0; i < 2; i++) {
+				WildBoar young = create(level, x + side[0] * 14, z + side[1] * 14);
+				young.snapTo(mother.getX() + (i == 0 ? 0.7 : -0.7), mother.getY(), mother.getZ() + 0.4, young.getYRot(), 0);
+				young.setBaby(true);
+				young.setMother(mother);
+				young.followLeader(mother);
+				level.addFreshEntity(young);
+			}
+			return mother;
+		});
+		boolean holds = false;
+		for (int t = 0; t < 400 && !holds; t += 20) {
+			context.waitTicks(20);
+			holds = sp.getServer().computeOnServer(s -> sow.holdsGround());
+		}
+		survival(sp);
+		float health0 = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
+		// The player 7 blocks from her (within her warning distance), on his side.
+		stepTo(sp, sow, 7);
+		boolean standing = false;
+		for (int t = 0; t < 120 && !standing; t += 2) {
+			context.waitTicks(2);
+			standing = sp.getServer().computeOnServer(s -> sow.isWarning() && sow.action() == PolishAnimal.Action.ALERT);
+		}
+		float healthWarned = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
+		double standDist = sp.getServer().computeOnServer(s -> (double) sow.distanceTo(s.overworld().players().getFirst()));
+		stepTo(sp, sow, CHARGE_STEP);
+		boolean fled = false;
+		for (int t = 0; t < 200 && !fled; t += 2) {
+			context.waitTicks(2);
+			fled = sp.getServer().computeOnServer(s -> BoarAttack.CHARGES.sum() > charges0 && !sow.isAngry() && sow.isFleeing());
+		}
+		float health1 = sp.getServer().computeOnServer(s -> s.overworld().players().getFirst().getHealth());
+		long warnings = WarnCharge.WARNINGS.sum() - warnings0;
+		long charges = BoarAttack.CHARGES.sum() - charges0;
+		int strikes = sp.getServer().computeOnServer(s -> sow.strikesDealt());
+		census.line("%s wild boar real charge: holding %s, warnings %d, standing %s at %.2f blocks, health during the warning %.1f -> %.1f;"
+				+ " stepped up to %.1f: charges %d, her strikes %d, fled %s, health %.1f -> %.1f", label, holds, warnings, standing, standDist,
+				health0, healthWarned, CHARGE_STEP, charges, strikes, fled, healthWarned, health1);
+		if (warnings < 1 || !standing || healthWarned < health0 || charges != 1 || strikes != 1 || !(health1 < healthWarned) || !fled) {
+			census.fail("%s wild boar real charge: warnings %d (at least 1), standing %s, health in the warning %.1f -> %.1f (no loss),"
+					+ " charges %d and strikes %d (1 each), health %.1f -> %.1f (a loss), fled %s", label, warnings, standing, health0,
+					healthWarned, charges, strikes, healthWarned, health1, fled);
+		}
+		sp.getServer().runOnServer(s -> {
+			List<Entity> gone = new ArrayList<>(s.overworld().getEntities(ModEntities.wildBoar(), e -> e == sow || sow.getUUID().equals(
+					e.motherId())));
+			gone.forEach(Entity::discard);
+		});
+	}
+
+	/** Teleports the player to {@code dist} blocks from a boar, on the player's side of it, on the ground. */
+	private static void stepTo(TestSingleplayerContext sp, WildBoar boar, double dist) {
+		double[] at = sp.getServer().computeOnServer(s -> {
+			ServerPlayer p = s.overworld().players().getFirst();
+			Vec3 away = new Vec3(p.getX() - boar.getX(), 0, p.getZ() - boar.getZ());
+			Vec3 dir = away.lengthSqr() < 1.0E-6 ? new Vec3(1, 0, 0) : away.normalize();
+			Vec3 to = boar.position().add(dir.scale(dist));
+			int bx = (int) Math.floor(to.x);
+			int bz = (int) Math.floor(to.z);
+			return new double[] {to.x, s.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz), to.z};
+		});
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.2f %.0f %.2f", at[0], at[1], at[2]));
 	}
 
 	// ------------------------------------------------------------------ MSPT

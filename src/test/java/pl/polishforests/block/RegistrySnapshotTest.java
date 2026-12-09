@@ -74,13 +74,15 @@ class RegistrySnapshotTest {
 		assertEquals(files("src/main/resources/data/polishforests/worldgen/world_preset"), names(lines, "world_preset "));
 		assertEquals(38, names(lines, "biome ").size());
 		List<String> rules = names(lines, "gamerule ");
-		assertEquals(List.of("boar_rooting", "forest_ambience", "forest_fauna"), rules);
+		// Track HG, step FA-A of 1.1: boar_aggression (the frozen snapshot gets its line from INT, -PwriteRegistrySnapshot).
+		assertEquals(List.of("boar_aggression", "boar_rooting", "forest_ambience", "forest_fauna"), rules);
 		assertEquals(rules.size(), occurrences("buildAndRegister("), "a game rule of the code is not in the snapshot");
 		List<String> attachments = names(lines, "attachment ");
 		assertEquals(List.of("berry_season", "chunk_habitats", "column_climate"), attachments);
 		assertEquals(attachments, createdAttachments(), "the attachments the sources create");
 		assertEquals(attachments.size(), occurrences("AttachmentRegistry.create("), "an attachment of the code is not in the snapshot");
 		assertTrue(lines.contains("gamerule polishforests:forest_fauna type=boolean default=true"), String.join("\n", lines));
+		assertTrue(lines.contains("gamerule polishforests:boar_aggression type=boolean default=true"), String.join("\n", lines));
 		// Appended after the entity types: the frozen lines of before HG2 keep their places.
 		int lastEntity = -1;
 		int firstNew = Integer.MAX_VALUE;
