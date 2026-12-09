@@ -18,6 +18,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,6 +38,7 @@ import pl.polishforests.worldgen.chunk.PolandScale;
 import pl.polishforests.worldgen.chunk.PolandSettings;
 import pl.polishforests.worldgen.feature.ChunkEcotones;
 import pl.polishforests.worldgen.feature.ModFeatures;
+import pl.polishforests.worldgen.feature.plan.Ecotone;
 import pl.polishforests.worldgen.feature.plan.ForestBlend;
 import pl.polishforests.worldgen.habitat.Habitat;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
@@ -89,18 +91,45 @@ public final class VanillaForestWorld implements ForestWorld {
 
 	private final VanillaForestsBiomeSource source;
 	private final Map<Holder<Biome>, Integer> codes = new ConcurrentHashMap<>();
-	/** Step DR4-lite: the open land of each biome (ordinal of {@link VanillaForests.OpenLand}, -1 for none). */
-	private final Map<Holder<Biome>, Integer> openLands = new ConcurrentHashMap<>();
+	/**
+	 * Steps DR4-lite and DR4R: the open land of each biome ({@code {ordinal of VanillaForests.OpenLand, stand code}}, the
+	 * ordinal -1 for none, the stand code 0 unless {@link VanillaForests.OpenLand#STAND}).
+	 */
+	private final Map<Holder<Biome>, int[]> openLands = new ConcurrentHashMap<>();
+	private static final int[] NO_OPEN_LAND = {-1, 0};
 	private volatile @Nullable Binding binding;
 	private volatile @Nullable ForestStandMap standMap;
 	private volatile @Nullable ForestBlend forestBlend;
 	/** Step C2: whether the habitat biomes got their climate profile from the first TERRAIN hook. */
 	private volatile boolean climateBound;
 
-	/** The random state of the world and what is built from its seed. */
+	/**
+	 * The random state of the world and what is built from its seed (step DR4R, stage 2: the climate samplers of the vanilla
+	 * source and the noises of the site forests, {@link VanillaSites}).
+	 */
 	private record Binding(RandomState randomState, long seed, SurfaceBuilder soil, ThreadLocal<BiomeResolver> resolvers,
-			Noise copses) {
+			Noise copses, ThreadLocal<Climate.Sampler> climates, Noise siteBands, Noise sitePatches) {
 	}
+
+	/**
+	 * Step DR4R, stage 2: the site forest of each quart column a thread has asked for ({@link #siteAt}; 0 none, else 1 + the
+	 * index in {@link VanillaSites#FORESTS}), for the binding it was computed with.
+	 */
+	private static final class SiteMemo {
+		final it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap sites = new it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap();
+		@Nullable Binding binding;
+	}
+
+	private static final ThreadLocal<SiteMemo> SITE_MEMO = ThreadLocal.withInitial(SiteMemo::new);
+	/** Most quart columns a thread remembers before it forgets them all (about 1 MB). */
+	private static final int SITE_MEMO_SIZE = 1 << 16;
+	/** Step DR4R, stage 2: the host of each biome ({@link VanillaSites.Host} ordinal, -1 none). */
+	private final Map<Holder<Biome>, Integer> hosts = new ConcurrentHashMap<>();
+	/**
+	 * Step DR4R, stage 2: the world whose chunk this thread decorates (null when none): during the decoration the biomes a
+	 * feature reads through the biome manager of the generation region are the site forests ({@link #decorationBiome}).
+	 */
+	private static final ThreadLocal<@Nullable VanillaForestWorld> DECORATING = new ThreadLocal<>();
 
 	VanillaForestWorld(VanillaForestsBiomeSource source) {
 		this.source = source;
@@ -122,7 +151,10 @@ public final class VanillaForestWorld implements ForestWorld {
 				LooseCover.THIN, false);
 		binding = new Binding(randomState, seed, soil,
 				ThreadLocal.withInitial(() -> source.createUncachedResolver(randomState)),
-				new Noise(seed).derive(VanillaForests.COPSE_SALT));
+				new Noise(seed).derive(VanillaForests.COPSE_SALT),
+				ThreadLocal.withInitial(() -> randomState.createClimateSampler(
+						net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED)),
+				new Noise(seed).derive(VanillaSites.BAND_SALT), new Noise(seed).derive(VanillaSites.PATCH_SALT));
 	}
 
 	private Binding binding() {
@@ -189,6 +221,48 @@ public final class VanillaForestWorld implements ForestWorld {
 		return true;
 	}
 
+	/**
+	 * Step DR4R, stage 2 (M3-11): the vertical scale of that world, for the ranges of the species by elevation H (the larch;
+	 * the sessile oak of DR2): {@value #METERS_PER_BLOCK} m per block above the sea level Y 63 (minor choice DR4R-h), so the
+	 * vanilla lowlands (Y 63–83) are 0–200 m, the hills up to about Y 125 600 m, the snowy slopes above Y 150 the
+	 * subalpine belt (900 m and more).
+	 */
+	@Override
+	public pl.polishforests.worldgen.chunk.VerticalScale vertical() {
+		return VERTICAL;
+	}
+
+	/** Meters per block above the sea level in {@link #vertical()} (minor choice DR4R-h). */
+	public static final double METERS_PER_BLOCK = 10;
+
+	/** The vertical scale of that world ({@link #vertical()}): the vanilla overworld frame, linear above the sea. */
+	static final pl.polishforests.worldgen.chunk.VerticalScale VERTICAL = new pl.polishforests.worldgen.chunk.VerticalScale() {
+		@Override
+		public int minY() {
+			return -64;
+		}
+
+		@Override
+		public int height() {
+			return 384;
+		}
+
+		@Override
+		public int seaLevelY() {
+			return 63;
+		}
+
+		@Override
+		public double blocksForMeters(double meters) {
+			return meters / METERS_PER_BLOCK;
+		}
+
+		@Override
+		public double metersForBlocks(double blocks) {
+			return blocks * METERS_PER_BLOCK;
+		}
+	};
+
 	// ------------------------------------------------------------------ codes
 
 	/** The habitat code of a column of this biome ({@link VanillaForests}). */
@@ -215,25 +289,167 @@ public final class VanillaForestWorld implements ForestWorld {
 
 	/** Step DR4-lite: the open land of a vanilla biome whose trees are the planner's, or null. */
 	public VanillaForests.@Nullable OpenLand openLand(Holder<Biome> biome) {
-		Integer o = openLands.get(biome);
-		if (o == null) {
-			VanillaForests.OpenLand land = biome.unwrapKey().filter(k -> "minecraft".equals(k.identifier().getNamespace()))
-					.map(k -> VanillaForests.openLand(k.identifier().getPath())).orElse(null);
-			o = land == null ? -1 : land.ordinal();
-			openLands.put(biome, o);
-		}
+		int o = openLandEntry(biome)[0];
 		return o < 0 ? null : VanillaForests.OpenLand.values()[o];
 	}
 
-	/** Whether a code is the code of a habitat biome of this world (not of a foreign column). */
-	public static boolean forest(int code) {
-		return VanillaForests.present(Habitat.biome(code));
+	/** Step DR4R: the stand code of a vanilla biome of {@link VanillaForests.OpenLand#STAND}, else 0. */
+	public int standCode(Holder<Biome> biome) {
+		return openLandEntry(biome)[1];
 	}
 
-	/** The surface biome of column (x, z) (no zoom; the quart at {@link #SURFACE_BIOME_Y}). */
+	private int[] openLandEntry(Holder<Biome> biome) {
+		int[] o = openLands.get(biome);
+		if (o == null) {
+			String path = biome.unwrapKey().filter(k -> "minecraft".equals(k.identifier().getNamespace()))
+					.map(k -> k.identifier().getPath()).orElse(null);
+			VanillaForests.OpenLand land = path == null ? null : VanillaForests.openLand(path);
+			if (land == null) {
+				o = NO_OPEN_LAND;
+			} else {
+				HabitatBiome stand = land == VanillaForests.OpenLand.STAND ? VanillaForests.standForest(path) : null;
+				o = new int[] {land.ordinal(), stand == null ? 0 : VanillaForests.standCode(stand)};
+			}
+			openLands.put(biome, o);
+		}
+		return o;
+	}
+
+	/**
+	 * Whether a code is the code of a forest column of the mod in this world (a habitat biome; not a foreign column, and
+	 * since step DR4R not a stand of the open land, {@link VanillaForests#forestCode}).
+	 */
+	public static boolean forest(int code) {
+		return VanillaForests.forestCode(code);
+	}
+
+	/**
+	 * The surface biome of column (x, z) (no zoom; the quart at {@link #SURFACE_BIOME_Y}); step DR4R, stage 2: the site
+	 * forest where one grows ({@link #siteBiome}).
+	 */
 	public Holder<Biome> surfaceBiome(int x, int z) {
-		return binding().resolvers().get().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(SURFACE_BIOME_Y),
-				QuartPos.fromBlock(z));
+		int qx = QuartPos.fromBlock(x);
+		int qz = QuartPos.fromBlock(z);
+		return siteBiome(binding().resolvers().get().getNoiseBiome(qx, QuartPos.fromBlock(SURFACE_BIOME_Y), qz), qx, qz);
+	}
+
+	// ------------------------------------------------------------------ site forests (step DR4R, stage 2)
+
+	/**
+	 * Step DR4R, stage 2: the biome of a quart of the quart column (qx, qz) whose biome in the biome source is {@code biome}:
+	 * the site forest of the column ({@link VanillaSites#site}) when the biome is its host, else the biome itself (a cave
+	 * biome below the surface stays). A pure function of the world seed and the quart column: the climate of the vanilla
+	 * source at the column and the noises of the site forests.
+	 */
+	public Holder<Biome> siteBiome(Holder<Biome> biome, int qx, int qz) {
+		int host = host(biome);
+		if (host < 0) {
+			return biome;
+		}
+		HabitatBiome site = siteAt(VanillaSites.Host.values()[host], qx, qz);
+		return site == null ? biome : source.holder(site);
+	}
+
+	/** The host of a biome of the source ({@link VanillaSites.Host} ordinal), or -1. */
+	private int host(Holder<Biome> biome) {
+		Integer h = hosts.get(biome);
+		if (h == null) {
+			VanillaSites.Host host = biome.unwrapKey().map(k -> {
+				String path = k.identifier().getPath();
+				if ("minecraft".equals(k.identifier().getNamespace())) {
+					return VanillaSites.host(path);
+				}
+				HabitatBiome habitat = pl.polishforests.PolishForests.MOD_ID.equals(k.identifier().getNamespace())
+						? HabitatBiome.byId(path) : null;
+				return habitat != null && VanillaForests.REPLACEMENTS.containsValue(habitat) ? VanillaSites.host(habitat) : null;
+			}).orElse(null);
+			h = host == null ? -1 : host.ordinal();
+			hosts.put(biome, h);
+		}
+		return h;
+	}
+
+	/**
+	 * The site forest of the quart column (qx, qz) of a host (memoized per thread). The key holds the host too: the quarts
+	 * of one column can hold biomes of different hosts (the vanilla biome changes with the height), and a key of the column
+	 * alone made the answer depend on which quart asked first, so on the order of the chunks (determinism, plains window).
+	 */
+	private @Nullable HabitatBiome siteAt(VanillaSites.Host host, int qx, int qz) {
+		Binding b = binding();
+		SiteMemo memo = SITE_MEMO.get();
+		if (memo.binding != b || memo.sites.size() >= SITE_MEMO_SIZE) {
+			memo.sites.clear();
+			memo.binding = b;
+		}
+		long key = (long) host.ordinal() << 42 | ((long) qx & 0x1F_FFFFL) << 21 | (long) qz & 0x1F_FFFFL;
+		byte known = memo.sites.getOrDefault(key, (byte) -1);
+		if (known < 0) {
+			Climate.TargetPoint p = b.climates().get().sample(qx, QuartPos.fromBlock(SURFACE_BIOME_Y), qz);
+			double x = QuartPos.toBlock(qx) + 2;
+			double z = QuartPos.toBlock(qz) + 2;
+			HabitatBiome site = VanillaSites.site(host, Climate.unquantizeCoord(p.temperature()), Climate.unquantizeCoord(p.humidity()),
+					Climate.unquantizeCoord(p.continentalness()), Climate.unquantizeCoord(p.erosion()),
+					Climate.unquantizeCoord(p.weirdness()),
+					VanillaSites.baseHeight(Climate.unquantizeCoord(p.depth()), QuartPos.toBlock(QuartPos.fromBlock(SURFACE_BIOME_Y))),
+					b.siteBands().at(x, z, VanillaSites.BAND_WAVELENGTH),
+					b.sitePatches().fbm(x, z, VanillaSites.PATCH_WAVELENGTH, 2, 0.5));
+			known = (byte) (site == null ? 0 : 1 + VanillaSites.FORESTS.indexOf(site));
+			memo.sites.put(key, known);
+		}
+		return known == 0 ? null : VanillaSites.FORESTS.get(known - 1);
+	}
+
+	/**
+	 * Step DR4R, stage 2: at the start of the decoration of a chunk (its neighbors all hold their terrain, so no surface rule
+	 * reads its biomes any more) its biomes become the site forests ({@link #siteBiome}), the biomes the game keeps, shows and
+	 * spawns by. Until then the chunk holds the biomes of the source, so its terrain and the terrain of its neighbors are
+	 * vanilla.
+	 */
+	public void writeSites(ChunkAccess chunk) {
+		boolean[] any = {false};
+		chunk.fillBiomesFromNoise((qx, qy, qz) -> {
+			Holder<Biome> b = chunk.getNoiseBiome(qx, qy, qz);
+			Holder<Biome> s = siteBiome(b, qx, qz);
+			any[0] |= s != b;
+			return s;
+		});
+		if (any[0]) {
+			SITE_CHUNKS.increment();
+		}
+	}
+
+	/** Step DR4R, stage 2: chunks whose biomes got a site forest (diagnostics of the game test). */
+	public static final LongAdder SITE_CHUNKS = new LongAdder();
+
+	/** Step DR4R, stage 2: marks the thread as decorating a chunk of this world; returns the previous mark. */
+	public @Nullable VanillaForestWorld decorating() {
+		VanillaForestWorld previous = DECORATING.get();
+		DECORATING.set(this);
+		return previous;
+	}
+
+	/** Step DR4R, stage 2: restores the mark of {@link #decorating()}. */
+	public static void doneDecorating(@Nullable VanillaForestWorld previous) {
+		if (previous == null) {
+			DECORATING.remove();
+		} else {
+			DECORATING.set(previous);
+		}
+	}
+
+	/**
+	 * Step DR4R, stage 2: the biome a feature reads at quart (qx, qz) through the biome manager of a generation region while
+	 * this thread decorates a chunk of that world type: the site forest, whether or not the chunk that holds the quart has
+	 * been decorated (and so got its site forests, {@link #writeSites}) already. Without such a decoration the biome itself.
+	 */
+	public static Holder<Biome> decorationBiome(Holder<Biome> biome, int qx, int qz) {
+		VanillaForestWorld world = DECORATING.get();
+		return world == null ? biome : world.siteBiome(biome, qx, qz);
+	}
+
+	/** Step DR4R, stage 2: the holders of the site forests (the decoration tries their features in every chunk). */
+	public List<Holder<Biome>> siteHolders() {
+		return VanillaSites.FORESTS.stream().map(source::holder).toList();
 	}
 
 	/** The habitat code of the surface biome of column (x, z): the sampler of the blend and of the commands. */
@@ -291,11 +507,14 @@ public final class VanillaForestWorld implements ForestWorld {
 		short[] water = new short[256];
 		long[] blocked = new long[4];
 		boolean anyBlocked = false;
-		LastQuart quart = new LastQuart(resolver(chunk, b));
+		// Step DR4R, stage 2: the site forests of the chunk and of its neighbors (the chunk holds the biomes of the source until
+		// its decoration, writeSites).
+		BiomeResolver plain = resolver(chunk, b);
+		LastQuart quart = new LastQuart((qx, qy, qz) -> siteBiome(plain.getNoiseBiome(qx, qy, qz), qx, qz));
 		BiomeManager zoom = new BiomeManager(quart, BiomeManager.obfuscateSeed(b.seed()));
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		boolean[] ground = new boolean[256];
-		// Step DR4-lite: the open land with trees of each column (null: none) and the snowy ground of a grove.
+		// Steps DR4-lite and DR4R: the open land with trees of each column (null: none) and the snowy ground of a grove.
 		VanillaForests.OpenLand[] open = new VanillaForests.OpenLand[256];
 		boolean anyOpen = false;
 		for (int i = 0; i < 256; i++) {
@@ -313,13 +532,15 @@ public final class VanillaForestWorld implements ForestWorld {
 				open[i] = land;
 				anyOpen = true;
 				codes[i] = VanillaForests.columnCode(land, land == VanillaForests.OpenLand.MEADOW && VanillaForests.copse(b.copses(), x, z),
-						codes[i]);
+						codes[i], standCode(biome));
 			}
 			if (bases != null) {
 				bases[i] = vanillaBase(biome, quart, b);
 			}
 			BlockState state = chunk.getBlockState(at.set(x, top, z));
-			ground[i] = soil(state) || open[i] == VanillaForests.OpenLand.GROVE && state.is(Blocks.SNOW_BLOCK);
+			// Step DR4R, stage 2: the dwarf pine scrub of the snowy slopes stands on their snow, as the spruces of the grove.
+			ground[i] = soil(state) || (open[i] == VanillaForests.OpenLand.GROVE
+					|| Habitat.biome(codes[i]) == HabitatBiome.DWARF_PINE_SCRUB) && state.is(Blocks.SNOW_BLOCK);
 		}
 		long[] openTrees = ChunkHabitats.NO_OPEN_TREES;
 		if (anyOpen) {
@@ -341,7 +562,7 @@ public final class VanillaForestWorld implements ForestWorld {
 				structures == null ? ChunkHabitats.NO_STRUCTURES : structures, ChunkHabitats.NO_CAVES,
 				anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED, openTrees);
 		if (soil) {
-			soilTops(chunk, h, b.soil(), at);
+			soilTops(chunk, h, b.soil(), at, b);
 		}
 		return h;
 	}
@@ -398,7 +619,8 @@ public final class VanillaForestWorld implements ForestWorld {
 	 * spruce taiga 0.25 and the snowy taiga -0.5), the base temperature of the unswapped biome of the source at that quart.
 	 */
 	private float vanillaBase(Holder<Biome> biome, LastQuart q, Binding b) {
-		float shared = source.replacedBase(biome);
+		// Step DR4R, stage 2: a site forest takes the base temperature of the vanilla biome below it, at that quart.
+		float shared = isSite(biome) ? Float.NaN : source.replacedBase(biome);
 		if (!Float.isNaN(shared)) {
 			return shared;
 		}
@@ -445,11 +667,58 @@ public final class VanillaForestWorld implements ForestWorld {
 		};
 	}
 
-	/** The dry grass tops of the habitat biomes' columns become the top of the biome's soil. */
-	private static void soilTops(ChunkAccess chunk, ChunkHabitats h, SurfaceBuilder soil, BlockPos.MutableBlockPos at) {
-		ChunkPos pos = chunk.getPos();
+	/** Step DR4R, stage 2: whether a biome is a site forest ({@link VanillaSites#FORESTS}). */
+	private static boolean isSite(Holder<Biome> biome) {
+		return biome.unwrapKey().filter(k -> pl.polishforests.PolishForests.MOD_ID.equals(k.identifier().getNamespace()))
+				.map(k -> HabitatBiome.byId(k.identifier().getPath())).map(VanillaForests::site).orElse(false);
+	}
+
+	/**
+	 * Step DR4R round 1: the habitat code of a column without the site forests: what the column of the zoomed vanilla biome
+	 * {@code biome} holds in the world of 1.0 (the replacement's code, the open land's code, a foreign biome's code).
+	 */
+	private int plainCode(Holder<Biome> biome, int x, int z, Binding b) {
+		int code = code(biome);
+		VanillaForests.OpenLand land = openLand(biome);
+		return land == null ? code : VanillaForests.columnCode(land,
+				land == VanillaForests.OpenLand.MEADOW && VanillaForests.copse(b.copses(), x, z), code, standCode(biome));
+	}
+
+	/**
+	 * Step DR4R round 1: the codes of the chunk's columns as the soil sees them: those of the columns without a site forest,
+	 * and for a site column the code its host column has in the world of 1.0, so that the site forests move no soil top (the
+	 * terrain of W1 stays that of 1.0; a site column has no mod soil of its own until the option W1S). Null when no column
+	 * of the chunk holds a site forest ({@code h.codes()} then are the soil codes).
+	 */
+	private int @Nullable [] hostCodes(ChunkPos pos, ChunkHabitats h, Binding b) {
+		int[] codes = h.codes();
+		int[] out = null;
+		BiomeManager zoom = null;
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		for (int i = 0; i < 256; i++) {
-			if (h.blocked(i) || h.hasWater(i) || h.pieceDistance(i) <= 1) {
+			if (!VanillaForests.site(Habitat.biome(codes[i]))) {
+				continue;
+			}
+			if (out == null) {
+				out = codes.clone();
+				zoom = new BiomeManager(b.resolvers().get(), BiomeManager.obfuscateSeed(b.seed()));
+			}
+			int x = pos.getMinBlockX() + (i >> 4);
+			int z = pos.getMinBlockZ() + (i & 15);
+			out[i] = plainCode(zoom.getBiome(at.set(x, h.top()[i], z)), x, z, b);
+		}
+		return out;
+	}
+
+	/** The dry grass tops of the habitat biomes' columns become the top of the biome's soil. */
+	private void soilTops(ChunkAccess chunk, ChunkHabitats h, SurfaceBuilder soil, BlockPos.MutableBlockPos at, Binding b) {
+		ChunkPos pos = chunk.getPos();
+		int[] hostCodes = hostCodes(pos, h, b);
+		int[] codes = hostCodes == null ? h.codes() : hostCodes;
+		for (int i = 0; i < 256; i++) {
+			// Step DR4R: a site column takes the soil top of its host column (round 1: the site forests move no soil top), and
+			// none where the host is no forest (a vanilla biome that keeps its top).
+			if (h.blocked(i) || h.hasWater(i) || h.pieceDistance(i) <= 1 || !forest(codes[i])) {
 				continue;
 			}
 			int x = pos.getMinBlockX() + (i >> 4);
@@ -458,7 +727,7 @@ public final class VanillaForestWorld implements ForestWorld {
 			if (!chunk.getBlockState(at).is(Blocks.GRASS_BLOCK)) {
 				continue;
 			}
-			Material top = soil.soilTop(h.codes()[i], x, z);
+			Material top = soil.soilTop(codes[i], x, z);
 			if (top != Material.GRASS_BLOCK) {
 				chunk.setBlockState(at, MaterialStates.of(top), 0);
 				SOIL_TOPS.increment();
@@ -477,17 +746,37 @@ public final class VanillaForestWorld implements ForestWorld {
 		if (habitats == null || b == null) {
 			return;
 		}
+		// Step DR4R round 1: the soil sees a site column as its host column of the world of 1.0 (hostCodes), in the chunk and
+		// around it, so that no soil of a site forest (it has none) is taken across a border.
+		ChunkPos here = chunk.getPos();
+		int[][] soilCodes = new int[9][];
+		int[] ownCodes = habitats.codes();
+		boolean sites = false;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				ChunkHabitats h = dx == 0 && dz == 0 ? habitats
+						: level.getChunk(here.x() + dx, here.z() + dz).getAttached(ModFeatures.CHUNK_HABITATS);
+				int[] codes = h == null ? null : hostCodes(h == habitats ? here : new ChunkPos(here.x() + dx, here.z() + dz), h, b);
+				if (codes != null) {
+					sites = true;
+				}
+				soilCodes[(dx + 1) * 3 + dz + 1] = codes != null ? codes : h == null ? null : h.codes();
+			}
+		}
+		int[] ownSoil = soilCodes[4];
 		boolean[] skip = new boolean[256];
 		boolean any = false;
 		for (int i = 0; i < 256; i++) {
-			skip[i] = habitats.hasWater(i) || habitats.pieceDistance(i) <= 1 || habitats.blocked(i);
+			skip[i] = habitats.hasWater(i) || habitats.pieceDistance(i) <= 1 || habitats.blocked(i)
+					|| ownSoil != ownCodes && !forest(ownSoil[i]);
 			any |= !skip[i];
 		}
 		if (!any) {
 			return;
 		}
-		int[] tops = SoilBlend.tops(ChunkEcotones.of(level, chunk, habitats, localScale(), forestBlend(level.getSeed())).region(),
-				level.getSeed(), b.soil(), skip);
+		Ecotone.Region region = sites ? Ecotone.Region.of(here.x(), here.z(), soilCodes, localScale()).withBlend(forestBlend(level.getSeed()))
+				: ChunkEcotones.of(level, chunk, habitats, localScale(), forestBlend(level.getSeed())).region();
+		int[] tops = SoilBlend.tops(region, level.getSeed(), b.soil(), skip);
 		ChunkPos pos = chunk.getPos();
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		Material[] materials = Material.values();

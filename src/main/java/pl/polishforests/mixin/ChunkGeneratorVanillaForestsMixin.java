@@ -2,6 +2,11 @@ package pl.polishforests.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import java.util.Collection;
+import java.util.Set;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
@@ -13,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.polishforests.climate.ColumnClimates;
 import pl.polishforests.worldgen.vanilla.BorderFreeze;
+import pl.polishforests.worldgen.vanilla.VanillaForestWorld;
 import pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource;
 
 /**
@@ -36,19 +42,41 @@ abstract class ChunkGeneratorVanillaForestsMixin {
 			return;
 		}
 		LevelReader previous = ColumnClimates.decorating(level);
+		VanillaForestWorld previousWorld = ((VanillaForestsBiomeSource) ((ChunkGenerator) (Object) this).getBiomeSource()).world()
+				.decorating();
 		try {
 			original.call(level, chunk, structureManager);
 			BorderFreeze.apply(level, chunk);
 		} finally {
+			VanillaForestWorld.doneDecorating(previousWorld);
 			ColumnClimates.done(previous);
 		}
 	}
 
+	/**
+	 * Step DR4R, stage 2: first the chunk's biomes become the site forests ({@code VanillaForestWorld.writeSites}: its
+	 * neighbors all hold their terrain), then the soil blends.
+	 */
 	@Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
 	private void polishforests$blendSoil(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager,
 			CallbackInfo ci) {
 		if (((ChunkGenerator) (Object) this).getBiomeSource() instanceof VanillaForestsBiomeSource source) {
+			source.world().writeSites(chunk);
 			source.world().blendSoil(level, chunk);
 		}
+	}
+
+	/**
+	 * Step DR4R, stage 2: the biomes whose features the decoration tries are those of the 3 × 3 chunks around it, which hold
+	 * the site forests only once decorated themselves ({@code VanillaForestWorld.writeSites}); with the site forests always
+	 * among them the features tried do not depend on the order in which the neighbors were decorated. The site forests list
+	 * only features of the habitat biomes, and a feature places only where the biome filter finds its biome.
+	 */
+	@WrapOperation(method = "applyBiomeDecoration", at = @At(value = "INVOKE", target = "Ljava/util/Set;retainAll(Ljava/util/Collection;)Z"))
+	private boolean polishforests$siteBiomes(Set<Holder<Biome>> biomes, Collection<?> possible, Operation<Boolean> original) {
+		if (((ChunkGenerator) (Object) this).getBiomeSource() instanceof VanillaForestsBiomeSource source) {
+			biomes.addAll(source.world().siteHolders());
+		}
+		return original.call(biomes, possible);
 	}
 }

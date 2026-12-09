@@ -1600,7 +1600,8 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 
 	/**
 	 * Step DR4a: the zones of a W1 window (any world not of the type "Poland"; see {@link #STEP_ZONE}): per column of the
-	 * fixed-order world 1 {@code F} on a biome of the mod (the forests that replace the vanilla forests), {@code W} on a
+	 * fixed-order world 1 {@code F} on a biome of the mod (the forests that replace the vanilla forests; step DR4R, stage 2: a
+	 * site forest is {@code W}), {@code W} on a
 	 * vanilla biome of {@link W1Windows#CHANGED} (the plains, meadows and groves whose decoration DR4-lite changes); within
 	 * {@value #STEP_REACH} blocks of a {@code W} column (the crowns and the ecotone of the forest edges) {@code f} in a forest
 	 * and {@code E} elsewhere; {@code B} within that reach of a forest; {@code .} elsewhere. With
@@ -1624,7 +1625,11 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 							continue;
 						}
 						String namespace = key.identifier().getNamespace();
-						if (namespace.equals(PolishForests.MOD_ID)) {
+						if (namespace.equals(PolishForests.MOD_ID) && site(key.identifier().getPath())) {
+							// Step DR4R, stage 2: a site forest on a vanilla biome (or a replaced forest) whose decoration changes.
+							zone[i] = 'W';
+							changed[(cx * 16 + x) * side + cz * 16 + z] = true;
+						} else if (namespace.equals(PolishForests.MOD_ID)) {
 							zone[i] = 'F';
 							forest[(cx * 16 + x) * side + cz * 16 + z] = true;
 						} else if (namespace.equals("minecraft") && W1Windows.CHANGED.contains(key.identifier().getPath())) {
@@ -1639,6 +1644,12 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		reach(zone, changed, '.', 'E');
 		reach(zone, forest, '.', 'B');
 		return zone;
+	}
+
+	/** Step DR4R, stage 2: whether a habitat biome id is a site forest of W1 ({@code VanillaSites}). */
+	private static boolean site(String path) {
+		var b = pl.polishforests.worldgen.habitat.HabitatBiome.byId(path);
+		return b != null && pl.polishforests.worldgen.vanilla.VanillaForests.site(b);
 	}
 
 	/**

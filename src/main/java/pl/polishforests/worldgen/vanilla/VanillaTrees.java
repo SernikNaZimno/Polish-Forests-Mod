@@ -22,9 +22,9 @@ import pl.polishforests.worldgen.feature.ModFeatures;
 import pl.polishforests.worldgen.feature.TopOfWorldPlacement;
 
 /**
- * Step DR4-lite (docs/05 "Projekt DR4-lite", docs/06 §2.1): the trees of the vanilla plains, sunflower plains, meadows and
- * groves of the world type "Default + Polish Forests" are trees of the planner. {@code ChunkGeneratorVanillaTreesMixin}
- * hands every placed feature of the decoration of such a world to {@link #skip}; the vanilla tree features of those biomes
+ * Steps DR4-lite and DR4R (docs/05 "Projekt DR4-lite", docs/07 §2.1, V11-2 b): no vanilla biome of the world type
+ * "Default + Polish Forests" plants vanilla trees; its trees are trees of the planner. {@code ChunkGeneratorVanillaTreesMixin}
+ * hands every placed feature of the decoration of such a world to {@link #skip}; the vanilla tree features
  * ({@link VanillaForests#REPLACED_TREE_FEATURES}) are skipped, and in their place {@link #plant} runs the tree stand of the
  * mod once in a chunk with open land with trees and no forest column of the mod (where a forest column is, the tree stand
  * runs anyway, from the dispatchers of the habitat biome, and plants the open land too).
@@ -40,8 +40,7 @@ public final class VanillaTrees {
 	public static final LongAdder PLANTED_CHUNKS = new LongAdder();
 
 	/** The skipped placed features and the tree stand of the placed feature registry seen last. */
-	private record Lookup(Registry<PlacedFeature> registry, Set<PlacedFeature> replaced, Set<PlacedFeature> beeTrees,
-			@Nullable PlacedFeature treeStand) {
+	private record Lookup(Registry<PlacedFeature> registry, Set<PlacedFeature> replaced, @Nullable PlacedFeature treeStand) {
 	}
 
 	private static volatile @Nullable Lookup lookup;
@@ -61,12 +60,8 @@ public final class VanillaTrees {
 		for (String path : VanillaForests.REPLACED_TREE_FEATURES) {
 			registry.getOptional(Identifier.withDefaultNamespace(path)).ifPresent(replaced::add);
 		}
-		Set<PlacedFeature> beeTrees = Collections.newSetFromMap(new IdentityHashMap<>());
-		for (String path : VanillaForests.BEE_TREE_FEATURES) {
-			registry.getOptional(Identifier.withDefaultNamespace(path)).ifPresent(beeTrees::add);
-		}
 		PlacedFeature treeStand = registry.getOptional(PolishForests.id(BiomeDecoration.Dispatcher.TREE_STAND.path())).orElse(null);
-		l = new Lookup(registry, replaced, beeTrees, treeStand);
+		l = new Lookup(registry, replaced, treeStand);
 		lookup = l;
 		return l;
 	}
@@ -74,14 +69,6 @@ public final class VanillaTrees {
 	/** Whether the placed feature is a vanilla tree feature replaced by the planner's trees in that world type. */
 	public static boolean skip(WorldGenLevel level, PlacedFeature feature) {
 		return lookup(level).replaced().contains(feature);
-	}
-
-	/**
-	 * Whether the vanilla placed feature still runs after the planner's trees ({@link VanillaForests#BEE_TREE_FEATURES}: the
-	 * meadow trees, the natural bee nests of the meadow).
-	 */
-	public static boolean keepsVanilla(WorldGenLevel level, PlacedFeature feature) {
-		return lookup(level).beeTrees().contains(feature);
 	}
 
 	/**

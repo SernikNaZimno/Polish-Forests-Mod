@@ -36,7 +36,7 @@ class W1WindowsTest {
 		// The other windows: vanilla biomes whose decoration DR4-lite changes (zone W of the windows).
 		for (int w = 1; w < W1Windows.NAMES.length; w++) {
 			for (String path : W1Windows.BIOMES.get(w)) {
-				assertTrue(W1Windows.CHANGED.contains(path), path);
+				assertTrue(W1Windows.CHANGED.contains(path) || VanillaForests.replacement(path) != null, path);
 			}
 		}
 	}

@@ -1,12 +1,14 @@
 package pl.polishforests.worldgen.feature.plan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import pl.polishforests.worldgen.habitat.HabitatBiome;
 import pl.polishforests.worldgen.habitat.Species;
 import pl.polishforests.worldgen.tree.TreeForm;
 import pl.polishforests.worldgen.vanilla.VanillaForests;
@@ -98,5 +100,38 @@ class W1OpenLandPaletteTest {
 			assertTrue(TreeStandPlan.chance(rule(code).treesPerChunk(), true) <= TreeStandPlan.M2_GAPS_CHANCE_CEILING);
 			assertTrue(TreeStandPlan.chance(rule(code).treesPerChunk(), false) <= TreeStandPlan.M2_CHANCE_CEILING);
 		}
+	}
+
+	@Test
+	void theHeathOfTheSavannasHasLonePinesAndBirches() {
+		TreeStandPlan.Rule heath = rule(VanillaForests.HEATH_CODE);
+		assertNull(heath.layers(), "a rule of lone trees");
+		assertEquals(0.5F, heath.treesPerChunk(), "the heath rule of F7");
+		assertEquals(EnumSet.of(Species.SCOTS_PINE, Species.BIRCH), species(heath));
+		int land = VanillaForests.foreignCode(VanillaForests.Foreign.LAND);
+		assertTrue(GENERATED.palette.ruleFor(VanillaForests.HEATH_CODE) != GENERATED.palette.ruleFor(land));
+	}
+
+	@Test
+	void aStandColumnPlantsThePlannedStandOfItsForest() {
+		for (var e : VanillaForests.STANDS.entrySet()) {
+			HabitatBiome forest = e.getValue();
+			int stand = VanillaForests.standCode(forest);
+			// The cover is no condition of the palette: the stand code takes the rule of the forest's own canonical code.
+			int canonical = pl.polishforests.worldgen.habitat.Habitat.pack(forest, pl.polishforests.worldgen.habitat.Zone.NONE,
+					pl.polishforests.worldgen.habitat.Habitat.siteType(stand), pl.polishforests.worldgen.habitat.Association.TYPICAL,
+					pl.polishforests.worldgen.habitat.LandCover.forBiome(forest), pl.polishforests.worldgen.habitat.Habitat.flags(stand),
+					pl.polishforests.worldgen.habitat.Habitat.soil(stand));
+			assertEquals(GENERATED.palette.ruleFor(canonical), GENERATED.palette.ruleFor(stand), e.getKey());
+			TreeStandPlan.Rule rule = rule(stand);
+			assertNotNull(rule.layers(), e.getKey() + ": the layered stand of " + forest.id());
+			for (int t : rule.trees()) {
+				assertTrue(GENERATED.procedural(t), e.getKey() + ": trees of the planner");
+			}
+		}
+		assertTrue(species(rule(VanillaForests.standCode(HabitatBiome.WILLOW_POPLAR_FOREST))).contains(Species.POPLAR),
+				"the dappled forest keeps its poplars");
+		assertTrue(species(rule(VanillaForests.standCode(HabitatBiome.DRY_PINE_FOREST))).contains(Species.SCOTS_PINE));
+		assertTrue(species(rule(VanillaForests.standCode(HabitatBiome.ALDER_CARR))).contains(Species.BLACK_ALDER));
 	}
 }

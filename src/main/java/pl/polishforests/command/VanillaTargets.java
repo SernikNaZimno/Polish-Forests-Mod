@@ -73,6 +73,6 @@ final class VanillaTargets {
 
 	/** Ids of the habitat biomes of that world type, for the messages. */
 	static String presentIds() {
-		return VanillaForests.REPLACEMENTS.values().stream().distinct().map(HabitatBiome::id).collect(Collectors.joining(", "));
+		return VanillaForests.presentBiomes().stream().map(HabitatBiome::id).collect(Collectors.joining(", "));
 	}
 }

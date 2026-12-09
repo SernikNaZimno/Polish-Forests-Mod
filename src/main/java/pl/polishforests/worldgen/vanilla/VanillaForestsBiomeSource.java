@@ -140,9 +140,18 @@ public final class VanillaForestsBiomeSource extends BiomeSource {
 		return CODEC;
 	}
 
+	/**
+	 * The biomes of the wrapped source with the forests swapped and (step DR4R, stage 2) the site forests after them
+	 * ({@link VanillaSites}): they are no biome of the source at the BIOMES stage (the terrain stays vanilla), but a chunk
+	 * holds them from its decoration on ({@link VanillaForestWorld#writeSites}), so the generator must place their features.
+	 * They list the same features as the habitat biomes before them (the bone meal carriers of the forest, the wetlands and
+	 * the mountains included), so the feature order, and with it the seed of every feature, stays as before
+	 * ({@code VanillaFeatureOrderTest}).
+	 */
 	@Override
 	protected Stream<Holder<Biome>> collectPossibleBiomes() {
-		return source.possibleBiomes().stream().map(this::swap).distinct();
+		return Stream.concat(source.possibleBiomes().stream().map(this::swap), VanillaSites.FORESTS.stream().map(this::holder))
+				.distinct();
 	}
 
 	@Override
