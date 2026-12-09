@@ -2056,3 +2056,11 @@ Uwagi użytkownika:
 - **Modrinth (V1-5):** według użytkownika projekt `polish-forests` istnieje (może być szkicem), a sekret `MODRINTH_TOKEN` i zmienna `MODRINTH_PROJECT_ID` są ustawione w GitHubie.
 - **Drobne przy odcięciu:** `release.yml` dostaje Snow Under Trees w opcjonalnych zależnościach (jak `suggests` z F3); `mod_version=1.0.0` tylko na `release/1.0.0` (G-10).
 - **Niepotwierdzone automatem:** R-13 (otwarcie starych światów w buildzie RC, P5b nr 12, EXIT 1 bez wejścia gracza) — punkt był na liście wieczoru gry; przyjęte bez osobnej kontroli.
+
+### I.21 Akceptacja planu wersji 1.1.0 (CP-1.1-0, 2026-12-09)
+
+Plan: `docs/07-wersja-1-1.md`.
+
+- **V11-1 (zakres):** (a) pełny M3 do CP-M3-1 — DR4R (pierwszy, CP1-b), DR2, DR3, A/B nr 1, DR-R według reguły `docs/05` §5.3, wieczór gry CP-M3-1.
+- **V11-2 (biomy wanilii w W1):** (b) **wszystkie** — w świecie „Default + Polish Forests” żaden biom nie sadzi drzew wanilii, także dżungle, namorzyny, sawanny, gaj wiśniowy, blady ogród i `dappled_forest`. Dla biomów bez polskiego odpowiednika krok DR4R proponuje w etapie 1 drobne wybory (typ drzewostanu moda albo brak drzew), domyślnie zatwierdzane przy CP-M3-1.
+- **V11-3, V11-4 i decyzje domyślne V11-d1 … V11-d7:** według rekomendacji planu (typ siedliskowy z map wanilii; 1.0.1 tylko na zgłoszenia; szew w starych światach; port Rust nie blokuje 1.1).
