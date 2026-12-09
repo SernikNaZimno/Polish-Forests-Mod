@@ -166,6 +166,54 @@ class LyingTrunkShapeTest {
 		assertEquals((8 - r) / 16.0, TrunkShapes.outline(world.get(p), level, p).bounds().minY, 1e-9, p.toString());
 	}
 
+	/** A long log across a section border: the rule reads only the section grown by 2 blocks, as the meshing views do. */
+	@Test
+	void theRuleStaysInsideTheSectionGrownByTwoBlocks() {
+		TrunkBlock trunk = ModBlocks.trunk(TreeTrunk.OAK);
+		Map<BlockPos, BlockState> world = new HashMap<>();
+		for (int x = -20; x <= 40; x++) {
+			world.put(O.offset(x, 0, 0), trunk.state(4, Direction.WEST));
+			world.put(O.offset(x, -1, 0), Blocks.DIRT.defaultBlockState());
+		}
+		BlockGetter all = getter(world);
+		for (int sx : new int[] {-16, 0, 16}) {
+			BlockGetter window = new BlockGetter() {
+				@Override
+				public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+					return null;
+				}
+
+				@Override
+				public BlockState getBlockState(BlockPos pos) {
+					if (pos.getX() < sx - 2 || pos.getX() > sx + 17 || pos.getZ() < -2 || pos.getZ() > 17 || pos.getY() < 64 - 2
+							|| pos.getY() > 64 + 17) {
+						throw new IllegalStateException("read outside the window: " + pos);
+					}
+					return all.getBlockState(pos);
+				}
+
+				@Override
+				public FluidState getFluidState(BlockPos pos) {
+					return getBlockState(pos).getFluidState();
+				}
+
+				@Override
+				public int getHeight() {
+					return 384;
+				}
+
+				@Override
+				public int getMinY() {
+					return -64;
+				}
+			};
+			for (int x = sx; x < sx + 16; x++) {
+				BlockPos p = O.offset(x, 0, 0);
+				assertEquals(4, TrunkShapes.restingDrop(window, p, world.get(p)), p.toString());
+			}
+		}
+	}
+
 	/** A block getter over a map of states (air elsewhere). */
 	private static BlockGetter getter(Map<BlockPos, BlockState> states) {
 		return new BlockGetter() {

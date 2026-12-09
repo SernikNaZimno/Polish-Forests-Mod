@@ -211,6 +211,16 @@ public final class TrunkShapes {
 	 * server, the client and the model agree.
 	 */
 	public static int restingDrop(BlockGetter level, BlockPos pos, BlockState state) {
+		return restingDrop(level, pos, state, pos);
+	}
+
+	/**
+	 * {@link #restingDrop} for the block at {@code pos}, where the walk is bounded by the section of {@code anchor} (the
+	 * block being meshed or shaped): it stops, taking the log as resting, when the next block leaves the section grown by one
+	 * block. The chunk-meshing views read only the section grown by 2 blocks (Sodium; vanilla 16), and anything beyond reads
+	 * as air there, so the rule must not look further for the server, the client and the model to agree.
+	 */
+	private static int restingDrop(BlockGetter level, BlockPos pos, BlockState state, BlockPos anchor) {
 		if (!lies(state) || !ground(level.getBlockState(pos.below()))) {
 			return 0;
 		}
@@ -219,8 +229,15 @@ public final class TrunkShapes {
 		BlockPos.MutableBlockPos at = pos.mutable();
 		BlockPos.MutableBlockPos below = new BlockPos.MutableBlockPos();
 		Direction p = state.getValue(TrunkBlock.PARENT);
+		int minX = (anchor.getX() >> 4 << 4) - 1;
+		int minY = (anchor.getY() >> 4 << 4) - 1;
+		int minZ = (anchor.getZ() >> 4 << 4) - 1;
 		for (int k = 0; k < MAX_CHAIN; k++) {
 			at.move(p);
+			if (at.getX() < minX || at.getX() > minX + 17 || at.getY() < minY || at.getY() > minY + 17 || at.getZ() < minZ
+					|| at.getZ() > minZ + 17) {
+				return drop;
+			}
 			if (world != null && !world.hasChunkAt(at)) {
 				return drop;
 			}
@@ -250,7 +267,7 @@ public final class TrunkShapes {
 			return 0;
 		}
 		BlockPos down = pos.below();
-		return restingDrop(level, down, level.getBlockState(down));
+		return restingDrop(level, down, level.getBlockState(down), pos);
 	}
 
 	/** Whether the state is a horizontal segment of a thin trunk that can lie on the ground. */
