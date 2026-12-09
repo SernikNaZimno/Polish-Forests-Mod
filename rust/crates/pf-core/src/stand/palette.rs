@@ -168,8 +168,9 @@ fn species(o: &Obj) -> Result<Species, String> {
     Species::ALL.iter().copied().find(|s| s.id() == id).ok_or_else(|| format!("Unknown species: {id}"))
 }
 
-/// The habitat condition of a rule (`HabitatCondition`: lower-case enum names, the biomes by id).
-fn matcher(r: &Obj) -> Result<HabitatMatch, String> {
+/// The habitat condition of a rule (`HabitatCondition`: lower-case enum names, the biomes by id); also read by the
+/// adapter for the plant layer palettes.
+pub fn matcher(r: &Json) -> Result<HabitatMatch, String> {
     let biomes = array(r, "biomes")
         .iter()
         .map(|v| v.as_str().and_then(HabitatBiome::by_id).ok_or_else(|| format!("Unknown habitat biome: {v:?}")))

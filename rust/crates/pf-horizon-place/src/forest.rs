@@ -3,6 +3,7 @@
 //! crown territories, the range ramp and gap noises and the candidate pattern, plus what each palette tree is.
 
 use super::data;
+use super::layers::Layer;
 use super::shrubs::ShrubConfig;
 use super::world::PolandWorld;
 use pf_core::habitat::Species;
@@ -72,6 +73,8 @@ pub struct Forest {
     pub ramp: Noise,
     pub gaps: Noise,
     pub candidates: Candidates,
+    /// The column layers (dead wood, understory, waterside zones, ground layer, aquatic plants), in decoration order.
+    pub layers: Vec<Layer>,
 }
 
 impl std::fmt::Debug for Forest {
@@ -123,6 +126,7 @@ impl Forest {
             ramp: root.derive(RAMP_SALT),
             gaps: root.derive(GAP_SALT),
             candidates: Candidates::new(seed),
+            layers: Layer::all()?,
         })
     }
 

@@ -4,13 +4,17 @@
 //!
 //! Stage R5b runs the soil blend and the tree stand ([`super::stand`]: the planned trees with their crown territories,
 //! vacancies and ecotones, the procedural trees with their roots, moss and hop, the vanilla-shaped shrubs and the
-//! creeping dwarf pine). The other layers are listed as gaps in `docs/rust-horizon/02-adapter.md`.
+//! creeping dwarf pine); stage R5b-2 the column layers ([`super::layers`]: dead wood and stumps, shrubs and small trees
+//! of the understory, the waterside, ground and aquatic plants) and the anthills ([`super::anthills`]). The remaining
+//! gaps are listed in `docs/rust-horizon/02-adapter.md`.
 
 use super::blocks::BlockKey;
 use super::habitats::Around;
+use super::layers;
 use super::trees;
 use super::world::PolandWorld;
 use pf_core::habitat::Species;
+use pf_core::stand::plant_layer::ChunkEcotones;
 use pf_core::tree::{AgeClass, CrownLayer, TreeVoxels};
 use std::sync::Arc;
 
@@ -71,6 +75,41 @@ pub struct DecorationStats {
     pub roots: u32,
     /// Moss carpets, mossy podzol, tussocks and hop written.
     pub ground: u32,
+    /// Plants placed by each column layer (Java `ModFeatures.STATS`), by `Dispatcher` ordinal (block and feature
+    /// plants; index 0, the tree stand, stays 0).
+    pub layers: [u32; 6],
+    /// Dead wood objects written, by `deadwood_plan::Kind` ordinal (log, snag, broken, windthrow, stump).
+    pub deadwood: [u32; 5],
+    /// Vanilla-shaped shrubs and dwarf pines of the layers.
+    pub shrubs: u32,
+    /// Lone procedural trees of the layers (stunted birches and pines, understory rowans).
+    pub layer_trees: u32,
+    /// Ground blocks turned into a rule's plant ground (mossy podzol, turf, sphagnum).
+    pub plant_ground: u32,
+    /// Anthills written.
+    pub anthills: u32,
+}
+
+impl DecorationStats {
+    /// Adds another chunk's counters.
+    pub fn add(&mut self, o: &DecorationStats) {
+        self.trees += o.trees;
+        self.wood += o.wood;
+        self.leaves += o.leaves;
+        self.soil += o.soil;
+        self.roots += o.roots;
+        self.ground += o.ground;
+        for (a, b) in self.layers.iter_mut().zip(o.layers) {
+            *a += b;
+        }
+        for (a, b) in self.deadwood.iter_mut().zip(o.deadwood) {
+            *a += b;
+        }
+        self.shrubs += o.shrubs;
+        self.layer_trees += o.layer_trees;
+        self.plant_ground += o.plant_ground;
+        self.anthills += o.anthills;
+    }
 }
 
 /// The objects of one chunk, in writing order.
@@ -80,9 +119,10 @@ pub struct ChunkObjects {
 }
 
 impl ChunkObjects {
-    /// Decorates chunk (chunk_x, chunk_z) of the world: the soil blend, then the tree stand, as the Java generator
-    /// and features do, reading and writing the world in their order (a tree's base check sees the trees written
-    /// before it, also those of the neighbour chunks decorated earlier).
+    /// Decorates chunk (chunk_x, chunk_z) of the world: the soil blend, the tree stand, the five column layers and the
+    /// anthills, as the Java generator and features do, reading and writing the world in their order (a tree's base
+    /// check sees the trees written before it, also those of the neighbour chunks decorated earlier; a plant sees the
+    /// trees and the plants of the earlier layers).
     pub fn decorate<W: ObjectWorld>(
         world: &PolandWorld,
         w: &mut W,
@@ -96,7 +136,13 @@ impl ChunkObjects {
         let around = Around::new(world, chunk_x, chunk_z, w.min_y(), w.max_y());
         let mut stats = DecorationStats::default();
         stats.soil = super::soil::blend(world, forest, &around, w)?;
-        super::stand::place(world, forest, &around, w, &mut stats)?;
+        let ecotones = ChunkEcotones::new(world.seed(), super::stand::region(forest, &around));
+        super::stand::place(world, forest, &around, &ecotones, w, &mut stats)?;
+        let cx = layers::Context { forest, around: &around };
+        for layer in &forest.layers {
+            layers::place(&cx, &ecotones, layer, w, &mut stats)?;
+        }
+        super::anthills::place(forest, &around, w, &mut stats)?;
         Ok(Ok(stats))
     }
 
@@ -131,6 +177,7 @@ pub struct MapWorld {
 
 /// The tags of [`MapWorld`] by block name.
 pub fn map_tag(name: &str, tag: &str) -> bool {
+    use super::plant_blocks::tags as pt;
     let path = name.split_once(':').map_or(name, |(_, p)| p);
     let leaves = path.ends_with("_leaves");
     let dirt = matches!(
@@ -138,20 +185,38 @@ pub fn map_tag(name: &str, tag: &str) -> bool {
         "dirt" | "grass_block" | "podzol" | "coarse_dirt" | "rooted_dirt" | "mycelium" | "moss_block" | "mud" | "mossy_podzol"
             | "sphagnum_block" | "rendzina" | "pale_moss_block" | "muddy_mangrove_roots"
     );
+    let sand = matches!(path, "sand" | "red_sand" | "suspicious_sand");
+    let ours = name.starts_with("polishforests:");
     match tag {
         tags::LEAVES => leaves,
         tags::LOGS => path.ends_with("_log") || path.ends_with("_wood"),
         tags::DIRT => dirt,
-        tags::SAND => matches!(path, "sand" | "red_sand" | "suspicious_sand"),
+        tags::SAND => sand,
         tags::SUPPORTS_VEGETATION => dirt || path == "farmland",
+        pt::SUPPORTS_DRY_VEGETATION => dirt || sand || path == "farmland" || path.ends_with("terracotta"),
+        pt::SUPPORTS_SMALL_DRIPLEAF => matches!(path, "clay" | "moss_block"),
+        pt::SUPPORTS_BIG_DRIPLEAF => dirt || matches!(path, "farmland" | "clay" | "moss_block"),
+        pt::SUPPORTS_SUGAR_CANE => dirt || sand,
+        pt::SUPPORTS_SUGAR_CANE_ADJACENTLY => path == "frosted_ice",
+        pt::SUPPORTS_LILY_PAD => matches!(path, "ice" | "frosted_ice"),
+        pt::CANNOT_SUPPORT_SEAGRASS => path == "magma_block",
+        pt::SAPLINGS => path.ends_with("_sapling"),
         tags::CANNOT_REPLACE_BELOW_TREE_TRUNK => dirt && !matches!(path, "grass_block" | "mycelium"),
         tags::REPLACEABLE_BY_TREES => {
             leaves
-                || matches!(
-                    path,
-                    "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "vine" | "glow_lichen" | "water"
-                        | "hanging_roots" | "leaf_litter" | "bush" | "seagrass" | "tall_seagrass"
-                )
+                || if ours {
+                    // The mod's additions to the tag (`data/minecraft/tags/block/replaceable_by_trees.json`): every
+                    // ground plant, the hop, the carpets and the anthill.
+                    super::plant_blocks::survival(name).is_some() || matches!(path, "hop" | "anthill")
+                } else {
+                    matches!(
+                        path,
+                        "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "vine" | "glow_lichen" | "water"
+                            | "hanging_roots" | "leaf_litter" | "bush" | "seagrass" | "tall_seagrass" | "firefly_bush"
+                            | "short_dry_grass" | "tall_dry_grass" | "sunflower" | "lilac" | "rose_bush" | "peony"
+                            | "pitcher_plant" | "moss_carpet"
+                    )
+                }
         }
         _ => false,
     }

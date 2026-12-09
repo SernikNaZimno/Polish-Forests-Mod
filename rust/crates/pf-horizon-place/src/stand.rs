@@ -120,19 +120,20 @@ impl Open for OpenLand<'_, '_> {
     }
 }
 
-/// Plants the trees of the chunk (`TreeStandFeature.plant`).
+/// Plants the trees of the chunk (`TreeStandFeature.plant`); `ecotones` the chunk's ecotones ([`region`]), shared
+/// with the column layers (`ChunkEcotones.of`).
 pub fn place<W: ObjectWorld>(
     world: &PolandWorld,
     forest: &Forest,
     around: &Around,
+    ecotones: &ChunkEcotones,
     w: &mut W,
     stats: &mut DecorationStats,
 ) -> Result<(), W::Error> {
     let seed = world.seed();
     let own = around.own();
     let (cx, cz) = (around.chunk_x, around.chunk_z);
-    let ecotones = ChunkEcotones::new(seed, region(forest, around));
-    let inputs = inputs(world, forest, around, &ecotones);
+    let inputs = inputs(world, forest, around, ecotones);
     let stand = stand(forest, &inputs);
     let planned = tree_stand_plan::of(&inputs.codes, &inputs.depth, &forest.palette.plan, seed, cx, cz, &stand);
     if planned.is_empty() {

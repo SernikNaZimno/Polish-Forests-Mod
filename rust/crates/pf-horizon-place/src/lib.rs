@@ -9,13 +9,17 @@
 //! Source rule: no `crate::` paths, only `super::`, because the native bundle compiles these files as an inline
 //! module inside Horizon's `horizon-world` (`pf-horizon/pack.py`).
 
+pub mod anthills;
 pub mod biomes;
 pub mod blocks;
 pub mod columns;
 pub mod data;
+pub mod deadwood;
 pub mod decoration;
 pub mod forest;
 pub mod habitats;
+pub mod layers;
+pub mod plant_blocks;
 pub mod preset;
 pub mod random;
 pub mod settings;
