@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pf-core"]
+members = ["crates/pf-core", "crates/pf-content"]
 
 [workspace.package]
 edition = "2024"

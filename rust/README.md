@@ -6,6 +6,7 @@ the Rust rewrite of Minecraft: Java Edition 26.3. Plan and status: `docs/rust-ho
 | Crate | Contents |
 |---|---|
 | `crates/pf-core` | deterministic world-generation core without game types: noise, landscape model (terrain, rivers, coast, Tatras; stage R2), habitat classifier and tree stand planner with the stand map and crown territories (stage R1) |
+| `crates/pf-content` | generator of the Horizon content mod (`.hmod`, stage R4): block and item declarations on vanilla templates, the mod's own models, textures, sounds and data; `cargo run -p pf-content -- build --repo ..` (docs/rust-horizon/01-mod-tresci.md) |
 
 Golden tests compare the core with the Java mod: `golden/regen.sh` compiles a copy of the mod's pure-Java worldgen
 packages with `javac` (no Gradle, no Minecraft) and writes `crates/pf-core/tests/golden/*.txt`, which are committed,

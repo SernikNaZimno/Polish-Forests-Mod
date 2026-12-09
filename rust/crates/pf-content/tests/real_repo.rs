@@ -1,0 +1,130 @@
+//! Builds the content mod from the real repository into a temporary directory and checks the counts, the validation
+//! and the `.hmod`. With the vanilla 26.3 client jar from the Gradle cache (Loom) present, vanilla references and the
+//! template table are checked against its file names too; without it those parts are skipped.
+use pf_content::build::{Options, build};
+use pf_content::mapping::TEMPLATES;
+use pf_content::report;
+use pf_content::validate::{VanillaIndex, check_path};
+use std::collections::BTreeSet;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn vanilla_jar() -> Option<PathBuf> {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
+    let jar = PathBuf::from(home).join(".gradle/caches/fabric-loom/26.3/minecraft-client.jar");
+    jar.is_file().then_some(jar)
+}
+
+fn count_files(dir: &Path, suffix: &str) -> usize {
+    pf_content::files::walk(dir).unwrap().iter().filter(|p| p.ends_with(suffix)).count()
+}
+
+#[test]
+fn builds_the_mod_from_the_repository() {
+    let out = std::env::temp_dir().join(format!("pf-content-it-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: vanilla_jar(), no_pack: false };
+    let built = build(&opts).unwrap_or_else(|e| panic!("build failed: {e}"));
+    assert!(built.findings.errors.is_empty(), "{:?}", built.findings.errors);
+
+    let gen_assets = repo().join("src/main/generated/assets/polishforests");
+    let res_assets = repo().join("src/main/resources/assets/polishforests");
+    let c = report::counts(&built.files);
+    // Pinned to the 1.0 registry (src/test/resources/registry_snapshot.txt): update when it grows.
+    assert_eq!(c.blockstates, 450);
+    assert_eq!(c.block_declarations, 450);
+    assert_eq!(built.blocks.len(), 450);
+    assert_eq!(built.blocks.iter().filter(|b| b.item).count(), 398);
+    // Everything of the inputs that is carried over.
+    assert_eq!(c.blockstates, count_files(&gen_assets.join("blockstates"), ".json"));
+    assert_eq!(c.block_models, count_files(&gen_assets.join("models/block"), ".json"));
+    assert_eq!(c.item_models, count_files(&gen_assets.join("models/item"), ".json"));
+    assert_eq!(c.textures, count_files(&res_assets.join("textures/block"), ".png") + count_files(&res_assets.join("textures/item"), ".png"));
+    assert_eq!(c.sounds, count_files(&res_assets.join("sounds"), ".ogg"));
+    assert_eq!(c.recipes, count_files(&repo().join("src/main/generated/data/polishforests/recipe"), ".json"));
+    assert_eq!(c.lang, 2);
+    // 420 tables of the datagen and one for each of the 30 wall signs.
+    assert_eq!(c.loot_tables, 450);
+    assert_eq!(built.generated_loot.len(), 30);
+    // Bilberries and the 30 boats; the 4 spawn eggs are left out with their item definitions.
+    assert_eq!(c.item_declarations, 31);
+    assert_eq!(c.item_definitions, count_files(&gen_assets.join("items"), ".json") - 4);
+    // The door, trapdoor, sign, hanging sign and shelf textures and the door, sign, hanging sign, boat and chest boat
+    // item textures of each of the 15 wood sets are derived in the Java client.
+    assert_eq!(built.findings.derived_missing.len(), 15 * 11);
+
+    // The folder and the archive.
+    assert!(built.mod_dir.join("horizon-mod.toml").is_file());
+    assert!(built.mod_dir.join("data/polishforests/horizon/block/oak_leaves.json").is_file());
+    let hmod = built.hmod.clone().expect("an .hmod");
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&hmod).unwrap()).unwrap();
+    assert_eq!(zip.len(), built.files.files.len() + 1);
+    let mut manifest = String::new();
+    zip.by_index(0).unwrap().read_to_string(&mut manifest).unwrap();
+    assert!(manifest.contains("id = \"polishforests\""));
+    assert!(manifest.contains("api = \"0.2\""));
+    assert!(manifest.contains("capabilities = [\"registries\"]"));
+    assert!(manifest.contains("version = \"0.1.0\""));
+    for i in 1..zip.len() {
+        let name = zip.by_index(i).unwrap().name().to_string();
+        assert!(check_path(&name), "{name}");
+    }
+    let leaves: serde_json::Value = {
+        let mut s = String::new();
+        zip.by_name("data/polishforests/horizon/block/oak_leaves.json").unwrap().read_to_string(&mut s).unwrap();
+        serde_json::from_str(&s).unwrap()
+    };
+    assert_eq!(leaves["template"], "minecraft:oak_leaves");
+    assert!(leaves["state_properties"]["phase"].is_object());
+
+    // A second build into the same directory replaces the first.
+    let again = build(&opts).unwrap();
+    assert_eq!(std::fs::read(&hmod).unwrap(), std::fs::read(again.hmod.unwrap()).unwrap());
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+/// The hand-written template table names every property the vanilla blockstate of the template uses.
+#[test]
+fn template_properties_cover_the_vanilla_blockstates() {
+    let Some(jar) = vanilla_jar() else {
+        eprintln!("no vanilla 26.3 client jar in the Gradle cache: skipped");
+        return;
+    };
+    let index = VanillaIndex::from_jar(&jar).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&jar).unwrap()).unwrap();
+    for t in TEMPLATES {
+        let path = format!("assets/minecraft/blockstates/{}.json", t.block.trim_start_matches("minecraft:"));
+        assert!(index.has(&path), "{}", t.block);
+        let mut text = String::new();
+        zip.by_name(&path).unwrap().read_to_string(&mut text).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let mut used = BTreeSet::new();
+        if let Some(variants) = v["variants"].as_object() {
+            for key in variants.keys() {
+                for kv in key.split(',').filter(|s| !s.is_empty()) {
+                    used.insert(kv.split('=').next().unwrap().to_string());
+                }
+            }
+        }
+        fn when(v: &serde_json::Value, used: &mut BTreeSet<String>) {
+            if let Some(o) = v.as_object() {
+                for (k, x) in o {
+                    if k == "OR" || k == "AND" {
+                        x.as_array().into_iter().flatten().for_each(|y| when(y, used));
+                    } else {
+                        used.insert(k.clone());
+                    }
+                }
+            }
+        }
+        for part in v["multipart"].as_array().into_iter().flatten() {
+            when(&part["when"], &mut used);
+        }
+        let table: BTreeSet<String> = t.properties.iter().map(|(n, _)| n.to_string()).collect();
+        assert!(used.is_subset(&table), "{}: vanilla blockstate uses {used:?}, the table has {table:?}", t.block);
+    }
+}
