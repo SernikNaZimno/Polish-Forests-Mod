@@ -34,7 +34,8 @@ import pl.polishforests.entity.WoodBoats;
  * vanilla's order: log, wood, stripped log and wood, planks, stairs, slab, fence, fence gate, door, trapdoor, pressure
  * plate, button, sign, hanging sign, shelf, boat, chest boat), the thin trunks, the stripped thin trunks, the root flares
  * and the underground root, the leaves, the saplings, the herb layer and litter (with the mushrooms) and the bilberries,
- * the mosses, the ground blocks, the anthill, the Tatra rocks and surface and the spawn eggs. Any item of the mod the list
+ * the mosses, the ground blocks, the anthill, the Tatra rocks and surface, the spawn eggs and the meat (step FA-M of 1.1,
+ * {@link ModFoods}). Any item of the mod the list
  * does not name comes last in registration order, so a new item is never missing from the tab.
  *
  * <p>The tab's id is not saved in worlds (a world stores items, not tabs), so the registry snapshot (PW-11) does not list
@@ -117,6 +118,8 @@ public final class ModCreativeTab {
 		add(out, ModEntities.wildBoarSpawnEgg());
 		add(out, ModEntities.redSquirrelSpawnEgg());
 		add(out, ModEntities.eurasianJaySpawnEgg());
+		// Step FA-M of 1.1: the meat after the spawn eggs (per animal the raw, then the cooked one).
+		ModFoods.all().forEach(i -> add(out, i));
 		return out;
 	}
 

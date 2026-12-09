@@ -11,7 +11,9 @@ Checks, in order:
 5. the self-test of the library and the lint (selftest.py) passes;
 6. texlib.TRUNK_OFFSETS, the crops of thin trunks the lint measures, equals TrunkTemplates.OFFSETS of the game;
 7. the animal assets (step V8): tools/fauna/check.py, run as a separate process (its modules have the same names as
-   these); the textures it owns (textures/entity/, textures/item/*_spawn_egg.png) are left out of point 2 here.
+   these); the textures it owns (textures/entity/, textures/item/*_spawn_egg.png) are left out of point 2 here;
+8. the item textures of items.py (step FA-M of 1.1, textures/item/<name>.png) match the generator and pass
+   items.lint_items.
 Exit status 0 when everything passes, 1 otherwise; the fix is usually 'python tools/art/generate.py' (or
 './gradlew generateArt'), which rewrites the textures, the animal assets and CREDITS.md.
 
@@ -30,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import credits  # noqa: E402
 import generate  # noqa: E402
+import items  # noqa: E402
 import lint  # noqa: E402
 import selftest  # noqa: E402
 import texlib as t  # noqa: E402
@@ -101,6 +104,17 @@ def main():
                 with open(meta, encoding='utf-8') as f:
                     if json.load(f) != b['mcmeta']:
                         errors.append(f'{rel(meta)} differs from the recipe')
+    made = items.make_all()
+    for name, want in made.items():
+        png = os.path.join(generate.ITEM_DIR, name + '.png')
+        expected.add(os.path.normcase(os.path.abspath(png)))
+        if not os.path.exists(png):
+            errors.append(f'{rel(png)} is missing (tools/art/items.py)')
+            continue
+        have = generate.load_rgba(png)
+        if have.shape != want.shape or int(np.any(have != want, axis=2).sum()):
+            errors.append(f'{rel(png)} differs from tools/art/items.py')
+    errors += ['items: ' + e for e in items.lint_items(made)]
     for dirpath, _, files in os.walk(generate.TEXTURES_DIR):
         for f in files:
             p = os.path.normcase(os.path.abspath(os.path.join(dirpath, f)))
@@ -126,7 +140,7 @@ def main():
         print('Regenerate with: python tools/art/generate.py   (or ./gradlew generateArt), then look at the diff.')
         sys.exit(1)
     overrides = sum(1 for b in built.values() if b['override'])
-    print(f'checkArt: {len(built)} textures match tools/art ({overrides} from overrides), lint passes, '
+    print(f'checkArt: {len(built)} textures and {len(made)} item textures match tools/art ({overrides} from overrides), lint passes, '
           f'CREDITS.md is up to date, self-test passes, the animal assets match tools/fauna')
 
 

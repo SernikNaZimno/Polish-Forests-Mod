@@ -2,7 +2,8 @@
 
 Usage (Git Bash, project directory; Python 3.10+ with Pillow and NumPy):
     python tools/art/generate.py          writes src/main/resources/assets/polishforests/textures/block/*.png
-                                          (and .mcmeta where a recipe has one) and CREDITS.md
+                                          (and .mcmeta where a recipe has one), the item textures of items.py
+                                          (textures/item/<name>.png, step FA-M of 1.1) and CREDITS.md
     python tools/art/generate.py --out <dir>   writes the textures to another directory (CREDITS.md untouched)
     ./gradlew generateArt                 the same through Gradle; also runs tools/fauna/generate.py (the animal models,
                                           animations and textures, step V8)
@@ -23,11 +24,13 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import credits  # noqa: E402
+import items  # noqa: E402
 import recipes  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 TEXTURES_DIR = os.path.join(ROOT, 'src', 'main', 'resources', 'assets', 'polishforests', 'textures')
 BLOCK_DIR = os.path.join(TEXTURES_DIR, 'block')
+ITEM_DIR = os.path.join(TEXTURES_DIR, 'item')
 OVERRIDES = os.path.join(HERE, 'overrides')
 PALETTES = os.path.join(HERE, 'palettes.json')
 
@@ -84,6 +87,11 @@ def main():
     out_dir = a.out or BLOCK_DIR
     built = write_all(out_dir)
     print(f'generate: wrote {len(built)} textures to {out_dir}')
+    item_dir = os.path.join(a.out, 'item') if a.out else ITEM_DIR
+    made = items.make_all()
+    for name, img in made.items():
+        save_png(img, os.path.join(item_dir, name + '.png'))
+    print(f'generate: wrote {len(made)} item textures to {item_dir}')
     if not a.out:
         credits.write()
         print('generate: wrote', credits.CREDITS)

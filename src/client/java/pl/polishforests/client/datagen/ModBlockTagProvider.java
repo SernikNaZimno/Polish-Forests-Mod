@@ -293,6 +293,15 @@ final class ModBlockTagProvider {
 					builder(t).add(BuiltInRegistries.ITEM.getResourceKey(b.asItem()).orElseThrow());
 				}
 			}
+			// Step FA-M of 1.1 (track HG): the meat is vanilla's #meat (wolves eat it, tame and breed with it) and the
+			// convention tags of raw and cooked meat (other mods' recipes and foods).
+			for (pl.polishforests.item.ModFoods.Meat m : pl.polishforests.item.ModFoods.Meat.values()) {
+				ResourceKey<net.minecraft.world.item.Item> raw = BuiltInRegistries.ITEM.getResourceKey(pl.polishforests.item.ModFoods.raw(m)).orElseThrow();
+				ResourceKey<net.minecraft.world.item.Item> cooked = BuiltInRegistries.ITEM.getResourceKey(pl.polishforests.item.ModFoods.cooked(m)).orElseThrow();
+				builder(ItemTags.MEAT).add(raw).add(cooked);
+				builder(net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags.RAW_MEAT_FOODS).add(raw);
+				builder(net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags.COOKED_MEAT_FOODS).add(cooked);
+			}
 		}
 	}
 

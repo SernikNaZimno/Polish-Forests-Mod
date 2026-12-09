@@ -28,7 +28,9 @@ import pl.polishforests.entity.wildboar.WildBoar;
  * like the blocks and items (frozen after checkpoint CP-B, PW-11). From step FA1 the animals spawn in the world types of the
  * mod ({@link #fauna()}, {@code spawn/FaunaSpawner}). Step FA3: the wild boar (new ids appended, PW-11); step FA5 the red
  * squirrel (appended); step FA6 the Eurasian jay (appended); step FA8 the boats and chest boats of the wood sets
- * ({@link WoodBoats}, appended; vanilla's boat classes, no saved field of the mod).
+ * ({@link WoodBoats}, appended; vanilla's boat classes, no saved field of the mod). Step FA-M of 1.1: the roe deer, the wild
+ * boar and the red squirrel get loot tables (their meat, {@code pl.polishforests.item.ModFoods}, registered last); the young
+ * drop nothing (vanilla's {@code LivingEntity#shouldDropLoot} skips babies), the jay and the boats keep no loot table.
  */
 public final class ModEntities {
 	private static @Nullable EntityType<RoeDeer> roeDeer;
@@ -57,6 +59,14 @@ public final class ModEntities {
 			out.insertAfter(wildBoarSpawnEgg(), redSquirrelSpawnEgg());
 			out.insertAfter(redSquirrelSpawnEgg(), eurasianJaySpawnEgg());
 		});
+		// Step FA-M of 1.1: the meat in the food tab after vanilla's rabbit (raw, cooked), in the order of the kinds.
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(out -> {
+			Item previous = Items.COOKED_RABBIT;
+			for (Item food : pl.polishforests.item.ModFoods.all()) {
+				out.insertAfter(previous, food);
+				previous = food;
+			}
+		});
 		// Step FA8: the boats and chest boats of the wood sets in the tools tab after vanilla's poplar chest boat (the last
 		// boat of wood before the bamboo rafts), in the order of the sets; the dispensers place them as vanilla's boats.
 		WoodBoats.registerBehavior();
@@ -78,18 +88,21 @@ public final class ModEntities {
 		if (roeDeer != null) {
 			throw new IllegalStateException("The entity types of " + PolishForests.MOD_ID + " are already registered");
 		}
-		// Roe deer: 0.7 x 1.1 blocks (docs/04 §0.3, C2), creature category; no loot (C8).
+		// Roe deer: 0.7 x 1.1 blocks (docs/04 §0.3, C2), creature category; step FA-M of 1.1: the loot table
+		// polishforests:entities/roe_deer (venison and leather, data generator; before it no loot, C8).
 		roeDeer = type("roe_deer", EntityType.Builder.of(RoeDeer::new, MobCategory.CREATURE).sized(0.7F, 1.1F).eyeHeight(1.0F)
-				.clientTrackingRange(10).noLootTable());
+				.clientTrackingRange(10));
 		roeDeerSpawnEgg = spawnEgg("roe_deer_spawn_egg", roeDeer);
-		// Step FA3: the wild boar, 0.9 x 0.95 blocks (the young at vanilla's baby scale), creature category; no loot (C8).
+		// Step FA3: the wild boar, 0.9 x 0.95 blocks (the young at vanilla's baby scale), creature category; step FA-M: the
+		// loot table polishforests:entities/wild_boar (boar meat).
 		wildBoar = type("wild_boar", EntityType.Builder.of(WildBoar::new, MobCategory.CREATURE).sized(0.9F, 0.95F).eyeHeight(0.7F)
-				.clientTrackingRange(10).noLootTable());
+				.clientTrackingRange(10));
 		wildBoarSpawnEgg = spawnEgg("wild_boar_spawn_egg", wildBoar);
 		// Step FA5: the red squirrel, 0.4 x 0.45 blocks, ambient category (outside vanilla's counts like the others, its own
-		// limit of the fauna spawner); position updates every 2 ticks for the climbing; no loot (C8).
+		// limit of the fauna spawner); position updates every 2 ticks for the climbing; step FA-M: the loot table
+		// polishforests:entities/red_squirrel (squirrel meat).
 		redSquirrel = type("red_squirrel", EntityType.Builder.of(RedSquirrel::new, MobCategory.AMBIENT).sized(0.4F, 0.45F).eyeHeight(0.35F)
-				.clientTrackingRange(8).updateInterval(2).noLootTable());
+				.clientTrackingRange(8).updateInterval(2));
 		redSquirrelSpawnEgg = spawnEgg("red_squirrel_spawn_egg", redSquirrel);
 		// Step FA6: the Eurasian jay, 0.4 x 0.3 blocks, ambient category (G.62-j: outside vanilla's counts, its own limit of
 		// the fauna spawner); position updates every 2 ticks for the flight; no loot (C8).
@@ -98,6 +111,8 @@ public final class ModEntities {
 		eurasianJaySpawnEgg = spawnEgg("eurasian_jay_spawn_egg", eurasianJay);
 		// Step FA8, registered last: the boats and chest boats of every wood set (entity types and items, WoodBoats).
 		WoodBoats.registerContent();
+		// Step FA-M of 1.1, appended after the boats: the meat of the game animals (raw and cooked items).
+		pl.polishforests.item.ModFoods.registerContent();
 	}
 
 	public static EntityType<EurasianJay> eurasianJay() {
