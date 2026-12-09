@@ -47,11 +47,14 @@ public final class TopOfWorldPlacement implements PlacementModifier {
 		output.accept(origin.atY(context.getLevel().getMaxY()));
 	}
 
-	/** Index of the first column whose code is a habitat biome of the world type "Default + Polish Forests", or -1. */
+	/**
+	 * Index of the first column whose code is a habitat biome of the world type "Default + Polish Forests" (a forest column;
+	 * step DR4R: not a stand of the open land, {@link VanillaForests#forestCode}), or -1.
+	 */
 	public static int firstForest(ChunkHabitats habitats) {
 		int[] codes = habitats.codes();
 		for (int i = 0; i < 256; i++) {
-			if (VanillaForests.present(pl.polishforests.worldgen.habitat.Habitat.biome(codes[i]))) {
+			if (VanillaForests.forestCode(codes[i])) {
 				return i;
 			}
 		}

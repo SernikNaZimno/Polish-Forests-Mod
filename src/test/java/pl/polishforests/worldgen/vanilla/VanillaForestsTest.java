@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
@@ -290,73 +291,21 @@ class VanillaForestsTest {
 
 	// ------------------------------------------------------------------ step DR4-lite
 
-	/** The features of the decoration steps of a vanilla biome (its JSON in the game jar), as {@code minecraft} paths. */
-	static Set<String> vanillaBiomeFeatures(String biome) {
-		String path = "data/minecraft/worldgen/biome/" + biome + ".json";
-		Set<String> out = new LinkedHashSet<>();
-		try (var in = VanillaForestsTest.class.getClassLoader().getResourceAsStream(path)) {
-			assertNotNull(in, path);
-			try (var reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-				for (JsonElement step : JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("features")) {
-					JsonElement list = step;
-					if (list.isJsonPrimitive()) {
-						continue;
-					}
-					for (JsonElement f : list.getAsJsonArray()) {
-						String id = f.getAsString();
-						if (id.startsWith("minecraft:")) {
-							out.add(id.substring("minecraft:".length()));
-						}
-					}
-				}
-			}
-		} catch (IOException e) {
-			throw new AssertionError(e);
-		}
-		return out;
-	}
-
 	@Test
 	void theOpenLandWithTreesIsThePlainsTheMeadowAndTheGrove() {
 		assertEquals(VanillaForests.OpenLand.MEADOW, VanillaForests.openLand("plains"));
 		assertEquals(VanillaForests.OpenLand.MEADOW, VanillaForests.openLand("sunflower_plains"));
 		assertEquals(VanillaForests.OpenLand.MEADOW, VanillaForests.openLand("meadow"));
 		assertEquals(VanillaForests.OpenLand.GROVE, VanillaForests.openLand("grove"));
-		for (String other : new String[] {"snowy_plains", "savanna", "desert", "forest", "cherry_grove", "jungle", "dappled_forest",
-				"pale_garden", "river", "beach"}) {
+		// Step DR4R: the other kinds (VanillaTreeFeaturesTest); no trees of the planner on the treeless and replaced biomes.
+		for (String other : new String[] {"desert", "forest", "river", "beach", "ice_spikes", "stony_peaks", "lush_caves"}) {
 			assertNull(VanillaForests.openLand(other), other);
 		}
 		for (String path : new String[] {"plains", "sunflower_plains", "meadow", "grove"}) {
 			assertNull(VanillaForests.replacement(path), path + " stays a vanilla biome (terrain and surface unchanged)");
 		}
 		assertTrue(VanillaForests.KEPT.contains("grove"), "the grove stays as a biome");
-	}
-
-	@Test
-	void theSkippedTreeFeaturesAreThoseOfTheOpenLandAndOfTheCaveBiomesOnly() {
-		Set<String> lists = new HashSet<>();
-		for (String biome : new String[] {"plains", "sunflower_plains", "meadow", "grove"}) {
-			Set<String> features = vanillaBiomeFeatures(biome);
-			Set<String> trees = new HashSet<>(features);
-			trees.retainAll(VanillaForests.REPLACED_TREE_FEATURES);
-			assertEquals(1, trees.size(), biome + ": one replaced tree feature, " + trees);
-			lists.addAll(trees);
-			for (String f : features) {
-				assertFalse(f.startsWith("trees_") && !VanillaForests.REPLACED_TREE_FEATURES.contains(f),
-						biome + ": another vanilla tree feature " + f);
-			}
-		}
-		assertEquals(VanillaForests.REPLACED_TREE_FEATURES, lists);
-		// The other vanilla biomes listing them: only the cave biomes with the plains trees (their trees grow where they reach
-		// the surface; skipped in that world type too).
-		for (String biome : new String[] {"snowy_plains", "forest", "savanna", "desert", "taiga", "cherry_grove", "jungle",
-				"swamp", "badlands", "snowy_slopes", "lush_caves"}) {
-			Set<String> features = vanillaBiomeFeatures(biome);
-			features.retainAll(VanillaForests.REPLACED_TREE_FEATURES);
-			assertTrue(features.isEmpty(), biome + " lists " + features);
-		}
-		assertTrue(vanillaBiomeFeatures("dripstone_caves").contains("trees_plains"));
-		assertTrue(vanillaBiomeFeatures("deep_dark").contains("trees_plains"));
+		assertFalse(VanillaForests.REPLACED_TREE_FEATURES.contains("patch_bush"), "a bush patch is no tree");
 	}
 
 	@Test
@@ -382,11 +331,65 @@ class VanillaForestsTest {
 		for (HabitatBiome b : VanillaForests.REPLACEMENTS.values()) {
 			assertFalse(VanillaForests.openLandCode(VanillaForests.code(b)), b.id() + ": a forest code that an ecotone gives");
 		}
-		assertEquals(VanillaForests.GROVE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.GROVE, false, land));
-		assertEquals(VanillaForests.GROVE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.GROVE, true, land));
-		assertEquals(VanillaForests.COPSE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.MEADOW, true, land));
-		assertEquals(land, VanillaForests.columnCode(VanillaForests.OpenLand.MEADOW, false, land));
-		assertEquals(land, VanillaForests.columnCode(null, true, land));
+		assertEquals(VanillaForests.GROVE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.GROVE, false, land, 0));
+		assertEquals(VanillaForests.GROVE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.GROVE, true, land, 0));
+		assertEquals(VanillaForests.COPSE_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.MEADOW, true, land, 0));
+		assertEquals(land, VanillaForests.columnCode(VanillaForests.OpenLand.MEADOW, false, land, 0));
+		assertEquals(land, VanillaForests.columnCode(null, true, land, 0));
+		assertEquals(VanillaForests.HEATH_CODE, VanillaForests.columnCode(VanillaForests.OpenLand.HEATH, true, land, 0));
+		int stand = VanillaForests.standCode(HabitatBiome.ELM_ASH_FOREST);
+		assertEquals(stand, VanillaForests.columnCode(VanillaForests.OpenLand.STAND, true, land, stand));
+	}
+
+	@Test
+	void theHeathCodeIsOpenLandOfItsOwn() {
+		int heath = VanillaForests.HEATH_CODE;
+		assertEquals(HabitatBiome.HEATH, Habitat.biome(heath));
+		assertEquals(LandCover.OPEN, Habitat.cover(heath));
+		assertEquals(0, Habitat.flags(heath));
+		assertTrue(VanillaForests.openLandCode(heath));
+		assertFalse(VanillaForestWorld.forest(heath));
+		assertFalse(VanillaForests.standCode(heath));
+		int land = VanillaForests.foreignCode(VanillaForests.Foreign.LAND);
+		assertEquals(4, Arrays.stream(new int[] {land, VanillaForests.COPSE_CODE, VanillaForests.GROVE_CODE, heath}).distinct().count());
+	}
+
+	@Test
+	void standCodesPlantTheirForestButAreNoForestColumns() {
+		Set<Integer> canonical = new HashSet<>();
+		for (HabitatBiome b : VanillaForests.REPLACEMENTS.values()) {
+			canonical.add(VanillaForests.code(b));
+		}
+		for (HabitatBiome b : pl.polishforests.worldgen.feature.plan.ForestBlend.FORESTS) {
+			int stand = VanillaForests.standCode(b);
+			assertEquals(b, Habitat.biome(stand), b.id());
+			assertEquals(LandCover.OPEN, Habitat.cover(stand), b.id());
+			assertEquals(Zone.NONE, Habitat.zone(stand), b.id());
+			assertNotEquals(ForestSiteType.NONE, Habitat.siteType(stand), b.id() + ": the forest's site type");
+			assertEquals(pl.polishforests.worldgen.habitat.Association.TYPICAL, Habitat.association(stand), b.id());
+			assertTrue(VanillaForests.standCode(stand), b.id());
+			assertFalse(VanillaForests.forestCode(stand), b.id() + ": blocked, no dispatchers, no column climate");
+			assertFalse(VanillaForestWorld.forest(stand), b.id());
+			assertFalse(VanillaForests.openLandCode(stand), b.id());
+			assertFalse(canonical.contains(stand), b.id() + ": told from a forest column of the mod");
+			assertTrue(pl.polishforests.worldgen.feature.plan.ForestBlend.member(stand) > 0, b.id() + ": blends with the forests");
+			// A stand column plants its own stand and the forest it blends with; the lone trees of the open land too.
+			assertTrue(VanillaForests.openTreeCode(stand, stand), b.id());
+			assertTrue(VanillaForests.openTreeCode(stand, VanillaForests.code(HabitatBiome.MIXED_FOREST)), b.id());
+			assertTrue(VanillaForests.openTreeCode(stand, VanillaForests.foreignCode(VanillaForests.Foreign.LAND)), b.id());
+			assertFalse(VanillaForests.openTreeCode(stand, VanillaForests.foreignCode(VanillaForests.Foreign.RIVER)), b.id());
+		}
+		// The canonical codes of the forest columns stay forest columns.
+		for (int code : canonical) {
+			assertTrue(VanillaForests.forestCode(code));
+			assertFalse(VanillaForests.standCode(code));
+		}
+		// On the plain open land a forest code from an ecotone still plants nothing (the forest edge, DR4-lite).
+		int land = VanillaForests.foreignCode(VanillaForests.Foreign.LAND);
+		assertFalse(VanillaForests.openTreeCode(land, VanillaForests.code(HabitatBiome.OAK_HORNBEAM_FOREST)));
+		assertFalse(VanillaForests.openTreeCode(land, VanillaForests.standCode(HabitatBiome.ELM_ASH_FOREST)));
+		assertTrue(VanillaForests.openTreeCode(land, land));
+		assertThrows(IllegalArgumentException.class, () -> VanillaForests.standCode(HabitatBiome.HAY_MEADOW));
 	}
 
 	@Test

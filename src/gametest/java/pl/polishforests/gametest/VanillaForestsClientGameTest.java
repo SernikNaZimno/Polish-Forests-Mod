@@ -175,7 +175,9 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 				sp.getServer().runOnServer(s -> area(s.overworld(), b, at, report, failures));
 			}
 			// Step DR4-lite: the open land with trees (the vanilla plains, meadow and grove): the planner's trees, no vanilla tree.
-			for (String path : List.of("plains", "meadow", "grove")) {
+			// Step DR4R (V11-2 b): also the heath of the savanna and the snowy plains, the meadow of the windswept hills and the
+			// stands of the jungle and the cherry grove; those are optional (a seed may hold none within the search radius).
+			for (String path : OPEN_LAND_CENSUS) {
 				BlockPos found = sp.getServer().computeOnServer(s -> {
 					ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, Identifier.withDefaultNamespace(path));
 					Pair<BlockPos, Holder<Biome>> hit = s.overworld().findClosestBiome3d(h -> h.is(key), new BlockPos(-3072, 64, 3072),
@@ -183,7 +185,11 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 					return hit == null ? null : hit.getFirst();
 				});
 				if (found == null) {
-					failures.add("open land: no " + path + " for the census");
+					if (OPEN_LAND_REQUIRED.contains(path)) {
+						failures.add("open land: no " + path + " for the census");
+					} else {
+						report.append("open land ").append(path).append(": none within the search radius (optional, DR4R)").append(System.lineSeparator());
+					}
 					continue;
 				}
 				sp.getServer().runOnServer(s -> openLandArea(s.overworld(), path, found, report, failures));
@@ -891,14 +897,22 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 				structure, vanillaWood, vanillaAt, mantleLeaves, OPEN_MANTLE, vanillaLeaves);
 		report.append(line).append('\n');
 		PolishForests.LOG.info("[vanilla_forests] DR4-lite " + line);
-		// The meadow keeps the vanilla meadow trees (the bee nests, DR4L-n): there only report the wood.
-		if (vanillaWood > 0 && !path.equals("meadow")) {
-			failures.add(line + ": vanilla trees on the open land (DR4-lite)");
+		// Step DR4R (V11-2 b): the meadow no longer keeps the vanilla meadow trees with the bee nests (DR4L-n).
+		if (vanillaWood > 0) {
+			failures.add(line + ": vanilla trees on the open land (DR4-lite, DR4R)");
 		}
-		if (!path.equals("meadow") && openColumns >= OPEN_COLUMNS_MIN && trunks == 0) {
-			failures.add(line + ": no planner tree on the open land (DR4-lite)");
+		VanillaForests.OpenLand kind = VanillaForests.openLand(path);
+		boolean dense = path.equals("plains") || kind == VanillaForests.OpenLand.GROVE || kind == VanillaForests.OpenLand.HEATH
+				|| kind == VanillaForests.OpenLand.STAND;
+		if (dense && openColumns >= OPEN_COLUMNS_MIN && trunks == 0) {
+			failures.add(line + ": no planner tree on the open land (DR4-lite, DR4R)");
 		}
 	}
+
+	/** Steps DR4-lite and DR4R: the vanilla biomes of the census of the open land, and those a seed must hold. */
+	static final List<String> OPEN_LAND_CENSUS = List.of("plains", "meadow", "grove", "savanna", "snowy_plains", "windswept_hills",
+			"jungle", "cherry_grove");
+	static final java.util.Set<String> OPEN_LAND_REQUIRED = java.util.Set.of("plains", "meadow", "grove");
 
 	/** Step DR4-lite: distance (blocks) from another vanilla biome of the columns checked for vanilla trees. */
 	static final int OPEN_EDGE = 8;

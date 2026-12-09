@@ -415,10 +415,12 @@ public final class TreeStandFeature implements Feature {
 				proc = procedural[twin];
 				TWINS.increment();
 			}
-			if (habitats.blocked(column) && !(habitats.openTrees(column) && VanillaForests.openLandCode(codes[column]))) {
+			if (habitats.blocked(column) && !(habitats.openTrees(column)
+					&& VanillaForests.openTreeCode(habitats.codes()[column], codes[column]))) {
 				// Step W1: a column of a vanilla biome, too steep or without soil in the world type "Default + Polish Forests".
 				// Step DR4-lite: the open land with trees (the vanilla plains, meadows and groves) takes the trees of its own
 				// open-land rule; a forest rule that an ecotone gives it still plants nothing there (the forest edge as before).
+				// Step DR4R: a stand column (the vanilla wooded biomes) plants its forest, or the forest it blends with.
 				SKIPPED_BLOCKED.increment();
 				continue;
 			}

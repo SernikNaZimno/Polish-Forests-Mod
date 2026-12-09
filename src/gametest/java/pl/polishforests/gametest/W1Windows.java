@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import pl.polishforests.worldgen.vanilla.VanillaForests;
 
 /**
  * Step DR4a of docs/06-wersja-1-0.md (DP-208, docs/05-m3-drzewa.md DR4 stage 1): the windows of the world type "Default +
@@ -42,11 +43,12 @@ final class W1Windows {
 	/** The search origins (blocks) of the windows, apart, so that the windows rarely meet. */
 	static final int[][] ORIGINS = {{0, 0}, {3_072, 0}, {0, 3_072}, {-3_072, 0}};
 	/**
-	 * The vanilla biomes whose decoration DR4-lite changes (the trees of the planner instead of the vanilla trees on the
-	 * plains and the meadows, the grove decision): zone {@code W} of the W1 windows, where {@code -PdeterminismStepW1} lets
-	 * the decoration differ from a reference of the build before the change.
+	 * The vanilla biomes whose decoration DR4-lite and DR4R change (the trees of the planner instead of the vanilla trees;
+	 * step DR4R: every vanilla biome that stays and lists a vanilla tree feature, {@link VanillaForests#TREE_BIOMES}): zone
+	 * {@code W} of the W1 windows, where {@code -PdeterminismStepW1} lets the decoration differ from a reference of the build
+	 * before the change.
 	 */
-	static final Set<String> CHANGED = Set.of("plains", "sunflower_plains", "meadow", "grove");
+	static final Set<String> CHANGED = VanillaForests.TREE_BIOMES;
 	/** The search as {@code /locate biome}: radius, horizontal and vertical step (blocks), origin height. */
 	static final int SEARCH_RADIUS = 6_400;
 	static final int SEARCH_STEP = 32;

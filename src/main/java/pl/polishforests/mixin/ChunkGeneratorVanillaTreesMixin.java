@@ -15,9 +15,10 @@ import pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource;
 import pl.polishforests.worldgen.vanilla.VanillaTrees;
 
 /**
- * Step DR4-lite: in the world type "Default + Polish Forests" the vanilla trees of the plains, sunflower plains, meadows and
- * groves give way to the trees of the planner ({@link VanillaTrees}). Only a generator with that biome source is affected;
- * the plain Default world, with or without the mod, decorates as vanilla (no {@code BiomeModifications}).
+ * Steps DR4-lite and DR4R: in the world type "Default + Polish Forests" every vanilla tree feature gives way to the trees of
+ * the planner ({@link VanillaTrees}; since DR4R also the meadow trees with the bee nests, V11-2 b). Only a generator with
+ * that biome source is affected; the plain Default world, with or without the mod, decorates as vanilla (no
+ * {@code BiomeModifications}).
  */
 @Mixin(ChunkGenerator.class)
 abstract class ChunkGeneratorVanillaTreesMixin {
@@ -27,12 +28,7 @@ abstract class ChunkGeneratorVanillaTreesMixin {
 			Operation<Boolean> original, @Local(argsOnly = true) WorldGenLevel level) {
 		ChunkGenerator self = (ChunkGenerator) (Object) this;
 		if (self.getBiomeSource() instanceof VanillaForestsBiomeSource && VanillaTrees.skip(level, feature)) {
-			boolean planted = VanillaTrees.plant(level, self, random, origin);
-			// The meadow trees of vanilla carry the natural bee nests: they run after the trees of the planner.
-			if (VanillaTrees.keepsVanilla(level, feature)) {
-				return original.call(placer, feature, random, origin) | planted;
-			}
-			return planted;
+			return VanillaTrees.plant(level, self, random, origin);
 		}
 		return original.call(placer, feature, random, origin);
 	}

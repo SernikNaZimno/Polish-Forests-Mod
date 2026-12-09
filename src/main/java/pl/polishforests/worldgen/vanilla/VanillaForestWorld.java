@@ -89,8 +89,12 @@ public final class VanillaForestWorld implements ForestWorld {
 
 	private final VanillaForestsBiomeSource source;
 	private final Map<Holder<Biome>, Integer> codes = new ConcurrentHashMap<>();
-	/** Step DR4-lite: the open land of each biome (ordinal of {@link VanillaForests.OpenLand}, -1 for none). */
-	private final Map<Holder<Biome>, Integer> openLands = new ConcurrentHashMap<>();
+	/**
+	 * Steps DR4-lite and DR4R: the open land of each biome ({@code {ordinal of VanillaForests.OpenLand, stand code}}, the
+	 * ordinal -1 for none, the stand code 0 unless {@link VanillaForests.OpenLand#STAND}).
+	 */
+	private final Map<Holder<Biome>, int[]> openLands = new ConcurrentHashMap<>();
+	private static final int[] NO_OPEN_LAND = {-1, 0};
 	private volatile @Nullable Binding binding;
 	private volatile @Nullable ForestStandMap standMap;
 	private volatile @Nullable ForestBlend forestBlend;
@@ -215,19 +219,38 @@ public final class VanillaForestWorld implements ForestWorld {
 
 	/** Step DR4-lite: the open land of a vanilla biome whose trees are the planner's, or null. */
 	public VanillaForests.@Nullable OpenLand openLand(Holder<Biome> biome) {
-		Integer o = openLands.get(biome);
-		if (o == null) {
-			VanillaForests.OpenLand land = biome.unwrapKey().filter(k -> "minecraft".equals(k.identifier().getNamespace()))
-					.map(k -> VanillaForests.openLand(k.identifier().getPath())).orElse(null);
-			o = land == null ? -1 : land.ordinal();
-			openLands.put(biome, o);
-		}
+		int o = openLandEntry(biome)[0];
 		return o < 0 ? null : VanillaForests.OpenLand.values()[o];
 	}
 
-	/** Whether a code is the code of a habitat biome of this world (not of a foreign column). */
+	/** Step DR4R: the stand code of a vanilla biome of {@link VanillaForests.OpenLand#STAND}, else 0. */
+	public int standCode(Holder<Biome> biome) {
+		return openLandEntry(biome)[1];
+	}
+
+	private int[] openLandEntry(Holder<Biome> biome) {
+		int[] o = openLands.get(biome);
+		if (o == null) {
+			String path = biome.unwrapKey().filter(k -> "minecraft".equals(k.identifier().getNamespace()))
+					.map(k -> k.identifier().getPath()).orElse(null);
+			VanillaForests.OpenLand land = path == null ? null : VanillaForests.openLand(path);
+			if (land == null) {
+				o = NO_OPEN_LAND;
+			} else {
+				HabitatBiome stand = land == VanillaForests.OpenLand.STAND ? VanillaForests.standForest(path) : null;
+				o = new int[] {land.ordinal(), stand == null ? 0 : VanillaForests.standCode(stand)};
+			}
+			openLands.put(biome, o);
+		}
+		return o;
+	}
+
+	/**
+	 * Whether a code is the code of a forest column of the mod in this world (a habitat biome; not a foreign column, and
+	 * since step DR4R not a stand of the open land, {@link VanillaForests#forestCode}).
+	 */
 	public static boolean forest(int code) {
-		return VanillaForests.present(Habitat.biome(code));
+		return VanillaForests.forestCode(code);
 	}
 
 	/** The surface biome of column (x, z) (no zoom; the quart at {@link #SURFACE_BIOME_Y}). */
@@ -295,7 +318,7 @@ public final class VanillaForestWorld implements ForestWorld {
 		BiomeManager zoom = new BiomeManager(quart, BiomeManager.obfuscateSeed(b.seed()));
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		boolean[] ground = new boolean[256];
-		// Step DR4-lite: the open land with trees of each column (null: none) and the snowy ground of a grove.
+		// Steps DR4-lite and DR4R: the open land with trees of each column (null: none) and the snowy ground of a grove.
 		VanillaForests.OpenLand[] open = new VanillaForests.OpenLand[256];
 		boolean anyOpen = false;
 		for (int i = 0; i < 256; i++) {
@@ -313,7 +336,7 @@ public final class VanillaForestWorld implements ForestWorld {
 				open[i] = land;
 				anyOpen = true;
 				codes[i] = VanillaForests.columnCode(land, land == VanillaForests.OpenLand.MEADOW && VanillaForests.copse(b.copses(), x, z),
-						codes[i]);
+						codes[i], standCode(biome));
 			}
 			if (bases != null) {
 				bases[i] = vanillaBase(biome, quart, b);
