@@ -1,11 +1,11 @@
 stan: zamknięty (etap 2 z 2)
-commit: COMMIT_PLACEHOLDER
+commit: 447f5d5 (kod etapu 2; ten plik w commicie zamykającym)
 
 # Tor DR, krok DR2: osika i dąb bezszypułkowy
 
 Propozycja toru DR dla INT (plan 1.1, `docs/05` §3 DR2). Plików tylko INT tor nie zmieniał; poniżej wpisy do przeniesienia. Etap 1 (bez zmian) na końcu pliku.
 
-- **commity:** etap 1 `972017d` (WIP) i `20654c0` (propozycja); etap 2 `d40f6cd` (WIP) i commit zamykający (ten plik)
+- **commity:** etap 1 `972017d` (WIP) i `20654c0` (propozycja); etap 2 `d40f6cd` (WIP), `447f5d5` (strojenie z przebiegów) i commit zamykający (ten plik)
 - **baza kroku:** `d5861b8` (`main`, wydanie 1.0.0); `git fetch` przed etapem 2: nic nowego na `origin/main`
 - **gałąź:** `v11/dr`
 
@@ -45,8 +45,8 @@ Poza zasięgiem i bez pola zasięgu: 0 dębów bezszypułkowych; liczba drzew i 
 
 Gametesty etapu 2 (slot machine, każdy po straży gry użytkownika; czekanie na grę użytkownika 0 s, na sloty innych torów ok. 55 min):
 
-- `slice -Psites=saplings` (5 min 48 s): **0 problemów**, 63 ścinki ręczne bez „logs 0” (poprawka oczekiwania na byty działa; w przebiegach 2026-11-12 i etapu 1 małe drzewa 9 gatunków dawały 0 kłód); osika 1/6/17 kłód (mała, średnia, duża), dąb bezszypułkowy 2/11/16, rozkład sadzonek dębu bezszypułkowego 7/12/5 z 24, spadek do małego drzewa pod sufitem i blokada przy suficie 2 bloki jak u innych gatunków. Pierwszy przebieg: 3 problemy „fell aspen: no tree”, bo lokalny datagen z nieaktualną pamięcią podręczną (`src/main/generated/.cache` po `git checkout -- src/main/generated` z etapu 1) nie dopisał `#polishforests:aspen_logs` do `#minecraft:logs_that_burn`; po datagenie bez pamięci podręcznej przebieg czysty. **Dla INT:** przed datagenem usuwać `src/main/generated/.cache`, jeśli `src/main/generated` przywracano z gita.
-- `slice -Psites=none -PnormsForests=mixed_pine_forest,mixed_forest` (4 przebiegi po ok. 4,5 min, strojenie grup osiki, wyżej): ostatni przebieg wobec karty DR1 (`table.py --compare docs/wycinek/dr1/karta-norm-dr1.csv`): **nowe ✗: 0, znikłe ✗: 0, ✗ 28 jak w DR1**, zmienione werdykty 3 z 1428 (tylko ≈/✓). `N3.aspen`: BMśw 0–4,8% ✓ we wszystkich powierzchniach, LMśw 0–1,5% ✓. `X.sessile_oak_of_oaks` w powierzchniach BMśw 60–90% (≥ 1/3 ✓; GAME gosp2, świerczyna sadzona, 0 z kilku dębów), LMśw 19–71%. `N3.oak` bez nowych ✗ (oba dęby liczone razem).
+- `slice -Psites=saplings` (5 min 48 s, przed DR2-r, czyli z koroną dębu bezszypułkowego na 2 konarach; po DR2-r przechodzi `SaplingSizeTest`): **0 problemów**, 63 ścinki ręczne bez „logs 0” (poprawka oczekiwania na byty działa; w przebiegach 2026-11-12 i etapu 1 małe drzewa 9 gatunków dawały 0 kłód); osika 1/6/17 kłód (mała, średnia, duża), dąb bezszypułkowy 2/11/16, rozkład sadzonek dębu bezszypułkowego 7/12/5 z 24, spadek do małego drzewa pod sufitem i blokada przy suficie 2 bloki jak u innych gatunków. Pierwszy przebieg: 3 problemy „fell aspen: no tree”, bo lokalny datagen z nieaktualną pamięcią podręczną (`src/main/generated/.cache` po `git checkout -- src/main/generated` z etapu 1) nie dopisał `#polishforests:aspen_logs` do `#minecraft:logs_that_burn`; po datagenie bez pamięci podręcznej przebieg czysty. **Dla INT:** przed datagenem usuwać `src/main/generated/.cache`, jeśli `src/main/generated` przywracano z gita.
+- `slice -Psites=none -PnormsForests=mixed_pine_forest,mixed_forest` (5 przebiegów po ok. 4,5 min: strojenie grup osiki, wyżej, i ostatni po DR2-r): ostatni przebieg wobec karty DR1 (`table.py --compare docs/wycinek/dr1/karta-norm-dr1.csv`): **nowe ✗: 0, znikłe ✗: 0, ✗ 28 jak w DR1**, zmienione werdykty 3 z 1428 (tylko ≈/✓). `N3.aspen`: BMśw 0–4,8% ✓ we wszystkich powierzchniach, LMśw 0–1,5% ✓. `X.sessile_oak_of_oaks` w powierzchniach BMśw 60–90% (≥ 1/3 ✓; GAME gosp2, świerczyna sadzona, 0 z kilku dębów), LMśw 19–72%. `N3.oak` bez nowych ✗ (oba dęby liczone razem).
 - `fauna -PfaunaOnly=squirrel`: tablica prób DR2 (REAL N, 5 osik i 2 dęby bezszypułkowe): 12 wiewiórek, 12 żywych po 2400 tickach, **utknięte 0**, 28 wspięć, 221 próbek na pniu osiki, 89,6% próbek na drzewach. Przebieg przerwany (`tools/dev/kill-stale-gametest --folder pl-v11-dr`) po 22 min, bo filtr wiewiórki uruchamia też pełne próby wiewiórki w kolejnych światach (ponad limit 10 min); tablica DR2 przeszła w pierwszym świecie. **Dla INT:** pełne `fauna -PfaunaOnly=squirrel` trwa ponad 20 min (do skrócenia w kroku porządkowym: tablica DR2 tylko w jednym świecie albo osobny filtr).
 - Etap 1 (wyniki uruchamiacza): `leaves` 0 FAIL, `deadwood` 0 bez podparcia; `samples` i `felling` z FallingTree zatrzymane przez IO zapisu świata (środowisko, nie kod) — do powtórzenia u INT razem z dębem bezszypułkowym.
 
@@ -85,7 +85,7 @@ Etap 1: DR2-a … DR2-h (tabela na końcu pliku).
 1. `determinism -PdeterminismStepZones -PdeterminismStepStands -PdeterminismReference=<DR1>/plain.txt` (krok drzewostanu: świat zmienia się celowo w BMśw, LMśw, grądzie i buczynie).
 2. Pełna karta `slice -Psites=none` i `table.py --compare docs/wycinek/dr1/karta-norm-dr1.csv --fail-on-new` (liczba ✗ nie wyższa niż po DR1, także grąd i buczyna).
 3. `vanilla_forests` (W1: grupy i podział w lasach W1).
-4. `slice -Psites=samples` i `slice -Psites=felling -PtreeFelling=fallingtree` (bloki i ścinka osiki i dębu bezszypułkowego; w etapie 1 zatrzymane przez IO zapisu świata).
+4. `slice -Psites=samples`, `slice -Psites=saplings` (po DR2-r) i `slice -Psites=felling -PtreeFelling=fallingtree` (bloki i ścinka osiki i dębu bezszypułkowego; w etapie 1 `samples` i `felling` zatrzymane przez IO zapisu świata).
 
 ## Bramka kosztu (INT, slot quiet, noc)
 
