@@ -2064,3 +2064,10 @@ Plan: `docs/07-wersja-1-1.md`.
 - **V11-1 (zakres):** (a) pełny M3 do CP-M3-1 — DR4R (pierwszy, CP1-b), DR2, DR3, A/B nr 1, DR-R według reguły `docs/05` §5.3, wieczór gry CP-M3-1.
 - **V11-2 (biomy wanilii w W1):** (b) **wszystkie** — w świecie „Default + Polish Forests” żaden biom nie sadzi drzew wanilii, także dżungle, namorzyny, sawanny, gaj wiśniowy, blady ogród i `dappled_forest`. Dla biomów bez polskiego odpowiednika krok DR4R proponuje w etapie 1 drobne wybory (typ drzewostanu moda albo brak drzew), domyślnie zatwierdzane przy CP-M3-1.
 - **V11-3, V11-4 i decyzje domyślne V11-d1 … V11-d7:** według rekomendacji planu (typ siedliskowy z map wanilii; 1.0.1 tylko na zgłoszenia; szew w starych światach; port Rust nie blokuje 1.1).
+
+### I.22 Dopisane do 1.1 przez użytkownika (2026-12-09)
+
+Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzików; opcję generowania odpowiednich typów gleby w waniliowym trybie generowania terenu”. Szczegóły i domyślne wartości: `docs/07` §2.5 (kroki FA-M, FA-A, W1S); drobne wartości (głód i nasycenie, liczby łupu, obrażenia 3 na *Normal*) do potwierdzenia przy CP-M3-1.
+
+- **FA-A zmienia decyzję C6 (G.3):** dzik może zadawać obrażenia — neutralny (atakuje sprowokowany), locha z warchlakami szarżuje naprawdę dopiero po ostrzeżeniu i dalszym zbliżeniu gracza; 0 na *Peaceful*; reguła gry `polishforests:boar_aggression` (domyślnie włączona) przywraca zachowanie 1.0.
+- **W1S:** opcja „Gleby moda” na ekranie „Dostosuj” świata „Default + Polish Forests”, domyślnie włączona w nowych światach; pełny profil gleby moda w kolumnach z kodem siedliska, teren bez zmian.

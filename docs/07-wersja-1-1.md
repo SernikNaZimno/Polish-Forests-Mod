@@ -1,6 +1,6 @@
 # Wersja 1.1.0. Plan wykonawczy
 
-Data: 2026-12-09 (wersja 1, szkic do akceptacji). Status: **zaakceptowany 2026-12-09 (CP-1.1-0): V11-1 (a) pełny M3 do CP-M3-1, V11-2 (b) wszystkie biomy wanilii, reszta według rekomendacji; `docs/00` I.21**. Prośba użytkownika: „zaplanuj wersję 1.1.0” (2026-12-09, w trakcie przepływu `Release` dla 1.0.0). Plan stoi na `docs/05` (kroki DR2, DR3, DR4, A/B nr 1, DR-R, CP-M3-1), `docs/06` §2.2 (zakres 1.1) i `docs/00` I.14 (CP1-b: „1.0 teraz, reszta w 1.1”, pełna podmiana drzew wanilii jako **pierwszy krok** 1.1). Silnik torów i reguły pracy jak w tygodniu 1.0 (`docs/06` §3, §5, §8), chyba że niżej napisano inaczej.
+Data: 2026-12-09 (wersja 1, szkic do akceptacji). Status: **zaakceptowany 2026-12-09 (CP-1.1-0): V11-1 (a) pełny M3 do CP-M3-1, V11-2 (b) wszystkie biomy wanilii, reszta według rekomendacji; `docs/00` I.21; dopisane 2026-12-09: mięso, umiarkowana agresja dzików, opcja gleb w W1 — `docs/00` I.22, §2.5**. Prośba użytkownika: „zaplanuj wersję 1.1.0” (2026-12-09, w trakcie przepływu `Release` dla 1.0.0). Plan stoi na `docs/05` (kroki DR2, DR3, DR4, A/B nr 1, DR-R, CP-M3-1), `docs/06` §2.2 (zakres 1.1) i `docs/00` I.14 (CP1-b: „1.0 teraz, reszta w 1.1”, pełna podmiana drzew wanilii jako **pierwszy krok** 1.1). Silnik torów i reguły pracy jak w tygodniu 1.0 (`docs/06` §3, §5, §8), chyba że niżej napisano inaczej.
 
 Skróty: **W1** = świat „Default + Polish Forests”; **DR4R** = reszta DR4 (krok tego planu); **Dbb** = dąb bezszypułkowy; **[S]** = szacunek; **[Ź]** = źródło.
 
@@ -39,6 +39,7 @@ Skróty: **W1** = świat „Default + Polish Forests”; **DR4R** = reszta DR4 (
 | G11-4 | A/B nr 1 wykonane, werdykt według `docs/05` §5.3–5.4; DR-R wykonany, jeśli reguła go włącza | `docs/wycinek/…/ab_*.md`, `PerformanceThresholdsTest` |
 | G11-5 | Pełny `run-tests test`, `checkDatagen`, `checkArt`, `checkSound` PASS na commicie RC; `RegistrySnapshotTest` tylko z dopisanymi wierszami | wyniki partii |
 | G11-6 | Wieczór gry CP-M3-1 i decyzje z niego zapisane w `docs/00` | `docs/00` |
+| G11-6b | Mięso: 6 nowych przedmiotów (surowe i pieczone) z łupu dorosłych zwierząt; dzik zadaje obrażenia tylko według §2.5 (0 na *Peaceful*, 0 bez prowokacji poza lochą przy młodych); W1 z opcją gleb: teren bez zmian, inne tylko bloki powierzchni i podglebia; z opcją wyłączoną świat W1 identyczny jak bez W1S | JUnit, gametest `fauna`, `determinism` z oknem W1 w obu ustawieniach opcji |
 | G11-7 | Materiały: `CHANGELOG.md` `## [1.1.0]` (z „Changes since 1.0.0” i znanymi problemami), opis Modrinth z nowymi liczbami, `release.yml` bez zmian albo z opisanymi | `git diff` |
 | G11-8 | Zgoda użytkownika na publikację (CP-1.1-1) w `docs/00`; `Release` uruchamia użytkownik z gałęzi `release/1.1.0` | `docs/00`, tag `v1.1.0` |
 
@@ -53,9 +54,14 @@ Skróty: **W1** = świat „Default + Polish Forests”; **DR4R** = reszta DR4 (
 | **DR3** | Zręby, uprawy w rzędach, młodniki (12% wydzieleń gospodarczych) — według `docs/05` DR3 | 2,5–3,5 | high (wszystkie lasy gospodarcze) |
 | **A/B nr 1** | Dwie sesje w nocy: `load` 6 rund ABBA, jaskinie 4, `stages` 4; przed nim poprawki próbnika DP-211 i DP-212 | 2 noce (ok. 9–10 h maszyny) | — |
 | **DR-R** (warunkowo) | Szybszy kształt drzewa bez zmiany świata, gdy reguła `docs/05` §5.3 go włączy („najpewniej się włączy”) | 2–3 (+4 h) | high |
+| **FA-M** (§2.5) | Mięso dzika, sarny i wiewiórki (surowe i pieczone), łup zwierząt, receptury | 0,5–1 | medium (nowe przedmioty) |
+| **FA-A** (§2.5) | Umiarkowana agresja dzików (zmiana C6) | 1–1,5 | high (zachowanie SBL, gametest fauny) |
+| **W1S** (§2.5) | Opcja „gleby moda” w świecie W1 | 1,5–2 | high (powierzchnia W1, nowa opcja świata) |
 | **CP-M3-1** | Wieczór gry na `1.1.0-rc.1` | 1 wieczór + 1–4 dni czekania | — |
 
 ### 2.2 Kolejność i zależności
+
+- **FA-M, potem FA-A** w torze HG po drobiazgach (oba dotykają `entity/*` i datagen fauny); **W1S po DR4R** w torze W1 (te same pliki `worldgen/vanilla/*`).
 
 - **DR4R pierwszy** (prośba użytkownika, I.14) i równolegle **DR2**. Oba dopisują własne bloki na końcu `ModVegetation` i kluczy językowych (wzór toru W1 z 1.0); DR4R dotyka `worldgen/vanilla/*` i mixinów, DR2 `worldgen/tree/*`, `block/*`, `tools/art`.
 - **DR3 po DR2** w tym samym torze: oba zmieniają `plan/TreeStandPlan` i `DeadwoodPlan`.
@@ -75,13 +81,37 @@ Skróty: **W1** = świat „Default + Polish Forests”; **DR4R** = reszta DR4 (
 
 DR5–DR9, A/B nr 2, CP-M3-2, opcje DR-O1 … DR-O3, Iris i shadery, ekran „Dostosuj” w W1, render z listy porządkowej, zmiana zakresu M4–M9. Numery 1.2+ według `docs/06` §2.2 (przy V11-1 b przesuwają się o jeden).
 
+### 2.5 Dopisane przez użytkownika 2026-12-09 (decyzje domyślne do potwierdzenia przy CP-M3-1)
+
+**FA-M, mięso.** Dziś zwierzęta moda nie mają łupu. Nowe przedmioty (dopisane na końcu rejestru, własne tekstury z `tools/art`, wpis w zakładce „Polish Forests”, `en_us` i `pl_pl`):
+
+| Przedmiot | Głód / nasycenie [S, wzór wanilii] | Źródło |
+|---|---|---|
+| surowa dziczyzna z dzika (`raw_boar_meat`) / pieczona (`cooked_boar_meat`) | 3 / 1,8 → 8 / 12,8 (jak wieprzowina) | dorosły dzik: 1–3 (+1 za każdy poziom *Grabieży*) |
+| surowa sarnina (`raw_venison`) / pieczona (`cooked_venison`) | 3 / 1,8 → 6 / 9,6 (jak baranina, pieczona) | dorosła sarna: 1–2 (+*Grabież*), skóra 0–1 |
+| surowe mięso wiewiórki (`raw_squirrel`) / pieczone (`cooked_squirrel`) | 2 / 1,2 → 4 / 4,8 (mniej niż królik) | wiewiórka: 0–1 |
+
+Młode (warchlaki, koźlęta) nic nie dają; zwierzę zabite w ogniu daje mięso pieczone. Pieczenie w piecu, wędzarni i na ognisku; mięso w tagu `minecraft:meat` (karmienie wilków); bez łupu z sójki i żaby (żaba to wanilia).
+
+**FA-A, umiarkowana agresja dzików** (zastępuje C6 „bez obrażeń”, G.3 / `docs/04` §FA3):
+- dzik jest **neutralny**: atakuje gracza, który go uderzył albo uderzył zwierzę z jego watahy (do 20 bloków); po 1–2 trafieniach albo po utracie połowy zdrowia ucieka z watahą jak dziś;
+- **locha z warchlakami** (III–VI) dalej najpierw ostrzega pozorowaną szarżą; jeśli gracz po ostrzeżeniu podejdzie bliżej niż 2,5 bloku, szarżuje naprawdę (jedno trafienie, potem ucieczka);
+- obrażenia: 3 (1,5 serca) na *Normal*, ze skalą trudności wanilii, 0 na *Peaceful*; szarża z odrzutem; odyńce samotne atakują tylko sprowokowane; bez atakowania innych zwierząt;
+- nowa reguła gry `polishforests:boar_aggression` (domyślnie włączona; wyłączona = zachowanie 1.0);
+- gametest `fauna`: ostrzeżenie bez obrażeń, prowokacja z obrażeniami, *Peaceful* 0, reguła wyłączona 0.
+
+**W1S, opcja gleb w świecie „Default + Polish Forests”.** Dziś W1 kładzie glebę moda tylko jako wierzchni blok suchych kolumn lasów moda (bielica w borach, ściółka buczyny, mursz w olsie; `VanillaForestWorld`). Opcja rozszerza to na **pełny profil gleby moda** (wierzch i podglebie jak w świecie „Polska”: piaski pod borami, gliny i gleby brunatne pod grądem i buczyną, torf i mursz w olsach i borach bagiennych, mady w łęgach) we wszystkich kolumnach W1, które mają kod siedliska (lasy moda, otwarty teren z DR4-lite i DR4R). Kształt terenu bez zmian (zmieniają się tylko bloki do głębokości profilu), struktury wanilii nietknięte, biomy pustynne, śnieżne, morskie i górskie skały bez zmian.
+- **Gdzie się włącza:** przycisk „Dostosuj” przy typie świata „Default + Polish Forests” z jednym przełącznikiem „Gleby moda” (pierwsza opcja tego ekranu; reszta „Dostosuj w W1” nadal po 1.1); zapis w danych świata jak opcje świata „Polska”.
+- **Domyślnie:** włączona w nowych światach; stare światy W1 bez zmian (opcja wyłączona, bez szwu gleb).
+- **Testy:** `determinism` okna W1 w obu ustawieniach (teren 0 różnic; z opcją wyłączoną dekoracja 0 różnic wobec referencji po DR4R), spis powierzchni W1 (udział gleb moda w kolumnach z kodem siedliska), `vanilla_forests`, JUnit zapisu opcji.
+
 ## 3. Tory pracy
 
 | Tor | Kroki | Katalog, gałąź | Agenci naraz |
 |---|---|---|---|
 | **W1** | DR4R | `pl-v1-w1`, `v11/w1` | 2–3: wykonawca (Opus, high), 2 recenzentów (Opus, high), poprawki (Sonnet) |
 | **DR** | DR2, potem DR3 | `pl-v11-dr` (nowy), `v11/dr` | 2–3 jak wyżej |
-| **HG** | drobiazgi §2.3, potem poprawki z CP-M3-1 | `pl-v1-hg`, `v11/hg` | 1–2 (Opus medium, recenzent) |
+| **HG** | drobiazgi §2.3, FA-M, FA-A, potem poprawki z CP-M3-1 | `pl-v1-hg`, `v11/hg` | 1–2 (Opus medium, recenzent) |
 | **WY** | CHANGELOG `[1.1.0]`, opis Modrinth, README, lista galerii, teksty `find stand clearcut/plantation/thicket` | `pl-v1-wy`, `v11/wy` | 1 (Sonnet) |
 | **INT** | partie, przebiegi, A/B nr 1, paczki, `release/1.1.0` | `main` | 1–2 |
 
@@ -96,7 +126,7 @@ Dzień 0 = dzień akceptacji CP-1.1-0.
 | 0 | start DR4R (spis cech wanilii) | start DR2 etap 1 | HG drobiazgi, WY szkic | INT-0: gałęzie `v11/*`, worktree `pl-v11-dr`, strażnik z wykluczeniem `.claude\worktrees` |
 | 1–2 | DR4R etap 1 → 2 | DR2 etap 1 → 2 | HG | partia Q1 (HG), referencje `determinism` z P6-f |
 | 2–3 | DR4R zamknięty | DR2 zamknięty | WY | partia Q2: DR4R + DR2, **paczka dev 1** (W1 bez drzew wanilii, osika, Dbb) |
-| 3–6 | (poprawki z partii) | DR3 etap 1 → 2 | | gametesty DR3 |
+| 3–6 | W1S (opcja gleb) | DR3 etap 1 → 2 | HG: FA-M, FA-A | gametesty DR3, partia Q2b: W1S + FA-M + FA-A, paczka dev 2 |
 | 6–7 | | DR3 zamknięty | | partia Q3: DR3, pełny spis fauny (noc) |
 | 7–9 | | | | DP-211/DP-212, **A/B nr 1 (2 noce)** |
 | 9–11 | | DR-R (jeśli reguła) | | partia Q4, **rc.1** |
