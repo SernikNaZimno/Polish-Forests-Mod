@@ -146,6 +146,8 @@ Zrobione w kamieniu milowym M0: interfejs `SeasonProvider`, własny kalendarz i 
 
 **Stan wycinka 2026-11-25 (po FA9).** Zrobione części 1–5 planu `docs/04-pionowy-wycinek.md`: V0–V13 (drzewa, runo, pory roku, karta norm, optymalizacje O1–O2), punkty kontrolne CP-A … CP-D, P1–P2 (pnie, drewno), W1 (lasy moda w świecie wanilii), F1–F7 (18 typów lasu), TT1–TT7 (Tatry), C1–C3 (poprawki po CP-D), FA1–FA9 (fauna, dźwięk, wyroby z drewna, łodzie, mrowiska, przebieg zbiorczy testów i karta norm końcowa). Zostaje FA10: pomiar zbiorczy wydajności, MSPT fauny i strona zamknięcia wycinka; potem decyzje z `docs/00` G.72 i kamienie M3, M4 i M6 w pełnym zakresie (co uogólnić: „Stan po FA9”).
 
+**Wersja 1.0.0 (wydana 2026-12-09).** Pierwsze wydanie stabilne z tygodnia 1.0 (`docs/06`): stan M3 po DR1 i DR4-lite, poprawki z wieczorów gry; identyfikatory zamrożone dla linii 1.x. Następna wersja 1.1.0 (`docs/07`): reszta DR4, DR2, DR3, A/B nr 1, CP-M3-1 oraz dodatki użytkownika (mięso, agresja dzików, opcja gleb W1).
+
 **Plan M3 (2026-11-30).** `docs/05-m3-drzewa.md` uogólnia drzewa wycinka na pozostałe siedliska, gatunki i krajobrazy (oba typy świata, obie skale, tryby N i D): mozaika lasu gospodarczego z klasą I i zrębami, 7 nowych gatunków i modrzew poza Tatrami, wszystkie lasy moda w W1, drzewa krajobrazu rolniczego trybu D, puszcze NE i kwaśne dąbrowy; plan czeka na akceptację użytkownika (CP-M3-0, decyzje `docs/00` H.1).
 
 ## 9. Struktura kodu
