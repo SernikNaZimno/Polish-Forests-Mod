@@ -1,5 +1,5 @@
-stan: etap 1 (WIP), etap 2 w toku
-commit: (etap 1: patrz raport kroku)
+stan: zamknięty (etap 2, 2026-12-09)
+commit: etap 1 `f063456` (WIP), etap 2: ostatni commit gałęzi `v11/w1` z tytułem „W1S stage 2”
 
 # Tor W1, krok W1S (plan 1.1): opcja „Gleby moda” w świecie „Default + Polish Forests”
 
@@ -19,6 +19,25 @@ Propozycja toru dla INT (plan `docs/07` §2.5 „W1S”, `docs/00` I.22, G11-6b)
 **JUnit etapu 1** (`test_plan.py 2ef2f85`, wybrane klasy, slot light, `-PtestForks=1`): 18 klas, 100 testów, 0 porażek (`W1SoilsTest` 5, `W1OptionsTest` 3, `DefaultPolishForestsPresetTest` 2, `VanillaForestsTest` 13, `VanillaSitesTest` 7, `W1WindowsTest` 10, `W1OpenLandPaletteTest` 6, `ChunkHabitatsTest` 4, `ColumnClimateSyncTest` 2, `VanillaClimateTest` 13, `BorderFreezeTest` 1, `SoilTest` 4, `LanguageParityTest` 3, `GoldenTerrainTest` 2, `GoldenTatraTest` 1, `TatraIsolationTest` 6, `TatraReliefTest` 12, `TatraRiverTest` 6), 7 min 33 s. Gametesty etapu 1 nie biegły (zamówione na etap 2).
 
 **„Polska” bez zmian z konstrukcji:** nowe metody `SoilBlocks.at` i `SurfaceBuilder.soilProfile` woła tylko W1; `ChunkSurface`, `SoilBlocks.dry` i generator „Polski” nietknięte (złoty test terenu i Tatr w JUnit etapu 1).
+
+## Stan po W1S, etap 2 (2026-12-09)
+
+**Przebiegi etapu 2** (uruchamiacz na kodzie `f063456`, potem jedna poprawka spisu; wyniki `scratchpad/handoff/v11/W1/W1S/results.md`, czekanie na grę 0 min):
+
+- Referencja W1 na bazie `2ef2f85` (`determinism -Pscales=w1`): EXIT 0, 9 okien, teren 0 różnic między światami.
+- `determinism -Pscales=w1 -Pmodes=w1_soils_off` wobec tej referencji: EXIT 0, 9/9 okien „as in the reference”, teren identyczny, dekoracja 0 z 16384 kolumn w każdym oknie — **z opcją wyłączoną świat W1 jest identyczny jak po DR4R** (G11-6b).
+- `determinism -Pscales=w1` z opcją włączoną: EXIT 0, teren przed FEATURES 0 różnic w kolejności stałej, swobodnej i odwróconej (profil czyta tylko własną kolumnę), stała kolejność dekoracji 0, swobodna najwyżej 0,012% bloków (równiny 23/191055, dżungla 14/264291), odwrócona jak w DR4R (≤ 1,95%, dżungla).
+- `ui -Psites=w1`: EXIT 0, ekran „Dostosuj” działa, preset startuje z opcją wł., przełącznik ją wyłącza.
+- `vanilla_forests -Psites=soils`, przebieg 1: EXIT 1 — „foreign block changes” 3 (bór świeży) i 40 (świerczyna górska), obie bryły w tym samym rejonie 608,-3470.
+  **Przyczyna (błąd spisu, nie świata):** świat 2 to świat DR4R, nie wanilia — jego `soilTops` zamienia trawę wierzchu kolumn lasów (las siedliskowy wg gleby gospodarza) na wierzch gleby, czasem blok, który nie jest „luźnym gruntem” (mech, piasek, żwir). Spis brał ten wierzch za wierzch wanilii, więc zmianę „wierzch DR4R → profil własnej gleby” liczył jako obcą, a kolumnę jako bez profilu. Liczby się zgadzały co do sztuki: 3 i 40 kolumn uprawnionych bez profilu = 3 i 40 obcych zmian.
+  **Poprawka (`W1SoilCensus.replacedTop`):** wierzch świata 2, który jest blokiem gleby, ale nie luźnym gruntem, w suchej kolumnie poza budowlami, gdy okno gleby obu światów się różni (świat 1 zmienia tylko odcinek luźnego gruntu od wierzchu, świat 2 tylko wierzch-trawę), spis czyta jako trawę wanilii. Do raportu doszły przykłady obcych zmian, liczba odczytanych tak wierzchów i wierzchy kolumn bez profilu. Kod świata bez zmian.
+- `vanilla_forests -Psites=soils`, przebieg 2 (po poprawce): **EXIT 0, PASS.** We wszystkich 10 obszarach kształt 0 kolumn, obce zmiany 0, profil dokładny w każdej kolumnie z profilem; świat z opcją wył. 0 profili. Wierzchy DR4R odczytane jako trawa: 3 (bór świeży) i 40 (świerczyna górska), poza tym 0.
+
+**Udział gleb moda** (kolumny suche z kodem siedliska): bór świeży 79,2% (reszta: 852 kolumn przy budowlach), grąd 100%, buczyna 99,8% (9 ze skałą na wierzchu), ols 99,4% (18 ze skałą), świerczyna górska 40,7% (2429 z 4096 przy budowlach — wioska; poza budowlami 100%), równiny 96,6% (82 ze skałą), sawanna 100%, dżungla 100%, namorzyny 47,9% (1354 kolumny z kodem gleby brunatnej mają wierzch z piasku 1295 lub piaskowca 59 — plaża i pustynia przy namorzynach, zostają wanilii zgodnie z W1S-a), rzeka 100%; razem 84,0% z 29628. Pod wierzchem: piasek w borze (6414), glina pod grądem i buczyną (4057), błoto w olsie (5127), glina i piasek w dżungli i nad rzeką (mady). Bór bagienny nie wystąpił w promieniu (opcjonalny).
+
+**Testy końca kroku:** `test_plan.py f063456` po poprawce wskazuje tylko `compileGametestJava` (zielone) i `PerformanceThresholdsTest` (pada w torze przez sparse checkout — znane, sprawdza INT); `fastTest -PtestForks=2` przez `tools/dev/run-tests` (slot heavy) — wynik w raporcie kroku. JUnit `test_plan.py 2ef2f85` z etapu 1 (100 testów, 0 porażek) bez powtórki: kod `src/main` i `src/client` bez zmian od etapu 1.
+
+**Dla INT:** `src/main/generated` bez kluczy `polishforests.w1_options.*` (datagen lokalnie tylko na czas gametestów, cofnięty) — INT uruchamia datagen. Pełne `vanilla_forests`, `ui`, `determinism` i C2ME w partii INT; pomiar kosztu niepotrzebny (profil: do 9 odczytów i 8 zapisów bloku na kolumnę, tylko W1 z opcją), ewentualnie `performance -Psites=w1 -PtimingsReportOnly` nocą.
 
 ## Drobne wybory (termin CP-M3-1, do `docs/00` H przez INT)
 
@@ -40,7 +59,7 @@ Propozycja toru dla INT (plan `docs/07` §2.5 „W1S”, `docs/00` I.22, G11-6b)
 
 ## Zamówione gametesty
 
-Etap 2 (≤ 10 min każdy, `scratchpad/handoff/v11/W1/W1S/runs.md`): referencja W1 na bazie `2ef2f85`, `determinism -Pscales=w1` z opcją wył. wobec niej (0 różnic), `determinism -Pscales=w1` z opcją wł. (kolejności), `vanilla_forests -Psites=soils`, `ui -Psites=w1`. Partia INT: pełne `vanilla_forests` (świat z opcją wł.), pełne `ui`, pełne `determinism`, C2ME.
+Etap 2 (≤ 10 min każdy, `scratchpad/handoff/v11/W1/W1S/runs.md`, wszystkie zrobione, PASS): referencja W1 na bazie `2ef2f85`, `determinism -Pscales=w1` z opcją wył. wobec niej (0 różnic), `determinism -Pscales=w1` z opcją wł. (kolejności), `vanilla_forests -Psites=soils` (po poprawce spisu), `ui -Psites=w1`. Nowa referencja W1 po W1S (opcja wł.) potrzebna INT po scaleniu: `determinism -Pscales=w1` bez `-Pmodes`. Partia INT: pełne `vanilla_forests` (świat z opcją wł.), pełne `ui`, pełne `determinism`, C2ME.
 
 ## Linia BRIEF
 

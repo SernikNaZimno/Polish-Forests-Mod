@@ -57,10 +57,14 @@ import pl.polishforests.worldgen.vanilla.W1Soils;
  * {@link W1Soils#MAX_DEPTH} blocks from the ground top down) are the same in both worlds (none may differ);</li>
  * <li>in the soil window a block differs only from vanilla loose ground to a soil block (none other may differ);</li>
  * <li>the share of the mod soils: each dry column with a habitat code ({@link W1Soils#eligible}) outside the structure
- * pieces whose top is vanilla loose ground in world 2 holds in world 1 exactly the profile of {@link W1Soils#column} (none
- * may miss it), reported by soil with the materials written under the top;</li>
+ * pieces whose top is vanilla loose ground holds in world 1 exactly the profile of {@link W1Soils#column} (none may miss
+ * it), reported by soil with the materials written under the top, and the tops of the columns without the profile;</li>
  * <li>world 2 writes no soil profile (the counter {@code SOIL_PROFILES} stays).</li>
  * </ul>
+ * World 2 is the world of step DR4R, not vanilla: its soil tops ({@code VanillaForestWorld.soilTops}) replace the vanilla
+ * grass block on top of the dry forest columns outside the structure pieces, a site forest by the soil of its host, so a
+ * few of its tops are a soil block that is no loose ground (moss block, sand, gravel) where world 1 gives the column the
+ * profile of its own soil. Such a top was vanilla grass ({@link #replacedTop}): the census reads it as the grass block.
  * Report {@code build/vanilla_forests/soils.txt}, log lines {@code [vanilla_forests] soils}.
  */
 final class W1SoilCensus {
@@ -245,6 +249,30 @@ final class W1SoilCensus {
 	}
 
 	/**
+	 * Whether the top of column {@code i} in world 2 is a soil top of step DR4R that replaced the vanilla grass block (see the
+	 * class description): a soil block that is no loose ground in a dry column outside the structure pieces, and the soil
+	 * window differs between the worlds (world 1 changes only a run of vanilla loose ground from the top, world 2 only a
+	 * grass top, so a column whose top was no loose ground is the same in both).
+	 */
+	private static boolean replacedTop(Columns on, Columns off, int i) {
+		BlockState top = off.window()[i][0];
+		if (VanillaForestWorld.looseGround(top) || !SOIL.contains(top.getBlock()) || !off.dry()[i] || off.piece()[i] <= 1) {
+			return false;
+		}
+		for (int d = 0; d < W1Soils.MAX_DEPTH; d++) {
+			if (on.window()[i][d] != off.window()[i][d]) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The block of world 2's soil window of column {@code i} at depth {@code d} before its soil top of step DR4R. */
+	private static BlockState vanilla(Columns on, Columns off, int i, int d, boolean replaced) {
+		return d == 0 && replaced ? Blocks.GRASS_BLOCK.defaultBlockState() : off.window()[i][d];
+	}
+
+	/**
 	 * Compares the area in the two worlds (see the class description); returns the dry columns with a habitat code and those
 	 * with the profile.
 	 */
@@ -257,7 +285,10 @@ final class W1SoilCensus {
 		int profiled = 0;
 		int matched = 0;
 		long changed = 0;
+		int replacedTops = 0;
 		List<String> misses = new ArrayList<>();
+		List<String> foreignAt = new ArrayList<>();
+		Map<String, Integer> bare = new TreeMap<>();
 		Map<Soil, int[]> bySoil = new TreeMap<>();
 		Map<String, Integer> below = new TreeMap<>();
 		for (int i = 0; i < COLUMNS; i++) {
@@ -265,13 +296,20 @@ final class W1SoilCensus {
 				shape++;
 				continue;
 			}
+			boolean replaced = replacedTop(on, off, i);
+			if (replaced) {
+				replacedTops++;
+			}
 			for (int d = 0; d < depth; d++) {
 				BlockState a = on.window()[i][d];
 				BlockState b = off.window()[i][d];
 				if (a != b) {
 					changed++;
-					if (!VanillaForestWorld.looseGround(b) || !SOIL.contains(a.getBlock())) {
+					if (!VanillaForestWorld.looseGround(vanilla(on, off, i, d, replaced)) || !SOIL.contains(a.getBlock())) {
 						foreign++;
+						if (foreignAt.size() < 5) {
+							foreignAt.add(on.x()[i] + "," + (on.floor()[i] - d) + "," + on.z()[i] + " " + name(b) + "->" + name(a));
+						}
 					} else if (d > 0) {
 						below.merge(BuiltInRegistries.BLOCK.getKey(a.getBlock()).getPath(), 1, Integer::sum);
 					}
@@ -289,10 +327,11 @@ final class W1SoilCensus {
 				continue;
 			}
 			int run = 0;
-			while (run < depth && VanillaForestWorld.looseGround(off.window()[i][run])) {
+			while (run < depth && VanillaForestWorld.looseGround(vanilla(on, off, i, run, replaced))) {
 				run++;
 			}
 			if (run == 0) {
+				bare.merge(name(off.window()[i][0]), 1, Integer::sum);
 				continue;
 			}
 			profiled++;
@@ -301,7 +340,7 @@ final class W1SoilCensus {
 			Material[] expected = W1Soils.column(code, on.profile()[i], run, !under.isAir() && under.getFluidState().isEmpty());
 			boolean ok = true;
 			for (int d = 0; d < run && ok; d++) {
-				BlockState want = expected[d] == null ? off.window()[i][d] : MaterialStates.of(expected[d]);
+				BlockState want = expected[d] == null ? vanilla(on, off, i, d, replaced) : MaterialStates.of(expected[d]);
 				ok = on.window()[i][d] == want;
 			}
 			if (ok) {
@@ -315,21 +354,25 @@ final class W1SoilCensus {
 		bySoil.forEach((s, t) -> soils.append(String.format(Locale.ROOT, " %s %d/%d", s.name().toLowerCase(Locale.ROOT), t[1], t[0])));
 		String line = String.format(Locale.ROOT, "area %s around %d,%d: shape differs in %d columns, foreign block changes %d, "
 				+ "blocks changed %d; dry columns with a habitat code %d (%d at structure pieces), with the mod soil profile %d "
-				+ "(%.1f%%), the profile exact in %d; by soil (profile/dry):%s; under the top: %s", name, at.getX(), at.getZ(), shape,
-				foreign, changed, eligible, atPieces, profiled, eligible == 0 ? 0.0 : 100.0 * profiled / eligible, matched, soils,
-				below);
+				+ "(%.1f%%), the profile exact in %d; by soil (profile/dry):%s; under the top: %s; DR4R soil tops of world 2 "
+				+ "read as grass %d; tops without the profile: %s", name, at.getX(), at.getZ(), shape, foreign, changed, eligible,
+				atPieces, profiled, eligible == 0 ? 0.0 : 100.0 * profiled / eligible, matched, soils, below, replacedTops, bare);
 		report.append(line).append('\n');
 		PolishForests.LOG.info("[vanilla_forests] soils " + line);
 		if (shape > 0) {
 			failures.add("soils " + name + ": the shape of the terrain differs in " + shape + " columns");
 		}
 		if (foreign > 0) {
-			failures.add("soils " + name + ": " + foreign + " blocks changed that are no soil of the profile");
+			failures.add("soils " + name + ": " + foreign + " blocks changed that are no soil of the profile, e.g. " + foreignAt);
 		}
 		if (matched < profiled) {
 			failures.add("soils " + name + ": " + (profiled - matched) + " columns without the exact profile, e.g. " + misses);
 		}
 		return new long[] {eligible, profiled};
+	}
+
+	private static String name(BlockState state) {
+		return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
 	}
 
 	private static void write(Path file, StringBuilder report, List<String> failures) {
