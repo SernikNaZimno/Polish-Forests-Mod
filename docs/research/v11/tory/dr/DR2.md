@@ -1,5 +1,5 @@
-stan: zamknięty (etap 2 z 2)
-commit: 447f5d5 (kod etapu 2; ten plik w commicie zamykającym)
+stan: zamknięty
+commit: 5729e1d
 
 # Tor DR, krok DR2: osika i dąb bezszypułkowy
 
@@ -104,6 +104,31 @@ DR2 (`v11/dr`, zamknięty): osika w grupach klonalnych (ok. 1,5–2% okapu BMśw
 5. Sadzonka dębu bezszypułkowego (zakładka moda) z mączką kostną rośnie w trzech rozmiarach; `/season set mid_winter`: młode dęby bezszypułkowe trzymają suche brązowe liście.
 6. Wiewiórka przy osikach (`/polishforests find biome mixed_forest`) wchodzi na pień i schodzi, nie utyka.
 7. Zakładka kreatywna: bloki dębu bezszypułkowego z teksturami (bez szachownicy) i nazwami „Sessile Oak …” / „… dębu bezszypułkowego”.
+
+## Drobne wybory nowe (do potwierdzenia przy CP-M3-1)
+
+- Grupy osiki to dyski na kracie, niezwiązane ze skrajami lasu i lukami (plan: „pionier skrajów i luk”); DR2-j opisuje dyski, ale nie utratę preferencji skraju. Do rozważenia: ważenie szansy oczka odległością od luki lub skraju (nowa sól, hasze palet bez grup bez zmian).
+- Norma N3 dla osiki to 0–5%, więc karta nie wykryje braku osiki; rozważyć dolną granicę na poziomie lasu.
+- Bór mieszany naturalny trzyma sosnę 55 (gospodarczy 65), nie „So 70 / Dbb 20” z planu; Dbb 20 powstaje tylko z podziału.
+- Dla gosp2 (GAME) nie podano zasięgu dębu bezszypułkowego; `X.sessile_oak_of_oaks` liczone bez współczynnika zasięgu. INT przy pełnej karcie podaje współczynnik zasięgu środka powierzchni.
+
+## Otwarte sprawy
+
+- Oczekiwane porażki JUnit na gałęzi toru (bez datagenu): `RegistrySnapshotTest`, `SpeciesCompletenessTest`, `TreeWoodTest.logDropsFollowTheLootTables`, `StandDr2Test`, `StandPlanHashTest.plansAsBeforeTheStepInOneAndFourThreads`. INT po `runDatagen` (z usuniętym `src/main/generated/.cache`) uruchamia `StandDr2Test`, `StandPlanHashTest`, `ForestIsolationTest` i potwierdza trójkę haszy DR2.
+- `fauna -PfaunaOnly=squirrel` trwa 22 min (limit 10); `saplings` uruchomione przed DR2-r: powtórzyć u INT.
+
+## Problemy blokujące
+
+[]
+
+## Drobne do kroku porządkowego
+
+1. `TreePalette.Clones`: kodek przyjmuje udziały do 0,2, a konstruktor `TreeStandPlan.Clones` rzuca wyjątek powyżej `CLONE_COVER` (ok. 0,1145); użyć `Codec.floatRange(0, CLONE_COVER)` lub `DataResult.error`. Także: `Split` z zasięgiem `larch` i `Admixture` z `sessile_oak` są po cichu traktowane jako bez zasięgu; odrzucać.
+2. `TreeStandFeature` (ok. l. 334): pole zasięgu dębu bezszypułkowego liczone w każdym chunku, także w paletach bez podziału; budować tylko przy palecie z podziałem (flaga w konstruktorze) lub leniwie, jeśli bramka ABBA przejdzie.
+3. `ForestNorms` (ok. l. 1019): grupy osiki ważyć ku lukom i skrajom; dolna granica osiki; sprawdzić udział sosny w BMśw.
+4. Gametesty: tablica DR2 w jednym świecie lub osobny filtr (`-PfaunaOnly=squirrel_board`); `saplings` po DR2-r u INT.
+5. Kod kosmetyczny: wybór tekstur w `ModBlockModels` (`twigsTexture`, `thickBarks`) przenieść do tabeli cech; komentarz w `StandDr2Test` (ok. l. 126) ma stare udziały (2%/4%, 1%/3%), faktyczne 1,2%/2% i 0,6%/1,5%.
+6. Strażnik ZM-8 w `SpeciesTraitsTest` (ok. l. 130) liczy tylko `== Species.X` i `!= Species.X`; rozszerzyć o etykiety `case` i porównania `TreeFoliage.`/`TreeTrunk.` z listą dozwolonych albo przenieść nawyk korzeni i korę bazową do `SpeciesTraits`.
 
 ## Etap 1 (z `20654c0`, bez zmian)
 
