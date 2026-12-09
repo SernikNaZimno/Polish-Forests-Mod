@@ -1,5 +1,5 @@
 stan: zamknięty (lekki reżim; czeka na INT: datagen, migawka rejestru, gametesty)
-commit: (ostatni commit kroku na `v11/hg`, patrz „Commity”)
+commit: 123cea6 (kod), 9f1761e (propozycja)
 
 # FAM — mięso dzika, sarny i wiewiórki (tor HG, plan 1.1, `docs/07` §2.5, `docs/00` I.22)
 
