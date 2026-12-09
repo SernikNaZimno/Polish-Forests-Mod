@@ -1250,10 +1250,9 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 						pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_BASE.sum(),
 						pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_WRITE.sum(),
 						pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_SUPPRESSED.sum())
-				+ String.format(Locale.ROOT, "; since the start: forest blend lattice samples %d, kernel sums %d, planner twins %d (step Z1)",
+				+ String.format(Locale.ROOT, "; since the start: forest blend lattice samples %d, kernel sums %d",
 						pl.polishforests.worldgen.feature.plan.ForestBlend.SAMPLES.sum(),
-						pl.polishforests.worldgen.feature.plan.ForestBlend.NODES.sum(),
-						pl.polishforests.worldgen.feature.TreeStandFeature.TWINS.sum())
+						pl.polishforests.worldgen.feature.plan.ForestBlend.NODES.sum())
 				+ "; dead wood objects since the start (step V11): " + pl.polishforests.worldgen.feature.DeadwoodFeature.PLACED
 				+ String.format(Locale.ROOT, ", picks not placed: base column %d, not kept by the stand %d, empty plan %d, nothing written %d",
 						pl.polishforests.worldgen.feature.DeadwoodFeature.SKIPPED_BASE.sum(), pl.polishforests.worldgen.feature.DeadwoodFeature.NOT_KEPT.sum(),

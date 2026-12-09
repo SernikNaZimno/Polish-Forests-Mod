@@ -117,8 +117,10 @@ class TatraStonePineStepTT4Test {
 		for (TreeFoliage f : TreeFoliage.values()) {
 			assertEquals(f.conifer() && f != TreeFoliage.LARCH, f.evergreen(), f.toString());
 		}
-		// The species constants are appended (the registry and the saved worlds keep the order).
-		assertEquals(Species.values().length - 1, Species.STONE_PINE.ordinal());
+		// The species constants are appended (the registry and the saved worlds keep the order); step DR2 appended the aspen
+		// after the stone pine.
+		assertEquals(27, Species.STONE_PINE.ordinal());
+		assertEquals(Species.STONE_PINE.ordinal() + 1, Species.ASPEN.ordinal());
 	}
 
 	/** The larch: light green in summer, golden in mid-autumn, bare in mid-winter (the leafless window); the stone pine evergreen. */

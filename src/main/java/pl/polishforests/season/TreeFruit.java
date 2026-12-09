@@ -34,7 +34,7 @@ public final class TreeFruit {
 
 	/** Whether a species shows fruit on its leaves. */
 	public static boolean fruiting(Species species) {
-		return species == Species.ROWAN;
+		return pl.polishforests.worldgen.tree.SpeciesTraits.of(species).fruiting();
 	}
 
 	/** Whether the leaf block at a position carries a fruit cluster (a pure hash of the position). */

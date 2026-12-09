@@ -1,6 +1,7 @@
 package pl.polishforests.block;
 
 import pl.polishforests.worldgen.habitat.Species;
+import pl.polishforests.worldgen.tree.SpeciesTraits;
 
 /**
  * The leaf block and the sapling of every species of the vertical slice (step V7 of docs/04-pionowy-wycinek.md, §1.1
@@ -54,7 +55,17 @@ public enum TreeFoliage {
 	 * Step TT4: the needles of the European larch (soft, 2-3 cm, in clusters of 20-40 on short shoots), light green in
 	 * spring, golden yellow in autumn, shed for the winter (the bare twigs of the leafless window).
 	 */
-	LARCH(Species.LARCH, "Larch", "modrzewia europejskiego");
+	LARCH(Species.LARCH, "Larch", "modrzewia europejskiego"),
+	/**
+	 * Step DR2: the round, finely toothed leaves of the aspen on long flattened stalks (they tremble in the slightest
+	 * wind), yellow to red-orange in autumn.
+	 */
+	ASPEN(Species.ASPEN, "Aspen", "osiki"),
+	/**
+	 * Step DR2: the leaves of the sessile oak (longer stalked, evenly lobed, crowded at the shoot tips), brown in autumn
+	 * and kept dry over the winter by the young trees (marcescence as the pedunculate oak's).
+	 */
+	SESSILE_OAK(Species.SESSILE_OAK, "Sessile Oak", "dębu bezszypułkowego");
 
 	private final Species species;
 	private final String englishName;
@@ -99,24 +110,26 @@ public enum TreeFoliage {
 
 	/**
 	 * Needle-leaved: the Scots pine, the Norway spruce, (step F3) the silver fir, (step F6) the dwarf mountain pine and
-	 * (step TT4) the Swiss stone pine and the European larch.
+	 * (step TT4) the Swiss stone pine and the European larch ({@link SpeciesTraits#conifer}, step DR2).
 	 */
 	public boolean conifer() {
-		return this == SCOTS_PINE || this == SPRUCE || this == FIR || this == DWARF_MOUNTAIN_PINE || this == STONE_PINE
-				|| this == LARCH;
+		return SpeciesTraits.of(species).conifer();
 	}
 
 	/**
 	 * Keeps its needles through the winter: every conifer except the larch (step TT4), which sheds them and shows its bare
-	 * twigs in the leafless window like a broadleaf tree.
+	 * twigs in the leafless window like a broadleaf tree ({@link SpeciesTraits#evergreen}).
 	 */
 	public boolean evergreen() {
-		return conifer() && this != LARCH;
+		return SpeciesTraits.of(species).evergreen();
 	}
 
-	/** Keeps dead leaves over the winter on young trees and lower crowns: oak, hornbeam, beech ({@link MarcescentLeavesBlock}). */
+	/**
+	 * Keeps dead leaves over the winter on young trees and lower crowns: oak, hornbeam, beech ({@link MarcescentLeavesBlock},
+	 * {@link SpeciesTraits#marcescent}).
+	 */
 	public boolean marcescent() {
-		return this == OAK || this == HORNBEAM || this == BEECH;
+		return SpeciesTraits.of(species).marcescent();
 	}
 
 	public String englishName() {

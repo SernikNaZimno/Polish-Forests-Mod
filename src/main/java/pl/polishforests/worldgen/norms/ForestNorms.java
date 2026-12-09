@@ -341,7 +341,15 @@ public final class ForestNorms {
 	public static final List<String> COMPOSITION_KEYS = List.of("oak", "linden", "maple_ash", "hornbeam", "spruce", "beech",
 			"scots_pine", "birch", "black_alder", "elm", "fir", "white_willow", "poplar", "gray_alder", "rowan",
 			// Step TT4: the stone pine and the larch (the card of the spruce-stone pine forest).
-			"stone_pine", "larch", "other");
+			"stone_pine", "larch",
+			// Step DR2: the aspen (the clonal groups of the mixed pine, mixed and oak-hornbeam forests).
+			"aspen", "other");
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md (a check, not a norm of the card, since it holds only within the range of the sessile
+	 * oak): the sessile oak's share of the oak trunks of a1 (both oaks count as "oak" in N3), %; in the mixed pine forest
+	 * within the range at least a third [Ź R-eko M3 §2.1 N3].
+	 */
+	public static final String SESSILE_OAK_OF_OAKS = "X.sessile_oak_of_oaks";
 
 	/**
 	 * A norm of the card.
@@ -423,7 +431,9 @@ public final class ForestNorms {
 		METRICS.put(COMPOSITION + "rowan", "rowan share of a1 trunks, %");
 		METRICS.put(COMPOSITION + "stone_pine", "stone pine share of a1 trunks, %");
 		METRICS.put(COMPOSITION + "larch", "larch share of a1 trunks, %");
+		METRICS.put(COMPOSITION + "aspen", "aspen share of a1 trunks, %");
 		METRICS.put(COMPOSITION + "other", "other or unknown species share of a1 trunks, %");
+		METRICS.put(SESSILE_OAK_OF_OAKS, "sessile oak share of the oak trunks of a1, % (check: at least a third within its range in the mixed pine forest)");
 		METRICS.put(CANOPY, "canopy closure: columns with leaves more than 2 blocks up, %");
 		METRICS.put(GAP_SHARE, "plot area in canopy gaps, %");
 		METRICS.put(GAP_DIAMETER, "mean equivalent diameter of the gaps, blocks");
@@ -1005,6 +1015,13 @@ public final class ForestNorms {
 		norm(COMPOSITION + "scots_pine", lm, 40, 50, zhl);
 		norm(COMPOSITION + "oak", lm, 30, 40, zhl);
 		norm(COMPOSITION + "larch", lm, 10, 20, zhl);
+		// Step DR2: the aspen, a pioneer admixture of the edges and gaps in clonal groups, Os 1–5% (0 where a plot holds no
+		// group) [S R-eko M3 §3.2].
+		String aspen = "[S R-eko M3 §3.2]";
+		norm(COMPOSITION + "aspen", bn, 0, 5, aspen);
+		norm(COMPOSITION + "aspen", bm, 0, 5, aspen);
+		norm(COMPOSITION + "aspen", ln, 0, 5, aspen);
+		norm(COMPOSITION + "aspen", lm, 0, 5, aspen);
 		// N4 canopy closure.
 		norm(CANOPY, bn, 60, 80, card);
 		norm(CANOPY, bm, 60, 80, card);

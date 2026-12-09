@@ -80,11 +80,10 @@ public final class DeadwoodPlan {
 
 	/**
 	 * The needle-leaved species of the dead wood: the Scots pine, the spruce, (step F3) the fir and (step TT4) the stone pine
-	 * and the larch.
+	 * and the larch (the needle-leaved trees of {@link SpeciesTraits}; step DR2).
 	 */
 	static boolean conifer(Species species) {
-		return species == Species.SCOTS_PINE || species == Species.SPRUCE || species == Species.FIR
-				|| species == Species.STONE_PINE || species == Species.LARCH;
+		return !species.shrub() && SpeciesTraits.of(species).conifer();
 	}
 	/**
 	 * Least share of a log's length resting on the ground: no air below (§3 V11, stricter after the review of V11, round
@@ -106,40 +105,15 @@ public final class DeadwoodPlan {
 	/**
 	 * Shares of the ways of dying of the trees of a natural stand [S after research-ekologia §5: spruce windthrows and
 	 * bark beetle snags, oak snags that stand long, ash dieback, birch and beech breaking, hornbeam and linden rarely
-	 * dying]: lying log, snag, broken tree, windthrow.
+	 * dying]: lying log, snag, broken tree, windthrow. Since step DR2 in {@link SpeciesTraits#deathForm} (rule ZM-8).
 	 */
 	private static double[] naturalForms(Species species) {
-		return switch (species) {
-			case OAK -> new double[] {0.45, 0.30, 0.17, 0.08};
-			case ASH -> new double[] {0.40, 0.35, 0.17, 0.08};
-			case BEECH -> new double[] {0.45, 0.10, 0.30, 0.15};
-			case SCOTS_PINE -> new double[] {0.40, 0.25, 0.22, 0.13};
-			case SPRUCE -> new double[] {0.30, 0.30, 0.05, 0.35};
-			case BIRCH -> new double[] {0.40, 0.20, 0.35, 0.05};
-			case NORWAY_MAPLE -> new double[] {0.55, 0.20, 0.15, 0.10};
-			// Step F2: the soft alder wood breaks and rots standing in the wet carr; elms die standing of the Dutch elm
-			// disease.
-			case BLACK_ALDER -> new double[] {0.45, 0.25, 0.20, 0.10};
-			case ELM -> new double[] {0.35, 0.40, 0.15, 0.10};
-			// Step F3: the fir dies standing (the fir dieback, the bark beetles of the weakened trees) and is thrown by the
-			// mountain winds less often than the spruce (its tap root); the sycamore mostly falls whole on the scree.
-			case FIR -> new double[] {0.35, 0.35, 0.12, 0.18};
-			case SYCAMORE_MAPLE -> new double[] {0.50, 0.20, 0.18, 0.12};
-			// Step F5: the soft, brittle willow wood breaks and the willows of the banks are thrown by the floods and the
-			// wind on the wet alluvium (the uprooted willows of the floodplain); the poplar breaks or falls whole.
-			case WHITE_WILLOW -> new double[] {0.35, 0.10, 0.27, 0.28};
-			case POPLAR -> new double[] {0.45, 0.18, 0.25, 0.12};
-			// Step F6: the gray alder, short-lived, breaks and rots standing on the gravel bars and is thrown by the floods
-			// of the mountain streams; the rowan breaks under the snow and falls whole.
-			case GRAY_ALDER -> new double[] {0.40, 0.25, 0.22, 0.13};
-			case ROWAN -> new double[] {0.50, 0.15, 0.25, 0.10};
-			// Step TT4: the stone pine, windfirm and of a resinous, slowly rotting wood, dies standing (old snags and broken
-			// tops of the timberline, lightning and snow break) and is rarely thrown; the larch, deep-rooted too, dies
-			// standing or breaks and its durable logs lie long.
-			case STONE_PINE -> new double[] {0.30, 0.38, 0.25, 0.07};
-			case LARCH -> new double[] {0.40, 0.30, 0.20, 0.10};
-			default -> new double[] {0.60, 0.15, 0.15, 0.10};
-		};
+		SpeciesTraits t = SpeciesTraits.of(species);
+		double[] out = new double[t.deathForms()];
+		for (int i = 0; i < out.length; i++) {
+			out[i] = t.deathForm(i);
+		}
+		return out;
 	}
 
 	/** Managed stands: the dead trees left after salvage are logs and snags, few broken trees, no windthrows [S]. */
@@ -327,21 +301,10 @@ public final class DeadwoodPlan {
 	}
 
 	private static void snag(Request r, Builder b, Skeleton s, Random rnd) {
-		double[] range = switch (r.species()) {
-			// Oaks and ashes break above the crown base, among their limbs.
-			case OAK -> new double[] {0.6, 0.85};
-			case SCOTS_PINE -> new double[] {0.35, 0.8};
-			case SPRUCE, FIR, LARCH -> new double[] {0.5, 0.9};
-			// Step TT4: the stone pine's broken tops of the snow and the wind, low in its long crown.
-			case STONE_PINE -> new double[] {0.35, 0.75};
-			case BIRCH -> new double[] {0.25, 0.5};
-			case ASH -> new double[] {0.6, 0.85};
-			case ELM -> new double[] {0.5, 0.8};
-			// Step F5: the brittle willow breaks low, at its fork; the poplar along its long bole.
-			case WHITE_WILLOW -> new double[] {0.2, 0.5};
-			case POPLAR -> new double[] {0.35, 0.7};
-			default -> new double[] {0.3, 0.65};
-		};
+		// Oaks and ashes break above the crown base, among their limbs; the break heights of every species in SpeciesTraits
+		// (step DR2, rule ZM-8).
+		SpeciesTraits traits = SpeciesTraits.of(r.species());
+		double[] range = {traits.snagBreakLow(), traits.snagBreakHigh()};
 		double frac = range[0] + (range[1] - range[0]) * rnd.next();
 		int top = Math.max(3, (int) Math.round(frac * s.height()));
 		int b0 = s.chainIndexAtHeight(top);
@@ -360,7 +323,7 @@ public final class DeadwoodPlan {
 		};
 		// Oaks and ashes die back from the top and stand "stag-headed": their thick limbs rise a few blocks above the broken
 		// leader; the other species keep nothing above the break.
-		boolean stagHead = r.species() == Species.OAK || r.species() == Species.ASH;
+		boolean stagHead = traits.stagHead();
 		int snagTop = s.tree.woodY(s.chain[b0]);
 		int limbTop = snagTop + (stagHead ? 5 : 0);
 		// Conifers: of each whorl only some dry stubs stay (a cross of opposite stubs reads as a telegraph pole).

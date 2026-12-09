@@ -212,6 +212,23 @@ public record SpeciesShape(Archetype archetype, ByAge height, ByAge dbh, ByAge c
 		SHAPES.put(Species.LARCH, new SpeciesShape(Archetype.LARCH, new ByAge(15, 28, 32), new ByAge(14, 42, 62),
 				new ByAge(0.55F, 0.46F, 0.42F), new ByAge(1.8F, 2.9F, 3.4F), new Profile(1, 0, 0.08F, 1.1F), 0.3F, 1.3F, 3,
 				95, 70, -0.2F, 0, 1.2F, 0.85F, 0.62F, 0, 2.2F, 0.78F, 0.4F));
+		// Step DR2 (docs/05-m3-drzewa.md, research-ekologia §3.2). Aspen (a pioneer of the edges, gaps and clearings of the
+		// mixed pine, mixed and oak-hornbeam forests: 20-30 m, dbh 30-50 cm, short-lived; a long straight stem that prunes
+		// itself early, a narrow, high, loose crown of a few ascending branches, conical when young and rounded later, the
+		// crown only the upper third to two fifths of the height): the slender archetype of the birch, taller and narrower,
+		// with ascending branches whose tips do not hang (bend above 0), a looser foliage of the round leaves.
+		SHAPES.put(Species.ASPEN, new SpeciesShape(Archetype.SLENDER, new ByAge(14, 24, 28), new ByAge(12, 32, 44),
+				new ByAge(0.44F, 0.4F, 0.42F), new ByAge(1.4F, 2.2F, 2.8F), new Profile(0.55F, 0.45F, 0.25F, 1.6F), 0.5F,
+				0.9F, 1, 44, 26, 0.06F, 0, 1.8F, 1.4F, 0.8F, 0, 2.3F, 0.8F, 0.22F));
+		// Step DR2 (docs/05-m3-drzewa.md, research-ekologia §2.1, §2.5). Sessile oak (Quercus petraea: a1 of the mixed pine,
+		// mixed and oak-hornbeam forests of the west and the south, 25-35 m): a straighter, longer bole than the pedunculate
+		// oak's, the leader often running up into the crown (fewer, thinner limbs), a narrower, more regular ovate crown of
+		// more ascending branches. The broad archetype of the oak, narrower (crown radius about 0.8 of the oak's), the
+		// leader with laterals instead of a fork into limbs (two limbs made the narrow crown flat-topped and too low for the
+		// sapling sizes: SaplingSizeTest), a rounder top and a smaller hollow core.
+		SHAPES.put(Species.SESSILE_OAK, new SpeciesShape(Archetype.BROAD, new ByAge(15, 28, 32), new ByAge(14, 42, 70),
+				new ByAge(0.48F, 0.46F, 0.48F), new ByAge(2.2F, 4.4F, 5.5F), new Profile(0.6F, 0.5F, 0.3F, 1.8F), 0.5F,
+				1.1F, 1, 64, 40, 0.15F, 0, 2.2F, 1.8F, 0.8F, 0.35F, 2.4F, 0.82F, 0.08F));
 	}
 
 	/**
@@ -223,7 +240,8 @@ public record SpeciesShape(Archetype archetype, ByAge height, ByAge dbh, ByAge c
 	public static double stoolChance(Species species) {
 		// Step F5: the white willow, often of two or three stems from the base (old pollards and coppice shoots on the banks).
 		// Step F6: the gray alder, of two or three stems from the stool and its root suckers in a third of the trees.
-		return species == Species.BLACK_ALDER ? 0.3 : species == Species.WHITE_WILLOW ? 0.25 : species == Species.GRAY_ALDER ? 0.35 : 0;
+		// Step DR2: the values are in SpeciesTraits (rule ZM-8).
+		return SpeciesTraits.of(species).stoolChance();
 	}
 
 	/**
@@ -232,7 +250,7 @@ public record SpeciesShape(Archetype archetype, ByAge height, ByAge dbh, ByAge c
 	 * to the trunk. False for every species of the earlier steps, so their trees stay as they were.
 	 */
 	public static boolean lowFork(Species species) {
-		return species == Species.WHITE_WILLOW;
+		return SpeciesTraits.of(species).lowFork();
 	}
 
 	/**
@@ -242,7 +260,7 @@ public record SpeciesShape(Archetype archetype, ByAge height, ByAge dbh, ByAge c
 	 * for every species of the earlier steps.
 	 */
 	public static boolean understory(Species species) {
-		return species == Species.ROWAN;
+		return SpeciesTraits.of(species).understory();
 	}
 
 	/**
@@ -252,7 +270,7 @@ public record SpeciesShape(Archetype archetype, ByAge height, ByAge dbh, ByAge c
 	 * every species of the earlier steps, so their trees stay as they were.
 	 */
 	public static boolean longCrown(Species species) {
-		return species == Species.STONE_PINE;
+		return SpeciesTraits.of(species).longCrown();
 	}
 
 	/** The shape of a species of the slice, or null when the planner has none (species outside the slice). */

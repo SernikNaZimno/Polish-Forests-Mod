@@ -30,12 +30,26 @@ class StandPlanHashTest {
 	 * Forests" change.
 	 */
 	private static final long[] DR1 = {5221152611034046203L, 2150568708604832314L, 8886657493479839224L};
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md: the hashes with the aspen's clonal groups and the sessile oak's split of the palette
+	 * (the world changes on purpose); the palette without them still plans as in step DR1 ({@link #DR1}).
+	 */
+	private static final long[] DR2 = {7013911319424379943L, 6708798445199117567L, -8572719906530645520L};
+
+	/** Step DR2: the generated palette without the clonal groups and the split (as step DR1 planned). */
+	static TreeStandPlan.Palette withoutDr2() {
+		java.util.List<TreeStandPlan.Rule> rules = new java.util.ArrayList<>();
+		for (TreeStandPlan.Rule r : GeneratedTreePalette.load().palette.rules()) {
+			rules.add(r.layers() == null ? r : r.withLayers(r.layers().withDr2(null, null)));
+		}
+		return new TreeStandPlan.Palette(rules);
+	}
 
 	/** Step DR1: the generated palette without the canopies of the composition types and without the admixture. */
 	static TreeStandPlan.Palette withoutDr1() {
 		java.util.List<TreeStandPlan.Rule> rules = new java.util.ArrayList<>();
 		for (TreeStandPlan.Rule r : GeneratedTreePalette.load().palette.rules()) {
-			rules.add(r.layers() == null ? r : r.withLayers(r.layers().with(null, null)));
+			rules.add(r.layers() == null ? r : r.withLayers(r.layers().with(null, null).withDr2(null, null)));
 		}
 		return new TreeStandPlan.Palette(rules);
 	}
@@ -44,7 +58,9 @@ class StandPlanHashTest {
 	void plansAsBeforeTheStepInOneAndFourThreads() {
 		long[] hashes = new long[3];
 		long[] dr1Hashes = new long[3];
+		long[] dr2Hashes = new long[3];
 		TreeStandPlan.Palette before = withoutDr1();
+		TreeStandPlan.Palette dr1Palette = withoutDr2();
 		int i = 0;
 		for (PolandScale scale : PolandScale.values()) {
 			StandCostHarness.World w = new StandCostHarness.World(scale);
@@ -60,12 +76,18 @@ class StandPlanHashTest {
 				StandCostHarness.Timers t = new StandCostHarness.Timers(false);
 				long one = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 1, t, before);
 				long four = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 4, new StandCostHarness.Timers(true), before);
-				long dr1 = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 1, new StandCostHarness.Timers(false));
-				long dr1Four = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 4, new StandCostHarness.Timers(true));
+				long dr1 = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 1, new StandCostHarness.Timers(false), dr1Palette);
+				long dr1Four = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 4, new StandCostHarness.Timers(true), dr1Palette);
+				long dr2 = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 1, new StandCostHarness.Timers(false));
+				long dr2Four = StandCostHarness.run(w, StandCostHarness.SITES, SIDE, seed, 4, new StandCostHarness.Timers(true));
+				System.out.printf(Locale.ROOT, "[stand hash] %s %s with the clonal groups and the sessile oak (DR2): hash %dL%n",
+						scale.getSerializedName(), seed, dr2);
+				assertEquals(dr2, dr2Four, scale + " " + seed + ": the DR2 plans in four threads differ from one thread");
 				System.out.printf(Locale.ROOT, "[stand hash] %s %s with the composition types and the larch (DR1): hash %dL%n",
 						scale.getSerializedName(), seed, dr1);
 				assertEquals(dr1, dr1Four, scale + " " + seed + ": the DR1 plans in four threads differ from one thread");
 				dr1Hashes[i] = dr1;
+				dr2Hashes[i] = dr2;
 				System.out.printf(Locale.ROOT, "[stand hash] %s %s: %d chunks, %d procedural trees, hash %dL%n", scale.getSerializedName(),
 						seed, t.chunks.sum(), t.trees.sum(), one);
 				assertEquals(one, four, scale + " " + seed + ": the plans in four threads differ from one thread");
@@ -77,6 +99,7 @@ class StandPlanHashTest {
 		assertEquals(BEFORE_OP2[2], hashes[2], "gameplay plans with the stand seed of Default + Polish Forests differ from the base");
 		for (int k = 0; k < 3; k++) {
 			assertEquals(DR1[k], dr1Hashes[k], "plans with the composition types and the larch differ from those of step DR1 (" + k + ")");
+			assertEquals(DR2[k], dr2Hashes[k], "plans with the clonal groups and the sessile oak differ from those of step DR2 (" + k + ")");
 		}
 	}
 }

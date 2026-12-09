@@ -104,7 +104,29 @@ final class ModBlockModels extends FabricModelProvider {
 			// plates, red-brown in the furrows.
 			case STONE_PINE -> List.of(own("stone_pine_bark"), own("stone_pine_bark_2"));
 			case LARCH -> List.of(own("larch_bark"), own("larch_bark_2"));
+			// Step DR2: the aspen's smooth greenish gray bark with dark diamond lenticels (the thick radii: thickBarks).
+			case ASPEN -> List.of(own("aspen_bark"), own("aspen_bark_2"));
+			// Step DR2: the sessile oak's fine, regular gray-brown ridges.
+			case SESSILE_OAK -> List.of(own("sessile_oak_bark"), own("sessile_oak_bark_2"));
 		};
+	}
+
+	/**
+	 * Step DR2: the bark of the thick radii of a trunk, when it differs from {@link #barks} (from {@link #thickFrom}): the
+	 * dark, furrowed base of an old aspen (the smooth greenish bark cracks into dark gray ridges at the bottom of the stem
+	 * and on the root flares); null for every other trunk (their models stay as they were).
+	 */
+	static @org.jspecify.annotations.Nullable List<Identifier> thickBarks(TreeTrunk t) {
+		return t == TreeTrunk.ASPEN ? List.of(own("aspen_base_bark"), own("aspen_base_bark_2")) : null;
+	}
+
+	/** The least radius (px) that takes {@link #thickBarks}: a trunk of about 50 cm and more, the base of an old aspen. */
+	static final int THICK_FROM = 4;
+
+	/** The barks of a trunk at a radius ({@link #barks}, or {@link #thickBarks} from {@link #THICK_FROM}). */
+	static List<Identifier> barks(TreeTrunk t, int radius) {
+		List<Identifier> thick = thickBarks(t);
+		return thick != null && radius >= THICK_FROM ? thick : barks(t);
 	}
 
 	/**
@@ -117,8 +139,9 @@ final class ModBlockModels extends FabricModelProvider {
 			case SCOTS_PINE, SCOTS_PINE_UPPER, SCOTS_PINE_TRANSITION, SCOTS_PINE_TRANSITION_UPPER -> own("scots_pine_log_top");
 			case SPRUCE -> vanilla("spruce_log_top");
 			case BIRCH -> vanilla("birch_log_top");
-			case OAK -> vanilla("oak_log_top");
-			case POPLAR -> vanilla("poplar_log_top");
+			case OAK, SESSILE_OAK -> vanilla("oak_log_top");
+			// Step DR2: the aspen drops the vanilla poplar log, so its ends are the poplar log's top.
+			case POPLAR, ASPEN -> vanilla("poplar_log_top");
 			case HORNBEAM, LINDEN, BEECH, ASH, NORWAY_MAPLE, BLACK_ALDER, ELM, FIR, SYCAMORE_MAPLE, WHITE_WILLOW, GRAY_ALDER, ROWAN,
 					STONE_PINE, LARCH ->
 					own(woodOf(t).prefix() + "_log_top");
@@ -145,6 +168,8 @@ final class ModBlockModels extends FabricModelProvider {
 			case SPRUCE -> vanilla("stripped_spruce_log");
 			case BIRCH -> vanilla("stripped_birch_log");
 			case POPLAR -> vanilla("stripped_poplar_log");
+			// Step DR2: the sessile oak's wood is the oak's (the oak's own stripped trunk).
+			case SESSILE_OAK -> own(pl.polishforests.block.StrippedTrunk.OAK.id());
 			default -> own(t.id());
 		};
 	}
@@ -155,8 +180,8 @@ final class ModBlockModels extends FabricModelProvider {
 			case SCOTS_PINE -> own("stripped_scots_pine_log_top");
 			case SPRUCE -> vanilla("stripped_spruce_log_top");
 			case BIRCH -> vanilla("stripped_birch_log_top");
-			case OAK -> vanilla("stripped_oak_log_top");
-			case POPLAR -> vanilla("stripped_poplar_log_top");
+			case OAK, SESSILE_OAK -> vanilla("stripped_oak_log_top");
+			case POPLAR, ASPEN -> vanilla("stripped_poplar_log_top");
 			case HORNBEAM, LINDEN, BEECH, ASH, NORWAY_MAPLE, BLACK_ALDER, ELM, FIR, SYCAMORE_MAPLE, WHITE_WILLOW, GRAY_ALDER, ROWAN,
 					STONE_PINE, LARCH ->
 					own("stripped_" + woodOf(t.trunk()).prefix() + "_log_top");
@@ -429,8 +454,15 @@ final class ModBlockModels extends FabricModelProvider {
 			// Step TT4: the stone pine's dense tufts of long blue-green needles and the larch's soft needle clusters.
 			case STONE_PINE -> own("stone_pine_leaves");
 			case LARCH -> own("larch_leaves");
+			// Step DR2: the aspen's round leaves on long stalks.
+			case ASPEN -> own("aspen_leaves");
 			default -> own("broadleaf_leaves");
 		};
+	}
+
+	/** The bare twigs of a deciduous species: its own, the sessile oak the pedunculate oak's (step DR2). */
+	static Identifier twigsTexture(TreeFoliage f) {
+		return own((f == TreeFoliage.SESSILE_OAK ? TreeFoliage.OAK : f).species().id() + "_twigs");
 	}
 
 	/** The sapling texture of a species: own, except oak, birch and spruce from vanilla by id (D2). */
@@ -458,8 +490,8 @@ final class ModBlockModels extends FabricModelProvider {
 			// Step V13 (T-D5): the bare twigs of the leafless crown, a seasonal alternative of the client (tint index 1);
 			// step TT4: also the larch, the only conifer that sheds its needles.
 			new ModelTemplate(Optional.of(PolishForests.id(GroundTemplates.TWIGS)), Optional.empty(), TextureSlot.ALL)
-					.create(pl.polishforests.client.ClientSeasonModels.twigs(f), TextureMapping.cube(new Material(own(f.species().id()
-							+ "_twigs"))), gen.modelOutput);
+					.create(pl.polishforests.client.ClientSeasonModels.twigs(f), TextureMapping.cube(new Material(twigsTexture(f))),
+							gen.modelOutput);
 		}
 		if (f == TreeFoliage.ROWAN) {
 			// Step F6: the rowan's fruit clusters over its leaves, unripe and ripe (seasonal alternatives of the client).
@@ -488,12 +520,20 @@ final class ModBlockModels extends FabricModelProvider {
 	}
 
 	private static void trunk(BlockModelGenerators gen, TreeTrunk t) {
-		trunk(gen, ModBlocks.trunk(t), barks(t), end(t));
+		trunk(gen, ModBlocks.trunk(t), barks(t), end(t), thickBarks(t));
 	}
 
-	private static void trunk(BlockModelGenerators gen, TrunkBlock block, List<Identifier> barks, Identifier end) {
+	private static void trunk(BlockModelGenerators gen, TrunkBlock block, List<Identifier> thinBarks, Identifier end) {
+		trunk(gen, block, thinBarks, end, null);
+	}
+
+	/** A trunk block; {@code thick}, when not null, are the barks of the radii from {@link #THICK_FROM} (step DR2). */
+	private static void trunk(BlockModelGenerators gen, TrunkBlock block, List<Identifier> thinBarks, Identifier end,
+			@org.jspecify.annotations.Nullable List<Identifier> thick) {
+		List<Identifier> barks = thinBarks;
 		PropertyDispatch.C1<MultiVariant, Integer> radii = PropertyDispatch.initial(TrunkBlock.RADIUS);
 		for (int r = TrunkBlock.MIN_RADIUS; r <= TrunkBlock.MAX_RADIUS; r++) {
+			barks = thick != null && r >= THICK_FROM ? thick : thinBarks;
 			ModelTemplate template = new ModelTemplate(Optional.of(PolishForests.id(TrunkTemplates.template(r))), Optional.empty(), BARK,
 					TextureSlot.END);
 			List<Variant> variants = new ArrayList<>();
@@ -507,7 +547,7 @@ final class ModBlockModels extends FabricModelProvider {
 		gen.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(radii).with(PARENT_ROTATIONS));
 		ModelTemplate item = new ModelTemplate(Optional.of(PolishForests.id(TrunkTemplates.ITEM_TEMPLATE)), Optional.of("_inventory"),
 				BARK, TextureSlot.END);
-		gen.registerSimpleItemModel(block, item.create(block, textures(barks.get(0), end), gen.modelOutput));
+		gen.registerSimpleItemModel(block, item.create(block, textures(thinBarks.get(0), end), gen.modelOutput));
 	}
 
 	/** The rotation of a lying flare template (drawn with the parent to the north) to a horizontal parent. */
@@ -543,6 +583,8 @@ final class ModBlockModels extends FabricModelProvider {
 		Identifier end = end(f.trunk());
 		PropertyDispatch.C2<MultiVariant, Integer, Direction> states = PropertyDispatch.initial(TrunkBlock.RADIUS, TrunkBlock.PARENT);
 		for (int r = TrunkBlock.MIN_RADIUS; r <= TrunkBlock.MAX_RADIUS; r++) {
+			// Step DR2: the thick base bark of the aspen on its flares too (the other species: barks(f.trunk()) at every radius).
+			barks = barks(f.trunk(), r);
 			List<Variant> standing = new ArrayList<>();
 			List<Variant> lying = new ArrayList<>();
 			for (int lie = 0; lie <= 1; lie++) {
@@ -563,7 +605,7 @@ final class ModBlockModels extends FabricModelProvider {
 		gen.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(states));
 		ModelTemplate item = new ModelTemplate(Optional.of(PolishForests.id(TrunkTemplates.ITEM_TEMPLATE)), Optional.of("_inventory"),
 				BARK, TextureSlot.END);
-		gen.registerSimpleItemModel(block, item.create(block, textures(barks.get(0), end), gen.modelOutput));
+		gen.registerSimpleItemModel(block, item.create(block, textures(barks(f.trunk()).get(0), end), gen.modelOutput));
 	}
 
 	private static TextureMapping textures(Identifier bark, Identifier end) {

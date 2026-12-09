@@ -1403,8 +1403,8 @@ public final class TreeShapePlan {
 							leafAt(curveNodes[i], leafH * 0.75, leafV * 0.9);
 						}
 						leafAt(tip, leafH, leafV * 1.1);
-						if (length >= 2) {
-							// The hanging end of the shoot.
+						if (length >= 2 && shape.bend() < 0) {
+							// The hanging end of the shoot (the birch; step DR2: not the aspen, whose shoots rise, bend above 0).
 							int hang = node(tip, nx[tip], ny[tip] - 1.2, nz[tip], TWIG);
 							leafAt(hang, leafH * 0.8, leafV * 1.2);
 						}

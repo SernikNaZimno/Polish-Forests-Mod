@@ -94,7 +94,17 @@ public enum TreeTrunk {
 	 * European larch (step TT4): thick, deeply fissured gray-brown bark of long plates, red-brown in the furrows (a fresh
 	 * scale shows the red inner bark).
 	 */
-	LARCH("larch_trunk", Species.LARCH, MapColor.TERRACOTTA_BROWN, "Larch Trunk", "Pień modrzewia europejskiego");
+	LARCH("larch_trunk", Species.LARCH, MapColor.TERRACOTTA_BROWN, "Larch Trunk", "Pień modrzewia europejskiego"),
+	/**
+	 * Aspen (step DR2): smooth greenish gray bark with dark diamond-shaped lenticels on the stem and the branches, at the
+	 * thick base of the old trees dark gray and furrowed (the thick radii take a base bark of their own, docs/05 DR2).
+	 */
+	ASPEN("aspen_trunk", Species.ASPEN, MapColor.TERRACOTTA_LIGHT_GRAY, "Aspen Trunk", "Pień osiki"),
+	/**
+	 * Sessile oak (step DR2): gray-brown bark of fine, regular longitudinal ridges, shallower and less broken into plates
+	 * than the pedunculate oak's (the older trunks a little grayer).
+	 */
+	SESSILE_OAK("sessile_oak_trunk", Species.SESSILE_OAK, MapColor.TERRACOTTA_GRAY, "Sessile Oak Trunk", "Pień dębu bezszypułkowego");
 
 	private final String id;
 	private final Species species;
@@ -158,6 +168,10 @@ public enum TreeTrunk {
 			case ROWAN -> ModBlocks.wood(WoodSet.ROWAN).log();
 			case STONE_PINE -> ModBlocks.wood(WoodSet.STONE_PINE).log();
 			case LARCH -> ModBlocks.wood(WoodSet.LARCH).log();
+			// Step DR2: the vanilla poplar log (26.3 has a poplar wood; D2, U-8: no own wood set where vanilla has one).
+			case ASPEN -> Blocks.POPLAR_LOG;
+			// Step DR2: the vanilla oak log, as the pedunculate oak's (D2).
+			case SESSILE_OAK -> Blocks.OAK_LOG;
 		};
 	}
 
@@ -177,7 +191,7 @@ public enum TreeTrunk {
 			case HORNBEAM, BEECH -> Blocks.PALE_OAK_LOG;
 			// Step F2: the species of the steps F write their own log (P2-c: the own logs come in with the new forest
 			// structure; no generated world had these trees before).
-			case BLACK_ALDER, ELM, FIR, SYCAMORE_MAPLE, WHITE_WILLOW, POPLAR, GRAY_ALDER, ROWAN, STONE_PINE, LARCH -> log();
+			case BLACK_ALDER, ELM, FIR, SYCAMORE_MAPLE, WHITE_WILLOW, POPLAR, GRAY_ALDER, ROWAN, STONE_PINE, LARCH, ASPEN, SESSILE_OAK -> log();
 		};
 	}
 

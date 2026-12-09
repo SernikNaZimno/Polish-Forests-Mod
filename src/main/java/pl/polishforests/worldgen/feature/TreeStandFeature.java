@@ -125,15 +125,10 @@ public final class TreeStandFeature implements Feature {
 	/** The procedural tree of each tree of {@link #trees}, or null for a placeholder (lazily, after the registries load). */
 	private volatile @Nullable ProceduralTreeFeature[] procedural;
 	/**
-	 * The planner twin of each tree of {@link #trees} (step Z1): for the plain placeholder of a species with a planner
-	 * shape ({@code tree_substitute/<species>}), the index of the procedural tree of that species in {@link #trees}, else
-	 * -1 (lazily, with {@link #procedural}).
+	 * Salt of the draw of a planner twin near the forests of the slice (step Z1). Retired with the twins in step DR2 (M3-26:
+	 * since step F7 no palette had a placeholder tree, so no tree had a twin); kept so that the value is never reused.
 	 */
-	private volatile int @Nullable [] twins;
-	/** Salt of the draw of a planner twin near the forests of the slice (a new field, a new salt; step Z1). */
 	public static final long TWIN_SALT = 0x7B1C_4E2A_95D3L;
-	/** Placeholder trees planted as their planner twin near the forests of the slice (step Z1, diagnostics). */
-	public static final java.util.concurrent.atomic.LongAdder TWINS = new java.util.concurrent.atomic.LongAdder();
 	/** Planned trees on a blocked column of the world type "Default + Polish Forests" (step W1, diagnostics). */
 	public static final java.util.concurrent.atomic.LongAdder SKIPPED_BLOCKED = new java.util.concurrent.atomic.LongAdder();
 	/** Step DR4-lite: planned trees on the open land with trees of that world type (diagnostics). */
@@ -178,6 +173,15 @@ public final class TreeStandFeature implements Feature {
 						a.range() == TreePalette.Admixture.Range.LARCH)).orElse(null);
 				if (compositions != null || admixture != null) {
 					rule = rule.withLayers(rule.layers().with(compositions, admixture));
+				}
+				// Step DR2: the clonal groups of the aspen and the split of the oaks (the sessile oak).
+				TreeStandPlan.Clones clones = st.clones().map(c -> new TreeStandPlan.Clones(rule(r.condition().match(),
+						r.treesPerChunk(), c.trees()), c.managedShare(), c.naturalShare())).orElse(null);
+				TreeStandPlan.Split split = st.split().map(sp -> new TreeStandPlan.Split(treeIndex(sp.from().tree(), sp.from().species()),
+						rule(r.condition().match(), r.treesPerChunk(), List.of(sp.to())), sp.share(),
+						sp.range() == TreePalette.Admixture.Range.SESSILE_OAK)).orElse(null);
+				if (clones != null || split != null) {
+					rule = rule.withLayers(rule.layers().withDr2(clones, split));
 				}
 			}
 			rules.add(rule);
@@ -284,42 +288,9 @@ public final class TreeStandFeature implements Feature {
 				Feature f = trees.get(i).value().getFeatures().findFirst().map(Holder::value).orElse(null);
 				p[i] = f instanceof ProceduralTreeFeature tree ? tree : null;
 			}
-			int[] t = new int[p.length];
-			for (int i = 0; i < p.length; i++) {
-				t[i] = -1;
-				String path = trees.get(i).unwrapKey().map(k -> k.identifier().getPath()).orElse("");
-				if (p[i] != null || !path.equals(species.get(i).substitutePath())) {
-					continue;
-				}
-				for (int j = 0; j < p.length; j++) {
-					// Step F4: the twin is the tree of the species' default form (the forms of the bogs come earlier in the list).
-					if (p[j] != null && p[j].species() == species.get(i) && p[j].form() == TreeForm.Kind.NORMAL) {
-						t[i] = j;
-						break;
-					}
-				}
-			}
-			twins = t;
 			procedural = p;
 		}
 		return p;
-	}
-
-	/**
-	 * Whether the placeholder at world (x, z) grows as its planner twin (step Z1, decision CP-B.1): near the forests of
-	 * the slice the placeholders of the species with a planner shape (a stream's ash-alder belt in an oak-hornbeam forest,
-	 * the edge of another forest) are planner trees, so no band of bright vanilla-shaped crowns stands next to the dark
-	 * planner trees. The chance is twice the share of the slice forests within the blend's radius ({@link ForestBlend}),
-	 * at most 1: 1 up to their edge, falling smoothly to 0 one radius away (about 48 m·k). Only canopy trees: the plain
-	 * rules of M2 have no layered stand, and a young planner pine under the canopy of a fresh pine forest would count as
-	 * pine regeneration under the canopy (N6).
-	 */
-	private static boolean twin(Ecotone.Region region, long worldSeed, int localX, int localZ, int worldX, int worldZ) {
-		if (region.blend() == null) {
-			return false;
-		}
-		double chance = Math.min(1, 2 * region.blendTotal(localX, localZ));
-		return chance > 0 && ForestBlend.draw(worldSeed, TWIN_SALT, worldX, worldZ, 1) < chance;
 	}
 
 	/** Plants the trees of the chunk; adds the trees, wood blocks and leaves placed to {@code counts}. */
@@ -358,13 +329,18 @@ public final class TreeStandFeature implements Feature {
 			stand = stand.withLarchRange(SpeciesRamp.larchField(part, habitats.top(), vertical::metersAboveSea, pos.getMinBlockX(),
 					pos.getMinBlockZ()));
 		}
+		// Step DR2 (M3-11): the range of the sessile oak, the chunk's O and P part times the H part by column (in W1, without
+		// an elevation model, the O and P part alone).
+		double sessile = SpeciesRamp.sessileOak(habitats.oceanicity(), habitats.mountainInfluence(), n.ramp().at(
+				pos.getMiddleBlockX(), pos.getMiddleBlockZ(), SpeciesRamp.WAVELENGTH * k));
+		stand = stand.withSessileOakRange(SpeciesRamp.sessileOakField(sessile, habitats.top(),
+				vertical != null ? vertical::metersAboveSea : null, pos.getMinBlockX(), pos.getMinBlockZ()));
 		int[] planned = TreeStandPlan.of(codes, VegetationColumns.waterDepth(habitats), plan, level.getSeed(), pos.x(), pos.z(),
 				stand);
 		if (planned.length == 0) {
 			return;
 		}
 		ProceduralTreeFeature[] procedural = procedural();
-		int[] twins = java.util.Objects.requireNonNull(this.twins);
 		Around around = null;
 		StandVacancies vacancies = null;
 		SessionHolder session = null;
@@ -407,14 +383,6 @@ public final class TreeStandFeature implements Feature {
 			int z = pos.getMinBlockZ() + (column & 15);
 			BlockPos at = new BlockPos(x, habitats.top()[column] + 1, z);
 			ProceduralTreeFeature proc = procedural[tree];
-			int twin = twins[tree];
-			if (proc == null && twin >= 0 && TreeStandPlan.layer(p) == CrownLayer.CANOPY && !habitats.hasWater(column)
-					&& twin(region, worldSeed, column >> 4, column & 15, x, z)) {
-				// The planner twin of a placeholder near the forests of the slice (step Z1).
-				tree = twin;
-				proc = procedural[twin];
-				TWINS.increment();
-			}
 			if (habitats.blocked(column) && !(habitats.openTrees(column)
 					&& VanillaForests.openTreeCode(habitats.codes()[column], codes[column]))) {
 				// Step W1: a column of a vanilla biome, too steep or without soil in the world type "Default + Polish Forests".

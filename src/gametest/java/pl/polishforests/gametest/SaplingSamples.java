@@ -140,6 +140,13 @@ final class SaplingSamples {
 				}
 				FellingSamples.stand(sp, g.pos().getX() + 0.5 - 6, y + 2, g.pos().getZ() + 0.5 - 6);
 				context.waitTicks(10);
+				// Step DR2: the first tree of a species row (the small one) is felled right after a jump of about 150 blocks;
+				// in the runs of 2026-11-12 and 2026-12-09 some of them counted no drops at all (logs 0, sticks 0, also with
+				// FallingTree), as if the items had been added where the entities were not yet loaded. Wait until the entities
+				// tick around the tree (at most 100 ticks) before the felling; the line says whether they did.
+				for (int k = 0; k < 20 && !sp.getServer().computeOnServer(s -> entitiesTick(s.overworld(), g.pos())); k++) {
+					context.waitTicks(5);
+				}
 				String line = sp.getServer().computeOnServer(s -> fell(s, g, mod, problems));
 				lines.add(line);
 				PolishForests.LOG.info("[saplings] {}", line);
@@ -415,8 +422,9 @@ final class SaplingSamples {
 			}
 			e.discard();
 		}
-		String line = String.format(Locale.ROOT, "fell %s %s: wood %d, left %d, logs %d (expected %d-%d, stem bases %d), sticks %d%s",
+		String line = String.format(Locale.ROOT, "fell %s %s: wood %d, left %d, logs %d (expected %d-%d, stem bases %d), sticks %d%s%s",
 				mod == null ? "by hand" : "with " + mod, name, t.size(), left, logs, t.logDrops(), t.logDrops() + t.bases(), t.bases(), sticks,
+				entitiesTick(level, g.pos()) ? "" : ", entities not ticking around the tree",
 				FellingCompat.FALLING_TREE.equals(mod) ? ", FallingTree parts with their position " + (FellingCompat.FALLING_TREE_PARTS.sum() - parts) : "");
 		if (left > 0 || logs < Math.max(1, t.logDrops()) || logs > t.logDrops() + t.bases()) {
 			problems.add(line);
@@ -425,6 +433,18 @@ final class SaplingSamples {
 			problems.add("small tree not 1-2 logs from the stem base: " + line);
 		}
 		return line;
+	}
+
+	/** Whether the entities tick at a tree and 12 blocks around it (the drops of its felling are counted there). */
+	private static boolean entitiesTick(ServerLevel level, BlockPos pos) {
+		for (int dx = -12; dx <= 12; dx += 12) {
+			for (int dz = -12; dz <= 12; dz += 12) {
+				if (!level.isPositionEntityTicking(pos.offset(dx, 0, dz))) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/** Tree Harvester replants a sapling at the base later (G1-k): feeds it bone meal, it must grow a tree of one size. */

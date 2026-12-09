@@ -167,9 +167,14 @@ public final class TreeStandPlan {
 	 * @param gap             chance in a canopy gap
 	 * @param subcanopyFactor factor on the chance of a candidate of the subcanopy (step F1: a weak a2 layer; 1 for the
 	 *                        forests of the slice)
+	 * @param compositions    step DR1: the canopies of the composition types (by ordinal), or null
+	 * @param admixture       step DR1: the admixture of the basic canopy, or null
+	 * @param clones          step DR2: the clonal groups of the aspen, or null
+	 * @param split           step DR2: the sessile oak's share of the oaks, or null
 	 */
 	public record Layers(@Nullable Rule managedCanopy, Rule subcanopy, Rule regeneration, Rule gapRegeneration, double[] managed,
-			double[] natural, double gap, double subcanopyFactor, @Nullable Rule[] compositions, @Nullable Admixture admixture) {
+			double[] natural, double gap, double subcanopyFactor, @Nullable Rule[] compositions, @Nullable Admixture admixture,
+			@Nullable Clones clones, @Nullable Split split) {
 		public Layers {
 			if (managed.length != 3 || natural.length != 3) {
 				throw new IllegalArgumentException("one chance per age class");
@@ -185,7 +190,8 @@ public final class TreeStandPlan {
 		/** Layers without composition types and admixture (every stand before step DR1). */
 		public Layers(@Nullable Rule managedCanopy, Rule subcanopy, Rule regeneration, Rule gapRegeneration, double[] managed,
 				double[] natural, double gap, double subcanopyFactor) {
-			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, subcanopyFactor, null, null);
+			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, subcanopyFactor, null, null, null,
+					null);
 		}
 
 		/** Layers with the full chance of the subcanopy. */
@@ -194,10 +200,19 @@ public final class TreeStandPlan {
 			this(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, 1);
 		}
 
-		/** Step DR1: the same layers with the canopies of the composition types (by ordinal, null: basic) and an admixture. */
+		/**
+		 * Step DR1: the same layers with the canopies of the composition types (by ordinal, null: basic) and an admixture;
+		 * the clonal groups and the split of step DR2 stay ({@link #withDr2}).
+		 */
 		public Layers with(@Nullable Rule[] compositions, @Nullable Admixture admixture) {
 			return new Layers(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, subcanopyFactor,
-					compositions, admixture);
+					compositions, admixture, clones, split);
+		}
+
+		/** Step DR2: the same layers with the clonal groups of the aspen and the split of the oaks (null: none). */
+		public Layers withDr2(@Nullable Clones clones, @Nullable Split split) {
+			return new Layers(managedCanopy, subcanopy, regeneration, gapRegeneration, managed, natural, gap, subcanopyFactor,
+					compositions, admixture, clones, split);
 		}
 
 		/** Step DR1: the canopy of the managed stands of a composition type, or null for the basic canopy. */
@@ -233,6 +248,107 @@ public final class TreeStandPlan {
 				throw new IllegalArgumentException("admixture shares " + managed + ", " + natural);
 			}
 		}
+	}
+
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md: the clonal groups of the aspen. The aspen spreads by root suckers into groups of
+	 * separate stems around a mother tree; here a group is a disk of radius {@value #CLONE_RADIUS_MIN}–{@value
+	 * #CLONE_RADIUS_MAX} blocks around a center of a lattice of {@value #CLONE_CELL} blocks (new field, salt of
+	 * {@code feature.stand.aspen_clone}), and every candidate in an active disk that grows a tree of the basic canopy, or
+	 * a young tree of the regeneration (the root suckers, under the canopy and in the gaps), grows one of {@code trees}
+	 * instead. Small disks keep a group within a plot of the norms card (a dense pole stand: with disks of up to 11 blocks
+	 * three groups gave 6.9% of the a1 trunks of a plot); the suckers give a group its stems. A
+	 * center is active with the chance {@code share / }{@link #CLONE_COVER}, so the groups take about {@code share} of the
+	 * trees they can take ({@code managed} in a managed stand, {@code natural} in a natural one). Like the admixture, the
+	 * clones change the species of a tree, never whether it grows (the candidates of a group pass the tests of every tree:
+	 * crown territories, water, slopes).
+	 *
+	 * @param trees   the species of the clones (a rule used as a list: the aspen)
+	 * @param managed share of the trees that the groups take in a managed stand
+	 * @param natural share in a natural stand
+	 */
+	public record Clones(Rule trees, double managed, double natural) {
+		public Clones {
+			if (!(managed >= 0 && managed <= CLONE_COVER && natural >= 0 && natural <= CLONE_COVER)) {
+				throw new IllegalArgumentException("clone shares " + managed + ", " + natural + " (at most " + CLONE_COVER + ")");
+			}
+		}
+	}
+
+	/**
+	 * Step DR2 of docs/05-m3-drzewa.md: a share of the trees of one species ({@code from}, a tree index: the pedunculate
+	 * oak) of every layer becomes one of {@code to} (the sessile oak) with the chance {@code share} times the range factor
+	 * of the column ({@link Stand#sessileOakRange}); the candidate's own draw (a new salt), so the other trees keep their
+	 * species and a tree never changes whether it grows.
+	 *
+	 * @param from  the tree index that splits
+	 * @param to    the species it becomes (a rule used as a list)
+	 * @param share largest share of the {@code from} trees that become {@code to}, within the range
+	 * @param range whether the range factor of the sessile oak applies (false: {@code share} everywhere)
+	 */
+	public record Split(int from, Rule to, double share, boolean range) {
+		public Split {
+			if (!(share >= 0 && share <= 1)) {
+				throw new IllegalArgumentException("split share " + share);
+			}
+		}
+	}
+
+	/** Step DR2: side of the lattice of the clonal groups' centers, blocks. */
+	public static final int CLONE_CELL = 32;
+	/** Step DR2: least and largest radius of a clonal group, blocks ("a few to over a dozen blocks", docs/05 DR2) [S]. */
+	public static final double CLONE_RADIUS_MIN = 4;
+	public static final double CLONE_RADIUS_MAX = 8;
+	/** Step DR2: the mean area of a group over the area of a lattice cell (the share of the area a group covers). */
+	public static final double CLONE_COVER = Math.PI * (CLONE_RADIUS_MIN * CLONE_RADIUS_MIN + CLONE_RADIUS_MIN * CLONE_RADIUS_MAX
+			+ CLONE_RADIUS_MAX * CLONE_RADIUS_MAX) / 3 / (CLONE_CELL * CLONE_CELL);
+	/**
+	 * Step DR2: the salt of the clonal groups (the field {@code feature.stand.aspen_clone} of docs/05 ZM-2; a new field, a new
+	 * literal used by no other field; never change it).
+	 */
+	static final long CLONE_SALT = 0x2B7E_1516_28AEL;
+	/** Step DR2: salt of a tree's draw of the split (the sessile oak; a new field, a new salt). */
+	private static final long SPLIT_SALT = 0x6C07_8965_D3A1L;
+	/** No clonal group ({@link #cloneOf}). */
+	public static final long NO_CLONE = Long.MIN_VALUE;
+
+	/**
+	 * Step DR2: the clonal group of the aspen a world column lies in, as the key of its lattice cell, or {@link #NO_CLONE}:
+	 * the nearest active center (of the 3 × 3 cells around) whose disk holds the column. A pure function of the world seed,
+	 * the column and the share.
+	 */
+	public static long cloneOf(long worldSeed, int x, int z, double share) {
+		return cloneAt(worldSeed ^ SALT, x, z, share);
+	}
+
+	/** {@link #cloneOf} with the seed of the candidate pattern ({@code worldSeed ^ SALT}). */
+	private static long cloneAt(long patternSeed, int x, int z, double share) {
+		if (share <= 0) {
+			return NO_CLONE;
+		}
+		double active = share / CLONE_COVER;
+		int cx0 = Math.floorDiv(x, CLONE_CELL);
+		int cz0 = Math.floorDiv(z, CLONE_CELL);
+		long best = NO_CLONE;
+		double bestD = Double.MAX_VALUE;
+		long seed = patternSeed ^ CLONE_SALT;
+		for (int cx = cx0 - 1; cx <= cx0 + 1; cx++) {
+			for (int cz = cz0 - 1; cz <= cz0 + 1; cz++) {
+				long h = Noise.mix(seed ^ Noise.mix(cx * 0x9E37_79B9_7F4A_7C15L + cz * 0xC2B2_AE3D_27D4_EB4FL));
+				if (unit(h) >= active) {
+					continue;
+				}
+				double ox = cx * CLONE_CELL + unit(Noise.mix(h ^ 0x1L)) * CLONE_CELL;
+				double oz = cz * CLONE_CELL + unit(Noise.mix(h ^ 0x2L)) * CLONE_CELL;
+				double r = CLONE_RADIUS_MIN + (CLONE_RADIUS_MAX - CLONE_RADIUS_MIN) * unit(Noise.mix(h ^ 0x3L));
+				double d = (x + 0.5 - ox) * (x + 0.5 - ox) + (z + 0.5 - oz) * (z + 0.5 - oz);
+				if (d <= r * r && d < bestD) {
+					bestD = d;
+					best = (long) cx << 32 | cz & 0xFFFF_FFFFL;
+				}
+			}
+		}
+		return best;
 	}
 
 	/** Step DR1: a factor in [0, 1] by world column (the range of the larch, {@link Stand#larchRange}). */
@@ -404,28 +520,44 @@ public final class TreeStandPlan {
 	 * @param gapScale  horizontal scale of the gap noise (k of the landscape scale)
 	 */
 	public record Stand(float[] ramp, Noise gaps, double gapScale, @Nullable StandMap map, @Nullable CrownTerritories crowns,
-			@Nullable RangeField larchRange) {
+			@Nullable RangeField larchRange, @Nullable RangeField sessileOakRange) {
 		/** Full weights everywhere and no gaps. */
 		public static final Stand PLAIN = new Stand(new float[] {1, 1, 1, 1}, null, 1);
 
 		/** Conditions without the stand map (the M2 stand). */
 		public Stand(float[] ramp, Noise gaps, double gapScale) {
-			this(ramp, gaps, gapScale, null, null, null);
+			this(ramp, gaps, gapScale, null, null, null, null);
+		}
+
+		/** Conditions without the range of the sessile oak (step DR2: no sessile oak). */
+		public Stand(float[] ramp, Noise gaps, double gapScale, @Nullable StandMap map, @Nullable CrownTerritories crowns,
+				@Nullable RangeField larchRange) {
+			this(ramp, gaps, gapScale, map, crowns, larchRange, null);
 		}
 
 		/** Conditions without the range of the larch (step DR1: no larch in the natural stands). */
 		public Stand(float[] ramp, Noise gaps, double gapScale, @Nullable StandMap map, @Nullable CrownTerritories crowns) {
-			this(ramp, gaps, gapScale, map, crowns, null);
+			this(ramp, gaps, gapScale, map, crowns, null, null);
 		}
 
 		/** The same conditions with the range ramp of another chunk. */
 		public Stand withRamp(float[] ramp) {
-			return new Stand(ramp, gaps, gapScale, map, crowns, larchRange);
+			return new Stand(ramp, gaps, gapScale, map, crowns, larchRange, sessileOakRange);
 		}
 
 		/** Step DR1: the same conditions with the range factor of the larch by column (null: none). */
 		public Stand withLarchRange(@Nullable RangeField larchRange) {
-			return new Stand(ramp, gaps, gapScale, map, crowns, larchRange);
+			return new Stand(ramp, gaps, gapScale, map, crowns, larchRange, sessileOakRange);
+		}
+
+		/** Step DR2: the same conditions with the range factor of the sessile oak by column (null: none). */
+		public Stand withSessileOakRange(@Nullable RangeField sessileOakRange) {
+			return new Stand(ramp, gaps, gapScale, map, crowns, larchRange, sessileOakRange);
+		}
+
+		/** Step DR2: the range factor of the sessile oak at a world column (0 without the field). */
+		double sessileOak(int x, int z) {
+			return sessileOakRange == null ? 0 : sessileOakRange.at(x, z);
 		}
 
 		/** Step DR1: the range factor of the larch at a world column (0 without the field). */
@@ -617,13 +749,34 @@ public final class TreeStandPlan {
 				case SUBCANOPY -> layers.subcanopy();
 				case REGENERATION -> gap && site.gapDepth() >= GAP_INTERIOR ? layers.gapRegeneration() : layers.regeneration();
 			};
-			if (layer == CrownLayer.CANOPY && composed == null && layers.admixture() != null) {
+			if (layer == CrownLayer.CANOPY && composed == null && layers.admixture() != null || layers.clones() != null
+					|| layers.split() != null) {
 				int flags = pl.polishforests.worldgen.habitat.Habitat.flags(code);
 				int tree = pickTree(list, flags, depth, stand.ramp(), unit(Noise.mix(h2)));
 				if (tree < 0) {
 					return -1;
 				}
-				tree = admixture(layers.admixture(), tree, natural, h2, x, z, flags, depth, stand);
+				if (layer == CrownLayer.CANOPY && composed == null && layers.admixture() != null) {
+					tree = admixture(layers.admixture(), tree, natural, h2, x, z, flags, depth, stand);
+				}
+				// Step DR2: the clonal groups of the aspen (the basic canopy and the young trees: the root suckers), then the
+				// split of the oaks (every layer).
+				if (layers.clones() != null && (layer == CrownLayer.CANOPY && composed == null || layer == CrownLayer.REGENERATION)) {
+					Clones c = layers.clones();
+					long group = cloneAt(pattern.seed, x, z, natural ? c.natural() : c.managed());
+					if (group != NO_CLONE) {
+						int t = pickTree(c.trees(), flags, depth, stand.ramp(), 0.5);
+						tree = t >= 0 ? t : tree;
+					}
+				}
+				Split split = layers.split();
+				if (split != null && tree == split.from()) {
+					double f = split.range() ? stand.sessileOak(x, z) : 1;
+					if (f > 0 && unit(Noise.mix(h2 ^ SPLIT_SALT)) < split.share() * f) {
+						int t = pickTree(split.to(), flags, depth, stand.ramp(), 0.5);
+						tree = t >= 0 ? t : tree;
+					}
+				}
 				return site == null ? tree : site.layer().ordinal() << LAYER_SHIFT | tree;
 			}
 		}
