@@ -401,6 +401,13 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		// The associations are named after the blocks of the tracks, which may add their own (the file is sorted by key).
 		names(builder, "polishforests.association.", ASSOCIATIONS,
 				Arrays.stream(Association.values()).map(a -> a.name().toLowerCase(Locale.ROOT)));
+		// Track HG, step FA-M of 1.1: the meat of the game animals (vanilla's pattern "Raw Rabbit" / "Surowa baranina").
+		builder.add(pl.polishforests.item.ModFoods.raw(pl.polishforests.item.ModFoods.Meat.BOAR), polish ? "Surowe mięso z dzika" : "Raw Boar Meat");
+		builder.add(pl.polishforests.item.ModFoods.cooked(pl.polishforests.item.ModFoods.Meat.BOAR), polish ? "Pieczone mięso z dzika" : "Cooked Boar Meat");
+		builder.add(pl.polishforests.item.ModFoods.raw(pl.polishforests.item.ModFoods.Meat.VENISON), polish ? "Surowa sarnina" : "Raw Venison");
+		builder.add(pl.polishforests.item.ModFoods.cooked(pl.polishforests.item.ModFoods.Meat.VENISON), polish ? "Pieczona sarnina" : "Cooked Venison");
+		builder.add(pl.polishforests.item.ModFoods.raw(pl.polishforests.item.ModFoods.Meat.SQUIRREL), polish ? "Surowe mięso wiewiórki" : "Raw Squirrel");
+		builder.add(pl.polishforests.item.ModFoods.cooked(pl.polishforests.item.ModFoods.Meat.SQUIRREL), polish ? "Pieczone mięso wiewiórki" : "Cooked Squirrel");
 		if (polish) {
 			polish(builder);
 		} else {

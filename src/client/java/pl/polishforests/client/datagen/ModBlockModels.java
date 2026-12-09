@@ -202,6 +202,12 @@ final class ModBlockModels extends FabricModelProvider {
 					TextureMapping.layer0(egg), gen.modelOutput);
 			gen.itemModelOutput.accept(egg, ItemModelUtils.plainModel(eggModel));
 		}
+		// Step FA-M of 1.1 (track HG): the meat, flat items with the textures of tools/art (textures/item/<id>.png).
+		for (Item food : pl.polishforests.item.ModFoods.all()) {
+			Identifier foodModel = ModelTemplates.FLAT_ITEM.create(ModelLocationUtils.getModelLocation(food),
+					TextureMapping.layer0(food), gen.modelOutput);
+			gen.itemModelOutput.accept(food, ItemModelUtils.plainModel(foodModel));
+		}
 		// Step I1: the root flares (the bark of the species' lower trunk) and the underground root (own root bark, the oak
 		// log top as its rings, by id).
 		for (pl.polishforests.block.RootFlare f : pl.polishforests.block.RootFlare.values()) {

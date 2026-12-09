@@ -40,6 +40,8 @@ public final class PolishForestsDataGenerator implements DataGeneratorEntrypoint
 		pack.addProvider((output, registries) -> new ModBlockTagProvider.Items(output, registries, blockTags));
 		// Step V7: the recipes of the LITE Scots pine set.
 		pack.addProvider(ModRecipeProvider::new);
+		// Step FA-M of 1.1: the loot tables of the animals (their meat).
+		pack.addProvider(ModEntityLoot::new);
 	}
 
 	@Override
