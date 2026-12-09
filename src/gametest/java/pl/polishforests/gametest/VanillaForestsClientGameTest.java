@@ -700,7 +700,9 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 					continue;
 				}
 				farColumns++;
-				boolean nearOpen = !deep(openSum, size, dx, dz, OPEN_MARGIN);
+				// DP-223 (step H1 of 1.1): clipped to the area, so the band along the edge of the census does not count as near
+				// the open land.
+				boolean nearOpen = !deepIn(openSum, size, dx, dz, OPEN_MARGIN);
 				farOpenColumns += nearOpen ? 1 : 0;
 				for (int y = ground[i] - 4; y <= ground[i] + 40; y++) {
 					BlockState s = level.getBlockState(p.set(x, y, z));
@@ -894,11 +896,10 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 	/** Distance from another biome within which a vanilla log trunk on an own column is reported, not a failure (blocks). */
 	private static final int EDGE_MARGIN = 8;
 
-	/** Whether the square of {@code reach} blocks around column (dx, dz) lies inside the area and holds only own columns. */
 	/**
 	 * Step DR4-lite: the census of the open land with trees around a column of a vanilla biome ({@code plains}, {@code meadow},
 	 * {@code grove}): the planner trunks on its columns (lone trees and copses, the grove spruces) and the vanilla trees, by
-	 * their leaves, on the columns of the open land at least {@value #OPEN_EDGE} blocks from any other vanilla biome (whose
+	 * their vanilla wood, on the columns of the open land at least {@value #OPEN_EDGE} blocks from any other vanilla biome (whose
 	 * crowns may reach across) and outside the pieces of structures (a village keeps its own blocks). Fails on a vanilla tree
 	 * there, and when no planner trunk stands on at least {@value #OPEN_COLUMNS_MIN} columns of the plains or the grove.
 	 *
@@ -1050,6 +1051,7 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		return counted[x1 * w + z1] - counted[x0 * w + z1] - counted[x1 * w + z0] + counted[x0 * w + z0] == 0;
 	}
 
+	/** Whether the square of {@code reach} blocks around column (dx, dz) lies inside the area and holds only own columns. */
 	private static boolean deep(int[] other, int size, int dx, int dz, int reach) {
 		int x0 = dx - reach;
 		int z0 = dz - reach;

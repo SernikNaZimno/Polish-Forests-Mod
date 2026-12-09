@@ -6,7 +6,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -31,9 +34,17 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * among the leaves) does not collide, as vanilla's thin plants, so a player is not stopped by it; upright stems of radius
  * 1 (the pole stage, a stem of a shrub) collide (default choice P1-h). One can stand on every branch of radius 2 and more.
  *
- * <p>Cost: the shape is a pure function of a 24-bit key (radius, parent, the radius of the child on each side or 0); the
- * shapes of a key are built once and kept in a direct-mapped table of {@value #CACHE_SIZE} entries, so a lookup reads six
- * neighbor states and allocates nothing (a miss builds the union of at most seven boxes once).
+ * <p>Lying trunks (step H1 of version 1.1, docs/07 §2.3; remark of the review of F2): a horizontal thin trunk that lies
+ * on the ground ({@link #restingDrop}: ground right below it, and its chain of horizontal blocks ends without hanging from an
+ * upright stem) is drawn and shaped resting on the bottom of its block, {@code 8 - r} px lower than a branch, so a fallen
+ * log of radius r touches the ground instead of floating over it. Nothing in the world changes (same blocks and states);
+ * the client model ({@code TrunkModels}) moves the drawing by the same {@link #restingDrop}, and an upright child on a
+ * lowered log stretches its arm down to the lowered center ({@link #armDrop}), as its part of the outline does here.
+ *
+ * <p>Cost: the shape is a pure function of a 29-bit key (radius, parent, the radius of the child on each side or 0, whether
+ * the block and each horizontal child lies on the ground); the shapes of a key are built once and kept in a direct-mapped
+ * table of {@value #CACHE_SIZE} entries, so a lookup reads the neighbor states and allocates nothing for a trunk without
+ * ground under it (a miss builds the union of at most seven boxes once).
  */
 public final class TrunkShapes {
 	/** Entries of the shape table (a power of 2). */
@@ -41,6 +52,12 @@ public final class TrunkShapes {
 	private static final Direction[] DIRECTIONS = Direction.values();
 	private static final Entry[] CACHE = new Entry[CACHE_SIZE];
 	private static final ThreadLocal<BlockPos.MutableBlockPos> SCRATCH = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
+	/** Bit of the key: the block lies on the ground (H1). */
+	private static final int LYING = 1 << 24;
+	/** First bit of the key for the horizontal children that lie on the ground (one per horizontal side, by 3D value - 2). */
+	private static final int LYING_CHILD = 25;
+	/** Longest chain of horizontal trunk blocks {@link #restingDrop} follows towards its end. */
+	static final int MAX_CHAIN = 32;
 
 	private record Entry(int key, VoxelShape outline, VoxelShape collision) {
 	}
@@ -69,12 +86,17 @@ public final class TrunkShapes {
 	}
 
 	/**
-	 * The key of a trunk: radius - 1 (bits 0-2), the parent's {@link Direction#get3DDataValue()} (bits 3-5) and for each side
-	 * d the radius of the child on that side or 0 (3 bits from bit 6 + 3 · d).
+	 * The key of a trunk: radius - 1 (bits 0-2), the parent's {@link Direction#get3DDataValue()} (bits 3-5), for each side
+	 * d the radius of the child on that side or 0 (3 bits from bit 6 + 3 · d), whether the block lies on the ground (bit 24)
+	 * and for each horizontal side whether the child there lies on the ground (bit 25 + d - 2).
 	 */
 	static int key(BlockState state, BlockGetter level, BlockPos pos) {
 		Direction parent = state.getValue(TrunkBlock.PARENT);
 		int key = state.getValue(TrunkBlock.RADIUS) - 1 | parent.get3DDataValue() << 3;
+		boolean lying = restingDrop(level, pos, state) > 0;
+		if (lying) {
+			key |= LYING;
+		}
 		BlockPos.MutableBlockPos n = SCRATCH.get();
 		int cx = pos.getX() >> 4;
 		int cz = pos.getZ() >> 4;
@@ -90,6 +112,10 @@ public final class TrunkShapes {
 			BlockState s = level.getBlockState(n);
 			if (s.getBlock() instanceof TrunkBlock t && s.getValue(TrunkBlock.PARENT) == d.getOpposite() && t.drawsArm(s)) {
 				key |= s.getValue(TrunkBlock.RADIUS) << 6 + 3 * d.get3DDataValue();
+				// A horizontal child of a lying block lies too when it has ground under it (its chain runs through this block).
+				if (lying && d.getAxis() != Direction.Axis.Y && t.liesOnGround() && ground(level.getBlockState(n.move(Direction.DOWN)))) {
+					key |= 1 << LYING_CHILD + d.get3DDataValue() - 2;
+				}
 			}
 		}
 		return key;
@@ -123,7 +149,8 @@ public final class TrunkShapes {
 		Direction parent = Direction.from3DDataValue(key >> 3 & 7);
 		List<VoxelShape> outline = new ArrayList<>();
 		List<VoxelShape> collision = new ArrayList<>();
-		VoxelShape own = part(parent, radius, radius);
+		boolean lying = (key & LYING) != 0;
+		VoxelShape own = part(parent, radius, radius, lying ? 8 - radius : 0);
 		outline.add(own);
 		if (collides(parent, radius)) {
 			collision.add(own);
@@ -133,7 +160,14 @@ public final class TrunkShapes {
 			if (r == 0) {
 				continue;
 			}
-			VoxelShape arm = part(d, r, 0);
+			VoxelShape arm;
+			if (lying && d == Direction.UP) {
+				// An upright child on a lying block reaches down to its lowered center.
+				arm = part(d, r, 8 - radius, 0);
+			} else {
+				boolean low = d.getAxis() != Direction.Axis.Y && (key >> LYING_CHILD + d.get3DDataValue() - 2 & 1) != 0;
+				arm = part(d, r, 0, low ? 8 - r : 0);
+			}
 			outline.add(arm);
 			if (collides(d, r)) {
 				collision.add(arm);
@@ -149,11 +183,11 @@ public final class TrunkShapes {
 
 	/**
 	 * A box of the radius around the axis of d from the face of the block on side d to {@code past} px beyond the center (0 =
-	 * a child's half arm, r = the own half arm with the core).
+	 * a child's half arm, r = the own half arm with the core), {@code drop} px lower (H1: a lying horizontal part).
 	 */
-	static VoxelShape part(Direction d, int radius, int past) {
-		double[] lo = {8 - radius, 8 - radius, 8 - radius};
-		double[] hi = {8 + radius, 8 + radius, 8 + radius};
+	static VoxelShape part(Direction d, int radius, int past, int drop) {
+		double[] lo = {8 - radius, 8 - radius - drop, 8 - radius};
+		double[] hi = {8 + radius, 8 + radius - drop, 8 + radius};
 		int a = d.getAxis().ordinal();
 		if (d.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
 			lo[a] = 8 - past;
@@ -163,6 +197,92 @@ public final class TrunkShapes {
 			hi[a] = 8 + past;
 		}
 		return Block.box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+	}
+
+	/**
+	 * Step H1 of version 1.1: how many px a horizontal thin trunk is drawn and shaped lower because it lies on the ground (8
+	 * - r, so it rests on the bottom of its block), or 0. It lies when it is a horizontal segment of a block that
+	 * {@link TrunkBlock#liesOnGround()}, there is ground right below it ({@link #ground}) and its chain towards the parent
+	 * does not hang from an upright stem: following the parents through horizontal trunks with ground under each, the chain
+	 * ends at a block that is no trunk (the end of a log, a broken top, a lying full log), at two blocks pointing at each
+	 * other (the base of a fallen log and its root stub, the collar of a windthrow), or after {@value #MAX_CHAIN} blocks;
+	 * an upright trunk or full log, a horizontal trunk without ground under it or a flare or root on the way keep the branch
+	 * where it is drawn in a crown. A neighbor in a chunk that is not loaded ends the chain. Reads only the world, so the
+	 * server, the client and the model agree.
+	 */
+	public static int restingDrop(BlockGetter level, BlockPos pos, BlockState state) {
+		return restingDrop(level, pos, state, pos);
+	}
+
+	/**
+	 * {@link #restingDrop} for the block at {@code pos}, where the walk is bounded by the section of {@code anchor} (the
+	 * block being meshed or shaped): it stops, taking the log as resting, when the next block leaves the section grown by one
+	 * block. The chunk-meshing views read only the section grown by 2 blocks (Sodium; vanilla 16), and anything beyond reads
+	 * as air there, so the rule must not look further for the server, the client and the model to agree.
+	 */
+	private static int restingDrop(BlockGetter level, BlockPos pos, BlockState state, BlockPos anchor) {
+		if (!lies(state) || !ground(level.getBlockState(pos.below()))) {
+			return 0;
+		}
+		int drop = 8 - state.getValue(TrunkBlock.RADIUS);
+		Level world = level instanceof Level l ? l : null;
+		BlockPos.MutableBlockPos at = pos.mutable();
+		BlockPos.MutableBlockPos below = new BlockPos.MutableBlockPos();
+		Direction p = state.getValue(TrunkBlock.PARENT);
+		int minX = (anchor.getX() >> 4 << 4) - 1;
+		int minY = (anchor.getY() >> 4 << 4) - 1;
+		int minZ = (anchor.getZ() >> 4 << 4) - 1;
+		for (int k = 0; k < MAX_CHAIN; k++) {
+			at.move(p);
+			if (at.getX() < minX || at.getX() > minX + 17 || at.getY() < minY || at.getY() > minY + 17 || at.getZ() < minZ
+					|| at.getZ() > minZ + 17) {
+				return drop;
+			}
+			if (world != null && !world.hasChunkAt(at)) {
+				return drop;
+			}
+			BlockState s = level.getBlockState(at);
+			if (!(s.getBlock() instanceof TrunkBlock)) {
+				// The end of the chain, unless it is an upright full log (a thick stem the branch grows from).
+				return s.hasProperty(RotatedPillarBlock.AXIS) && s.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y ? 0 : drop;
+			}
+			Direction next = s.getValue(TrunkBlock.PARENT);
+			if (!lies(s) || !ground(level.getBlockState(below.setWithOffset(at, Direction.DOWN)))) {
+				return 0;
+			}
+			if (next == p.getOpposite()) {
+				return drop;
+			}
+			p = next;
+		}
+		return drop;
+	}
+
+	/**
+	 * Step H1: for an upright trunk standing on a lying one (parent down), how many px its arm into the parent reaches
+	 * further down to the parent's lowered center ({@link #restingDrop} of the block below), or 0.
+	 */
+	public static int armDrop(BlockGetter level, BlockPos pos, BlockState state) {
+		if (state.getValue(TrunkBlock.PARENT) != Direction.DOWN) {
+			return 0;
+		}
+		BlockPos down = pos.below();
+		return restingDrop(level, down, level.getBlockState(down), pos);
+	}
+
+	/** Whether the state is a horizontal segment of a thin trunk that can lie on the ground. */
+	private static boolean lies(BlockState state) {
+		return state.getBlock() instanceof TrunkBlock t && t.liesOnGround() && state.getValue(TrunkBlock.PARENT).getAxis() != Direction.Axis.Y;
+	}
+
+	/**
+	 * Whether a block is ground a trunk can lie on: anything solid but leaves, wood, plants and fluids (as the support of
+	 * lying deadwood in step F2, without the wood: a branch over another trunk is no log on the ground).
+	 */
+	static boolean ground(BlockState below) {
+		return !below.isAir() && below.getFluidState().isEmpty() && !below.canBeReplaced() && !(below.getBlock() instanceof LeavesBlock)
+				&& !(below.getBlock() instanceof TrunkBlock) && !below.is(BlockTags.LEAVES) && !below.is(BlockTags.LOGS)
+				&& !below.is(BlockTags.REPLACEABLE_BY_TREES) && !below.is(BlockTags.REPLACEABLE);
 	}
 
 	private static VoxelShape union(List<VoxelShape> parts) {

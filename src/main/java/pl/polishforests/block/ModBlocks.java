@@ -660,6 +660,11 @@ public final class ModBlocks {
 		return registered(treeRoot);
 	}
 
+	/** Whether the block is the underground root (step H1 of 1.1: no lookup of the registered block, so safe before it is). */
+	static boolean isTreeRoot(Block block) {
+		return block != null && block == treeRoot;
+	}
+
 	public static SpeciesLeavesBlock leaves(TreeFoliage f) {
 		return registered(LEAVES.get(f));
 	}

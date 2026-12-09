@@ -25,12 +25,15 @@ MODS = [
     ("fabric-api", "bNnaTiuM", "both", True, "Fabric API, library required by the mod"),
     ("geckolib", "kSxHvs99", "both", True, "GeckoLib, animal models and animations"),
     ("smartbrainlib", "cwerutUM", "both", True, "SmartBrainLib, animal behavior"),
-    ("serene-seasons", "V9PxJPuw", "both", True, "Serene Seasons, seasons"),
+    # Step H1 of 1.1 (docs/07 §2.3): Serene Seasons 26.1.2.0.12 (generate_snow split into own switches in 26.1.2.0.11,
+    # GlitchCore declared as required in 26.1.2.0.12) together with Snow Under Trees 1.7.1, which reads those switches
+    # (with 26.1.2.0.7 it crashed the server tick, SnowUnderTrees issue #28). The two move only together; the dev
+    # environment's versions (gradle.properties sereneseasons_version, build.gradle snow-under-trees) follow in INT.
+    ("serene-seasons", "ebrw0hDS", "both", True, "Serene Seasons, seasons"),
     ("glitchcore", "aaUghyGp", "both", True, "GlitchCore, library required by Serene Seasons"),
-    # Step F3 (CP1-e): snow under tree crowns while it snows. Version 1.7, not 1.7.1: 1.7.1 reads the generate_snow switch
-    # of Serene Seasons 26.1.2.0.11+ and crashes the server tick with the 26.1.2.0.7 above (SnowUnderTrees issue #28 the
-    # other way round). The mod is server-side only, but the client needs it too for single player (integrated server).
-    ("snow-under-trees", "FAIO7HK2", "both", True, "Snow Under Trees, snow under tree crowns in winter"),
+    # Step F3 (CP1-e): snow under tree crowns while it snows. The mod is server-side only, but the client needs it too for
+    # single player (integrated server).
+    ("snow-under-trees", "6F6foJH9", "both", True, "Snow Under Trees, snow under tree crowns in winter"),
     ("forge-config-api-port", "JpKvrr9J", "both", True, "Forge Config API Port, library required by Snow Under Trees"),
     ("sodium", "bAZQdGpg", "client", True, "Sodium, fast renderer (essential for the tall world)"),
     ("lithium", "WXHRsMRl", "both", True, "Lithium, game logic and server optimizations"),
