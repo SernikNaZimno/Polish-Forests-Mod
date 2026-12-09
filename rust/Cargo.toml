@@ -10,5 +10,10 @@ license = "MIT"
 version = "0.1.0"
 publish = false
 
+# The C: disk is short of space: no incremental caches (they reached 2.4 GB).
+[profile.dev]
+incremental = false
+
 [profile.test]
 opt-level = 1
+incremental = false
