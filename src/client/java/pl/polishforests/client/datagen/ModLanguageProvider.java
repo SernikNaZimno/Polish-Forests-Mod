@@ -245,8 +245,6 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 			builder.add("polishforests.target." + t.id(), name);
 		}
 		names(builder, "polishforests.zone.", ZONES, Arrays.stream(Zone.values()).map(Zone::id));
-		names(builder, "polishforests.association.", ASSOCIATIONS,
-				Arrays.stream(Association.values()).map(a -> a.name().toLowerCase(Locale.ROOT)));
 		names(builder, "polishforests.soil.", SOILS, Arrays.stream(Soil.values()).map(x -> x.name().toLowerCase(Locale.ROOT)));
 		names(builder, "polishforests.species.", SPECIES, Arrays.stream(Species.values()).map(Species::id));
 		for (TreeTrunk t : TreeTrunk.values()) {
@@ -396,6 +394,13 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		builder.add(ModEntities.eurasianJaySpawnEgg(), polish ? "Jajo przyzywające sójkę" : "Eurasian Jay Spawn Egg");
 		// Step F1 of the 1.0 plan (CP1-c): the title of the creative tab with the mod's items.
 		builder.add(pl.polishforests.item.ModCreativeTab.TITLE, "Polish Forests"); // the mod's name, as in its Polish game rule names
+		// Track W1, step DR4-lite: the associations of the open land of the world type "Default + Polish Forests" ({@code here});
+		// DP-227 (step H1 of 1.1): in the track's block at the end of the method, not in a static block of the class.
+		ASSOCIATIONS.putIfAbsent("field_copse", new String[] {"copse on the open land", "kępa drzew na otwartym terenie"});
+		ASSOCIATIONS.putIfAbsent("grove_spruces", new String[] {"spruces of the snowy grove", "świerki ośnieżonego gaju"});
+		// The associations are named after the blocks of the tracks, which may add their own (the file is sorted by key).
+		names(builder, "polishforests.association.", ASSOCIATIONS,
+				Arrays.stream(Association.values()).map(a -> a.name().toLowerCase(Locale.ROOT)));
 		if (polish) {
 			polish(builder);
 		} else {
@@ -777,11 +782,5 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		Polish(FabricPackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
 			super(output, "pl_pl", registries);
 		}
-	}
-
-	// Track W1, step DR4-lite: the associations of the open land of the world type "Default + Polish Forests" ({@code here}).
-	static {
-		ASSOCIATIONS.put("field_copse", new String[] {"copse on the open land", "kępa drzew na otwartym terenie"});
-		ASSOCIATIONS.put("grove_spruces", new String[] {"spruces of the snowy grove", "świerki ośnieżonego gaju"});
 	}
 }

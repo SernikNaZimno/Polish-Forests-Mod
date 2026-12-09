@@ -123,6 +123,15 @@ public class TrunkBlock extends Block implements SimpleWaterloggedBlock {
 	}
 
 	/**
+	 * Step H1 of version 1.1 (docs/07 §2.3): whether a horizontal segment of this block lies on the ground when there is
+	 * ground under it ({@link TrunkShapes#restingDrop}): every thin trunk but the root flares (their own lying shapes) and
+	 * the underground root.
+	 */
+	public boolean liesOnGround() {
+		return liveShape() && !ModBlocks.isTreeRoot(this);
+	}
+
+	/**
 	 * Whether this trunk, as a child, draws its half arm of its radius into its parent (P1: part of the parent's outline);
 	 * a lying root flare draws its fin instead.
 	 */
