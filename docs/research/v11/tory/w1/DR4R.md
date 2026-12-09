@@ -1,3 +1,6 @@
+stan: zamknięty
+commit: f5d177d
+
 # Tor W1, krok DR4R (plan 1.1): drzewa moda we wszystkich biomach W1 i brakujące lasy
 
 Propozycja toru dla INT (plan `docs/07` §2.1, V11-2 b, V11-3 a; `docs/05` §3 DR4). Baza kroku: `d5861b8` (po `git merge origin/main`). Gałąź `v11/w1`, worktree `pl-v1-w1`.
@@ -144,7 +147,7 @@ Propozycja toru dla INT (plan `docs/07` §2.1, V11-2 b, V11-3 a; `docs/05` §3 D
 
 ## Problemy blokujące
 
-Brak.
+[]
 
 ## Runda poprawek 1 (etap 2)
 
@@ -154,3 +157,20 @@ Trzy uwagi recenzji (major) potwierdzone i naprawione:
 - **Okna determinizmu.** Dodane okna `taiga` (gospodarz borowy) i `windswept_forest` (gospodarz buczyny górskiej); pasmo odniesienia 1.0 dla nich trzeba zapisać na kodzie 1.0 z nową listą okien (INT), do tego czasu przebieg tylko ostrzega.
 - **Stoki śnieżne.** Zgoda: cały biom stał się kosodrzewiną (znikały kozice, szmaragdy, zainfekowany kamień). Poprawka: kosodrzewina tylko na płatach (szum płatów > 0,15, ok. jedna trzecia stoków). Skutki podmiany biomu nieleśnego (kozice, lamy, konie, rudy) opisane w DR4R-l wraz z pytaniem do CP-M3-1 (jedlina na połowie wzgórz wiatrów zostaje).
 - Koszt: `hostCodes` liczy zoom dla kolumn lasów siedliskowych w chunku i 8 sąsiadach przy każdym `blendSoil` (tylko chunki z lasami siedliskowymi); do pomiaru w A/B nr 1 (INT quiet-pending).
+
+## Do potwierdzenia przy CP-M3-1 (dodatkowe drobne wybory, runda 1)
+
+- **DR4R-m, KD-1 lasów siedliskowych tylko raportowane.** KD-1 (`docs/05` DR4: „KD-1 w W1 dla każdego obecnego lasu”) jest dla 10 lasów siedliskowych tylko raportem, a próg DP-125 (30 pni na 1000 suchych kolumn) jest dla nich zawieszony. Dla `willow_poplar`, `elm_ash`, `gray_alder` i `dwarf_pine_scrub` N1 nie da się zmierzyć: 0 głębokich kolumn (co najmniej 24 bloki od innego biomu), bo pasy są wąskie. Jedlina 29,8 i bór suchy 30,0 są na progu 30 albo pod nim, kosodrzewina 6,9, łęgi 48–51. To jest formalne odstępstwo od kryterium „Ukończony, gdy”, a nie spełnienie. Propozycja: osobna miara dla lasów siedliskowych (pnie planera na 1000 suchych własnych kolumn, próg na las) i N1 na własnych kolumnach zamiast głębokich.
+- **DR4R-n, stary świat 1.0 w W1.** Proto-chunki zapisane po haku TERRAIN, a przed FEATURES (pierścień wygenerowany, ale niepełny, wokół zwiedzonego obszaru) mają kody siedlisk 1.0 bez kodów lasów siedliskowych, a dekoracja 1.1 i tak biegnie `writeSites`. Skutek: na dawnej granicy zwiedzonego obszaru jeden chunk ze szwem (biom lasu siedliskowego, drzewa wg kodów 1.0, np. samotne drzewa równiny w chunku `willow_poplar_forest`). Uwaga dla graczy aktualizujących świat W1; ewentualnie pominąć `writeSites` dla chunków z kodami sprzed DR4R.
+- **DR4R-o, okna determinizmu.** Trzy nowe okna (`river`, `snowy_slopes`, `jungle`) oraz dwa z rundy 1 (`taiga`, `windswept_forest`) nie mają referencji 1.0 (P6-f). Twierdzenie „teren 0 wobec 1.0” jest udowodnione tylko dla 4 starych okien z 7 (po rundzie 1: z 9); reszta ma tylko kolejność stałą i swobodną oraz 0 różnic terenu w odwróconej kolejności rastra `vanilla_forests`. Przebieg determinizmu dla nowych okien w rundzie 1 nie biegł.
+
+## Do kroku porządkowego
+
+- Miara KD-1 dla lasów siedliskowych (DR4R-m) z dolnym progiem, np. 15 pni na 1000 suchych kolumn albo osobno ok. 3 dla `dwarf_pine_scrub`, żeby regresja do ok. 0 zawodziła test (`VanillaForestsClientGameTest`, ok. wiersza 776–817); N1 na własnych kolumnach.
+- Referencja 1.0 dla wszystkich okien W1 (kod 1.0 albo `d5861b8`), potem porównanie terenu DR4R.
+- Zależność dekoracji od kolejności chunków: odwrócony raster `vanilla_forests` wzrósł z 3,05% (etap 1 i 1.0) do 3,92% różnic powierzchni dekorowanej (limit 5%), głównie na granicy chunku (odległość 0: 77 → 94). Margines do bramki skurczył się o ok. 40%. Sprawdzić w A/B nr 1 albo w kroku porządkowym, czy winne są gęste drzewostany lasów siedliskowych przy granicach chunków i wąskie pasy łęgów.
+- Klucz pamięci podręcznej lasów siedliskowych w `VanillaForestWorld` (ok. wiersza 383) pakuje qx i qz po 21 bitów (ok. ±4,2 mln bloków), a świat sięga ±30 mln. Kolizje praktycznie nieosiągalne, ale zależne od kolejności; podobne pakowanie jest w `resolver()` i `vanillaBase`. Poprawka: 3 bity gospodarza + 30 + 30 bitów (np. `host << 60 | (qx & 0x3FFFFFFF) << 30 | (qz & 0x3FFFFFFF)`). `SITE_MEMO` jest statycznym `ThreadLocal` trzymającym ostatnie `Binding` (stan losowania i szumy), co przy trwałych wątkach roboczych przetrzymuje stan zamkniętego świata; użyć słabej referencji albo czyścić przy odpięciu.
+- JUnit na `VanillaForestWorld.VERTICAL` (Y 63 = 0 m, Y 88 = 250 m, Y 128 = 650 m, `blocksForMeters` i `metersForBlocks` odwrotne) oraz opcjonalnie raport liczby modrzewi powyżej i poniżej Y 88–128 w spisie `vanilla_forests` (kryterium DR1 „0 modrzewi poza zasięgiem” w W1 nie ma testu).
+- Zgodność z paczką testową: C2ME 0.4.2-alpha.0.88 (`opts-natives-math`, `MixinBiomeAccess`) robi `@Overwrite` na `BiomeManager.getBiome(III)`; z analizy `@WrapOperation` w `BiomeManagerMixin` nadal działa (wstrzyknięcia po nadpisaniach, ciało nadal woła `BiomeResolver.getNoiseBiome(III)` raz), ale przy `defaultRequire 1` każda zmiana po stronie C2ME wywróci start. INT: `determinism -Pscales=w1` z `-Poptimization` (C2ME) i start z pełną paczką w partii DR4R; dopisać do mapy testów (obszar `mixins`). Lithium nie ma mixinów `BiomeManager` ani `applyBiomeDecoration`.
+- Spójność dokumentacji: lista „Do sprawdzenia w grze” stopnia 1 mówi, że `/polishforests here` w dżungli pokazuje biom wanilii, a stopień 2 że łęg wiązowo-jesionowy (obowiązuje stopień 2). Pominięcie `bamboo_vegetation` odbiera też domyślne płaty `grass_jungle` w `bamboo_jungle`.
+- Dodatkowo do mapy testów: determinizm W1 z C2ME (punkt wyżej) i okna `taiga`, `windswept_forest`.
