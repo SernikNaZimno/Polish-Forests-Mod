@@ -88,3 +88,10 @@ Zamykający `tools/dev/run-tests fastTest -PtestForks=2` (heavy, bez lokalnego `
 3. Wiosną (`/polishforests find biome oak_hornbeam_forest`, marzec–czerwiec) podejdź do lochy z warchlakami: najpierw pozorowana szarża bez obrażeń, locha staje ok. 2,5–3 bloków przed tobą (nie wpada na gracza); stój — nic się nie dzieje; podejdź jeszcze bliżej (< 2,5 bloku) — prawdziwa szarża z jednym uderzeniem i ucieczka.
 5. Wejdź na głaz albo pień wyżej niż 1 blok i uderz dzika z góry (np. strzałą): dzik podbiega pod spód, po ok. 10 s rezygnuje i ucieka; na równym gruncie ostatnie metry biegnie prosto na gracza, także między krzewami.
 4. `/difficulty peaceful` albo `/gamerule polishforests:boar_aggression false`: dzik po uderzeniu tylko ucieka (jak w 1.0); w trybie kreatywnym też tylko ucieka.
+
+## Commity
+
+- `d536343` FAA (WIP): moderate aggression of the wild boar (etap 1: kod, JUnit, gametest)
+- `0372f46` docs: FAA lane proposal, stage 1
+- `c7105ed` FAA (WIP): fixes after the first aggression game test (etap 2)
+- `8e91f36` FAA: moderate boar aggression, stage 2 (game test fixes) — ostatni commit kodu; gametest przebieg 9 i fastTest na tym kodzie
