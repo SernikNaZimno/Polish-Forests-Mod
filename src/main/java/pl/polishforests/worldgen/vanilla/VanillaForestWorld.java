@@ -368,7 +368,11 @@ public final class VanillaForestWorld implements ForestWorld {
 		return h;
 	}
 
-	/** The site forest of the quart column (qx, qz) of a host (memoized per thread). */
+	/**
+	 * The site forest of the quart column (qx, qz) of a host (memoized per thread). The key holds the host too: the quarts
+	 * of one column can hold biomes of different hosts (the vanilla biome changes with the height), and a key of the column
+	 * alone made the answer depend on which quart asked first, so on the order of the chunks (determinism, plains window).
+	 */
 	private @Nullable HabitatBiome siteAt(VanillaSites.Host host, int qx, int qz) {
 		Binding b = binding();
 		SiteMemo memo = SITE_MEMO.get();
@@ -376,7 +380,7 @@ public final class VanillaForestWorld implements ForestWorld {
 			memo.sites.clear();
 			memo.binding = b;
 		}
-		long key = (long) qx << 32 | qz & 0xFFFF_FFFFL;
+		long key = (long) host.ordinal() << 42 | ((long) qx & 0x1F_FFFFL) << 21 | (long) qz & 0x1F_FFFFL;
 		byte known = memo.sites.getOrDefault(key, (byte) -1);
 		if (known < 0) {
 			Climate.TargetPoint p = b.climates().get().sample(qx, QuartPos.fromBlock(SURFACE_BIOME_Y), qz);

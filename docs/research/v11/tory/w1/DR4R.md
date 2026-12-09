@@ -22,7 +22,27 @@ Propozycja toru dla INT (plan `docs/07` §2.1, V11-2 b, V11-3 a; `docs/05` §3 D
 
 **Commit etapu 1:** WIP (lista w raporcie kroku). Przebiegi w grze etapu 1: patrz „Zamówione gametesty”.
 
-**Etap 2 (do zrobienia):** 10 brakujących lasów przez typ siedliskowy z map wanilii (V11-3 a), zasięgi Dbb i modrzewia od H (M3-11), okna W1 `determinism` i `vanilla_forests` rozszerzone o nowe biomy, KD z `docs/05` DR4.
+**Etap 2:** patrz niżej.
+
+## Stan po DR4R, etap 2 (2026-12-09)
+
+**Co zrobiono (V11-3 a, KD z `docs/05` DR4):**
+
+- **10 brakujących lasów z typu siedliskowego map wanilii** (`VanillaSites`, czysta Java): bór suchy, bór wilgotny, bór bagienny, bór nadmorski, łęg wierzbowo-topolowy, łęg jesionowo-olszowy, łęg wiązowo-jesionowy, jedlina wyżynna, olszyna górska (olsza szara), kosodrzewina. Reguły na wartościach próbnika klimatu wanilii kolumny ćwierćbloku (temperatura, wilgotność, kontynentalność, erozja, `weirdness`, wysokość bazowa z `depth`) plus dwa nowe szumy z solami `vanilla_forests.site_bands` (fala 160) i `vanilla_forests.site_patches` (fbm, fala 384). Lista reguł: DR4R-g. Biom gospodarza: zamienione lasy (grąd, las mieszany, buczyna → liściasty; bory → sosnowy; buczyna górska → wzgórza; świerczyna → góry) i biomy wanilii bez lasu (`plains`, `sunflower_plains`, `windswept_hills`, `windswept_gravelly_hills`, `meadow`, `grove`, `snowy_slopes`).
+- **Teren bez zmian z konstrukcji:** źródło biomów (`VanillaForestsBiomeSource`) dalej daje tylko zamiany etapu DR4a; biom lasu siedliskowego trafia do sekcji chunka dopiero na początku jego własnej dekoracji (`VanillaForestWorld.writeSites`, wtedy wszyscy sąsiedzi mają gotowy teren, więc reguły powierzchni nigdy go nie widzą). W czasie dekoracji mixin `BiomeManagerMixin` (odczyt przez `WorldGenRegion`) zwraca las siedliskowy niezależnie od tego, czy sąsiad był już przepisany — wynik nie zależy od kolejności. Zbiór biomów dekoracji (`applyBiomeDecoration`) zawsze dostaje 10 uchwytów lasów siedliskowych. Kolumny lasów siedliskowych nie dostają wierzchu gleby moda przy dołączeniu (wierzch jest częścią skrótu terenu) — gleba przyjdzie z opcją W1S.
+- **Kolejność cech bez zmian:** uchwyty lasów siedliskowych dopisane na końcu `possibleBiomes` mają te same listy cech co biomy siedlisk (nośniki FOREST, WETLAND, MOUNTAIN już są), więc `FeatureSorter` i ziarna cech się nie ruszają (nowy test `VanillaFeatureOrderTest.theSiteForestsMoveNoFeature`).
+- **Klimat kolumny (C2):** las siedliskowy bierze temperaturę niezamienionego biomu wanilii ćwierćbloku (`vanillaBase` dla `isSite`). Kosodrzewina przyjmuje `snow_block` jako grunt (strome stoki śnieżne).
+- **Skala pionowa W1 (M3-11):** `VanillaForestWorld.vertical()` = 10 m na blok nad poziomem morza Y 63 (DR4R-h); daje zasięg modrzewia od H w W1. **Dbb** (dąb bezszypułkowy) od H nie wchodzi w tym torze: gatunek `SESSILE_OAK` jest, ale sadzi go dopiero DR2 (tor DR, niescalony tutaj) — DR2 użyje tej samej skali pionowej.
+- **`/polishforests find biome`** zna wszystkie 18 lasów w W1 (`VanillaForests.presentBiomes()`: zamiany, potem lasy siedliskowe); `/locate biome polishforests:<las siedliskowy>` ich nie znajduje (źródło biomów ich nie zwraca, DR4R-k). `/polishforests here` na kolumnie drzewostanu (dżungla, gaj wiśniowy itd.) pokazuje teraz siedlisko lasu drzewostanu.
+- **Gametesty (kod):** `vanilla_forests` — `find biome` wszystkich 18 lasów (porażka, gdy któregoś brak), spis gęstości każdego znalezionego lasu siedliskowego (tylko raport, jak buczyna górska), licznik chunków z lasem siedliskowym. `determinism` — okna W1 `river`, `snowy_slopes`, `jungle` dopisane po czterech oknach DR4a (narożniki dawnych okien bez zmian; referencja sprzed DR4R nie ma ich wpisów, tylko ostrzeżenie); kolumna lasu siedliskowego to strefa `W`; `snowy_slopes` dopisane do `W1Windows.CHANGED`.
+- **JUnit:** nowy `VanillaSitesTest` (8: 18 lasów = `ForestBlend.FORESTS`, kody kanoniczne, gospodarze, wysokość bazowa, przegląd przestrzeni klimatu daje wszystkie 10 lasów, przypadki brzegu rzeki, wybrzeża, suchej wyżyny, boru bagiennego, jedliny i stoków), `VanillaFeatureOrderTest` (+1).
+
+**Wyniki w grze (etap 2, maszyna, 2026-12-09 wieczorem, użytkownik nie grał):**
+
+- `vanilla_forests` PASS (ok. 6 min): `find biome` 18 z 18 lasów (4 s; lasy siedliskowe 1,7–3,6 tys. m od startu); 0 kłód wanilii jako pni we wszystkich spisach (głąb lasów, własne kolumny 18 lasów, 8 spisów otwartego terenu); determinizm „raster against reverse order” teren 0, dekoracja 3,92% (etap 1: 3,05%; próg 5%); biomy siedlisk w spisie 31,0% próbek (etap 1: 27,2%; grąd 13,4 → 10,5%, część brzegów rzek to teraz łęgi). Udziały lasów siedliskowych w spisie: bór nadmorski 2,2%, łęg wiązowo-jesionowy 2,3%, łęg wierzbowo-topolowy 1,8%, łęg jesionowo-olszowy 1,6%, bór wilgotny 0,8%, bór suchy 0,4%, jedlina 0,4%, olszyna górska 0,3%, kosodrzewina 0,3%, bór bagienny < 0,05% (rzadki, ale `find biome` go znajduje, 3,6 tys. m).
+- Pnie planera na 1000 suchych własnych kolumn (próg lasów DR4a 30, dla lasów siedliskowych tylko raport): bór suchy 30,0, bór wilgotny 47,6, bór bagienny 33,1, bór nadmorski 48,4, łęg wierzbowo-topolowy 51,5, łęg jesionowo-olszowy 42,0, łęg wiązowo-jesionowy 48,0, jedlina 29,8, olszyna górska 35,9, kosodrzewina 6,9 (zarośla: krzewiaste pnie, mało pni na chunk — zgodnie z profilem). 8 lasów DR4a: 42,4–63,9 (≥ 30 jak w 1.0).
+- `determinism -Pscales=w1 -PdeterminismStepZones` wobec 1.0 (P6-f): DET_PLACEHOLDER
+
 
 ## Spis cech drzew wanilii 26.3 w biomach świata W1 (etap 1 a)
 
@@ -68,20 +88,31 @@ Propozycja toru dla INT (plan `docs/07` §2.1, V11-2 b, V11-3 a; `docs/05` §3 D
 | DR4R-d | Blady ogród | Bez bladego dębu znikają serca skrzypienia (10% drzew wanilii), więc w W1 nie ma skrzypienia. Mech blady i kwiaty zostają |
 | DR4R-e | Rodzaj kolumny drzewostanu | Biom wanilii zostaje (teren, powierzchnia, trawa, kwiaty, moby), sadzą się tylko drzewa planowanego drzewostanu lasu (kod z pokryciem `OPEN`), bez runa, martwego drewna, fauny i gleby moda — jak w gaju DR4-lite. Pełny las moda w tych biomach wymagałby zamiany biomu (zmiana powierzchni, czyli terenu okna) |
 | DR4R-f | Strefa `W` okien W1 | Wszystkie biomy wanilii z cechą drzew (`TREE_BIOMES`, 34 biomy, także rzeki i oceany), bo ich dekoracja się zmienia; `-PdeterminismStepW1` dopuszcza różnice dekoracji tylko tam (i w `E`, `f`) |
+| DR4R-g | Reguły lasów siedliskowych (`VanillaSites.site`, kolejno) | 1) stoki śnieżne → kosodrzewina; 2) pas nadrzeczny za brzegiem doliny wanilii (\|weirdness\| od 0,05 do 0,05 + 0,07·(1 + 0,4·pasmo), kontynentalność od −0,19): wzgórza, góry albo wysokość bazowa od Y 110 → olszyna górska; bory → bór wilgotny; chłodno (temperatura < −0,15) albo od Y 88 → łęg jesionowo-olszowy; inaczej bliżej wody (45% szerokości) łęg wierzbowo-topolowy, dalej łęg wiązowo-jesionowy; 3) niziny (równiny, liściaste, bory) w pasie wybrzeża (kontynentalność od −0,19 do −0,11 + 0,03·pasmo) → bór nadmorski; 4) bory: płasko (erozja od 0,45) i wilgotne płaty → bór bagienny, suche płaty (< −0,3) → bór suchy, wilgotne (> 0,45) → bór wilgotny; 5) równiny: sucho (wilgotność < −0,35) od Y 76 na suchych płatach → bór suchy; chłodno, płasko, wilgotne płaty → bór bagienny; 6) wzgórza (`windswept_*`, buczyna górska) na płatach > −0,1 → jedlina wyżynna; 7) inaczej biom bez zmian. Brzeg rzeki wanilii = \|weirdness\| < 0,05 (doliny), więc łęgi stoją na brzegach, nie w korycie |
+| DR4R-h | Skala pionowa W1 | 10 m na blok nad Y 63 (liniowo; szczyt Y 319 ≈ 2560 m n.p.m.), jak dla zasięgów od H w „Polsce” w przybliżeniu; potrzebna modrzewiowi (DR1) i Dbb (DR2) |
+| DR4R-i | Flagi lasów siedliskowych W1 | Jedlina: jodła, buk, świerk; bór wilgotny, bór bagienny, olszyna górska, kosodrzewina: świerk (domieszka świerka jak w „Polsce” w tych siedliskach); pozostałe bez flag |
+| DR4R-j | Gleba lasów siedliskowych | Wierzch gleby wanilii (bez gleby moda), bo wierzch pisany przy dołączeniu wchodzi do skrótu terenu; gleba moda w lasach siedliskowych z opcją W1S (I.22) |
+| DR4R-k | `/locate biome` lasów siedliskowych | Nie znajduje ich (źródło biomów zwraca tylko zamiany DR4a, by teren został); do szukania służy `/polishforests find biome` (wszystkie 18 lasów) |
 
 ## Wpisy mapy testów (dla `docs/mapa-testow.md` i `tools/dev/test_plan.py`)
 
 - Obszar `vanilla_world`: dopisać `VanillaTreeFeaturesTest` (spis cech drzew wanilii z jara gry = filtr, decyzje biomów; szybki, ok. 1 s) do listy JUnit obok `VanillaForestsTest`.
 - Punkt 12a mapy: „od DR4R filtr obejmuje wszystkie cechy drzew wanilii; spis otwartego terenu w `vanilla_forests` ma opcjonalne biomy `savanna`, `snowy_plains`, `windswept_hills`, `jungle`, `cherry_grove`; strefa `W` okien W1 to `VanillaForests.TREE_BIOMES`”.
 
+- Etap 2: obszar `vanilla_world` dopisuje `VanillaSitesTest` (reguły lasów siedliskowych, ok. 1 s) i `VanillaFeatureOrderTest` (kolejność cech po dopisaniu lasów siedliskowych); obszar `mixins` obejmuje `BiomeManagerMixin`. Polecenie `determinism -Pscales=w1` po zmianie lasów siedliskowych: `-PdeterminismStepZones` (dopuszcza zmiany w strefach `F`, `W`, `E`, `f`, `B`), bo modrzew od H zmienia też lasy DR4a (`F`); `-PdeterminismStepW1` tylko, gdy lasy DR4a się nie zmieniają.
+- Punkt 12a mapy: „od DR4R etap 2 okna W1 to 7 okien (`river`, `snowy_slopes`, `jungle` dopisane), kolumna lasu siedliskowego to strefa `W`; `vanilla_forests` sprawdza `find biome` wszystkich 18 lasów”.
+
 ## Zamówione gametesty (polecenia w `handoff/v11/W1/DR4R/runs.md`)
 
 1. `vanilla_forests` (ok. 6–9 min): 0 drewna wanilii na otwartym terenie wszystkich spisów, pnie planera na wrzosowisku sawanny i w drzewostanie dżungli i gaju wiśniowego.
 2. `determinism -Pscales=w1 -PdeterminismStepW1 -PdeterminismReference=<referencja W1 1.0, P6-f>/plain.txt` (ok. 8–10 min): teren okien W1 0 różnic, dekoracja tylko w strefach `W`, `E`, `f`, „Polska” nie biegnie (`-Pscales=w1`).
+3. Etap 2: `vanilla_forests` (ok. 6 min): `find biome` 18 z 18, 0 kłód wanilii, teren 0 w porównaniu kolejności.
+4. Etap 2: `determinism -Pscales=w1 -PdeterminismStepZones -PdeterminismReference=<P6-f>/plain.txt` (ok. 8 min): teren dawnych okien W1 0 różnic wobec 1.0, dekoracja poza strefą `.` może się różnić, nowe okna bez wpisów w referencji (ostrzeżenie).
 
 ## Linia BRIEF
 
 - DR4R etap 1 (tor W1): żaden biom W1 nie sadzi drzew wanilii (filtr = spis 27 cech drzew 26.3, `VanillaTreeFeaturesTest`); sawanny i równiny śnieżne z samotnymi sosnami i brzozami, dżungle, namorzyn, gaj wiśniowy, blady ogród, `dappled_forest` i `wooded_badlands` z drzewostanem lasu moda; etap 2: 10 brakujących lasów.
+- DR4R etap 2 (tor W1): wszystkie 18 lasów moda w W1 — 10 brakujących z typu siedliskowego map wanilii (`VanillaSites`: brzegi rzek → łęgi i olszyna górska, wybrzeża → bór nadmorski, płaskie wilgotne niziny → bór bagienny, suche wyżyny → bór suchy, wzgórza → jedlina, stoki śnieżne → kosodrzewina), biom zmienia się dopiero w dekoracji (teren W1 bez zmian), `find biome` znajduje wszystkie 18; modrzew od H przez skalę 10 m na blok; Dbb od H czeka na DR2.
 
 ## Do sprawdzenia w grze (nowy świat „Default + Polish Forests”)
 
@@ -90,10 +121,21 @@ Propozycja toru dla INT (plan `docs/07` §2.1, V11-2 b, V11-3 a; `docs/05` §3 D
 - `/locate biome minecraft:cherry_grove` i `/locate biome minecraft:pale_garden`: grąd i buczyna planera, bez wiśni i bladych dębów (bez skrzypienia).
 - `/locate biome minecraft:dappled_forest`: topole i wierzby planera; `/locate biome minecraft:mangrove_swamp`: olsze na suchych kolumnach błota.
 - `/locate biome minecraft:meadow`: tylko drzewa planera (bez dużego dębu z ulem); `/polishforests find biome oak_hornbeam_forest`: brzeg grądu bez drzew wanilii.
+- Etap 2: `/polishforests find biome willow_poplar_forest` i `/polishforests find biome elm_ash_forest`: łęgi na brzegu rzeki wanilii (teren i koryto wanilii, drzewa planera, wierzby i topole bliżej wody, wiązy i jesiony dalej); `/polishforests here` pokazuje łęg.
+- `/polishforests find biome coastal_pine_forest`: bór nadmorski przy plaży; `/polishforests find biome bog_woodland`: bór bagienny na płaskiej nizinie (rzadki, ok. 3,6 tys. m od startu ziarna testu).
+- `/polishforests find biome dry_pine_forest` i `/polishforests find biome moist_pine_forest`: płaty borów w borze mieszanym i świeżym albo na suchej równinie.
+- `/polishforests find biome upland_fir_forest`: jodły i buki na wzgórzach `windswept_hills`; `/polishforests find biome gray_alder_forest`: olsza szara nad potokiem w górach.
+- `/polishforests find biome dwarf_pine_scrub`: kosodrzewina na stokach śnieżnych (na śniegu, rzadka, krzewiasta).
+- `/polishforests find biome ash_alder_forest`: łęg jesionowo-olszowy nad rzeką w chłodnej albo wyżej położonej okolicy.
+- `/locate biome minecraft:jungle`, potem `/polishforests here`: druga linia pokazuje siedlisko łęgu wiązowo-jesionowego (drzewostan).
 
 ## Otwarte sprawy
 
-- `find biome` zna w W1 tylko biomy siedlisk z tabeli zamian, więc lista używa `/locate biome` dla biomów wanilii (jak DR4-lite). `here` na kolumnie drzewostanu nie pokazuje lasu drzewostanu (drobiazg do etapu 2 albo porządkowego).
+- `find biome` zna w W1 wszystkie 18 lasów (etap 2); dla biomów wanilii lista używa `/locate biome`. `here` na kolumnie drzewostanu pokazuje las drzewostanu (etap 2).
+- Dbb od H w W1 czeka na DR2 (tor DR): skala pionowa W1 jest gotowa (DR4R-h).
+- Jedlina 29,8 i bór suchy 30,0 pni na 1000 suchych kolumn (tuż przy progu 30 lasów DR4a; lasy siedliskowe tylko raport): strome skaliste wzgórza i suche wyżyny. Do kroku porządkowego: ewentualnie próg osobno dla lasów siedliskowych.
+- Bór bagienny rzadki (< 0,05% próbek spisu): warunek płasko + wilgotne płaty w borach i chłodnych równinach. Do CP: czy ma być częstszy (np. erozja od 0,35).
+- Koszt: zapis biomów lasów siedliskowych (1164 chunki w przebiegu) i odczyt przez filtr w dekoracji — pomiar w A/B nr 1 (INT, `quiet-pending.md`).
 - Koszt: drzewostan planowany w dżunglach i bladym ogrodzie jest gęsty (dżungla wanilii miała ok. 50 prób na chunk), pomiar w A/B nr 1 (INT).
 
 ## Problemy blokujące
