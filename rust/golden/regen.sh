@@ -2,7 +2,7 @@
 # Regenerates the golden files of the Rust port from the Java mod (read-only use of src/main/java).
 # Compiles a copy of the pure-Java worldgen packages with javac (no Gradle, no Minecraft) plus GoldenDump.
 #
-# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand tree; default all)
+# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand tree ecotone surface; default all)
 # On this machine run it through the slot tool: slot.sh run light -- bash rust/golden/regen.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -11,13 +11,20 @@ jdk="${PF_JDK:-$(sed -n 's/^org.gradle.java.home=//p' "$root/gradle.properties")
 build="$here/build"
 rm -rf "$build"
 mkdir -p "$build/src/pl/polishforests/worldgen" "$build/classes"
-for pkg in landscape habitat memo tree; do
+for pkg in landscape habitat memo tree surface norms; do
 	cp -r "$root/src/main/java/pl/polishforests/worldgen/$pkg" "$build/src/pl/polishforests/worldgen/"
 done
-# The planners of feature/plan (TransectPalettes needs the norms package, which the dump does not use).
-mkdir -p "$build/src/pl/polishforests/worldgen/feature"
+# The planners of feature/plan; SubSeason (java.time only) for the norms package of TransectPalettes; the vertical
+# mappings and the loose cover of the chunk package for the surface package.
+mkdir -p "$build/src/pl/polishforests/worldgen/feature" "$build/src/pl/polishforests/season" "$build/src/pl/polishforests/worldgen/chunk"
 cp -r "$root/src/main/java/pl/polishforests/worldgen/feature/plan" "$build/src/pl/polishforests/worldgen/feature/"
-rm "$build/src/pl/polishforests/worldgen/feature/plan/TransectPalettes.java"
+cp "$root/src/main/java/pl/polishforests/season/SubSeason.java" "$build/src/pl/polishforests/season/"
+for f in LooseCover VerticalScale PolandDimension; do
+	cp "$root/src/main/java/pl/polishforests/worldgen/chunk/$f.java" "$build/src/pl/polishforests/worldgen/chunk/"
+done
+# Compile stubs of the few Minecraft types and the one Minecraft-bound mod class (PolandScale) those three name in code
+# the dump never runs (codecs, the level height check).
+cp -r "$here/java/stubs/." "$build/src/"
 cp -r "$here/java/golden" "$build/src/"
 # javac runs on Windows: give it Windows paths, quoted in the argument file (the repository path has spaces).
 win() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }

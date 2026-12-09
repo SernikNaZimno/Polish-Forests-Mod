@@ -1,6 +1,6 @@
 //! `java.lang.StrictMath` functions the tree planners use, ported from the JDK's `FdLibm.java` (fdlibm 5.3), so the
 //! results equal Java's bit for bit on every platform: `sin`, `cos`, `tan` (argument reduction for |x| up to
-//! 2^19·π/2, far beyond the angles of the planners), `pow` and `ieee_remainder`.
+//! 2^19·π/2, far beyond the angles of the planners), `pow`, `ieee_remainder` and `log1p`.
 //!
 //! The planners of the tree package call `StrictMath` (the tree shape planner) and `Math.sin`/`cos` (the root, dead
 //! wood and creeping shrub planners). HotSpot computes `Math.sin`/`cos` with its own intrinsic, which may differ from
@@ -547,6 +547,84 @@ pub fn ieee_remainder(x0: f64, p0: f64) -> f64 {
         }
     }
     with_hi(x, hi(x) ^ sx)
+}
+
+const LN2_HI: f64 = 6.93147180369123816490e-01;
+const LN2_LO: f64 = 1.90821492927058770002e-10;
+const TWO54: f64 = 1.80143985094819840000e+16;
+const LP1: f64 = 6.666666666666735130e-01;
+const LP2: f64 = 3.999999999940941908e-01;
+const LP3: f64 = 2.857142874366239149e-01;
+const LP4: f64 = 2.222219843214978396e-01;
+const LP5: f64 = 1.818357216161805012e-01;
+const LP6: f64 = 1.531383769920937332e-01;
+const LP7: f64 = 1.479819860511658591e-01;
+
+/// `StrictMath.log1p` (fdlibm `s_log1p.c`; `Math.log1p` delegates to it).
+pub fn log1p(x: f64) -> f64 {
+    let hx = hi(x);
+    let ax = hx & EXP_SIGNIF_BITS;
+    let mut k = 1;
+    let mut f = 0.0;
+    let mut hu = 0;
+    let mut c = 0.0;
+    if hx < 0x3FDA_827A {
+        if ax >= 0x3ff0_0000 {
+            return if x == -1.0 { f64::NEG_INFINITY } else { f64::NAN };
+        }
+        if ax < 0x3e20_0000 {
+            return if TWO54 + x > 0.0 && ax < 0x3c90_0000 { x } else { x - x * x * 0.5 };
+        }
+        if hx > 0 || hx <= 0xbfd2_bec3u32 as i32 {
+            k = 0;
+            f = x;
+            hu = 1;
+        }
+    }
+    if hx >= 0x7ff0_0000 {
+        return x + x;
+    }
+    if k != 0 {
+        let mut u;
+        if hx < 0x4340_0000 {
+            u = 1.0 + x;
+            hu = hi(u);
+            k = (hu >> 20) - 1023;
+            c = if k > 0 { 1.0 - (u - x) } else { x - (u - 1.0) };
+            c /= u;
+        } else {
+            u = x;
+            hu = hi(u);
+            k = (hu >> 20) - 1023;
+            c = 0.0;
+        }
+        hu &= 0x000f_ffff;
+        if hu < 0x6a09e {
+            u = with_hi(u, hu | 0x3ff0_0000);
+        } else {
+            k += 1;
+            u = with_hi(u, hu | 0x3fe0_0000);
+            hu = (0x0010_0000 - hu) >> 2;
+        }
+        f = u - 1.0;
+    }
+    let hfsq = 0.5 * f * f;
+    let kf = k as f64;
+    if hu == 0 {
+        if f == 0.0 {
+            if k == 0 {
+                return 0.0;
+            }
+            c += kf * LN2_LO;
+            return kf * LN2_HI + c;
+        }
+        let r = hfsq * (1.0 - 0.66666666666666666 * f);
+        return if k == 0 { f - r } else { kf * LN2_HI - ((r - (kf * LN2_LO + c)) - f) };
+    }
+    let s = f / (2.0 + f);
+    let z = s * s;
+    let r = z * (LP1 + z * (LP2 + z * (LP3 + z * (LP4 + z * (LP5 + z * (LP6 + z * LP7))))));
+    if k == 0 { f - (hfsq - s * (hfsq + r)) } else { kf * LN2_HI - ((hfsq - (s * (hfsq + r) + (kf * LN2_LO + c))) - f) }
 }
 
 #[cfg(test)]

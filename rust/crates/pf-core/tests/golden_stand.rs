@@ -7,11 +7,20 @@
 //! `tree_stand.json` and replays the two functions of the landscape model the stand map calls: the classifier codes the
 //! forest blend samples (`sample` lines) and the Tatra park (`park` lines). Everything else is computed here and must
 //! match bit for bit; a sample or park point Java never asked for fails the test as well.
+//!
+//! The `seed_to_codes_*` tests close the loop "seed → trees" in Rust: they compute the chunks' tree codes themselves, as
+//! `TreeStandFeature` gets them (the landscape model's samples of the chunk and its 8 neighbors, the classifier, the
+//! world's `ForestBlend` on the classifier and `Ecotone.effective` of the tree layer), and the water depths from the
+//! column samples (`StandDump`'s stand-in for the surface plan of the game: water level above the surface, at least
+//! one block, the same approximation on both sides), and compare them with the recorded ones.
 
 mod common;
 
 use common::{require, Fields};
+use pf_core::habitat::{HabitatClassifier, Mode};
+use pf_core::landscape::{LandscapeModel, LandscapeScale};
 use pf_core::noise::Noise;
+use pf_core::stand::ecotone::{self, Layer, Region};
 use pf_core::stand::forest_blend::{ForestBlend, SHARES};
 use pf_core::stand::species_ramp::{self, WAVELENGTH};
 use pf_core::stand::tree_stand_plan::{self, Candidates, Stand};
@@ -358,4 +367,100 @@ fn palette_loads() {
     let p = palette();
     assert!(p.plan.layered(), "the generated palette has layered stands");
     assert_eq!(p.trees.len(), p.species.len());
+}
+
+/// The loop "seed → tree codes and water depths" of the chunks of a world, computed in Rust.
+fn seed_to_codes(world: &str) {
+    let lines = require(&format!("stand_{world}.txt"));
+    let mut header = Fields::new(&lines[0]);
+    assert_eq!(header.word(), "world");
+    let seed = header.l();
+    let k = header.f();
+    header.f();
+    let present_day = header.b();
+    let scale = if world.starts_with("gameplay") { LandscapeScale::GAMEPLAY } else { LandscapeScale::REALISTIC };
+    let model = Arc::new(LandscapeModel::new(seed, scale, 1.0, true));
+    let mode = if present_day { Mode::PRESENT_DAY } else { Mode::NATURAL };
+    let classifier = Arc::new(HabitatClassifier::with_model(seed, model.clone(), mode));
+    let sampler = {
+        let (model, classifier) = (model.clone(), classifier.clone());
+        move |x: i32, z: i32| -> i32 { classifier.classify(&model.sample(x as f64, z as f64), x as f64, z as f64) }
+    };
+    let blend = ForestBlend::new(seed, k, Box::new(sampler.clone()));
+    let mut chunk_codes: HashMap<(i32, i32), Vec<i32>> = HashMap::new();
+    let (mut chunks, mut bad) = (0usize, Vec::new());
+    let mut iter = lines.iter().peekable();
+    while let Some(line) = iter.next() {
+        if !line.starts_with("chunk ") {
+            continue;
+        }
+        let mut f = Fields::new(line);
+        f.word();
+        let (cx, cz) = (f.i(), f.i());
+        let mut java_codes: Vec<i32> = Vec::new();
+        let mut java_depth: Vec<i32> = Vec::new();
+        while let Some(next) = iter.peek() {
+            if next.starts_with("chunk ") {
+                break;
+            }
+            let l = iter.next().unwrap();
+            if let Some(rest) = l.strip_prefix("codes ") {
+                java_codes = rest.split_whitespace().map(|w| w.parse().unwrap()).collect();
+            } else if let Some(rest) = l.strip_prefix("depth ") {
+                java_depth = rest.split_whitespace().map(|w| w.parse().unwrap()).collect();
+            }
+        }
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                chunk_codes.entry((cx + dx, cz + dz)).or_insert_with(|| {
+                    (0..256).map(|i| sampler((cx + dx) * 16 + (i >> 4), (cz + dz) * 16 + (i & 15))).collect()
+                });
+            }
+        }
+        let mut around: [Option<&[i32]>; 9] = [None; 9];
+        for dx in -1..=1i32 {
+            for dz in -1..=1i32 {
+                around[((dx + 1) * 3 + dz + 1) as usize] = Some(chunk_codes[&(cx + dx, cz + dz)].as_slice());
+            }
+        }
+        let region = Region::of(cx, cz, &around, k).with_blend(Some(&blend));
+        let codes = ecotone::effective(&region, Layer::TREES, seed, ecotone::TREES_SALT, 1);
+        let depth: Vec<i32> = (0..256)
+            .map(|i| {
+                let s = model.sample((cx * 16 + (i >> 4)) as f64, (cz * 16 + (i & 15)) as f64);
+                if s.has_water() { 1.max((s.water_level as f64 - s.surface).ceil() as i32) } else { 0 }
+            })
+            .collect();
+        if codes != java_codes {
+            let n = codes.iter().zip(&java_codes).filter(|(a, b)| a != b).count();
+            bad.push(format!("chunk {cx} {cz}: {n} tree codes differ"));
+        }
+        if depth != java_depth {
+            bad.push(format!("chunk {cx} {cz}: water depths differ"));
+        }
+        chunks += 1;
+    }
+    println!("seed to codes {world}: {chunks} chunks, {} chunk code sets sampled", chunk_codes.len());
+    assert!(chunks > 0);
+    assert!(bad.is_empty(), "{world}: {bad:#?}");
+}
+
+#[test]
+fn seed_to_codes_gameplay_a() {
+    seed_to_codes("gameplay_a");
+}
+
+#[test]
+fn seed_to_codes_gameplay_b() {
+    seed_to_codes("gameplay_b");
+}
+
+#[test]
+fn seed_to_codes_realistic_a() {
+    seed_to_codes("realistic_a");
+}
+
+#[test]
+fn seed_to_codes_realistic_b() {
+    seed_to_codes("realistic_b");
 }

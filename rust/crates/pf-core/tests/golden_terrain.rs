@@ -6,6 +6,8 @@
 //! to 1e-6 m.
 //!
 //! The files are read from the mod's test resources (read only); the test is skipped when they are missing.
+//!
+//! The test takes 1–6 minutes, so it runs only with `PF_SLOW_TESTS=1` (otherwise it prints a skip note and passes).
 
 use pf_core::landscape::{ColumnSample, LandscapeModel, LandscapeScale, LandscapeType, NO_WATER};
 use sha2::{Digest, Sha256};
@@ -152,12 +154,25 @@ fn check(file: &str, tatra: bool) {
     assert!(bad.is_empty(), "{file}: patches differ: {bad:#?}");
 }
 
+/// Whether the slow tests are switched on (`PF_SLOW_TESTS=1`); prints a skip note otherwise.
+fn slow(test: &str) -> bool {
+    let on = std::env::var("PF_SLOW_TESTS").is_ok_and(|v| v == "1");
+    if !on {
+        eprintln!("{test}: skipped (1-6 minutes); set PF_SLOW_TESTS=1 to run it");
+    }
+    on
+}
+
 #[test]
 fn m2_terrain_without_tatras() {
-    check("golden_terrain_m2.txt", false);
+    if slow("m2_terrain_without_tatras") {
+        check("golden_terrain_m2.txt", false);
+    }
 }
 
 #[test]
 fn tatra_terrain() {
-    check("golden_terrain_tatra.txt", true);
+    if slow("tatra_terrain") {
+        check("golden_terrain_tatra.txt", true);
+    }
 }

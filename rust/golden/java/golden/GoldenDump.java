@@ -22,9 +22,11 @@ import pl.polishforests.worldgen.landscape.Noise;
  * <p>Doubles are written with {@link Double#toString}, the shortest decimal that round-trips, which Rust parses back to
  * the same bits. Enums are written as ordinals, booleans as 0/1, Java null as -1.
  *
- * <p>Usage: {@code java -cp <classes> golden.GoldenDump <out dir> [sections...]}; sections: noise, habitat, stand, tree
- * (the stand section reads the generated tree palette from the path in the system property {@value #PALETTE_PROPERTY};
- * the tree section, {@link TreeDump}, the per-tree object planners).
+ * <p>Usage: {@code java -cp <classes> golden.GoldenDump <out dir> [sections...]}; sections: noise, habitat, stand, tree,
+ * ecotone, surface (the stand and ecotone sections read the generated tree palette from the path in the system property
+ * {@value #PALETTE_PROPERTY}; the tree section, {@link TreeDump}, the per-tree object planners; the ecotone section,
+ * {@link EcotoneDump}, the ecotones, vacancies and transects; the surface section, {@link SurfaceDump}, the surface plan
+ * and the plant layer's column plans).
  */
 public final class GoldenDump {
 	static final long SEED_A = 20260927L;
@@ -33,7 +35,7 @@ public final class GoldenDump {
 	public static void main(String[] args) throws IOException {
 		Path out = Path.of(args[0]);
 		Files.createDirectories(out);
-		List<String> sections = args.length > 1 ? List.of(args).subList(1, args.length) : List.of("noise", "habitat", "stand", "tree");
+		List<String> sections = args.length > 1 ? List.of(args).subList(1, args.length) : List.of("noise", "habitat", "stand", "tree", "ecotone", "surface");
 		if (sections.contains("noise")) {
 			noise(out.resolve("noise.txt"));
 		}
@@ -52,6 +54,18 @@ public final class GoldenDump {
 		}
 		if (sections.contains("tree")) {
 			TreeDump.dump(out.resolve("tree.txt"));
+		}
+		if (sections.contains("ecotone")) {
+			StandDump.Palette palette = StandDump.Palette.load(Path.of(System.getProperty(PALETTE_PROPERTY)));
+			EcotoneDump.angles(out.resolve("ecotone_angles.txt"));
+			EcotoneDump.dump(out, palette, LandscapeScale.GAMEPLAY, SEED_A, "gameplay_a", 8_000, false);
+			EcotoneDump.dump(out, palette, LandscapeScale.GAMEPLAY, SEED_B, "gameplay_b", 8_000, true);
+			EcotoneDump.dump(out, palette, LandscapeScale.REALISTIC, SEED_A, "realistic_a", 150_000, false);
+			EcotoneDump.dump(out, palette, LandscapeScale.REALISTIC, SEED_B, "realistic_b", 150_000, true);
+		}
+		if (sections.contains("surface")) {
+			SurfaceDump.dump(out, LandscapeScale.GAMEPLAY, SEED_A, "gameplay_a", 8_000, false);
+			SurfaceDump.dump(out, LandscapeScale.REALISTIC, SEED_B, "realistic_b", 150_000, true);
 		}
 	}
 
