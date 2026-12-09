@@ -125,6 +125,8 @@ Zrobione:
 - **Gametesty:** osika na listach tablic `deadwood`, `felling`, `roots`, `samples` (upuszczone przedmioty); `leaves`, `saplings`, `trees` iterują enumy.
 - **Osiki nie ma jeszcze w żadnej palecie** (grupy klonalne i domieszka to etap 2), więc świat „Polska” i W1 bez zmian poza nowymi blokami.
 
+**Oczekiwane porażki toru po etapie 2 (czytają `src/main/generated`, które INT regeneruje):** `StandDr2Test` (2 testy), `StandPlanHashTest.plansAsBeforeTheStepInOneAndFourThreads` (skrót planów liczy paletę z grupami i podziałem), do tego `RegistrySnapshotTest`, `SpeciesCompletenessTest`, `TreeWoodTest.logDropsFollowTheLootTables`. `ForestIsolationTest` przechodzi w torze tylko dlatego, że wygenerowana paleta nie ma grup ani podziału. **Kolejność INT:** po `runDatagen` (przedtem usunąć `src/main/generated/.cache`) powtórzyć `StandDr2Test`, `StandPlanHashTest` i `ForestIsolationTest`; `StandDr2Test` bez pól DR2 w palecie pada czytelnym komunikatem „regenerate it”.
+
 Odstępstwa: migawka rejestru i `src/main/generated` dla INT (niżej); `SpeciesCompletenessTest`, `RegistrySnapshotTest` i `TreeWoodTest.logDropsFollowTheLootTables` w torze nie przechodzą do datagenu INT (czytają `src/main/generated`). Dąb bezszypułkowy to etap 2. Pomiarów brak (lekki reżim V1-3; świat bez zmian, więc bramka kosztu ma sens dopiero po etapie 2).
 
 ### Drobne wybory (do `docs/00` I)

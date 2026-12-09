@@ -2,6 +2,7 @@ package pl.polishforests.worldgen.feature.plan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -113,12 +114,22 @@ class StandDr2Test {
 	 * every one in a group, groups of at least 3 stems (canopy and young trees of the gaps) in at least half of the
 	 * occurrences [S]; none in the fresh pine forest and the alder carr (palettes without groups).
 	 */
+	/** The generated palette is written by datagen; without the DR2 fields these tests cannot say anything. */
+	private static void requireGeneratedDr2(HabitatBiome forest, boolean clones) {
+		TreeStandPlan.Layers layers = GENERATED.palette.rules().get(GENERATED.palette.ruleFor(code(forest))).layers();
+		if (clones ? layers.clones() == null : layers.split() == null) {
+			fail("src/main/generated has no DR2 " + (clones ? "clones" : "split") + " for " + forest
+					+ ": regenerate it (runDatagen, after deleting src/main/generated/.cache)");
+		}
+	}
+
 	@Test
 	void aspenGrowsInClonalGroups() {
 		StringBuilder report = new StringBuilder();
 		for (HabitatBiome forest : new HabitatBiome[] {HabitatBiome.MIXED_PINE_FOREST, HabitatBiome.MIXED_FOREST,
 				HabitatBiome.OAK_HORNBEAM_FOREST}) {
 			for (boolean natural : new boolean[] {true, false}) {
+				requireGeneratedDr2(forest, true);
 				int[][] plan = plan(forest, natural, null);
 				double canopy = share(count(plan, CrownLayer.CANOPY), Species.ASPEN);
 				// The stems of each group by its key (the groups whose disk reaches the edge of the square left out).
@@ -178,6 +189,7 @@ class StandDr2Test {
 		StringBuilder report = new StringBuilder();
 		for (HabitatBiome forest : new HabitatBiome[] {HabitatBiome.MIXED_PINE_FOREST, HabitatBiome.MIXED_FOREST,
 				HabitatBiome.OAK_HORNBEAM_FOREST, HabitatBiome.LOWLAND_BEECH_FOREST}) {
+			requireGeneratedDr2(forest, false);
 			for (boolean natural : new boolean[] {true, false}) {
 				EnumMap<Species, Integer> in = count(plan(forest, natural, (x, z) -> 1), null);
 				EnumMap<Species, Integer> out = count(plan(forest, natural, (x, z) -> 0), null);
