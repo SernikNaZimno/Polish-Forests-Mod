@@ -166,6 +166,10 @@ razem z solami).
   wyjścia budowy, które jest oznaczone jako lokalne („zawiera tekstury wyliczone z Twoich plików Minecrafta — nie
   rozpowszechniaj”). Wyliczonych plików nigdy nie zapisujemy w repozytorium, nie commitujemy ani nie publikujemy.
   Bez flagi budowa zostaje jak wcześniej (brakujące tekstury, lista w raporcie). Szczegóły w `01-mod-tresci.md`.
+- **D-RH5 (duża): wersja Horizon. Przyjęta 2026-12-09 przez użytkownika: przypinamy fork `TheApple05/horizon` w
+  wersji `62e533e009eb2fa58cbe10948f2e453fa00b94f2`** (oficjalne `horizon-rust/horizon` nie daje się sklonować bez
+  logowania). Pakiet natywny ma `horizon_revision` równe tej wersji; Horizon gracza musi być zbudowany z niej.
+  Przepięcie na nowszą wersję (np. oficjalny Nightly) to osobny krok z ponownym sprawdzeniem adaptera.
 
 ## 7. Dziennik
 
