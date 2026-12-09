@@ -157,7 +157,8 @@ class VanillaSitesTest {
 		assertNull(VanillaSites.site(VanillaSites.Host.PINE, -0.3, 0.2, 0.2, 0, 0.5, 66, 0, 0.1), "the fresh pine forest stays");
 		assertEquals(HabitatBiome.UPLAND_FIR_FOREST, VanillaSites.site(VanillaSites.Host.WINDSWEPT, 0, 0, 0.4, 0, 0.5, 110, 0, 0.2));
 		assertNull(VanillaSites.site(VanillaSites.Host.WINDSWEPT, 0, 0, 0.4, 0, 0.5, 110, 0, -0.5));
-		assertEquals(HabitatBiome.DWARF_PINE_SCRUB, VanillaSites.site(VanillaSites.Host.SLOPE, -0.6, 0, 0.6, -0.8, 0.6, 180, 0, 0));
+		assertEquals(HabitatBiome.DWARF_PINE_SCRUB, VanillaSites.site(VanillaSites.Host.SLOPE, -0.6, 0, 0.6, -0.8, 0.6, 180, 0, 0.4));
+		assertNull(VanillaSites.site(VanillaSites.Host.SLOPE, -0.6, 0, 0.6, -0.8, 0.6, 180, 0, 0));
 		assertNull(VanillaSites.site(VanillaSites.Host.MOUNTAIN, -0.3, 0, 0.6, -0.5, 0.5, 140, 0, 0), "the meadow away from rivers");
 	}
 }

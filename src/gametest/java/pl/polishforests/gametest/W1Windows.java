@@ -36,17 +36,18 @@ final class W1Windows {
 	static final String SCALE = "w1";
 	static final String MODE = "default";
 	/** The names of the windows by index. */
-	static final String[] NAMES = {"forest_edge", "plains", "meadow", "grove", "river", "snowy_slopes", "jungle"};
+	static final String[] NAMES = {"forest_edge", "plains", "meadow", "grove", "river", "snowy_slopes", "jungle", "taiga", "windswept_forest"};
 	/**
 	 * The vanilla biomes (paths in the {@code minecraft} namespace) whose nearest place is the center of each window. Step
 	 * DR4R, stage 2: three windows after the four of DR4a (whose corners stay, the search goes in order): {@code river} (the
 	 * bank of a vanilla river, the floodplain site forests), {@code snowy_slopes} (the dwarf pine scrub) and {@code jungle}
-	 * (the stand of the elm-ash forest of stage 1); a reference written before DR4R has no entries for them (a warning).
+	 * (the stand of the elm-ash forest of stage 1); round 1: {@code taiga} and {@code windswept_forest} (the forests the mod replaces
+	 * that host site forests: the soil tops there must stay those of 1.0); a reference written before DR4R has no entries for them (a warning).
 	 */
 	static final List<Set<String>> BIOMES = List.of(Set.of("forest", "flower_forest"), Set.of("plains", "sunflower_plains"),
-			Set.of("meadow"), Set.of("grove"), Set.of("river"), Set.of("snowy_slopes"), Set.of("jungle"));
+			Set.of("meadow"), Set.of("grove"), Set.of("river"), Set.of("snowy_slopes"), Set.of("jungle"), Set.of("taiga", "old_growth_pine_taiga"), Set.of("windswept_forest"));
 	/** The search origins (blocks) of the windows, apart, so that the windows rarely meet. */
-	static final int[][] ORIGINS = {{0, 0}, {3_072, 0}, {0, 3_072}, {-3_072, 0}, {3_072, 3_072}, {-3_072, -3_072}, {3_072, -3_072}};
+	static final int[][] ORIGINS = {{0, 0}, {3_072, 0}, {0, 3_072}, {-3_072, 0}, {3_072, 3_072}, {-3_072, -3_072}, {3_072, -3_072}, {-6_144, 0}, {0, -6_144}};
 	/**
 	 * The vanilla biomes whose decoration DR4-lite and DR4R change (the trees of the planner instead of the vanilla trees;
 	 * step DR4R: every vanilla biome that stays and lists a vanilla tree feature, {@link VanillaForests#TREE_BIOMES}): zone

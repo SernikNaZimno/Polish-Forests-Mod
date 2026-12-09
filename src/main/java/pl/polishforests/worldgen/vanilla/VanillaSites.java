@@ -58,6 +58,9 @@ public final class VanillaSites {
 	/** Least base height (block Y) of the dry pine forest on the dry plains (the sandy uplands). */
 	public static final int DRY_UPLAND_Y = 76;
 
+	/** The patch noise above which a snowy slope is dwarf pine scrub (round 1 of DR4R: about a third of the slopes). */
+	public static final double SLOPE_PATCH = 0.15;
+
 	private VanillaSites() {
 	}
 
@@ -116,7 +119,8 @@ public final class VanillaSites {
 	 * The site forest of a column of a host, or null when the host stays (the rules of minor choice DR4R-g,
 	 * docs/research/v11/tory/w1/DR4R.md). In order:
 	 * <ol>
-	 * <li>the snowy slopes: the dwarf pine scrub above the timberline;</li>
+	 * <li>the snowy slopes: the dwarf pine scrub on the patches (patch noise above {@value #SLOPE_PATCH}), the rest keeps the
+	 * vanilla slopes with their goats and ores;</li>
 	 * <li>the riparian band beyond the edge of a vanilla valley (|weirdness| from {@value #VALLEY} to {@value #VALLEY} plus
 	 * the band, its width varied by the band noise, inland of the coast): the gray alder forest in the mountains (the
 	 * windswept and mountain hosts, or a base height from Y {@value #MOUNTAIN_Y}), the moist pine forest in the pine forests,
@@ -145,7 +149,9 @@ public final class VanillaSites {
 	public static @Nullable HabitatBiome site(Host host, double temperature, double humidity, double continents, double erosion,
 			double weirdness, double baseY, double band, double patch) {
 		if (host == Host.SLOPE) {
-			return HabitatBiome.DWARF_PINE_SCRUB;
+			// Round 1: only patches of the slopes (about a third), so that the goats, the emerald ore and the infested stone of
+			// the vanilla slopes stay on the rest (the site forest has the habitat feature and spawn lists).
+			return patch > SLOPE_PATCH ? HabitatBiome.DWARF_PINE_SCRUB : null;
 		}
 		double beyond = Math.abs(weirdness) - VALLEY;
 		double width = RIPARIAN_BAND * (1 + 0.4 * band);

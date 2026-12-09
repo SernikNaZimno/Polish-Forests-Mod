@@ -38,6 +38,7 @@ import pl.polishforests.worldgen.chunk.PolandScale;
 import pl.polishforests.worldgen.chunk.PolandSettings;
 import pl.polishforests.worldgen.feature.ChunkEcotones;
 import pl.polishforests.worldgen.feature.ModFeatures;
+import pl.polishforests.worldgen.feature.plan.Ecotone;
 import pl.polishforests.worldgen.feature.plan.ForestBlend;
 import pl.polishforests.worldgen.habitat.Habitat;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
@@ -561,7 +562,7 @@ public final class VanillaForestWorld implements ForestWorld {
 				structures == null ? ChunkHabitats.NO_STRUCTURES : structures, ChunkHabitats.NO_CAVES,
 				anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED, openTrees);
 		if (soil) {
-			soilTops(chunk, h, b.soil(), at);
+			soilTops(chunk, h, b.soil(), at, b);
 		}
 		return h;
 	}
@@ -672,13 +673,52 @@ public final class VanillaForestWorld implements ForestWorld {
 				.map(k -> HabitatBiome.byId(k.identifier().getPath())).map(VanillaForests::site).orElse(false);
 	}
 
-	/** The dry grass tops of the habitat biomes' columns become the top of the biome's soil. */
-	private static void soilTops(ChunkAccess chunk, ChunkHabitats h, SurfaceBuilder soil, BlockPos.MutableBlockPos at) {
-		ChunkPos pos = chunk.getPos();
+	/**
+	 * Step DR4R round 1: the habitat code of a column without the site forests: what the column of the zoomed vanilla biome
+	 * {@code biome} holds in the world of 1.0 (the replacement's code, the open land's code, a foreign biome's code).
+	 */
+	private int plainCode(Holder<Biome> biome, int x, int z, Binding b) {
+		int code = code(biome);
+		VanillaForests.OpenLand land = openLand(biome);
+		return land == null ? code : VanillaForests.columnCode(land,
+				land == VanillaForests.OpenLand.MEADOW && VanillaForests.copse(b.copses(), x, z), code, standCode(biome));
+	}
+
+	/**
+	 * Step DR4R round 1: the codes of the chunk's columns as the soil sees them: those of the columns without a site forest,
+	 * and for a site column the code its host column has in the world of 1.0, so that the site forests move no soil top (the
+	 * terrain of W1 stays that of 1.0; a site column has no mod soil of its own until the option W1S). Null when no column
+	 * of the chunk holds a site forest ({@code h.codes()} then are the soil codes).
+	 */
+	private int @Nullable [] hostCodes(ChunkPos pos, ChunkHabitats h, Binding b) {
+		int[] codes = h.codes();
+		int[] out = null;
+		BiomeManager zoom = null;
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		for (int i = 0; i < 256; i++) {
-			if (h.blocked(i) || h.hasWater(i) || h.pieceDistance(i) <= 1 || VanillaForests.site(Habitat.biome(h.codes()[i]))) {
-				// Step DR4R, stage 2: a site forest keeps the vanilla top (the terrain of that world stays vanilla, V11-3 a;
-				// the soil of the mod there comes with the soil option W1S).
+			if (!VanillaForests.site(Habitat.biome(codes[i]))) {
+				continue;
+			}
+			if (out == null) {
+				out = codes.clone();
+				zoom = new BiomeManager(b.resolvers().get(), BiomeManager.obfuscateSeed(b.seed()));
+			}
+			int x = pos.getMinBlockX() + (i >> 4);
+			int z = pos.getMinBlockZ() + (i & 15);
+			out[i] = plainCode(zoom.getBiome(at.set(x, h.top()[i], z)), x, z, b);
+		}
+		return out;
+	}
+
+	/** The dry grass tops of the habitat biomes' columns become the top of the biome's soil. */
+	private void soilTops(ChunkAccess chunk, ChunkHabitats h, SurfaceBuilder soil, BlockPos.MutableBlockPos at, Binding b) {
+		ChunkPos pos = chunk.getPos();
+		int[] hostCodes = hostCodes(pos, h, b);
+		int[] codes = hostCodes == null ? h.codes() : hostCodes;
+		for (int i = 0; i < 256; i++) {
+			// Step DR4R: a site column takes the soil top of its host column (round 1: the site forests move no soil top), and
+			// none where the host is no forest (a vanilla biome that keeps its top).
+			if (h.blocked(i) || h.hasWater(i) || h.pieceDistance(i) <= 1 || !forest(codes[i])) {
 				continue;
 			}
 			int x = pos.getMinBlockX() + (i >> 4);
@@ -687,7 +727,7 @@ public final class VanillaForestWorld implements ForestWorld {
 			if (!chunk.getBlockState(at).is(Blocks.GRASS_BLOCK)) {
 				continue;
 			}
-			Material top = soil.soilTop(h.codes()[i], x, z);
+			Material top = soil.soilTop(codes[i], x, z);
 			if (top != Material.GRASS_BLOCK) {
 				chunk.setBlockState(at, MaterialStates.of(top), 0);
 				SOIL_TOPS.increment();
@@ -706,17 +746,37 @@ public final class VanillaForestWorld implements ForestWorld {
 		if (habitats == null || b == null) {
 			return;
 		}
+		// Step DR4R round 1: the soil sees a site column as its host column of the world of 1.0 (hostCodes), in the chunk and
+		// around it, so that no soil of a site forest (it has none) is taken across a border.
+		ChunkPos here = chunk.getPos();
+		int[][] soilCodes = new int[9][];
+		int[] ownCodes = habitats.codes();
+		boolean sites = false;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				ChunkHabitats h = dx == 0 && dz == 0 ? habitats
+						: level.getChunk(here.x() + dx, here.z() + dz).getAttached(ModFeatures.CHUNK_HABITATS);
+				int[] codes = h == null ? null : hostCodes(h == habitats ? here : new ChunkPos(here.x() + dx, here.z() + dz), h, b);
+				if (codes != null) {
+					sites = true;
+				}
+				soilCodes[(dx + 1) * 3 + dz + 1] = codes != null ? codes : h == null ? null : h.codes();
+			}
+		}
+		int[] ownSoil = soilCodes[4];
 		boolean[] skip = new boolean[256];
 		boolean any = false;
 		for (int i = 0; i < 256; i++) {
-			skip[i] = habitats.hasWater(i) || habitats.pieceDistance(i) <= 1 || habitats.blocked(i);
+			skip[i] = habitats.hasWater(i) || habitats.pieceDistance(i) <= 1 || habitats.blocked(i)
+					|| ownSoil != ownCodes && !forest(ownSoil[i]);
 			any |= !skip[i];
 		}
 		if (!any) {
 			return;
 		}
-		int[] tops = SoilBlend.tops(ChunkEcotones.of(level, chunk, habitats, localScale(), forestBlend(level.getSeed())).region(),
-				level.getSeed(), b.soil(), skip);
+		Ecotone.Region region = sites ? Ecotone.Region.of(here.x(), here.z(), soilCodes, localScale()).withBlend(forestBlend(level.getSeed()))
+				: ChunkEcotones.of(level, chunk, habitats, localScale(), forestBlend(level.getSeed())).region();
+		int[] tops = SoilBlend.tops(region, level.getSeed(), b.soil(), skip);
 		ChunkPos pos = chunk.getPos();
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		Material[] materials = Material.values();
