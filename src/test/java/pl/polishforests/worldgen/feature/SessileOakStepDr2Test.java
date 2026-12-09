@@ -32,7 +32,8 @@ import pl.polishforests.worldgen.tree.TreeVoxels;
 /**
  * Step DR2 of docs/05-m3-drzewa.md, stage 2: the sessile oak ({@link Species#SESSILE_OAK}, a constant since M2) as a
  * species of the planner with its whole set of blocks (the constants at the ends of the block enums, after the aspen's),
- * the vanilla oak wood, the broad archetype of the oak with a narrower, more regular crown, the oak's marcescence and
+ * the vanilla oak wood, the broad archetype of the oak with a narrower, more regular crown on a continuous leader (no
+ * fork into limbs), the oak's marcescence and
  * traits, and a darker summer green.
  */
 class SessileOakStepDr2Test {
@@ -77,14 +78,15 @@ class SessileOakStepDr2Test {
 		assertEquals("oak", ForestCensus.compositionKey(Species.SESSILE_OAK));
 	}
 
-	/** The oak's broad archetype, narrower and more regular: a smaller crown radius, fewer limbs, a rounder top. */
+	/** The oak's broad archetype, narrower and more regular: a smaller crown radius, a leader instead of limbs. */
 	@Test
 	void sessileOakHasANarrowerCrownThanThePedunculateOak() {
 		SpeciesShape s = SpeciesShape.of(Species.SESSILE_OAK);
 		SpeciesShape o = SpeciesShape.of(Species.OAK);
 		assertNotNull(s);
 		assertEquals(SpeciesShape.Archetype.BROAD, s.archetype());
-		assertTrue(s.limbs() < o.limbs() && s.limbs() > 0, "fewer limbs");
+		// A continuous leader into the crown (no fork into limbs as the pedunculate oak's).
+		assertEquals(0, s.limbs(), "no limbs");
 		for (AgeClass age : AgeClass.values()) {
 			assertTrue(s.crownRadius().get(age) < o.crownRadius().get(age), age + " narrower crown");
 			assertTrue(s.height().get(age) >= o.height().get(age), age + " at least as tall");

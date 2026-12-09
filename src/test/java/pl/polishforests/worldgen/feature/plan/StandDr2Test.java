@@ -78,7 +78,7 @@ class StandDr2Test {
 		return n.getOrDefault(s, 0) / (double) all;
 	}
 
-	/** The groups cover about their share of the area; a pure function of the seed and the column; disks of 5-11 blocks. */
+	/** The groups cover about their share of the area; a pure function of the seed and the column; disks of 4-8 blocks. */
 	@Test
 	void clonalGroupsCoverTheirShare() {
 		for (double share : new double[] {0.02, 0.04}) {

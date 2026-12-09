@@ -223,11 +223,12 @@ public record SpeciesShape(Archetype archetype, ByAge height, ByAge dbh, ByAge c
 		// Step DR2 (docs/05-m3-drzewa.md, research-ekologia §2.1, §2.5). Sessile oak (Quercus petraea: a1 of the mixed pine,
 		// mixed and oak-hornbeam forests of the west and the south, 25-35 m): a straighter, longer bole than the pedunculate
 		// oak's, the leader often running up into the crown (fewer, thinner limbs), a narrower, more regular ovate crown of
-		// more ascending branches. The broad archetype of the oak, narrower (crown radius about 0.8 of the oak's), two limbs
-		// instead of three, a rounder top and a smaller hollow core.
+		// more ascending branches. The broad archetype of the oak, narrower (crown radius about 0.8 of the oak's), the
+		// leader with laterals instead of a fork into limbs (two limbs made the narrow crown flat-topped and too low for the
+		// sapling sizes: SaplingSizeTest), a rounder top and a smaller hollow core.
 		SHAPES.put(Species.SESSILE_OAK, new SpeciesShape(Archetype.BROAD, new ByAge(15, 28, 32), new ByAge(14, 42, 70),
 				new ByAge(0.48F, 0.46F, 0.48F), new ByAge(2.2F, 4.4F, 5.5F), new Profile(0.6F, 0.5F, 0.3F, 1.8F), 0.5F,
-				1.1F, 1, 64, 40, 0.15F, 2, 2.2F, 1.8F, 0.8F, 0.35F, 2.4F, 0.82F, 0.08F));
+				1.1F, 1, 64, 40, 0.15F, 0, 2.2F, 1.8F, 0.8F, 0.35F, 2.4F, 0.82F, 0.08F));
 	}
 
 	/**

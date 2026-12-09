@@ -1831,13 +1831,13 @@ final class ModVegetation {
 	}
 
 	// Track DR, step DR2 of docs/05-m3-drzewa.md (ZM-9: the shares without an exact source in one place, easy to retune
-	// after the game). The aspen's clonal groups take about 2% of the basic canopy of the managed and 4% of the natural
-	// mixed pine and mixed forests (the oak-hornbeam forest 1% and 3%; Os 1-5%, a pioneer of the edges and gaps
-	// [S R-eko §3.2]); the sessile oak is within its range 80% of the oaks of the mixed pine forest (So 70 / Dbb 20 of the
+	// after the game). The aspen's clonal groups take about 1.2% of the basic canopy of the managed and 2% of the natural
+	// mixed pine and mixed forests (the oak-hornbeam forest about 0.6% and 1.5%; Os 1-5%, a pioneer of the edges and gaps
+	// [S R-eko §3.2]; with 3-4% a plot of the card with groups in a dense pole stand went over 5%); the sessile oak is within its range 80% of the oaks of the mixed pine forest (So 70 / Dbb 20 of the
 	// managed stands, Dbb at least a third of the oaks [Ź R-eko §2.1 N3]), 55% of the mixed forest's, 40% of the oak-hornbeam
 	// forest's (Galio-Carpinetum in the west and the south) and 50% of the lowland beech forest's admixture [Ź R-eko §2.5].
-	static final float ASPEN_MANAGED = 0.02F;
-	static final float ASPEN_NATURAL = 0.04F;
+	static final float ASPEN_MANAGED = 0.012F;
+	static final float ASPEN_NATURAL = 0.02F;
 	static final float BMSW_SESSILE = 0.8F;
 	static final float LMSW_SESSILE = 0.55F;
 	static final float OAK_HORNBEAM_SESSILE = 0.4F;

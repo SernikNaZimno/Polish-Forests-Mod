@@ -255,7 +255,9 @@ public final class TreeStandPlan {
 	 * separate stems around a mother tree; here a group is a disk of radius {@value #CLONE_RADIUS_MIN}–{@value
 	 * #CLONE_RADIUS_MAX} blocks around a center of a lattice of {@value #CLONE_CELL} blocks (new field, salt of
 	 * {@code feature.stand.aspen_clone}), and every candidate in an active disk that grows a tree of the basic canopy, or
-	 * of the regeneration in the inner part of a canopy gap (the pioneer of the gaps), grows one of {@code trees} instead. A
+	 * a young tree of the regeneration (the root suckers, under the canopy and in the gaps), grows one of {@code trees}
+	 * instead. Small disks keep a group within a plot of the norms card (a dense pole stand: with disks of up to 11 blocks
+	 * three groups gave 6.9% of the a1 trunks of a plot); the suckers give a group its stems. A
 	 * center is active with the chance {@code share / }{@link #CLONE_COVER}, so the groups take about {@code share} of the
 	 * trees they can take ({@code managed} in a managed stand, {@code natural} in a natural one). Like the admixture, the
 	 * clones change the species of a tree, never whether it grows (the candidates of a group pass the tests of every tree:
@@ -295,14 +297,14 @@ public final class TreeStandPlan {
 	/** Step DR2: side of the lattice of the clonal groups' centers, blocks. */
 	public static final int CLONE_CELL = 32;
 	/** Step DR2: least and largest radius of a clonal group, blocks ("a few to over a dozen blocks", docs/05 DR2) [S]. */
-	public static final double CLONE_RADIUS_MIN = 5;
-	public static final double CLONE_RADIUS_MAX = 11;
+	public static final double CLONE_RADIUS_MIN = 4;
+	public static final double CLONE_RADIUS_MAX = 8;
 	/** Step DR2: the mean area of a group over the area of a lattice cell (the share of the area a group covers). */
 	public static final double CLONE_COVER = Math.PI * (CLONE_RADIUS_MIN * CLONE_RADIUS_MIN + CLONE_RADIUS_MIN * CLONE_RADIUS_MAX
 			+ CLONE_RADIUS_MAX * CLONE_RADIUS_MAX) / 3 / (CLONE_CELL * CLONE_CELL);
 	/**
 	 * Step DR2: the salt of the clonal groups (the field {@code feature.stand.aspen_clone} of docs/05 ZM-2; a new field, a new
-	 * salt: the low bits of the string's hash mixed once).
+	 * literal used by no other field; never change it).
 	 */
 	static final long CLONE_SALT = 0x2B7E_1516_28AEL;
 	/** Step DR2: salt of a tree's draw of the split (the sessile oak; a new field, a new salt). */
@@ -316,11 +318,11 @@ public final class TreeStandPlan {
 	 * the column and the share.
 	 */
 	public static long cloneOf(long worldSeed, int x, int z, double share) {
-		return cloneOf(worldSeed ^ SALT, x, z, share, true);
+		return cloneAt(worldSeed ^ SALT, x, z, share);
 	}
 
 	/** {@link #cloneOf} with the seed of the candidate pattern ({@code worldSeed ^ SALT}). */
-	private static long cloneOf(long patternSeed, int x, int z, double share, boolean unused) {
+	private static long cloneAt(long patternSeed, int x, int z, double share) {
 		if (share <= 0) {
 			return NO_CLONE;
 		}
@@ -757,12 +759,11 @@ public final class TreeStandPlan {
 				if (layer == CrownLayer.CANOPY && composed == null && layers.admixture() != null) {
 					tree = admixture(layers.admixture(), tree, natural, h2, x, z, flags, depth, stand);
 				}
-				// Step DR2: the clonal groups of the aspen (the basic canopy and the inner part of the gaps), then the split of
-				// the oaks (every layer).
-				boolean gapInterior = layer == CrownLayer.REGENERATION && gap && site.gapDepth() >= GAP_INTERIOR;
-				if (layers.clones() != null && (layer == CrownLayer.CANOPY && composed == null || gapInterior)) {
+				// Step DR2: the clonal groups of the aspen (the basic canopy and the young trees: the root suckers), then the
+				// split of the oaks (every layer).
+				if (layers.clones() != null && (layer == CrownLayer.CANOPY && composed == null || layer == CrownLayer.REGENERATION)) {
 					Clones c = layers.clones();
-					long group = cloneOf(pattern.seed, x, z, natural ? c.natural() : c.managed(), true);
+					long group = cloneAt(pattern.seed, x, z, natural ? c.natural() : c.managed());
 					if (group != NO_CLONE) {
 						int t = pickTree(c.trees(), flags, depth, stand.ramp(), 0.5);
 						tree = t >= 0 ? t : tree;

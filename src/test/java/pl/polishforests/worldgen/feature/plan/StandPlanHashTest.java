@@ -34,7 +34,7 @@ class StandPlanHashTest {
 	 * Step DR2 of docs/05-m3-drzewa.md: the hashes with the aspen's clonal groups and the sessile oak's split of the palette
 	 * (the world changes on purpose); the palette without them still plans as in step DR1 ({@link #DR1}).
 	 */
-	private static final long[] DR2 = {-7711931018675985511L, 4451652476590124599L, 332003606008982098L};
+	private static final long[] DR2 = {7013911319424379943L, 6708798445199117567L, -8572719906530645520L};
 
 	/** Step DR2: the generated palette without the clonal groups and the split (as step DR1 planned). */
 	static TreeStandPlan.Palette withoutDr2() {

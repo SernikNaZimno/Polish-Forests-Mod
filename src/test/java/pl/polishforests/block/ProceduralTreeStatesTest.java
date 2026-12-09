@@ -93,8 +93,9 @@ class ProceduralTreeStatesTest {
 	@Test
 	void marcescentLeavesOnYoungTreesAndLowerCrowns() {
 		for (Species s : pl.polishforests.worldgen.tree.SpeciesShape.species()) {
-			boolean dry = s == Species.OAK || s == Species.HORNBEAM || s == Species.BEECH;
-			boolean oak = s == Species.OAK;
+			// Step DR2: the sessile oak keeps its leaves as the pedunculate oak.
+			boolean dry = s == Species.OAK || s == Species.HORNBEAM || s == Species.BEECH || s == Species.SESSILE_OAK;
+			boolean oak = s == Species.OAK || s == Species.SESSILE_OAK;
 			assertEquals(dry ? oak ? 0.5 : 0.75 : 0.0, ProceduralTreeFeature.marcescentChance(s, CrownLayer.CANOPY, AgeClass.POLE_STAGE),
 					s.id());
 			assertEquals(dry ? oak ? 0.4 : 0.6 : 0.0, ProceduralTreeFeature.marcescentShare(s, CrownLayer.CANOPY, AgeClass.POLE_STAGE),

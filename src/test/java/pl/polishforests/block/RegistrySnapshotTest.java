@@ -163,7 +163,8 @@ class RegistrySnapshotTest {
 		// The leaves of oak, hornbeam and beech have the property marcescent too (V7 review round 1).
 		int foliage = TreeFoliage.values().length;
 		int marcescent = (int) java.util.Arrays.stream(TreeFoliage.values()).filter(TreeFoliage::marcescent).count();
-		assertEquals(3, marcescent);
+		// Step DR2: and the sessile oak's.
+		assertEquals(4, marcescent);
 		// Step I1: + 9 root flares and the underground root, thin trunks of 84 states each.
 		assertEquals(RootFlare.values().length, ModBlocks.flares().size());
 		// Step V12: + the herb layer: bilberry 4 (berries × mossy), wood anemone and liverleaf 16 each (facing 4 × flowers
