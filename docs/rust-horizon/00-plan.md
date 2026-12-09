@@ -147,10 +147,10 @@ razem z solami).
 
 ## 6. Decyzje dla użytkownika
 
-- **D-RH1 (duża): sposób przedstawienia własnych bloków.** Zalecenie: mod treści `.hmod` z naszymi teksturami i
-  modelami, bo klient Horizon je czyta. Alternatywa: tylko bloki wanilii jako zastępniki (działa też na
-  `horizon-server` z klientem bez modów, ale traci gatunki drewna). Do czasu odpowiedzi prace idą na rdzeniu, którego
-  ta decyzja nie dotyczy.
+- **D-RH1 (duża): sposób przedstawienia własnych bloków. Przyjęta 2026-12-09: mod treści `.hmod` z naszymi
+  teksturami i modelami** (decyzja użytkownika). Klient Horizon je czyta; bloki deklarujemy jako szablony wanilii w
+  `data/polishforests/horizon/block/*.json`, zasoby i dane bierzemy z `src/main/generated` i `src/main/resources`.
+  Skutek: gracz potrzebuje klienta Horizon z modem, a serwer `horizon-server` musi mieć ten sam zestaw modów.
 - **D-RH2 (średnia): typ świata w selektorze.** Własny wpis „World Type: Poland” wymaga haka, którego w oficjalnym
   Horizon może nie być (TerraForged dodał go w forku). Domyślnie: na początek tryb przez ustawienie generatora w
   zapisie świata lub flagę, a PR do Horizon z hakiem selektora rozważymy później. Wysłanie PR to publikacja, więc
