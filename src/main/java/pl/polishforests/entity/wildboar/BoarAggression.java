@@ -41,6 +41,8 @@ public final class BoarAggression {
 	public static final int COOLDOWN = 600;
 	/** The speed modifier of the attack run (a running boar is faster than a sprinting player). */
 	public static final float SPEED = 1.8F;
+	/** Distance (blocks, horizontal) within which an attacking boar runs straight at the player, without a path. */
+	public static final double RUSH = 4.0;
 	/** The attack damage on Normal (vanilla scales it with the difficulty) and the knockback of a strike. */
 	public static final double ATTACK_DAMAGE = 3.0;
 	public static final double ATTACK_KNOCKBACK = 1.0;

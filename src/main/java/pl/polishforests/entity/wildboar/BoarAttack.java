@@ -7,6 +7,7 @@ import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -24,6 +25,8 @@ public class BoarAttack extends ExtendedBehaviour<WildBoar> {
 	/** Attacks started, strikes and real charges of sows (for the census of the fauna game test). */
 	public static final LongAdder ATTACKS = new LongAdder();
 	public static final LongAdder STRIKES = new LongAdder();
+	/** Strikes tried in reach, also those that did not land (the player's invulnerable ticks after a hit). */
+	public static final LongAdder SWINGS = new LongAdder();
 	public static final LongAdder CHARGES = new LongAdder();
 	private static final MemoryTest MEMORIES = MemoryTest.builder(2).hasMemory(MemoryModuleType.ATTACK_TARGET)
 			.usesMemory(MemoryModuleType.WALK_TARGET);
@@ -85,9 +88,39 @@ public class BoarAttack extends ExtendedBehaviour<WildBoar> {
 		if (now >= nextStrike && boar.isWithinMeleeAttackRange(p)) {
 			nextStrike = now + BoarAggression.STRIKE_INTERVAL;
 			boar.strike(level, p);
+		}
+		boolean rush = rushes(boar, p);
+		boar.noteApproach(p, rush);
+		if (rush) {
+			// The last blocks straight at him, without a path: a path to the block of a player among plants, stones and roots
+			// may end short of him (the FA-A census saw boars stop 2.4 blocks off and give up after 200 ticks).
+			if (BrainUtil.hasMemory(boar, MemoryModuleType.WALK_TARGET)) {
+				BrainUtil.clearMemory(boar, MemoryModuleType.WALK_TARGET);
+				boar.getNavigation().stop();
+			}
+			boar.getMoveControl().setWantedPosition(p.getX(), p.getY(), p.getZ(), BoarAggression.SPEED);
 		} else if (now % 5 == 0 || !boar.getNavigation().isInProgress()) {
 			aim(boar);
 		}
+	}
+
+	/**
+	 * Whether the boar runs straight at the player: within {@value BoarAggression#RUSH} blocks, about at his height, and
+	 * nothing in the way (its box, lifted by a step, swept up to him: a trunk or a rock between them keeps it on its path).
+	 */
+	private static boolean rushes(WildBoar boar, Player p) {
+		double dx = p.getX() - boar.getX();
+		double dz = p.getZ() - boar.getZ();
+		double len = Math.sqrt(dx * dx + dz * dz);
+		if (len > BoarAggression.RUSH || Math.abs(p.getY() - boar.getY()) > 1.0) {
+			return false;
+		}
+		double run = len - (boar.getBbWidth() + p.getBbWidth()) / 2;
+		if (run <= 0) {
+			return true;
+		}
+		AABB box = boar.getBoundingBox().move(0, boar.maxUpStep(), 0).deflate(0.05);
+		return boar.level().noCollision(boar, box.expandTowards(dx / len * run, 0, dz / len * run));
 	}
 
 	@Override

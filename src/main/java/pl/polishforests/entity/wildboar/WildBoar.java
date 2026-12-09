@@ -192,6 +192,11 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	private Vec3 standAt = Vec3.ZERO;
 	private double warnedFrom;
 	private long standTime = Long.MIN_VALUE / 2;
+	/** How the last attack ended and its closest approach (not saved; the fauna game test). */
+	private String attackEnd = "none";
+	private double attackClosest = Double.MAX_VALUE;
+	private double attackClosestDy;
+	private int attackRushTicks;
 
 	public WildBoar(EntityType<? extends WildBoar> type, Level level) {
 		super(type, level);
@@ -499,6 +504,9 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 		strikes = 0;
 		plannedStrikes = planned;
 		attackStart = level().getGameTime();
+		attackEnd = "running";
+		attackClosest = Double.MAX_VALUE;
+		attackRushTicks = 0;
 		warnedPlayer = null;
 		stopFleeing();
 		setAction(Action.NONE);
@@ -563,18 +571,48 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	/** Whether the attack on a player goes on ({@link BoarAggression#breaksOff}, the game rule, Peaceful, the player). */
 	boolean attackGoesOn(Player player) {
 		if (!(level() instanceof ServerLevel level) || !FaunaRules.aggression(level) || !attackable(player, level)) {
+			attackEnd = "rule or player";
 			return false;
 		}
-		return !BoarAggression.breaksOff(strikes, plannedStrikes, getHealth(), getMaxHealth(), distanceTo(player),
-				level.getGameTime() - attackStart);
+		if (BoarAggression.breaksOff(strikes, plannedStrikes, getHealth(), getMaxHealth(), distanceTo(player),
+				level.getGameTime() - attackStart)) {
+			attackEnd = strikes >= plannedStrikes ? "strikes done" : getHealth() <= getMaxHealth() * BoarAggression.FLEE_HEALTH ? "health"
+					: distanceTo(player) > BoarAggression.GIVE_UP ? "too far" : "time";
+			return false;
+		}
+		return true;
 	}
 
-	/** One strike of an attack: vanilla's melee hit of a mob (the attributes' damage and knockback, the attack sound). */
+	/** Notes the closest approach of the current attack (horizontal distance and height above the boar; the fauna game test). */
+	void noteApproach(Player player, boolean rush) {
+		attackRushTicks += rush ? 1 : 0;
+		double h = horizontal(player.position(), position());
+		if (h < attackClosest) {
+			attackClosest = h;
+			attackClosestDy = player.getY() - getY();
+		}
+	}
+
+	/** How the last attack of this boar went (the fauna game test): how it ended and its closest approach. */
+	public String attackNote() {
+		return attackClosest == Double.MAX_VALUE ? "end " + attackEnd
+				: String.format(java.util.Locale.ROOT, "end %s, closest %.2f (player %+.2f above), %d ticks straight at him", attackEnd,
+						attackClosest, attackClosestDy, attackRushTicks);
+	}
+
+	/**
+	 * One strike of an attack: vanilla's melee hit of a mob (the attributes' damage and knockback, the attack sound). Only a
+	 * strike that lands, or that the player blocks with a shield, counts towards the planned strikes; one that does not land
+	 * (the player's invulnerable ticks) is tried again after {@value BoarAggression#STRIKE_INTERVAL} ticks.
+	 */
 	void strike(ServerLevel level, Player player) {
-		strikes++;
-		strikesDealt++;
-		BoarAttack.STRIKES.increment();
-		doHurtTarget(level, player);
+		BoarAttack.SWINGS.increment();
+		boolean blocking = player.isBlocking();
+		if (doHurtTarget(level, player) || blocking) {
+			strikes++;
+			strikesDealt++;
+			BoarAttack.STRIKES.increment();
+		}
 	}
 
 	/** The end of an attack: the memory cleared, the cooldown started, and the flight with the sounder as in 1.0. */
@@ -582,6 +620,9 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 		BrainUtil.clearMemory(this, MemoryModuleType.ATTACK_TARGET);
 		BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
 		lastAttackEnd = level().getGameTime();
+		if ("running".equals(attackEnd)) {
+			attackEnd = "stopped after " + (lastAttackEnd - attackStart) + " ticks";
+		}
 		strikes = 0;
 		plannedStrikes = 0;
 		if (isAlive()) {
