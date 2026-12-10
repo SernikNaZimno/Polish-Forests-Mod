@@ -6,7 +6,6 @@
         "type": "minecraft:noise",
         "biome_source": {
           "type": "polishforests:vanilla_forests",
-          "mod_soils": true,
           "source": {
             "type": "minecraft:multi_noise",
             "preset": "minecraft:overworld"

@@ -36,47 +36,21 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  * the stand map, the blend of the slice forests).
  */
 public final class VanillaForestsBiomeSource extends BiomeSource {
-	/**
-	 * Step W1S: the options of the world ({@link W1Options}, the field {@code mod_soils}) are saved with the biome source in
-	 * the world's data, as the settings of a "Poland" world with its generator; a world saved without the field (made
-	 * before W1S) reads the option as off.
-	 */
 	public static final MapCodec<VanillaForestsBiomeSource> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 			BiomeSource.CODEC.fieldOf("source").forGetter(VanillaForestsBiomeSource::source),
-			RegistryOps.retrieveGetter(Registries.BIOME),
-			W1Options.MAP_CODEC.forGetter(VanillaForestsBiomeSource::options)
+			RegistryOps.retrieveGetter(Registries.BIOME)
 	).apply(i, i.stable(VanillaForestsBiomeSource::new)));
 
 	private final BiomeSource source;
 	private final HolderGetter<Biome> biomes;
-	private final W1Options options;
 	private final VanillaForestWorld world;
 	private volatile @Nullable Map<Holder<Biome>, Holder<Biome>> swaps;
 	private volatile @Nullable Map<Holder<Biome>, Float> replacedBases;
 
 	public VanillaForestsBiomeSource(BiomeSource source, HolderGetter<Biome> biomes) {
-		this(source, biomes, W1Options.OLD_WORLD);
-	}
-
-	/** Step W1S: a source with the options of the world. */
-	public VanillaForestsBiomeSource(BiomeSource source, HolderGetter<Biome> biomes, W1Options options) {
 		this.source = source;
 		this.biomes = biomes;
-		this.options = options;
 		this.world = new VanillaForestWorld(this);
-	}
-
-	/** Step W1S: the options of the world of this source. */
-	public W1Options options() {
-		return options;
-	}
-
-	/**
-	 * Step W1S: a new source of the same wrapped source and biomes with other options (the "Customize" screen of the world
-	 * type; a new source, because the source carries the forests of one world).
-	 */
-	public VanillaForestsBiomeSource withOptions(W1Options newOptions) {
-		return new VanillaForestsBiomeSource(source, biomes, newOptions);
 	}
 
 	/** The source whose forests are replaced. */

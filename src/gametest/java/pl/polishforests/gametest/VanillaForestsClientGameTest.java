@@ -69,8 +69,7 @@ import pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource;
  * borders, at most {@value #DECORATION_TOLERANCE} of the columns);</li>
  * <li>with {@code -Psites=load}: instead of the above, the load of new terrain (chunks per second, three teleports as
  * {@code ForestPerformance}) in this world type and in vanilla Default with the same seed, with {@code -Poptimization}
- * the C2ME comparison of step W1 (reported only, no threshold);</li>
- * <li>step W1S: with {@code -Psites=soils} instead of the above the census of the mod soils ({@link W1SoilCensus}).</li>
+ * the C2ME comparison of step W1 (reported only, no threshold).</li>
  * </ol>
  * Report {@code build/vanilla_forests/report.txt} (and {@code load.txt}), log lines {@code [vanilla_forests]}.
  */
@@ -98,11 +97,6 @@ public final class VanillaForestsClientGameTest implements FabricClientGameTest 
 		Path out = Path.of(System.getProperty("polishforests.vanillaForests.out", "build/vanilla_forests"));
 		if (System.getProperty("polishforests.sites", "").contains("load")) {
 			load(context, out);
-			return;
-		}
-		// Step W1S: with -Psites=soils only the census of the mod soils (the option on against off, W1SoilCensus).
-		if (System.getProperty("polishforests.sites", "").contains("soils")) {
-			W1SoilCensus.run(context, out);
 			return;
 		}
 		List<String> failures = new ArrayList<>();

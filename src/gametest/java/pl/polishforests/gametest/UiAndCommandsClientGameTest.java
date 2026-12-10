@@ -27,8 +27,6 @@ import pl.polishforests.PolishForests;
 import pl.polishforests.client.HabitatDebugEntry;
 import pl.polishforests.client.screen.PolandPresetEditor;
 import pl.polishforests.client.screen.PolandWorldOptionsScreen;
-import pl.polishforests.client.screen.W1PresetEditor;
-import pl.polishforests.client.screen.W1WorldOptionsScreen;
 import pl.polishforests.command.PolishForestsCommands;
 import pl.polishforests.item.ModCreativeTab;
 import pl.polishforests.worldgen.chunk.LooseCover;
@@ -53,11 +51,6 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		String mode = System.getProperty("polishforests.gametest", "all");
 		if (!mode.equals("ui") && !mode.equals("all")) {
-			return;
-		}
-		w1OptionsScreen(context);
-		// Step W1S: -Psites=w1 runs only the options screen of "Default + Polish Forests".
-		if (System.getProperty("polishforests.sites", "").contains("w1")) {
 			return;
 		}
 		optionsScreen(context, POLAND, PolandScale.REALISTIC, "ui_options_realistic");
@@ -86,58 +79,6 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 		if (problem != null) {
 			throw new AssertionError("[ui] " + problem);
 		}
-	}
-
-	/**
-	 * Step W1S: the "Customize" button of the world type "Default + Polish Forests" opens the options screen of that world
-	 * type; the preset starts with the mod soils on, the switch turns them off, and "Done" gives the overworld a vanilla noise
-	 * generator whose {@code polishforests:vanilla_forests} source holds the option. No screenshot (G.36).
-	 */
-	private static void w1OptionsScreen(ClientGameTestContext context) {
-		context.runOnClient(mc -> CreateWorldScreen.openFresh(mc, () -> mc.gui.setScreen(null)));
-		context.waitForScreen(CreateWorldScreen.class);
-		context.runOnClient(mc -> {
-			CreateWorldScreen screen = (CreateWorldScreen) mc.gui.screen();
-			WorldCreationUiState ui = screen.getUiState();
-			WorldCreationUiState.WorldTypeEntry entry = ui.getNormalPresetList().stream()
-					.filter(e -> e.preset() != null && e.preset().is(W1PresetEditor.PRESET)).findFirst()
-					.orElseThrow(() -> new AssertionError("Missing world type " + W1PresetEditor.PRESET.identifier()));
-			ui.setWorldType(entry);
-			PresetEditor editor = ui.getPresetEditor();
-			if (editor != W1PresetEditor.INSTANCE) {
-				throw new AssertionError("World type " + W1PresetEditor.PRESET.identifier() + " has the options editor " + editor);
-			}
-			if (!W1PresetEditor.options(ui.getSettings().selectedDimensions().overworld()).modSoils()) {
-				throw new AssertionError("The preset " + W1PresetEditor.PRESET.identifier() + " starts with the mod soils off");
-			}
-			mc.gui.setScreen(editor.createEditScreen(screen, ui.getSettings()));
-		});
-		context.waitForScreen(W1WorldOptionsScreen.class);
-		context.waitTicks(5);
-		context.clickScreenButton("polishforests.w1_options.mod_soils");
-		context.waitTicks(2);
-		context.clickScreenButton("gui.done");
-		context.waitForScreen(CreateWorldScreen.class);
-		String result = context.computeOnClient(mc -> {
-			WorldDimensions dims = ((CreateWorldScreen) mc.gui.screen()).getUiState().getSettings().selectedDimensions();
-			if (!(dims.overworld() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator gen)
-					|| !(gen.getBiomeSource() instanceof pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource source)) {
-				return "the overworld lost the noise generator with the source polishforests:vanilla_forests: " + dims.overworld();
-			}
-			if (source.options().modSoils()) {
-				return "the switch did not turn the mod soils off";
-			}
-			if (!gen.generatorSettings().is(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD)) {
-				return "the noise settings changed: " + gen.generatorSettings().unwrapKey();
-			}
-			return null;
-		});
-		if (result != null) {
-			throw new AssertionError(W1PresetEditor.PRESET.identifier() + ": " + result);
-		}
-		PolishForests.LOG.info("[ui] {}: options screen works, the preset starts with the mod soils on, the switch turns them off",
-				W1PresetEditor.PRESET.identifier());
-		context.setScreen(() -> null);
 	}
 
 	/** Fails when the options column runs over the header or the footer of the screen (step K1, review round 1). */

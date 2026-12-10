@@ -41,8 +41,6 @@ class DefaultPolishForestsPresetTest {
 		assertEquals("minecraft:overworld", generator.get("settings").getAsString());
 		JsonObject source = generator.getAsJsonObject("biome_source");
 		assertEquals("polishforests:vanilla_forests", source.get("type").getAsString());
-		// Step W1S: new worlds get the mod soils (a world saved without the field has them off, W1OptionsTest).
-		assertTrue(source.get("mod_soils").getAsBoolean());
 		JsonObject inner = source.getAsJsonObject("source");
 		assertEquals("minecraft:multi_noise", inner.get("type").getAsString());
 		assertEquals("minecraft:overworld", inner.get("preset").getAsString());
