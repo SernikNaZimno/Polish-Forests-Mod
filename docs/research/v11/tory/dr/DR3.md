@@ -1,5 +1,5 @@
 stan: etap 1 (WIP)
-commit: (sha commitu etapu 1, w raporcie toru)
+commit: 1c93c67 (etap 1, WIP)
 
 # Tor DR, krok DR3: zręby, uprawy w rzędach, młodniki
 
