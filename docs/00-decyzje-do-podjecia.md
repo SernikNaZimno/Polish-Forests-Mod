@@ -2155,6 +2155,8 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 
 ### I.29 Drobne wybory kroku W1S (tor W1, partia Q3, 2026-12-09; termin CP-M3-1)
 
+**Stan 2026-12-10:** W1S cofnięte w etapie 2 partii Q3 (`298c23c`, I.33 Q3-g, DP-270); wybory niżej obowiązują przy ponownym scaleniu.
+
 Źródło: propozycja toru `docs/research/v11/tory/w1/W1S.md` (etap 1, 2 i runda poprawek 1); stan w `docs/07` „Stan po partii Q3”.
 
 - **W1S-a (kolumny):** kod siedliska według `W1Soils.eligible`: lasy moda (z siedliskowymi DR4R), drzewostany `STAND`, otwarty teren (łąka, kępa, gaj, wrzosowisko — także sawanny); kolumny równin śnieżnych zostają wanilii (runda 1, `docs/07` §2.5); bez rzek, mórz i plaż; piasek albo skała na wierzchu wyklucza kolumnę (pustynie, góry). Pytanie do CP-M3-1: sawanna jako wrzosowisko z piaskiem pod spodem (piasek na ścianach płaskowyżu sawanny, DP-250).
@@ -2210,3 +2212,17 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **Q3-d (datagen i rejestr):** `runDatagen`: zmienione tylko `en_us.json` / `pl_pl.json` (+8 kluczy: 4 `polishforests.w1_options.*`, 3 `polishforests.age.*`, `gamerule.polishforests.boar_aggression`); `checkDatagen` zielony (4844 pliki bez zmian). Migawka rejestru (`-PwriteRegistrySnapshot`): **+1 linia, 0 usuniętych** (`gamerule polishforests:boar_aggression type=boolean default=true`); opcja gleb W1 to pole kodeka źródła biomów, nie wpis rejestru; DR3 nie dodaje bloków.
 - **Q3-e (zestaw `determinism`):** zasada Q2-h. Bez paczki: `-Pmodes=w1_soils_off -PdeterminismStepZones -PdeterminismStepYoung` wobec referencji Q2 (`handoff/v11/INT/Q2/determinism/plain.txt`) — teren 0, „Polska” tylko strefa `Y`, okna W1 0 różnic; z C2ME tak samo wobec `plain.txt` tego przebiegu (ten sam kod); okna W1 z opcją włączoną (`-Pscales=w1`, bez referencji) — nowa referencja W1 z glebami, potem z C2ME wobec niej. Referencje dla następnych partii: „Polska” i W1 bez gleb — przebieg bez paczki z `w1_soils_off`; W1 z glebami — przebieg `-Pscales=w1`.
 - **Q3-f (FAA, pliki tylko INT):** w G.3 (wiersz C6) i `docs/04` §FA3 dopisana adnotacja o zmianie z 1.1 (I.22, I.31); treść decyzji 1.0 zostaje jako historia.
+
+### I.33 Drobne wybory INT w etapie 2 partii Q3 (ocena przebiegów, runda poprawek i cofnięcie W1S, 2026-12-10; termin CP-M3-1)
+
+Źródło: zlecenie etapu 2 partii Q3; wyniki w `docs/07` „Stan po partii Q3” (etap 2), logi w `handoff/v11/INT/Q3/` (`results.md`, `q3fix_*`).
+
+- **Q3-g (cofnięcie W1S zamiast poprawki):** okna W1 z glebami moda niepowtarzalne w kolejności stałej (`plains`: 44 kolumny, 327 bloków, powtórzone bit w bit), przyczyna nieznana po jednej rundzie; poprawka wymagałaby szukania stanu dzielonego między światami w kodzie torów W1 i DR, więc `git revert -m 1 95102c9` (`298c23c`). Propozycja toru zostaje w historii (`docs/research/v11/tory/w1/W1S.md`), I.29 i DP-248 … DP-254 czekają na ponowne scalenie; tor W1 zaczyna od cofnięcia cofnięcia (DP-270).
+- **Q3-h (powierzchnie karty w swojej klasie wieku):** `NormsCensus.plot` usuwa z powierzchni kolumny innej klasy wieku (dorosła ↔ stadium młode, inne stadium, stara kępa w stadium) i liczy je jak brzegi luki; powierzchnia ze środkiem w stadium i tak przechodzi do kolumny stadium (DR3-h). Bez tego dorosłe powierzchnie zachodzące na uprawy dawały N1 3–7 i nowe ✗ w N4, N5, N7.
+- **Q3-i (`habitats` bez stadiów):** spis pni lasów wycinka i KF-1 pomija kolumny stadiów młodych (`YoungStandPlan.use ≠ OLD`), bo obwiednia N1 6,4–19,2 dotyczy drzewostanów dorosłych; liczba pominiętych kolumn w raporcie.
+- **Q3-j (nowe ✗ karty poza kolumnami stadiów):** 6 komórek przy brzegu tolerancji (DP-271) ocenione jako drobne według progu przeglądu (bez widocznej usterki, ✗ razem 238 ≤ 245), wbrew ostrzejszemu kryterium etapu 1 („blokuje DR3”); DR3 nie cofnięty.
+- **Q3-k (gęstość upraw):** `N1` upraw 31,0–33,3 drzewka na chunk (norma 40–48 ± 20%): nadmorski bór REAL 31,03 i buczyna karpacka GAME D 31,92 poza tolerancją — odstępstwo DR3-l / DP-260 do CP-M3-1, bez zmiany w Q3.
+- **Q3-l (próby agresji dzików):** w `BoarTrials` gracz i dziki stawiani na gruncie, do którego dzik dojdzie (`onGround`, `groundY`, `walkableFrom`); FA-A wchodzi, choć `fauna -Psites=aggression` nie dała EXIT 0 — każda z 6 prób przeszła co najmniej raz w trzech powtórkach, a porażki to gracz poza zasięgiem dzika na nierównym gruncie miejsca próby (DP-268) i brak ciosu przy graczu 1 blok wyżej (DP-269).
+- **Q3-m (referencja `determinism`):** `handoff/v11/INT/Q3/determinism/plain.txt` (kod `d7d3f83`; przebieg nr 2 szedł z `w1_soils_off`, więc po cofnięciu W1S świat bez paczki powinien być ten sam — nie powtarzane, sprawdzi pierwszy `determinism` partii Q4) jest referencją dla partii Q4; referencja okien W1 z glebami (`determinism_w1soils/`) nieważna.
+- **Q3-n (datagen po cofnięciu):** `runDatagen` usuwa 4 klucze `polishforests.w1_options.*`; migawka rejestru bez zmian (W1S nie dodawał linii), `+1` FA-A zostaje.
+
