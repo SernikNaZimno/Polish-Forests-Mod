@@ -1204,8 +1204,10 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					PolishForests.LOG.info("[determinism] {} vs {}: {} differences by zone of the steps F: {}", label, refName, key,
 							zoneReport(oursHash, theirs, zone));
 				}
+				// Batch Q2: the W1 windows have no zone of a step flag (their decoration changes with the steps DR4a, DR4R), so
+				// with a step flag they are judged by KF-3 below (differences only outside the zone '.').
 				if ((STEP_HERBS || STEP_ANTHILLS || STEP_UNDER_WOOD || STEP_STANDS) && Boolean.getBoolean("polishforests.determinism.stepZones")
-						&& !otherSet) {
+						&& !otherSet && !W1Windows.isW1(key.substring("decorated ".length()))) {
 					// Step C3 (KC-3): against the build before the step the decoration may differ only in the columns whose
 					// planned plant is the nettle or the yellow iris (zone N), in the forests of the steps F as anywhere else.
 					// Step FA8: with -PdeterminismStepAnthills only in the columns of the sited anthills (zone A). Step PD1

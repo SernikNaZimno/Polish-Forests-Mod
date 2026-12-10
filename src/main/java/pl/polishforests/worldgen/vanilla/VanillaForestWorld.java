@@ -404,11 +404,30 @@ public final class VanillaForestWorld implements ForestWorld {
 	 * reads its biomes any more) its biomes become the site forests ({@link #siteBiome}), the biomes the game keeps, shows and
 	 * spawns by. Until then the chunk holds the biomes of the source, so its terrain and the terrain of its neighbors are
 	 * vanilla.
+	 *
+	 * <p>Batch Q2: the biomes of the source are read before the fill. zFastNoise (optimization pack) fills the sections in
+	 * place, so reading the chunk inside the resolver met half-written palettes ({@code MissingPaletteEntryException},
+	 * chunks that never finished their features); the vanilla fill swaps each section only after it, so the result there is
+	 * the same.
 	 */
 	public void writeSites(ChunkAccess chunk) {
+		int qx0 = QuartPos.fromBlock(chunk.getPos().getMinBlockX());
+		int qz0 = QuartPos.fromBlock(chunk.getPos().getMinBlockZ());
+		int qy0 = QuartPos.fromBlock(chunk.getMinY());
+		int quartsY = QuartPos.fromBlock(chunk.getHeight());
+		@SuppressWarnings("unchecked")
+		Holder<Biome>[] source = new Holder[16 * quartsY];
+		for (int y = 0; y < quartsY; y++) {
+			for (int x = 0; x < 4; x++) {
+				for (int z = 0; z < 4; z++) {
+					source[(y * 4 + x) * 4 + z] = chunk.getNoiseBiome(qx0 + x, qy0 + y, qz0 + z);
+				}
+			}
+		}
 		boolean[] any = {false};
 		chunk.fillBiomesFromNoise((qx, qy, qz) -> {
-			Holder<Biome> b = chunk.getNoiseBiome(qx, qy, qz);
+			int y = Math.clamp(qy - qy0, 0, quartsY - 1);
+			Holder<Biome> b = source[(y * 4 + ((qx - qx0) & 3)) * 4 + ((qz - qz0) & 3)];
 			Holder<Biome> s = siteBiome(b, qx, qz);
 			any[0] |= s != b;
 			return s;

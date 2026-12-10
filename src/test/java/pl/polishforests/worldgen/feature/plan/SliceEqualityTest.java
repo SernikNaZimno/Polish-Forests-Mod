@@ -67,6 +67,11 @@ import pl.polishforests.worldgen.tree.TreeVoxels;
  * their {@code compositions} and {@code admixture}, so the file of the F7 build still guards everything else (a type or
  * the admixture changes only the species of a tree, never whether it grows; their own effect is checked by
  * {@code StandCompositionDr1Test} and {@code ForestIsolationTest}).
+ *
+ * <p>Step DR2 of docs/05-m3-drzewa.md (batch Q2): the aspen's clonal groups and the sessile oak's split change the species
+ * of canopy trees on purpose too. The chunks are planned without them ({@link StandPlanHashTest#withoutDr1} drops them
+ * since DR2) and the rules are hashed without their {@code clones} and {@code split}; their own effect is checked by
+ * {@code StandDr2Test} and {@code StandPlanHashTest}.
  */
 @Tag("slow")
 class SliceEqualityTest {
@@ -171,6 +176,9 @@ class SliceEqualityTest {
 				if (r.has("stand")) {
 					r.getAsJsonObject("stand").remove("compositions");
 					r.getAsJsonObject("stand").remove("admixture");
+					// Step DR2: and without the aspen's clonal groups and the sessile oak's split.
+					r.getAsJsonObject("stand").remove("clones");
+					r.getAsJsonObject("stand").remove("split");
 				}
 				Set<String> biomes = new java.util.HashSet<>();
 				if (r.has("biomes")) {

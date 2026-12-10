@@ -159,7 +159,7 @@ Maker `make_v11.py` na wzór `make_v1.py` (silnik torów, `laneStep`, `batch`, b
 | Święta: brak wieczoru gry | wydanie przesunięte | paczki dev bez obowiązku gry; rc.1 czeka na wieczór, nic nie publikujemy bez CP-1.1-1 |
 | Kolizje w `ModVegetation` i plikach językowych (W1 i DR naraz) | konflikty scalania | własne bloki na końcu plików dla każdego toru (wzór 1.0) |
 
-## Stan po partii Q2 (szkic, etap 1: scalenie i przygotowanie przebiegów, 2026-12-10)
+## Stan po partii Q2 (etap 1: scalenie 2026-12-10; etap 2: przebiegi, runda poprawek i zamknięcie 2026-12-10)
 
 Baza partii: `d5861b8` (`main`, wydanie 1.0.0). Scalone (`git merge --no-ff`, kolejność ze zlecenia; końce gałęzi z propozycjami, `docs/00` I.27 Q2-a):
 
@@ -184,3 +184,48 @@ Nie scalone (następna partia): FA-A (`v11/hg`), W1S (`v11/w1`).
 **Przebiegi etapu 2** (polecenia: `handoff/v11/INT/Q2/runs.md`): pełny `run-tests test`; `determinism` bez paczki i z C2ME w trybie KF-3 wobec referencji 1.0 (P6-f): teren 0 różnic, „Polska” zmienia się tylko w lasach z grupami osiki i podziałem dębów (strefa `S`), okna W1 tylko biom i dekoracja; `vanilla_forests` (0 drewna wanilii w każdym biomie W1, 18 lasów `find biome`); karta norm `slice -Psites=none` (✗ ≤ 245, bez nowych ✗ wobec DR1); zamówione gametesty (`slice` `samples`, `saplings`, `felling`, `deadwood`, `snow_under_trees -PfullPack`; `fauna -PfaunaOnly=squirrel`, `fauna`, `ui`); `checkArt`; bramka kosztu ABBA DR2 (≤ 1,02, slot quiet, tylko w nocy 23–8, inaczej `quiet-pending.md`). Po PASS: paczka dev 1 (§4).
 
 **„Gotowe” partii Q2:** DR4R i DR2 zamknięte według `docs/05` (KD, „Ukończony, gdy”) z odstępstwami DR4R-m, DR4R-o; H1 i FA-M bez zmian generacji świata (teren i rejestr tylko z dopisami).
+
+### Etap 2 (INT, 2026-12-10 02:13–10:47; noc dnia 1 planu, potem rano dnia 1)
+
+**Wynik:** wszystkie cztery kroki **wchodzą** (DR4R, DR2, H1, FA-M); żadne scalenie nie cofnięte. Jedna runda poprawek na `main` (2 poprawki kodu gry i 3 poprawki testów, niżej). Bramka kosztu ABBA DR2 **odłożona do nocy** (otwarta, wpis w `quiet-pending.md`). Czekanie na grę użytkownika: **0 min** (strażnik nie wykrył gry przed żadnym przebiegiem ani w trakcie). Przebiegi 1–13 uruchomił uruchamiacz (`handoff/v11/INT/Q2/exits.log`), powtórki rundy poprawek INT (`fix.log`).
+
+| Nr | Przebieg | Wynik | Liczby |
+|---|---|---|---|
+| 1 | `run-tests test` (kod `c58f0a3`) | FAIL → po poprawce PASS (nr 1b) | 877 testów, 6 pominiętych, 1 porażka: `SliceEqualityTest` — 3 reguły palety `tree_stand` (BMśw, LMśw, grąd) inne niż w pliku F1, wszystkie hasze chunków równe; 2361 s. `StandCensusVerdictTest`, `PerformanceThresholdsTest`, `GoldenTerrainTest`, `RegistrySnapshotTest` zielone |
+| 1b | `run-tests test` (kod po rundzie poprawek) | **PASS** dwa razy | na `1985b7a` (drzewo `1a154f3826ec`): 877 testów, 6 pominiętych, 0 porażek, 2465 s; końcowy na `674655e` (drzewo `843f15e578a2`, potem tylko dokumenty): 877 / 6 / 0, 2483 s |
+| 2 | `determinism` bez paczki, KF-3 + `-PdeterminismStepStands` wobec 1.0 (P6-f) | EXIT 1 (tylko reguła okien W1, poprawiona w teście) | teren **identyczny** we wszystkich 68 obszarach „Polski” i 4 dawnych oknach W1; dekoracja „Polski” różna **tylko w strefie `S`** (do 3044 z 16384 kolumn na obszar, poza `S` 0); okna W1: różnice tylko w strefach `F`/`W`/`f` (lasy moda 2 z 5, równiny/łąki/gaje 1541–5949, zasięg w lesie 270–3470), strefa `.` 0 — test liczył je regułą KD-3 (strefa `S`), której okna W1 nie mają; 5 nowych okien bez referencji (ostrzeżenie, DR4R-o). Stała kolejność 0 różnic, swobodna w J1-q. `plain.txt` = nowa referencja partii 1.1 (9 okien W1) |
+| 3 | `determinism` z C2ME wobec 1.0 | EXIT 1 — **awaria startu** (blokująca, poprawiona) | `BiomeManagerMixin` nie nałożył się: C2ME `natives_math` robi `@Overwrite` na `BiomeManager.getBiome` z priorytetem 1100 (DP-233) → wyjątek przy wczytaniu świata z paczką optymalizacji |
+| 3b | to samo po poprawce priorytetu | EXIT 1 — świat W1 z paczką: `MissingPaletteEntryException` w `VanillaForestWorld.writeSites` (blokujące, poprawione) | zFastNoise (paczka optymalizacji) wypełnia biomy sekcji w miejscu, a `writeSites` czytał biomy chunka w trakcie wypełniania |
+| 3c | to samo po poprawce `writeSites` (wobec 1.0) | EXIT 1 tylko na porównaniu „okna nad gruntem” z referencją sprzed kroków | start i oba typy świata bez błędu; w tym samym zestawie modów stała kolejność 0 różnic (także 9 okien W1); porażki tylko „surface … columns differ (limit 32)” w obszarach strefy `S` i w oknach W1 — porównanie między zestawami modów nie zna stref kroku, więc z referencją sprzed DR2/DR4R zawsze padnie (błąd planu przebiegów, Q2-h). Offline wobec `plain.txt` z nr 2: okno nad gruntem najwyżej 10 kolumn (limit 32) |
+| 3d | `determinism` z C2ME wobec `plain.txt` z nr 2 (ten sam kod) | EXIT 1 tylko na terenie nowego okna W1 `taiga` | okno nad gruntem wszędzie w limicie (bez porażek); teren 55 z 77 obszarów w tolerancji J1-q lub znanych obszarów (jak w 1.0), jedyna porażka: okno W1 `taiga` 2050 bloków w 443 kolumnach (inne jaskinie i warstwy wodonośne wanilii z C2ME, jak okno `plains` od P1; okno nowe w Q2, wcześniej bez referencji) → znany obszar `w1 taiga` (`674655e`, Q2-m) |
+| 3e | to samo ze znanym obszarem `taiga` (kod `674655e`) | **PASS** (EXIT 0) | teren: 55 z 77 obszarów różni się, poza znanymi obszarami najwyżej 9 bloków (limit 16), znane: `lowland_beech` 3259, `montane_spruce` 23, `gray_alder` 16824, `w1 plains` 10883, `w1 taiga` 2050; okno nad gruntem najwyżej 10 kolumn na obszar (limit 32); stała kolejność 0 różnic w obu typach świata (9 okien W1) |
+| 4 | `vanilla_forests` | **PASS** | `find biome` 18 z 18; 0 kłód wanilii jako pni we wszystkich 64 spisach (w tym otwarty teren: równina, łąka, gaj, sawanna, `snowy_plains`, `windswept_hills`, dżungla, gaj wiśniowy — 0 drewna wanilii; pnie planera w dżungli 13,4, w gaju wiśniowym 7,4 na chunk); DP-125 dla 8 lasów DR4a 30,0–64,2 (≥ 30); lasy siedliskowe 8,5 (kosodrzewina) – 51,5, jedlina 29,8 (raport, DR4R-m); raster odwrócony: teren 0, dekoracja 3,92% (≤ 5%); kontrola `farMod` po DP-223 bez porażki |
+| 5 | karta norm `slice -Psites=none` | **PASS** | `table.py EXIT 0`: ✗ **245** (DR1 245), nowe ✗ **0**, znikłe 0, zmienione werdykty 7 z 11134; `N3.aspen` BMśw 0–4,79% ✓, LMśw 0–1,46% ✓; `X.sessile_oak_of_oaks` BMśw 60,6–89,8%, LMśw 18,9–72,2%, grąd 27–46% |
+| 6 | `slice -Psites=samples` | **PASS** | EXIT 0; jedno ostrzeżenie „other light … sending again” (znane, światło tablicy po 1 ponowieniu) |
+| 7 | `slice -Psites=saplings` | EXIT 1 (IO zapisu) → powtórka **PASS** | pierwsza: wszystkie ścinki zgodne, potem utknięcie zapisu świata przy zamykaniu (IO); powtórka z `-PgametestStall=120`: problemy 0; osika 6/13/5, Dbb 7/11/6 (mały/średni/duży z 24); kłody osika 1/6/17, Dbb 2/14/16 |
+| 8 | `slice -Psites=felling -PtreeFelling=fallingtree` | EXIT 1 dwa razy (IO zapisu) — treść zgodna | obie próby: utknięcie IO (wątek `IO-Worker` w `pwrite` pliku regionu, dysk D: HDD); powtórka przeszła wszystkie 66 tablic, osika 2/18/25 i Dbb 1/24/56 kłód = oczekiwane, potem zawiesił się zapis świata przy zamykaniu (> 120 s). Ocena: treść PASS, porażka środowiska (DP-246) |
+| 9 | `slice -Psites=deadwood` | **PASS** | `resting blocks in the world 10836 / 9831, unsupported 0`; leżące kłody 100% na gruncie |
+| 10 | `ui` | **PASS** | zakładka 449 przedmiotów (P6: 433, +16); bez „Gave up” |
+| 11 | `fauna` | TIMEOUT 80 min (kontrolny) | do przerwania: wszystkie próby żywe, utknięte 0; przebieg dłuższy o tablicę DR2 (DP-238, DP-245) |
+| 12 | `fauna -PfaunaOnly=squirrel` | TIMEOUT 35 min (przewidziany, DP-238) — tablica PASS | tablica DR2: 12 wiewiórek żywych, utknięte 0, 198 próbek na pniach osiki |
+| 13 | `slice -Psites=snow_under_trees` z całą paczką | **PASS** (już z poprawką priorytetu mixinu) | Serene Seasons 26.1.2.0.12, Snow Under Trees 1.7.1, C2ME 0.4.2-alpha.0.88; śnieg pod koronami 307, bloki moda zamienione w śnieg 0, hak odmówił 278223 razy; ostrzeżenia jak w P6 |
+| 14 | `checkDatagen`, `checkArt` | nie powtarzane | runda poprawek nie zmienia datagenu ani `tools/art` |
+| 15–16 | bramka kosztu ABBA DR2, przebieg W1 | **odłożone do nocy** | przebiegi `machine` trwały do rana; wpis „DR2 (partia Q2)” w `quiet-pending.md` |
+
+**Runda poprawek (commity na `main`):**
+
+- `2cf6733` — `SliceEqualityTest` haszuje reguły palety bez `clones` i `split` (DR2), tak jak DR1 bez `compositions` i `admixture`; chunki planowane bez nich już od DR2 (`withoutDr1`).
+- `a636803` — `BiomeManagerMixin` z priorytetem 1500 (Mixin wstrzykuje do metody scalonej przez inny mixin tylko z wyższym priorytetem; nadpisanie C2ME wciąż woła `BiomeResolver.getNoiseBiome`, więc owinięcie działa) — zamyka ryzyko DP-233; `DeterminismClientGameTest`: okna W1 przy fladze kroku oceniane regułą KF-3 (różnice tylko poza strefą `.`).
+- `1985b7a` — `VanillaForestWorld.writeSites` czyta biomy źródła przed wypełnieniem (tablica 4 × 4 × wysokość w ćwiartkach); w wanilii wynik ten sam (sekcja podmieniana po wypełnieniu), z zFastNoise bez wyjątku palety.
+- `674655e` — `TerrainBlocks.KNOWN_TERRAIN`: okno W1 `taiga` z C2ME (2050 bloków, Q2-m); `TerrainBlocksTest` sprawdza granicę.
+
+**Ocena kroków:**
+
+- **DR4R — zamknięty** (z odstępstwami DR4R-m, DR4R-o i Q2-h): `vanilla_forests` PASS (0 drewna wanilii, 18 lasów), `determinism` bez paczki — teren 0, okna W1 tylko `F`/`W`/`f`; z C2ME po poprawkach start bez błędu, kolejność stała 0 różnic, wobec przebiegu bez paczki tego samego kodu PASS (okno nad gruntem ≤ 10 kolumn, teren poza znanymi obszarami ≤ 9 bloków). Dwie usterki blokujące (start z C2ME, wyjątek palety z zFastNoise) poprawione w rundzie poprawek.
+- **DR2 — zamknięty, bramka kosztu otwarta (noc):** teren 0, „Polska” zmienia się tylko w strefie `S`; karta ✗ 245, nowe 0; `saplings` (powtórka), `samples`, `felling` (treść), tablica wiewiórek PASS; ABBA ≤ 1,02 do zrobienia w nocy.
+- **H1 — zamknięty:** `deadwood` unsupported 0, `snow_under_trees` z Serene Seasons .12 i Snow Under Trees 1.7.1 PASS, `vanilla_forests` z DP-223 PASS.
+- **FA-M — zamknięty:** `ui` +16 przedmiotów (6 mięs), `MeatTest` w pełnym zestawie; zachowanie zwierząt bez zmian (próby `fauna` do limitu bez utkniętych).
+
+**Odstępstwa:** przebieg z C2ME porównany ostatecznie z `plain.txt` tej samej partii, nie z referencją 1.0 (porównanie między zestawami modów nie zna stref kroku, Q2-h); `fauna` i `fauna -PfaunaOnly=squirrel` skończone limitem czasu (ocena z logu); `felling` bez czystego EXIT 0 (IO dysku, DP-246); powtórki `saplings` i `felling` z `-PgametestStall=120`. Kolejność przebiegów: część rundy poprawek (zmiana priorytetu mixinu i testu W1) weszła do drzewa w trakcie przebiegów 6–13 (bez wpływu na nie: priorytet działa tylko przy konflikcie z C2ME, test W1 tylko w `determinism`). INT przy starcie etapu 2 omyłkowo uruchomił drugą kopię przebiegu nr 2 (zatrzymana po 1 min; początek `q2_det_plain.log` i `q2_det_plain_latest.log` pochodzą z tej kopii, wynik i liczby z końca logu — z przebiegu uruchamiacza).
+
+**Otwarte:** bramka kosztu ABBA DR2 (noc, `quiet-pending.md`); A/B W1 z lasami siedliskowymi (nr 1 1.1); DP-245, DP-246, DP-247 (`docs/04`); FA-A i W1S — następna partia.

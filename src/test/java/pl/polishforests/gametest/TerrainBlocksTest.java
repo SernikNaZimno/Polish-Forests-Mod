@@ -147,6 +147,10 @@ class TerrainBlocksTest {
 		assertTrue(diff(10_883).withinTolerance(plainsLimit));
 		assertFalse(diff(10_883 * 13 / 10).withinTolerance(plainsLimit));
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit(W1Windows.key(0), names));
+		// Batch Q2 (Q2-m): the W1 taiga window with C2ME, 2050 blocks pass, a clearly larger count fails.
+		int taigaLimit = TerrainBlocks.terrainLimit(W1Windows.key(List.of(W1Windows.NAMES).indexOf("taiga")), names);
+		assertTrue(diff(2050).withinTolerance(taigaLimit));
+		assertFalse(diff(2050 * 13 / 10).withinTolerance(taigaLimit));
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit("gameplay natural " + plains, names));
 		assertEquals(TerrainBlocks.TERRAIN_TOLERANCE_BLOCKS, TerrainBlocks.terrainLimit(W1Windows.SCALE + " default 9", names));
 		// The same names in the other scale, any other area and a key that is not an area keep the limit of J1-q.
