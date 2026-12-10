@@ -310,6 +310,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 			}
 		}
 		if (scales.isBlank() || scales.contains(W1Windows.SCALE)) {
+			PolishForests.LOG.info("[determinism] W1 windows with the mod soils {} (step W1S)", W1_SOILS_OFF ? "off" : "on");
 			worldSet(context, new WorldSet(W1Windows.SCALE + " " + W1Windows.MODE, W1Windows.SCALE + " " + W1Windows.MODE,
 					W1Windows.SCALE + "_" + W1Windows.MODE, W1_PRESET, false, W1Windows.NAMES, null, true), tolerance, blocks,
 					windowDump, deepDir, label, out, failures);
@@ -1779,6 +1780,13 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		}
 	}
 
+	/**
+	 * Step W1S: {@code -Pmodes=w1_soils_off} (property {@code polishforests.modes}) creates the worlds of the W1 windows with
+	 * the mod soils off, so that they compare with a reference of step DR4R (expected: 0 differences); without it the W1
+	 * worlds have the mod soils of the preset (the soil blocks differ from such a reference, so that run goes without it).
+	 */
+	private static final boolean W1_SOILS_OFF = System.getProperty("polishforests.modes", "").contains("w1_soils_off");
+
 	private static void select(WorldCreationUiState ui, ResourceKey<WorldPreset> preset, boolean presentDay) {
 		ui.setSeed(SEED);
 		ui.setAllowCommands(true);
@@ -1786,6 +1794,11 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		ui.setGenerateStructures(true);
 		ui.setWorldType(ui.getNormalPresetList().stream().filter(e -> e.preset() != null && e.preset().is(preset)).findFirst()
 				.orElseThrow(() -> new AssertionError("Missing world type " + preset.identifier())));
+		if (preset.equals(W1_PRESET) && W1_SOILS_OFF) {
+			// Step W1S: -Pmodes=w1_soils_off creates the W1 worlds with the mod soils off (the world of step DR4R).
+			ui.updateDimensions(pl.polishforests.client.screen.W1PresetEditor.apply(
+					pl.polishforests.worldgen.vanilla.W1Options.NEW_WORLD.withModSoils(false)));
+		}
 		if (presentDay) {
 			if (!(ui.getSettings().selectedDimensions().overworld() instanceof PolandChunkGenerator gen)) {
 				throw new AssertionError("The preset " + preset.identifier() + " has no Poland generator");

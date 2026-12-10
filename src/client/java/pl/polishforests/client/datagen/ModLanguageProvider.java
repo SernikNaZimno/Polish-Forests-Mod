@@ -413,6 +413,7 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		} else {
 			english(builder);
 		}
+		w1Options(builder, polish);
 	}
 
 	/** Translation key of an item tag of the mod. */
@@ -789,6 +790,27 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		Polish(FabricPackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
 			super(output, "pl_pl", registries);
 		}
+	}
+
+	/**
+	 * Track W1, step W1S: the "Customize" screen of the world type "Default + Polish Forests" with its one switch, the mod
+	 * soils ({@code W1WorldOptionsScreen}).
+	 */
+	private static void w1Options(TranslationBuilder b, boolean polish) {
+		b.add("polishforests.w1_options.title", polish ? "Dostosowanie świata „Domyślny + polskie lasy”"
+				: "Default + Polish Forests Customization");
+		b.add("polishforests.w1_options.mod_soils", polish ? "Gleby moda" : "Mod Soils");
+		b.add("polishforests.w1_options.mod_soils.on.tooltip", polish
+				? "Pełne gleby Polish Forests pod lasami moda i na otwartym terenie: piaski pod borami, gliny i gleby brunatne "
+						+ "pod grądami i buczynami, torf i mursz w olsach i borach bagiennych, mady w łęgach. Kształt terenu, "
+						+ "budowle, pustynie, śnieg, morza i skały gór zostają jak w zwykłym świecie."
+				: "The full soils of Polish Forests under the forests of the mod and on the open land: sands under the pine "
+						+ "forests, loams and brown soils under the oak-hornbeam and beech forests, peat and muck in the alder "
+						+ "carrs and bog woodlands, alluvial soils in the floodplain forests. The shape of the terrain, the "
+						+ "structures, deserts, snow, seas and mountain rock stay vanilla.");
+		b.add("polishforests.w1_options.mod_soils.off.tooltip", polish
+				? "Tylko wierzchnia warstwa gleby w lasach moda, jak w światach utworzonych przed tą opcją."
+				: "Only the top soil block in the forests of the mod, as in worlds made before this option.");
 	}
 
 	// Track DR, step DR2: the name of the aspen ({@code here}); the names of its blocks come from TreeTrunk, StrippedTrunk,
