@@ -2054,6 +2054,7 @@ dimension_type polishforests:poland_gameplay
 world_preset polishforests:default_polish_forests
 world_preset polishforests:poland
 world_preset polishforests:poland_gameplay
+gamerule polishforests:boar_aggression type=boolean default=true
 gamerule polishforests:boar_rooting type=boolean default=true
 gamerule polishforests:forest_ambience type=boolean default=true
 gamerule polishforests:forest_fauna type=boolean default=true

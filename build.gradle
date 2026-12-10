@@ -811,6 +811,12 @@ tasks.named('runClientGameTest') {
 	if (project.hasProperty('determinismStepStands')) {
 		jvmArgs '-Dpolishforests.determinism.stepStands=true'
 	}
+	// Step DR3 (KD-3 of docs/05-m3-drzewa.md): with -PdeterminismStepZones, -PdeterminismStepYoung lets the decorated columns
+	// differ from the reference of the build before the step only in the young stages of the managed stands (clearcut,
+	// plantation, thicket) and the reach of their crowns (zone Y).
+	if (project.hasProperty('determinismStepYoung')) {
+		jvmArgs '-Dpolishforests.determinism.stepYoung=true'
+	}
 	// Review of FA9, round 1 (DP-178): -PdeterminismSpawnMobs keeps the rule spawn_mobs on (boar_rooting off) and compares
 	// the animals placed at generation per area (fixed order exactly), written to build/determinism/<label>_fauna.txt.
 	if (project.hasProperty('determinismSpawnMobs')) {

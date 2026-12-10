@@ -170,7 +170,7 @@ Plan: `docs/04-pionowy-wycinek.md`, **zaakceptowany przez użytkownika 2026-10-1
 | C2 (hitboxy) | sarna 0,7 × 1,1, dzik 0,9 × 0,9; decyzja zostaje otwarta dla łosia i jelenia (M6) |
 | C3 (populacja) | stan 2025: dzik rzadszy niż sarna (wagi 10 : 4) |
 | C5 (ptaki) | w wycinku tylko dźwięk (PW-16); decyzja zostaje otwarta do M7 |
-| C6 (agresja) | locha z warchlakami (III–VI) tylko ostrzega, bez obrażeń; decyzja z obrażeniami w M6 |
+| C6 (agresja) | locha z warchlakami (III–VI) tylko ostrzega, bez obrażeń; decyzja z obrażeniami w M6. **Zmienione w 1.1 (I.22, krok FA-A, partia Q3, I.31):** dzik neutralny z 1–2 uderzeniami po prowokacji, prawdziwa szarża lochy po ostrzeżeniu; reguła `polishforests:boar_aggression` wyłączona = zachowanie 1.0 |
 | C8 (dropy) | brak w wycinku (zgodnie z C12) |
 | C9 (zmiana terenu) | buchtowanie dzika z regułą gry `polishforests:boarRooting` (domyślnie włączone, wyłączane też przez `mobGriefing`), tylko po generacji |
 | C10 (dorastanie) | młode tylko w grupach spawnu, dorastanie wanilijne do M6 |
@@ -2152,3 +2152,61 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **Q2-k (powtórki IO):** `saplings` i `felling` powtórzone raz z `-PgametestStall=120` (zapis świata na HDD utykał > 20 s); `felling` oceniony z treści (66 tablic zgodnych), bo zapis przy zamykaniu utknął i w powtórce (DP-246). `fauna` (kontrolny) i `fauna -PfaunaOnly=squirrel` oceniane z logu do limitu czasu (DP-238, DP-245).
 - **Q2-l (nowa referencja `determinism`):** `handoff/v11/INT/Q2/determinism/plain.txt` (kod Q2, 9 okien W1, z `plain_terrain.txt.gz`) jest referencją dla następnych partii 1.1; poprawka `writeSites` nie zmienia świata bez paczki (sekcja wanilii podmieniana po wypełnieniu), co potwierdza przebieg z C2ME wobec niej.
 - **Q2-m (znany obszar terenu `w1 taiga`):** z C2ME teren nowego okna W1 `taiga` różni się od przebiegu bez paczki o 2050 bloków w 443 kolumnach (inne jaskinie i warstwy wodonośne wanilii pod C2ME, ten sam objaw co okno `plains` od P1, DR4a-e); dopisany do `TerrainBlocks.KNOWN_TERRAIN` z granicą 2050 + 20%.
+
+### I.29 Drobne wybory kroku W1S (tor W1, partia Q3, 2026-12-09; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/w1/W1S.md` (etap 1, 2 i runda poprawek 1); stan w `docs/07` „Stan po partii Q3”.
+
+- **W1S-a (kolumny):** kod siedliska według `W1Soils.eligible`: lasy moda (z siedliskowymi DR4R), drzewostany `STAND`, otwarty teren (łąka, kępa, gaj, wrzosowisko — także sawanny); kolumny równin śnieżnych zostają wanilii (runda 1, `docs/07` §2.5); bez rzek, mórz i plaż; piasek albo skała na wierzchu wyklucza kolumnę (pustynie, góry). Pytanie do CP-M3-1: sawanna jako wrzosowisko z piaskiem pod spodem (piasek na ścianach płaskowyżu sawanny, DP-250).
+- **W1S-b (głębokość):** do 8 bloków, tylko ciągły luźny grunt wanilii od wierzchu (trawa, ziemia, ziemia gruboziarnista, bielica, ziemia ukorzeniona, błoto); skały, jaskiń i wody nie zastępujemy (profil torfu boru bagiennego bywa płytszy niż w „Polsce”).
+- **W1S-c (osady):** piasek (bory, wrzosowisko), glina zwałowa (gleby brunatne), torf (ols, bór bagienny, mursz), mady (łęgi), flisz (góry) — reguły `ChunkSurface.deposit` przez nowe `SoilBlocks.at`.
+- **W1S-d:** najniższy blok, który byłby piaskiem albo żwirem nad jaskinią, zostaje blokiem wanilii.
+- **W1S-e:** bez zmian w odległości ≤ 1 od elementów budowli (jak `soilTops`).
+- **W1S-f (Z10):** przy opcji przejścia gleb widzą wszystkie kolumny po własnym kodzie (las siedliskowy z własną glebą, nie gospodarza); w mieszaniu biorą udział także otwarty teren i drzewostany (runda 1); pomija się wodę, budowle i kody bez gleby moda.
+- **W1S-g (zapis):** pole `mod_soils` w kodeku źródła biomów `polishforests:vanilla_forests`, pisane zawsze; brak pola = wyłączona (stare światy W1 bez szwu); preset `default_polish_forests.json` = włączona.
+- **W1S-h:** gametest „Polski” bez zmian; okna W1 z opcją wyłączoną w `determinism` przez `-Pmodes=w1_soils_off` (bez zmiany `build.gradle`).
+
+### I.30 Drobne wybory kroku DR3 (tor DR, partia Q3, 2026-12-10; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/dr/DR3.md`; stan w `docs/05` „Stan po DR3”.
+
+- **DR3-a:** stadium młode jako osobna odpowiedź mapy (`StandMap.youngStage`); klasa drzewostanu sprzed kroku zostaje, izolacja przez pominięcie drzew planu przy zapisie (bez `standsVary`); nowe stałe `AgeClass` `CLEARCUT`, `PLANTATION`, `THICKET` na końcu enumu; nowe pola `feature.stand.young` (sól `YOUNG_SALT`), `feature.stand.thicket`, `feature.stand.young_draws`, `feature.plantation.rows`.
+- **DR3-b:** stadia tylko w świecie „Polska”; W1 bez zrębów, upraw i młodników.
+- **DR3-c:** drzewka młodnika, gniazd i płaszcza z własnego `YoungTreePlan` (odstępstwo od „`TreeShapePlan` w rozmiarze młodym”); korony przycięte do chunka pnia.
+- **DR3-d:** gatunek uprawy losowany na rząd (rzędy jednogatunkowe), z okapu typu składu albo okapu gospodarczego.
+- **DR3-e:** w buczynach (niżowej, karpackiej) i jedlinie gniazda na kracie 40 bloków (60%, promień 8–13) zamiast zrębu.
+- **DR3-f:** płaszcz zrębu do 3 bloków od innego stadium, drzewka odnowienia (35%, 2–4,5 bloku).
+- **DR3-g:** objętość martwego drewna klasy I (3,6 m³/ha) bez normy w karcie; liczy się liczba pniaków (DP-31, DP-131).
+- **DR3-h:** kolumny stadiów w karcie z symulacji (`PLANTATION_MANAGED`, `THICKET_MANAGED`, `CLEARCUT_MANAGED` na końcu enumu `Forest`); zamiast powierzchni w grze spis `slice -Psites=young`.
+- **DR3-i:** `StandCostTest` planuje wszystkie zestawy ze stadiami (zestaw `<zestaw>-noyoung` do diagnozy), nowy zestaw `-PstandCostSet=young`.
+- **DR3-j:** szansa pniaka ściętego drzewa 0,62 / 0,8 / 0,95 (drąg., dojrz., stary) zamiast 0,5 / 0,63 / 0,8, z liczb spisu w grze.
+- **DR3-k:** spis w grze liczy najbliższe 8 chunków stadium w promieniu 10 chunków; wysokość drzewka uprawy = pień + liść szczytowy.
+- **DR3-l (do potwierdzenia):** krzewy zastępcze palety (`polishforests:tree`) nie są pomijane w stadiach młodych (zostają po wycince, zajmują punkty kraty uprawy; REAL N 34,7 drzewka na chunk) — DP-260.
+
+### I.31 Drobne wybory kroku FA-A (FAA, tor HG, partia Q3, 2026-12-09; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/hg/FAA.md`; zmienia C6 z G.3 (I.22).
+
+- **FAA-1:** najwyżej 3 obrońców jednej watahy na jedno uderzenie (uderzony, matka uderzonego warchlaka, najbliższe lochy).
+- **FAA-2 / FAA-9:** „1–2 trafienia” = uderzenia dzika, które zadały obrażenia albo trafiły w tarczę, pół na pół; uderzenie, które nie weszło, powtarzane po 20 tickach; po ataku 600 ticków samej ucieczki.
+- **FAA-3:** prowokacja do 20 bloków od broniącego dzika; atak przerywa się przy 24 blokach, przy ≤ 50% zdrowia albo po 200 tickach.
+- **FAA-4:** gracz w trybie kreatywnym i obserwatora nie prowokuje; pocisk gracza prowokuje jak cios.
+- **FAA-5:** szarża po ostrzeżeniu tylko na ostrzeżonego gracza, w ciągu 85 ticków od stanięcia lochy, przy zbliżeniu < 2,5 bloku i ≥ 0,5 bloku bliżej miejsca lochy.
+- **FAA-6:** odrzut `ATTACK_KNOCKBACK` 1,0 przy każdym uderzeniu dzika; `ATTACK_DAMAGE` 3 (skala trudności wanilii, 0 na *Peaceful*).
+- **FAA-7:** złość dzika nie jest zapisywana (po wczytaniu świata dzik spokojny; `SAVED_FIELDS` jak w 1.0).
+- **FAA-8:** dźwięk uderzenia: prychnięcie dzika obniżone (0,7–0,8) i głośniejsze; bez nowej animacji.
+- **FAA-10:** ostatnie ≤ 4 bloki bieg prosto na gracza (bez ścieżki) przy wolnej drodze i różnicy wysokości ≤ 1; gracz wyżej niż 1 blok nieosiągalny (rezygnacja po 200 tickach).
+- **FAA-11:** locha w ostrzeżeniu hamuje, gdy staje (poprawka niestabilności próby FA3).
+- **FAA-12 (INT, partia Q3):** hamowanie FAA-11 działa także przy wyłączonej regule i na *Peaceful* — przyjęte jako zamierzony wyjątek od „reguła wyłączona = 1.0” (poprawka niestabilności, nie agresja); DP-263.
+- Reguła gry `polishforests:boar_aggression` (boolean, domyślnie `true`, kategoria *mobs*) — w migawce rejestru (I.32 Q3-d).
+
+### I.32 Drobne wybory INT w etapie 1 partii Q3 (scalenie i przygotowanie przebiegów, 2026-12-10; termin CP-M3-1)
+
+Źródło: zlecenie partii Q3; stan w `docs/07` „Stan po partii Q3”.
+
+- **Q3-a (commity scalenia):** jak Q2-a — scalone końce gałęzi z propozycjami: W1 `e9de23b` (za `99ea056`), DR `28883fd` (za `bb96200`), HG `2f87c32` (za `8e91f36`); różnica to wyłącznie pliki `docs/research/v11/tory/**`.
+- **Q3-b (konflikt):** `ModLanguageProvider` — blok `w1Options` (W1S) i blok osiki DR2 obok siebie; komentarz bloku DR4-lite bez treści (blok przeniesiony w H1, DP-227) usunięty.
+- **Q3-c (`build.gradle`):** `-PdeterminismStepYoung` → `-Dpolishforests.determinism.stepYoung=true` (zamówienie DR3, strefa `Y` w `DeterminismClientGameTest`).
+- **Q3-d (datagen i rejestr):** `runDatagen`: zmienione tylko `en_us.json` / `pl_pl.json` (+8 kluczy: 4 `polishforests.w1_options.*`, 3 `polishforests.age.*`, `gamerule.polishforests.boar_aggression`); `checkDatagen` zielony (4844 pliki bez zmian). Migawka rejestru (`-PwriteRegistrySnapshot`): **+1 linia, 0 usuniętych** (`gamerule polishforests:boar_aggression type=boolean default=true`); opcja gleb W1 to pole kodeka źródła biomów, nie wpis rejestru; DR3 nie dodaje bloków.
+- **Q3-e (zestaw `determinism`):** zasada Q2-h. Bez paczki: `-Pmodes=w1_soils_off -PdeterminismStepZones -PdeterminismStepYoung` wobec referencji Q2 (`handoff/v11/INT/Q2/determinism/plain.txt`) — teren 0, „Polska” tylko strefa `Y`, okna W1 0 różnic; z C2ME tak samo wobec `plain.txt` tego przebiegu (ten sam kod); okna W1 z opcją włączoną (`-Pscales=w1`, bez referencji) — nowa referencja W1 z glebami, potem z C2ME wobec niej. Referencje dla następnych partii: „Polska” i W1 bez gleb — przebieg bez paczki z `w1_soils_off`; W1 z glebami — przebieg `-Pscales=w1`.
+- **Q3-f (FAA, pliki tylko INT):** w G.3 (wiersz C6) i `docs/04` §FA3 dopisana adnotacja o zmianie z 1.1 (I.22, I.31); treść decyzji 1.0 zostaje jako historia.
