@@ -101,7 +101,7 @@ Testy etapu 2 (czekanie na grę użytkownika 0 min): `YoungStandPlanTest`, `Plan
 
 ## Zamówione dla INT
 
-- `determinism` z referencją sprzed kroku i trybem krokowym (`-PdeterminismStepZones -PdeterminismStepStands`): teren identyczny, dekoracja różni się tylko w wydzieleniach gospodarczych wybranych 12% (obie skale, bez paczki i z C2ME); nowa referencja z opisem;
+- `determinism` z referencją sprzed kroku i trybem krokowym `-PdeterminismStepZones -PdeterminismStepYoung` (strefa Y w `DeterminismClientGameTest`: kolumny z `youngStage != null` i zasięg koron `STEP_REACH`; strefa S z DR1 nie pasuje, bo stadia młode rosną w każdym lesie gospodarczym z regułami warstwowymi). INT dopisuje w build.gradle (obok `determinismStepStands`): `if (project.hasProperty('determinismStepYoung')) { jvmArgs '-Dpolishforests.determinism.stepYoung=true' }`. Teren identyczny, dekoracja różni się tylko w strefie Y (wybrane 12% wydzieleń) (obie skale, bez paczki i z C2ME); nowa referencja z opisem;
 - karta wszystkich lasów (`slice -Psites=none`) i `table.py --compare` z kartą przed krokiem: 0 nowych ✗ poza kolumnami stadiów (powierzchnie przeniesione do kolumn stadiów wypisują linię `center in a managed stand of the young stage …`);
 - `habitats`, `ecotones`, `vegetation`, `present_day`, `vanilla_forests` (W1 bez zmian: brak stadiów);
 - bramka ABBA ≤ 1,00 (`StandCostTest` przed/po w tej samej sesji, zestaw `gate`, ze stadiami) i miejsca `-PstandCostSet=young` (plan ≤ 1,46 ms na chunk, liście na chunk ≤ grąd), przebieg kontrolny `load` (1 sesja, 2 rundy; czy któreś z 16 miejsc trafiło na klasę I) — slot quiet, noc; przy porażce kolejność `docs/05` §5.3 (gęstość młodnika `THICKET_KEEP` do 40/64, potem uprawy);
