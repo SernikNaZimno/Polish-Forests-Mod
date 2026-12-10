@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "cookingtime": 600,
+  "experience": 0.35,
+  "ingredient": "polishforests:raw_venison",
+  "result": {
+    "id": "polishforests:cooked_venison"
+  }
+}

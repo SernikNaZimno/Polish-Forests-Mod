@@ -1,0 +1,7 @@
+{
+  "parent": "polishforests:block/template_trunk_r4",
+  "textures": {
+    "bark": "polishforests:block/aspen_base_bark",
+    "end": "minecraft:block/poplar_log_top"
+  }
+}

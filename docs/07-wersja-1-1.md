@@ -158,3 +158,29 @@ Maker `make_v11.py` na wzór `make_v1.py` (silnik torów, `laneStep`, `batch`, b
 | A/B nr 1 zakłócone (gra użytkownika, testy Rust, emulator) | powtórka nocy | strażnik z wykluczeniami, sesje tylko w nocy, poprawka próbnika DP-211 przed A/B |
 | Święta: brak wieczoru gry | wydanie przesunięte | paczki dev bez obowiązku gry; rc.1 czeka na wieczór, nic nie publikujemy bez CP-1.1-1 |
 | Kolizje w `ModVegetation` i plikach językowych (W1 i DR naraz) | konflikty scalania | własne bloki na końcu plików dla każdego toru (wzór 1.0) |
+
+## Stan po partii Q2 (szkic, etap 1: scalenie i przygotowanie przebiegów, 2026-12-10)
+
+Baza partii: `d5861b8` (`main`, wydanie 1.0.0). Scalone (`git merge --no-ff`, kolejność ze zlecenia; końce gałęzi z propozycjami, `docs/00` I.27 Q2-a):
+
+| Tor | Krok | Commit kodu | Scalony koniec | Propozycja | Stan w dokumentach |
+|---|---|---|---|---|---|
+| W1 | DR4R (drzewa moda we wszystkich biomach W1, 10 brakujących lasów) | `f5d177d` | `2ef2f85` | `docs/research/v11/tory/w1/DR4R.md` | `docs/05` „Stan po DR4R”, `docs/00` I.23, DP-228 … DP-234 |
+| DR | DR2 (osika, dąb bezszypułkowy, `SpeciesTraits`) | `5729e1d` | `8a9ffa6` | `docs/research/v11/tory/dr/DR2.md` | `docs/05` „Stan po DR2”, `docs/00` I.24, DP-235 … DP-240 |
+| HG | H1 (cienkie leżące pnie, DP-223/224/227, wersje paczki) | `d667f38` | `9ac65ed` | `docs/research/v11/tory/hg/H1.md` | `docs/00` I.25, DP-241 … DP-243 |
+| HG | FA-M (mięso dzika, sarny i wiewiórki) | `123cea6` | `39b2b11` | `docs/research/v11/tory/hg/FAM.md` | `docs/00` I.26 |
+
+Nie scalone (następna partia): FA-A (`v11/hg`), W1S (`v11/w1`).
+
+**Zrobione w etapie 1 (INT):**
+
+- Konflikty: `TreeStandFeature` (warunek DR4R bez bliźniaków M2 usuniętych w DR2), `ModLanguageProvider` (blok DR4-lite przeniesiony przez H1, blok osiki zostaje — DP-244). Kompilacja wszystkich zestawów źródeł zielona.
+- `runDatagen` z pamięcią podręczną i bez niej — wynik identyczny (4844 pliki; +206 plików: bloki i przedmioty osiki i Dbb, 6 przedmiotów mięsa, 9 receptur i 9 osiągnięć, 3 tabele łupu zwierząt, tagi `#minecraft:meat`, `#c:foods/*`; zmienione tagi drewna i liści, paleta `tree_stand` z grupami i podziałem, języki); `checkDatagen` zielony.
+- Migawka rejestru (`-PwriteRegistrySnapshot`, PW-11): **+57 linii, 0 usuniętych** (12 bloków osiki i Dbb z właściwościami, 10 przedmiotów bloków, 6 przedmiotów mięsa; bez nowych biomów i encji).
+- `gradle.properties` / `build.gradle` (H1): Serene Seasons 26.1.2.0.12 (`ebrw0hDS`), Snow Under Trees 1.7.1 (`6F6foJH9`) w `-PfullPack`.
+- JUnit (light): `StandDr2Test`, `StandPlanHashTest`, `ForestIsolationTest`, `SpeciesCompletenessTest`, `TreeWoodTest`, `RegistrySnapshotTest`, `MeatTest`, `LanguageParityTest`, `ModCreativeTabTest`, `VanillaTreeFeaturesTest`, `VanillaSitesTest`, `VanillaFeatureOrderTest`, `VanillaForestsTest`, `W1OpenLandPaletteTest`, `W1WindowsTest`, `ChunkHabitatsTest`, `LyingTrunkShapeTest`, `TrunkOutlineTest`, `SquirrelTrunkClearanceTest`, `SpeciesTraitsTest`, `SessileOakStepDr2Test`, `AspenStepDr2Test`, `MixinTargetsTest`, `SnowUnderTreesCompatTest`, `FaunaProfileTest` — 0 porażek (oczekiwane porażki torów zniknęły po datagenie i migawce).
+- Mapa testów (`docs/mapa-testow.md` pkt 12c, `tools/dev/test_plan.py`): nowe klasy w obszarach `vanilla_world`, `stand`, `blocks`, `fauna`; `determinism -Pscales=w1 -Poptimization` (DP-233).
+
+**Przebiegi etapu 2** (polecenia: `handoff/v11/INT/Q2/runs.md`): pełny `run-tests test`; `determinism` bez paczki i z C2ME w trybie KF-3 wobec referencji 1.0 (P6-f): teren 0 różnic, „Polska” zmienia się tylko w lasach z grupami osiki i podziałem dębów (strefa `S`), okna W1 tylko biom i dekoracja; `vanilla_forests` (0 drewna wanilii w każdym biomie W1, 18 lasów `find biome`); karta norm `slice -Psites=none` (✗ ≤ 245, bez nowych ✗ wobec DR1); zamówione gametesty (`slice` `samples`, `saplings`, `felling`, `deadwood`, `snow_under_trees -PfullPack`; `fauna -PfaunaOnly=squirrel`, `fauna`, `ui`); `checkArt`; bramka kosztu ABBA DR2 (≤ 1,02, slot quiet, tylko w nocy 23–8, inaczej `quiet-pending.md`). Po PASS: paczka dev 1 (§4).
+
+**„Gotowe” partii Q2:** DR4R i DR2 zamknięte według `docs/05` (KD, „Ukończony, gdy”) z odstępstwami DR4R-m, DR4R-o; H1 i FA-M bez zmian generacji świata (teren i rejestr tylko z dopisami).

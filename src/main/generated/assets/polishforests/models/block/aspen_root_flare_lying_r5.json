@@ -1,0 +1,7 @@
+{
+  "parent": "polishforests:block/template_root_flare_r5",
+  "textures": {
+    "bark": "polishforests:block/aspen_base_bark",
+    "end": "minecraft:block/poplar_log_top"
+  }
+}

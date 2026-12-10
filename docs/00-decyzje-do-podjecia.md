@@ -2071,3 +2071,72 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 
 - **FA-A zmienia decyzję C6 (G.3):** dzik może zadawać obrażenia — neutralny (atakuje sprowokowany), locha z warchlakami szarżuje naprawdę dopiero po ostrzeżeniu i dalszym zbliżeniu gracza; 0 na *Peaceful*; reguła gry `polishforests:boar_aggression` (domyślnie włączona) przywraca zachowanie 1.0.
 - **W1S:** opcja „Gleby moda” na ekranie „Dostosuj” świata „Default + Polish Forests”, domyślnie włączona w nowych światach; pełny profil gleby moda w kolumnach z kodem siedliska, teren bez zmian.
+
+### I.23 Drobne wybory kroku DR4R (tor W1, partia Q2, 2026-12-09; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/w1/DR4R.md` (pełne tabele: spis cech drzew wanilii 26.3 i reguły lasów siedliskowych); stan w `docs/05` „Stan po DR4R”.
+
+- **DR4R-a:** dąb z ulem łąki wanilii (DR4L-n) wycofany (V11-2 b); W1 bez naturalnych gniazd pszczół. Pytanie do CP-M3-1: gniazda na samotnych dębach i lipach planera jako osobny drobny krok.
+- **DR4R-b:** bez drzew planera: `ice_spikes`, rzeki i oceany (`trees_water`), `deep_dark`, `dripstone_caves`, `lush_caves` (azalia nad jaskinią znika; jaskinia zostaje).
+- **DR4R-c:** drzewostan moda biomów bez odpowiednika: sawanny i `snowy_plains` → wrzosowisko (samotne sosny i brzozy, 0,5 na chunk); `windswept_hills`, `windswept_gravelly_hills`, `sparse_jungle` → łąka świeża; dżungle → łęg wiązowo-jesionowy; namorzyn → ols; gaj wiśniowy → grąd; blady ogród → buczyna niżowa; `dappled_forest` → łęg wierzbowo-topolowy; `wooded_badlands` → bór suchy.
+- **DR4R-d:** blady ogród bez bladego dębu, więc bez serc skrzypienia (w W1 brak skrzypienia).
+- **DR4R-e:** kolumna drzewostanu: biom wanilii zostaje, sadzą się tylko drzewa planowanego drzewostanu (kod z pokryciem `OPEN`), bez runa, martwego drewna, fauny i gleby moda.
+- **DR4R-f:** strefa `W` okien W1 = `VanillaForests.TREE_BIOMES` (34 biomy z cechą drzew).
+- **DR4R-g:** reguły lasów siedliskowych `VanillaSites.site` (kosodrzewina na płatach stoków śnieżnych, pas nadrzeczny → łęgi i olszyna górska, pas wybrzeża → bór nadmorski, płaty borów → bór bagienny, suchy, wilgotny, równiny, wzgórza → jedlina); nowe sole `vanilla_forests.site_bands`, `vanilla_forests.site_patches`.
+- **DR4R-h:** skala pionowa W1 10 m na blok nad Y 63 (modrzew od H, Dbb od H).
+- **DR4R-i:** flagi lasów siedliskowych: jedlina — jodła, buk, świerk; bór wilgotny, bagienny, olszyna górska, kosodrzewina — świerk.
+- **DR4R-j (po rundzie 1):** gleba kolumn lasów siedliskowych i ekotonów gleby z kodu gospodarza świata 1.0 (`hostCodes`); gdzie gospodarz nie jest lasem — wierzch wanilii.
+- **DR4R-k:** `/locate biome` nie znajduje lasów siedliskowych; służy do tego `/polishforests find biome` (18 lasów).
+- **DR4R-l:** podmiana biomu nieleśnego lasem siedliskowym usuwa jego stworzenia i rudy (kozice, szmaragdy i zainfekowany kamień na płatach kosodrzewiny, lamy na wzgórzach z jedliną, konie i osły na płatach borów); złagodzenie: kosodrzewina tylko na płatach. Pytania do CP-M3-1: kozice dla kosodrzewiny, lamy dla jedliny, mniejszy udział jedliny na wzgórzach.
+- **DR4R-m (odstępstwo od „Ukończony, gdy”):** KD-1 lasów siedliskowych tylko raportowane (próg DP-125 zawieszony; N1 łęgów i kosodrzewiny niemierzalne na głębokich kolumnach); propozycja osobnej miary — DP-228.
+- **DR4R-n:** stary świat W1: proto-chunki zapisane między TERRAIN a FEATURES dają jeden chunk szwu na dawnej granicy zwiedzonego obszaru (uwaga dla graczy aktualizujących świat).
+- **DR4R-o:** 5 okien W1 (`river`, `snowy_slopes`, `jungle`, `taiga`, `windswept_forest`) bez referencji 1.0 — porównanie z 1.0 tylko dla 4 starych okien; referencja dla wszystkich — DP-229.
+
+### I.24 Drobne wybory kroku DR2 (tor DR, partia Q2, 2026-12-09; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/dr/DR2.md`; stan w `docs/05` „Stan po DR2”.
+
+- **DR2-a … DR2-h (etap 1):** `SpeciesTraits` jako `final class` z `EnumMap` (nie pola `Species`); strażnik ZM-8 liczy porównania `Species.X` na plik; `TWIN_SALT` zostaje jako wycofana; ciemna podstawa osiki od promienia 4; czoła z topoli wanilii, własny okorowany pień; zwisające końce pędów SLENDER tylko przy `bend < 0`; lato osiki `0x5CB06C`; osika bez odrośli pniakowych, nowa cecha `suckers`.
+- **DR2-i:** w W1 zasięg Dbb tylko z części O i P (pełny w całym świecie, jak buk i jodła).
+- **DR2-j:** grupy klonalne jako dyski na kracie 32 bloków (promień 4–8), czysta funkcja kolumny.
+- **DR2-k:** grupy w okapie podstawowym i w całym odnowieniu (odrośla), nie w podokapie ani typach składu.
+- **DR2-l:** podział dębów (`Split`) zamiast osobnych wpisów Dbb w paletach.
+- **DR2-m:** udziały osiki 1,2% / 2% (gospodarczy / naturalny), grąd 0,6% / 1,5%, buczyna bez osiki; Dbb wśród dębów w zasięgu: BMśw 0,8, LMśw 0,55, grąd 0,4, buczyna 0,5.
+- **DR2-n:** `Layers.with` zachowuje grupy i podział; zdejmuje je `withDr2(null, null)`.
+- **DR2-o:** lato Dbb `0x485830`; **DR2-p:** własna kora Dbb, czoła i gałązki z dębu; **DR2-q:** kontrola `X.sessile_oak_of_oaks` w karcie bez normy; **DR2-r:** Dbb bez rozwidlenia w konary (przewodnik do szczytu).
+- **Do potwierdzenia przy CP-M3-1 (dopisane w etapie 2):** grupy osiki niezwiązane ze skrajami i lukami; norma N3 osiki 0–5% bez dolnej granicy; BMśw naturalny trzyma sosnę 55 (nie So 70 / Dbb 20 z planu); `X.sessile_oak_of_oaks` gosp2 bez współczynnika zasięgu.
+- **Odstępstwo:** rejestr +12 bloków (nie ok. +24 z szacunku planu): oba gatunki z drewnem wanilii (U-8).
+
+### I.25 Drobne wybory kroku H1 (tor HG, partia Q2, 2026-12-09; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/hg/H1.md`.
+
+- **H1-a1:** grunt pod leżącym cienkim pniem bez drewna (kłoda na kłodzie i gałąź nad innym pniem zostają na środku bloku).
+- **H1-a2:** limit łańcucha 32 bloki; po rundzie przeglądu spacer ograniczony do sekcji bloku rozszerzonej o 1 blok (widok siatki klienta, Sodium), 32 zostaje górną granicą.
+- **H1-a3:** poziome dziecko leżącej kłody bez gruntu pod sobą zostaje na środku.
+- **H1-a4:** pień postawiony przez gracza poziomo na gruncie też leży.
+- **Paczka:** Serene Seasons 26.1.2.0.12 (`ebrw0hDS`, beta) i Snow Under Trees 1.7.1 (`6F6foJH9`) razem w `tools/build_mrpack.py`; GlitchCore zostaje 26.3.0.0.3. INT przeniósł to do `gradle.properties` i `build.gradle` (I.27 Q2-c).
+- DP-223, DP-224, DP-227 zamknięte; DP-225 i DP-226 przekazane torowi W1 (`docs/04`).
+
+### I.26 Drobne wybory kroku FA-M (FAM, tor HG, partia Q2, 2026-12-09; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/hg/FAM.md`; wartości jedzenia i łupu jak w I.22 (do potwierdzenia przy CP-M3-1).
+
+- **Wartości:** surowe mięso z dzika 3 / 1,8 → pieczone 8 / 12,8; sarnina 3 / 1,8 → 6 / 9,6; wiewiórka 2 / 1,2 → 4 / 4,8. Łup: dzik 1–3, sarna 1–2 sarniny + 0–1 skóry, wiewiórka 0–1; młode nic.
+- **FAM-1:** *Grabież* jak w wanilii (+0–1 na poziom), także dla skóry i mięsa wiewiórki.
+- **FAM-2:** skóra sarny bez pieczenia; mięso pieczone także po zabiciu bronią z `#smelts_loot`.
+- **FAM-3:** wędzarnia 200 ticków (jak JSON-y 26.3).
+- **FAM-4:** tagi `c:foods/raw_meat` i `c:foods/cooked_meat` obok `#minecraft:meat`.
+- **FAM-5:** mięso także w zakładce wanilii „Jedzenie i napoje” (po pieczonym króliku).
+- **FAM-6:** nazwa „mięso z dzika” zamiast „dziczyzna”.
+
+### I.27 Drobne wybory INT w etapie 1 partii Q2 (scalenie i przygotowanie przebiegów, 2026-12-09/10; termin CP-M3-1)
+
+Źródło: zlecenie partii Q2; stan w `docs/07` „Stan po partii Q2”.
+
+- **Q2-a (commity scalenia):** zamiast podanych commitów kodu scalone końce gałęzi z propozycjami: W1 `2ef2f85` (za `f5d177d`), DR `8a9ffa6` (za `5729e1d`), HG H1 `9ac65ed` (za `d667f38`), HG FAM `39b2b11` (za `123cea6`); różnica to wyłącznie pliki `docs/research/v11/tory/**` (propozycje). FA-A (`v11/hg` za `39b2b11`) i W1S (`v11/w1` za `2ef2f85`) nie scalone — następna partia.
+- **Q2-b (konflikty):** `TreeStandFeature` — warunek sadzenia DR4R (`openTreeCode`) bez bliźniaków M2 usuniętych w DR2 (M3-26); `ModLanguageProvider` — blok `static {}` DR4-lite usunięty zgodnie z DP-227 (H1), blok osiki DR2 zostaje w `static {}` (ten sam wzorzec co DP-227 — DP-244).
+- **Q2-c (wersje paczki w dev):** `gradle.properties` `sereneseasons_version=ebrw0hDS` (26.1.2.0.12) i `build.gradle` `packExtras` Snow Under Trees `6F6foJH9` (1.7.1), zgodnie z H1; kompilacja, `SnowUnderTreesCompatTest` i `MixinTargetsTest` zielone; gametest `snow_under_trees -PfullPack` w przebiegach partii.
+- **Q2-d (datagen):** `runDatagen` dwa razy — z pamięcią podręczną i bez niej (`src/main/generated/.cache` odsunięta, uwaga z DR2); wynik identyczny (4844 pliki), `checkDatagen` zielony. Migawka rejestru: +57 linii, 0 usuniętych (41 linii 12 bloków osiki i Dbb z właściwościami, 10 przedmiotów bloków, 6 przedmiotów mięsa); biomów nie przybyło (lasy siedliskowe DR4R to istniejące biomy moda).
+- **Q2-e (zestaw przebiegów):** zakres ze zlecenia plus zamówienia propozycji; `determinism` bez paczki z `-PdeterminismStepZones -PdeterminismStepStands` wobec P6-f (DR2 zmienia drzewostan, DR4R dekorację W1), z C2ME tak samo; karta norm wobec DR1 (`--fail-on-new`, ✗ ≤ 245); okna W1 bez referencji 1.0 tylko ostrzegają (DR4R-o).
+- **Q2-f (strażnik gry partii):** `game.ps1` Q2 jak P6 plus wykluczenie `pl-v11-` (worktree `pl-v11-dr`; wzorzec `pl-v1-` go nie łapie) i `redhat.java` (jak reguła strażnika).

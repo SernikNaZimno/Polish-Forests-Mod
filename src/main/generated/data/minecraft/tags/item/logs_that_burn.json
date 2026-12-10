@@ -18,6 +18,8 @@
     "#polishforests:gray_alder_logs",
     "#polishforests:rowan_logs",
     "#polishforests:stone_pine_logs",
-    "#polishforests:larch_logs"
+    "#polishforests:larch_logs",
+    "#polishforests:aspen_logs",
+    "#polishforests:sessile_oak_logs"
   ]
 }

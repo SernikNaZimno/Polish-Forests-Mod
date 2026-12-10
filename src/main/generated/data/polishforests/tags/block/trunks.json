@@ -22,6 +22,8 @@
     "polishforests:rowan_trunk",
     "polishforests:stone_pine_trunk",
     "polishforests:larch_trunk",
+    "polishforests:aspen_trunk",
+    "polishforests:sessile_oak_trunk",
     "polishforests:scots_pine_root_flare",
     "polishforests:spruce_root_flare",
     "polishforests:birch_root_flare",
@@ -41,6 +43,8 @@
     "polishforests:rowan_root_flare",
     "polishforests:stone_pine_root_flare",
     "polishforests:larch_root_flare",
+    "polishforests:aspen_root_flare",
+    "polishforests:sessile_oak_root_flare",
     "polishforests:stripped_scots_pine_trunk",
     "polishforests:stripped_spruce_trunk",
     "polishforests:stripped_birch_trunk",
@@ -59,6 +63,8 @@
     "polishforests:stripped_gray_alder_trunk",
     "polishforests:stripped_rowan_trunk",
     "polishforests:stripped_stone_pine_trunk",
-    "polishforests:stripped_larch_trunk"
+    "polishforests:stripped_larch_trunk",
+    "polishforests:stripped_aspen_trunk",
+    "polishforests:stripped_sessile_oak_trunk"
   ]
 }

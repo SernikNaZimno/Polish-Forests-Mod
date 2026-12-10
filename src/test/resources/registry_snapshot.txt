@@ -80,6 +80,21 @@ block polishforests:ash_wall_sign states=8 default=facing=north,waterlogged=fals
   property waterlogged: true false
 block polishforests:ash_wood states=3 default=axis=y
   property axis: x y z
+block polishforests:aspen_leaves states=112 default=distance=7,persistent=false,phase=0,waterlogged=false
+  property distance: 1 2 3 4 5 6 7
+  property persistent: true false
+  property phase: 0 1 2 3
+  property waterlogged: true false
+block polishforests:aspen_root_flare states=84 default=parent=down,radius=4,waterlogged=false
+  property parent: down up north south west east
+  property radius: 1 2 3 4 5 6 7
+  property waterlogged: true false
+block polishforests:aspen_sapling states=2 default=stage=0
+  property stage: 0 1
+block polishforests:aspen_trunk states=84 default=parent=down,radius=4,waterlogged=false
+  property parent: down up north south west east
+  property radius: 1 2 3 4 5 6 7
+  property waterlogged: true false
 block polishforests:beech_button states=24 default=face=wall,facing=north,powered=false
   property face: floor wall ceiling
   property facing: north south west east
@@ -885,6 +900,7 @@ block polishforests:poplar_trunk states=84 default=parent=down,radius=4,waterlog
   property radius: 1 2 3 4 5 6 7
   property waterlogged: true false
 block polishforests:potted_ash_sapling states=1 default=
+block polishforests:potted_aspen_sapling states=1 default=
 block polishforests:potted_beech_sapling states=1 default=
 block polishforests:potted_birch_sapling states=1 default=
 block polishforests:potted_bird_cherry_sapling states=1 default=
@@ -902,6 +918,7 @@ block polishforests:potted_osier_sapling states=1 default=
 block polishforests:potted_poplar_sapling states=1 default=
 block polishforests:potted_rowan_sapling states=1 default=
 block polishforests:potted_scots_pine_sapling states=1 default=
+block polishforests:potted_sessile_oak_sapling states=1 default=
 block polishforests:potted_spruce_sapling states=1 default=
 block polishforests:potted_stone_pine_sapling states=1 default=
 block polishforests:potted_sycamore_maple_sapling states=1 default=
@@ -1079,6 +1096,22 @@ block polishforests:scots_pine_wall_sign states=8 default=facing=north,waterlogg
   property waterlogged: true false
 block polishforests:scots_pine_wood states=3 default=axis=y
   property axis: x y z
+block polishforests:sessile_oak_leaves states=224 default=distance=7,marcescent=false,persistent=false,phase=0,waterlogged=false
+  property distance: 1 2 3 4 5 6 7
+  property marcescent: true false
+  property persistent: true false
+  property phase: 0 1 2 3
+  property waterlogged: true false
+block polishforests:sessile_oak_root_flare states=84 default=parent=down,radius=4,waterlogged=false
+  property parent: down up north south west east
+  property radius: 1 2 3 4 5 6 7
+  property waterlogged: true false
+block polishforests:sessile_oak_sapling states=2 default=stage=0
+  property stage: 0 1
+block polishforests:sessile_oak_trunk states=84 default=parent=down,radius=4,waterlogged=false
+  property parent: down up north south west east
+  property radius: 1 2 3 4 5 6 7
+  property waterlogged: true false
 block polishforests:sphagnum_block states=1 default=
 block polishforests:sphagnum_carpet states=1 default=
 block polishforests:spruce_leaves states=112 default=distance=7,persistent=false,phase=0,waterlogged=false
@@ -1179,6 +1212,10 @@ block polishforests:stripped_ash_trunk states=84 default=parent=down,radius=4,wa
   property waterlogged: true false
 block polishforests:stripped_ash_wood states=3 default=axis=y
   property axis: x y z
+block polishforests:stripped_aspen_trunk states=84 default=parent=down,radius=4,waterlogged=false
+  property parent: down up north south west east
+  property radius: 1 2 3 4 5 6 7
+  property waterlogged: true false
 block polishforests:stripped_beech_log states=3 default=axis=y
   property axis: x y z
 block polishforests:stripped_beech_trunk states=84 default=parent=down,radius=4,waterlogged=false
@@ -1279,6 +1316,10 @@ block polishforests:stripped_scots_pine_trunk states=84 default=parent=down,radi
   property waterlogged: true false
 block polishforests:stripped_scots_pine_wood states=3 default=axis=y
   property axis: x y z
+block polishforests:stripped_sessile_oak_trunk states=84 default=parent=down,radius=4,waterlogged=false
+  property parent: down up north south west east
+  property radius: 1 2 3 4 5 6 7
+  property waterlogged: true false
 block polishforests:stripped_spruce_trunk states=84 default=parent=down,radius=4,waterlogged=false
   property parent: down up north south west east
   property radius: 1 2 3 4 5 6 7
@@ -1510,6 +1551,10 @@ item polishforests:ash_stairs block=polishforests:ash_stairs
 item polishforests:ash_trapdoor block=polishforests:ash_trapdoor
 item polishforests:ash_trunk block=polishforests:ash_trunk
 item polishforests:ash_wood block=polishforests:ash_wood
+item polishforests:aspen_leaves block=polishforests:aspen_leaves
+item polishforests:aspen_root_flare block=polishforests:aspen_root_flare
+item polishforests:aspen_sapling block=polishforests:aspen_sapling
+item polishforests:aspen_trunk block=polishforests:aspen_trunk
 item polishforests:beech_boat
 item polishforests:beech_button block=polishforests:beech_button
 item polishforests:beech_chest_boat
@@ -1562,6 +1607,9 @@ item polishforests:bog_bilberry block=polishforests:bog_bilberry
 item polishforests:bracken block=polishforests:bracken
 item polishforests:butterbur block=polishforests:butterbur
 item polishforests:clusius_gentian block=polishforests:clusius_gentian
+item polishforests:cooked_boar_meat
+item polishforests:cooked_squirrel
+item polishforests:cooked_venison
 item polishforests:coralroot block=polishforests:coralroot
 item polishforests:crowberry block=polishforests:crowberry
 item polishforests:dolomite block=polishforests:dolomite
@@ -1740,6 +1788,9 @@ item polishforests:poplar_root_flare block=polishforests:poplar_root_flare
 item polishforests:poplar_sapling block=polishforests:poplar_sapling
 item polishforests:poplar_trunk block=polishforests:poplar_trunk
 item polishforests:purple_moor_grass block=polishforests:purple_moor_grass
+item polishforests:raw_boar_meat
+item polishforests:raw_squirrel
+item polishforests:raw_venison
 item polishforests:red_squirrel_spawn_egg
 item polishforests:reed_canary_grass block=polishforests:reed_canary_grass
 item polishforests:reindeer_lichen block=polishforests:reindeer_lichen
@@ -1789,6 +1840,10 @@ item polishforests:scots_pine_trapdoor block=polishforests:scots_pine_trapdoor
 item polishforests:scots_pine_trunk block=polishforests:scots_pine_trunk
 item polishforests:scots_pine_upper_trunk block=polishforests:scots_pine_upper_trunk
 item polishforests:scots_pine_wood block=polishforests:scots_pine_wood
+item polishforests:sessile_oak_leaves block=polishforests:sessile_oak_leaves
+item polishforests:sessile_oak_root_flare block=polishforests:sessile_oak_root_flare
+item polishforests:sessile_oak_sapling block=polishforests:sessile_oak_sapling
+item polishforests:sessile_oak_trunk block=polishforests:sessile_oak_trunk
 item polishforests:sphagnum_block block=polishforests:sphagnum_block
 item polishforests:sphagnum_carpet block=polishforests:sphagnum_carpet
 item polishforests:spruce_leaves block=polishforests:spruce_leaves
@@ -1818,6 +1873,7 @@ item polishforests:stone_pine_wood block=polishforests:stone_pine_wood
 item polishforests:stripped_ash_log block=polishforests:stripped_ash_log
 item polishforests:stripped_ash_trunk block=polishforests:stripped_ash_trunk
 item polishforests:stripped_ash_wood block=polishforests:stripped_ash_wood
+item polishforests:stripped_aspen_trunk block=polishforests:stripped_aspen_trunk
 item polishforests:stripped_beech_log block=polishforests:stripped_beech_log
 item polishforests:stripped_beech_trunk block=polishforests:stripped_beech_trunk
 item polishforests:stripped_beech_wood block=polishforests:stripped_beech_wood
@@ -1854,6 +1910,7 @@ item polishforests:stripped_rowan_wood block=polishforests:stripped_rowan_wood
 item polishforests:stripped_scots_pine_log block=polishforests:stripped_scots_pine_log
 item polishforests:stripped_scots_pine_trunk block=polishforests:stripped_scots_pine_trunk
 item polishforests:stripped_scots_pine_wood block=polishforests:stripped_scots_pine_wood
+item polishforests:stripped_sessile_oak_trunk block=polishforests:stripped_sessile_oak_trunk
 item polishforests:stripped_spruce_trunk block=polishforests:stripped_spruce_trunk
 item polishforests:stripped_stone_pine_log block=polishforests:stripped_stone_pine_log
 item polishforests:stripped_stone_pine_trunk block=polishforests:stripped_stone_pine_trunk
