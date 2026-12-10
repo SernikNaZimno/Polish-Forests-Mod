@@ -44,8 +44,9 @@ class StandCostTest {
 	private static final int RUNS = Math.max(3, Integer.getInteger("polishforests.cost.runs", 7));
 	private static final int THREADS = Integer.getInteger("polishforests.standCost.threads", 1);
 	private static final int WARMUP = 2;
+	private static final TreeStandPlan.Palette PALETTE = GeneratedTreePalette.load().palette;
 	private static final String[] PARTS = {"stand plan", "territories", "  vacancies", "tree planner", "  open land", "roots",
-			"block write"};
+			"block write", "young stages"};
 
 	/** The timings of one site over the runs. */
 	private static final class Series {
@@ -65,6 +66,8 @@ class StandCostTest {
 		String filter = System.getProperty("polishforests.standCost.sites", "");
 		List<StandCostHarness.Site> sites = new ArrayList<>();
 		String set = System.getProperty("polishforests.standCost.set", "gate");
+		// Step DR3: every set is planned with the young stages, as the world "Poland" (set "<set>-noyoung": without them).
+		boolean young = StandCostHarness.young(set);
 		for (StandCostHarness.Site s : StandCostHarness.sites(set)) {
 			if (filter.isBlank() || Arrays.asList(filter.split(",")).contains(s.name())) {
 				sites.add(s);
@@ -89,9 +92,11 @@ class StandCostTest {
 				StandCostHarness.World w = worlds.get(s.scale());
 				Series out = series.get(s);
 				StandCostHarness.Timers coarse = new StandCostHarness.Timers(false, true);
-				long h = StandCostHarness.run(w, List.of(s), SIDE, StandCostHarness.StandSeed.POLAND, THREADS, coarse);
+				long h = StandCostHarness.run(w, List.of(s), SIDE, StandCostHarness.StandSeed.POLAND, THREADS, coarse,
+						PALETTE, young);
 				StandCostHarness.Timers fine = new StandCostHarness.Timers(true, true);
-				long h2 = StandCostHarness.run(w, List.of(s), SIDE, StandCostHarness.StandSeed.POLAND, THREADS, fine);
+				long h2 = StandCostHarness.run(w, List.of(s), SIDE, StandCostHarness.StandSeed.POLAND, THREADS, fine,
+						PALETTE, young);
 				assertEquals(h, h2, s + ": the plans of the timed parts differ");
 				if (out.hashed) {
 					assertEquals(out.hash, h, s + ": the plans differ between the runs");
@@ -110,7 +115,7 @@ class StandCostTest {
 				out.fineTotal.add(fine.total.sum() / 1e6 / chunks);
 				out.parts.add(new double[] {fine.standPlan.sum() / 1e6 / chunks, fine.territory.sum() / 1e6 / chunks,
 						fine.vacancies.sum() / 1e6 / chunks, fine.shape.sum() / 1e6 / chunks, fine.open.sum() / 1e6 / chunks,
-						fine.roots.sum() / 1e6 / chunks, fine.write.sum() / 1e6 / chunks});
+						fine.roots.sum() / 1e6 / chunks, fine.write.sum() / 1e6 / chunks, fine.young.sum() / 1e6 / chunks});
 				sumNanos += coarse.total.sum();
 				sumChunks += chunks;
 			}

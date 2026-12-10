@@ -190,6 +190,34 @@ public final class HabitatTargets {
 		}, ox, oz, cancelled);
 	}
 
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md: the nearest column of a managed stand of a young stage ({@link
+	 * pl.polishforests.worldgen.tree.AgeClass#CLEARCUT}, {@code PLANTATION}, {@code THICKET}) from (ox, oz), {x, z}, or null
+	 * (seed: the world seed, the draws of the young stages): the wide lattice, a column whose young stage the tree stand plants there ({@link
+	 * pl.polishforests.worldgen.feature.plan.YoungStandPlan#use}: a forest column outside the zones; a clearcut outside the
+	 * fellings in nests of the beech and fir forests and outside its groups of old trees).
+	 */
+	public static double[] locate(World world, long seed, pl.polishforests.worldgen.tree.ForestStandMap stands,
+			pl.polishforests.worldgen.tree.AgeClass young, double ox, double oz, BooleanSupplier cancelled) {
+		return GridSearch.nearest(cell(world), widePhases(world), 0, p -> {
+			int x = (int) Math.floor(p[0]);
+			int z = (int) Math.floor(p[1]);
+			if (stands.youngStage(x, z) != young) {
+				return null;
+			}
+			int code = world.code(p[0], p[1]);
+			pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use use =
+					pl.polishforests.worldgen.feature.plan.YoungStandPlan.use(stands, seed, code, x, z);
+			boolean found = switch (young) {
+				case CLEARCUT -> use == pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use.CLEAR;
+				case PLANTATION -> use == pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use.PLANTATION;
+				case THICKET -> use == pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use.THICKET;
+				default -> false;
+			};
+			return found ? p : null;
+		}, ox, oz, cancelled);
+	}
+
 	/** Step DR1: search radius of {@code find stand} (m). */
 	public static double radius(World world, pl.polishforests.worldgen.tree.StandComposition type) {
 		return radius(world, Plan.WIDE);

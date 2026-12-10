@@ -116,7 +116,7 @@ class StandMapTest {
 		ForestStandMap map = new ForestStandMap(SEED, 1, 0.85);
 		int side = 2000;
 		double[] shares = new double[3];
-		for (AgeClass age : AgeClass.values()) {
+		for (AgeClass age : AgeClass.grown()) {
 			long inGap = 0;
 			for (int x = 0; x < side; x++) {
 				for (int z = 0; z < side; z++) {
@@ -206,6 +206,45 @@ class StandMapTest {
 		}
 		assertEquals(0, managedGaps);
 		assertTrue(natural > 0, "some gaps in natural stands");
+	}
+
+	/**
+	 * Step DR3: the young stage is an attribute of a stand (one stage for all the columns of a stand, from its site cell and
+	 * the salt {@value ForestStandMap#YOUNG_SALT}), only in managed stands, only with the young stages switched on, and the
+	 * answers of the map without them stay (its class, flag and site); the stage of the commands is the young stage or else
+	 * the class.
+	 */
+	@Test
+	void youngStagesAreAttributesOfManagedStands() {
+		ForestStandMap off = new ForestStandMap(SEED, 1, 0.85);
+		ForestStandMap on = new ForestStandMap(SEED, 1, 0.85).withYoungStands(true);
+		Map<Long, String> byStand = new HashMap<>();
+		int young = 0;
+		for (int x = -12_000; x < 12_000; x += 37) {
+			for (int z = -3_000; z < 3_000; z += 41) {
+				AgeClass stage = on.youngStage(x, z);
+				assertEquals(off.ageClass(x, z), on.ageClass(x, z));
+				assertEquals(off.natural(x, z), on.natural(x, z));
+				assertEquals(off.standKey(x, z), on.standKey(x, z));
+				assertEquals(null, off.youngStage(x, z));
+				assertEquals(stage != null ? stage : on.ageClass(x, z), on.stage(x, z));
+				String known = byStand.put(on.standKey(x, z), String.valueOf(stage));
+				assertTrue(known == null || known.equals(String.valueOf(stage)), "one stand, two stages");
+				if (stage != null) {
+					young++;
+					assertTrue(stage.isYoung());
+					assertTrue(!on.natural(x, z), "a young stage in a natural stand");
+				}
+			}
+		}
+		assertTrue(young > 0, "no young stage");
+		assertEquals(on.youngStage(100, 100), on.withYoungStands(true).youngStage(100, 100));
+		on.withYoungStands(false);
+		assertEquals(null, on.youngStage(100, 100));
+		assertEquals(AgeClass.CLEARCUT, ForestStandMap.young(0.01));
+		assertEquals(AgeClass.PLANTATION, ForestStandMap.young(0.05));
+		assertEquals(AgeClass.THICKET, ForestStandMap.young(0.10));
+		assertEquals(null, ForestStandMap.young(0.125));
 	}
 
 	@Test

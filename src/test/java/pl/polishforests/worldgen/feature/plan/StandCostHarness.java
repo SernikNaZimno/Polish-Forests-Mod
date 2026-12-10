@@ -98,14 +98,48 @@ final class StandCostHarness {
 	 */
 	static final List<Site> ALL_SITES = ForestAnchors.ALL.stream().map(a -> new Site(a.name(), a.scale(), a.x(), a.z())).toList();
 
-	/** The sites of a set: {@code gate} (default, the eight sites of OP2) or {@code all} ({@link #ALL_SITES}). */
+	/**
+	 * The sites of a set: {@code gate} (default, the eight sites of OP2), {@code all} ({@link #ALL_SITES}) or (step DR3)
+	 * {@code young} ({@link #YOUNG_SITES}); a set with the suffix {@value #NO_YOUNG} is the same set planned without the
+	 * young stages ({@link #young}).
+	 */
 	static List<Site> sites(String set) {
+		if (set.endsWith(NO_YOUNG)) {
+			set = set.substring(0, set.length() - NO_YOUNG.length());
+		}
 		return switch (set) {
 			case "", "gate" -> SITES;
 			case "all" -> ALL_SITES;
-			default -> throw new IllegalArgumentException("unknown set of sites " + set + " (gate, all)");
+			case "young" -> YOUNG_SITES;
+			default -> throw new IllegalArgumentException("unknown set of sites " + set + " (gate, all, young)");
 		};
 	}
+
+	/** Step DR3: the suffix of a set of sites planned without the young stages (the build before DR3, a diagnosis). */
+	static final String NO_YOUNG = "-noyoung";
+
+	/**
+	 * Step DR3: whether {@code StandCostTest} plans a set of sites with the young stages of the managed stands ({@link
+	 * Fields#young}): yes, as the world "Poland" since DR3 (the bramka of docs/05 §5.3 measures the build as it plays, with
+	 * the test of the young stage of every column and the young stages of the sites that lie in one), unless the set ends
+	 * with {@value #NO_YOUNG}. The other tests of the harness (the plan hashes) plan without them.
+	 */
+	static boolean young(String set) {
+		return !set.endsWith(NO_YOUNG);
+	}
+
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md: a site in a stand of each young stage in each scale (a forest column of the stand
+	 * of that stage nearest to (0, 0) with the columns ±64 blocks around it in the stand, found by a search of the lane), planned
+	 * with the young stages ({@code -PstandCostSet=young}).
+	 */
+	static final List<Site> YOUNG_SITES = List.of(
+			new Site("clearcut_1", PolandScale.REALISTIC, 1472, -800), // mixed forest
+			new Site("plantation_1", PolandScale.REALISTIC, 160, -480), // oak-hornbeam forest
+			new Site("thicket_1", PolandScale.REALISTIC, -352, -640), // oak-hornbeam forest
+			new Site("clearcut_1", PolandScale.GAMEPLAY, 2016, -1312), // oak-hornbeam forest
+			new Site("plantation_1", PolandScale.GAMEPLAY, -2336, -288), // mixed pine forest
+			new Site("thicket_1", PolandScale.GAMEPLAY, -1248, 1088)); // oak-hornbeam forest
 
 	/** The world type of the stand map: "Poland" (the world seed) or "Default + Polish Forests" (a seed of its own). */
 	enum StandSeed {
@@ -224,6 +258,9 @@ final class StandCostHarness {
 		final LongAdder write = new LongAdder();
 		final LongAdder wood = new LongAdder();
 		final LongAdder leaves = new LongAdder();
+		/** Step DR3: the young stages ({@code YoungStandPlan}: the plan, the stumps, the young trees and their writing). */
+		final LongAdder young = new LongAdder();
+		final LongAdder youngTrees = new LongAdder();
 
 		Timers(boolean fine) {
 			this(fine, false);
@@ -363,9 +400,20 @@ final class StandCostHarness {
 		final CrownTerritories crowns;
 		/** Step DR1: the world type of the stand map (the range of the larch only in a "Poland" world). */
 		final StandSeed standSeed;
+		/**
+		 * Step DR3: whether the stand map has the young stages of the managed stands (as {@code PolandChunkGenerator.standMap};
+		 * only in a "Poland" world). Off by default, so the hashes of the plans and the A/B of the sets {@code gate} and
+		 * {@code all} stay those of the build before DR3; on for the set {@code young} ({@link #YOUNG_SITES}).
+		 */
+		final boolean young;
 
 		Fields(World world, StandSeed seed) {
+			this(world, seed, false);
+		}
+
+		Fields(World world, StandSeed seed, boolean young) {
 			this.world = world;
+			this.young = young && seed == StandSeed.POLAND;
 			this.standSeed = seed;
 			Noise root = new Noise(SEED);
 			this.ramp = root.derive(RAMP_SALT);
@@ -377,6 +425,7 @@ final class StandCostHarness {
 			if (seed == StandSeed.POLAND && world.model.hasTatra()) {
 				m.withPark(world.model::tatraPark);
 			}
+			m.withYoungStands(this.young);
 			this.stands = m;
 			this.crowns = new CrownTerritories(SEED, m);
 		}
@@ -507,6 +556,24 @@ final class StandCostHarness {
 			if (!procedural || habitats.pieceDistance(column) <= 2 || habitats.hasWater(column)) {
 				continue;
 			}
+			if (f.young && f.stands.youngStage(x, z) != null) {
+				// Step DR3: a column a young stage clears (as TreeStandFeature.plant; the stump is planned, not written).
+				long y0 = System.nanoTime();
+				YoungStandPlan.Use use = YoungStandPlan.use(f.stands, SEED, codes[column], x, z);
+				boolean cleared = use != YoungStandPlan.Use.OLD;
+				if (cleared && YoungStandPlan.stump(use, TreeStandPlan.layer(p), f.stands.ageClass(x, z), SEED, x, z)) {
+					pl.polishforests.worldgen.tree.DeadwoodVoxels stump = pl.polishforests.worldgen.tree.DeadwoodPlan.plan(
+							new pl.polishforests.worldgen.tree.DeadwoodPlan.Request(GENERATED.species.get(tree),
+									pl.polishforests.worldgen.tree.DeadwoodPlan.Kind.STUMP, CrownLayer.CANOPY,
+									pl.polishforests.worldgen.tree.DeadwoodPlan.deadAge(f.stands.ageClass(x, z), false), false, SEED, x,
+									habitats.top()[column] + 1, z, ground));
+					hash = 31 * hash + hash(stump.wood()) + Arrays.hashCode(stump.soil());
+				}
+				t.young.add(System.nanoTime() - y0);
+				if (cleared) {
+					continue;
+				}
+			}
 			if (vacancies == null) {
 				StandVacancies v = new StandVacancies(cx, cz, planned, region, palette, stand, new StandVacancies.Neighbors() {
 					@Override
@@ -585,6 +652,28 @@ final class StandCostHarness {
 			}
 			hashNanos += System.nanoTime() - h0;
 		}
+		if (f.young) {
+			// Step DR3: the young trees of the chunk (as TreeStandFeature.plantYoung; leaves on air, after the other trees).
+			long y0 = System.nanoTime();
+			YoungStandPlan.Chunk young = YoungStandPlan.plan(codes, depth, palette, SEED, cx, cz, stand);
+			for (YoungStandPlan.Planting p : young.trees()) {
+				int column = (p.x() - minX) << 4 | (p.z() - minZ);
+				if (!GENERATED.procedural(p.tree()) || habitats.hasWater(column) || habitats.pieceDistance(column) <= 2) {
+					continue;
+				}
+				TreeVoxels voxels = pl.polishforests.worldgen.tree.YoungTreePlan.clip(YoungStandPlan.voxels(p, GENERATED.species.get(p.tree()),
+						SEED, habitats.top()[column] + 1), minX, minZ);
+				t.youngTrees.increment();
+				if (t.writes) {
+					long written = s.blocks.write(voxels);
+					t.wood.add(written >>> 32);
+					t.leaves.add(written & 0xFFFF_FFFFL);
+				}
+				hash = 31 * hash + hash(voxels);
+			}
+			hash = 31 * hash + young.piles().hashCode() + Arrays.hashCode(young.furrows());
+			t.young.add(System.nanoTime() - y0);
+		}
 		t.total.add(System.nanoTime() - start - hashNanos);
 		t.chunks.increment();
 		return hash;
@@ -652,7 +741,13 @@ final class StandCostHarness {
 
 	/** Step DR1: {@link #run(World, List, int, StandSeed, int, Timers)} with a palette of choice. */
 	static long run(World w, List<Site> sites, int side, StandSeed seed, int threads, Timers t, TreeStandPlan.Palette palette) {
-		Fields f = new Fields(w, seed);
+		return run(w, sites, side, seed, threads, t, palette, false);
+	}
+
+	/** Step DR3: {@link #run(World, List, int, StandSeed, int, Timers, TreeStandPlan.Palette)} with the young stages or not. */
+	static long run(World w, List<Site> sites, int side, StandSeed seed, int threads, Timers t, TreeStandPlan.Palette palette,
+			boolean young) {
+		Fields f = new Fields(w, seed, young);
 		List<int[]> order = new ArrayList<>();
 		for (Site site : sites) {
 			if (site.scale() == w.scale) {

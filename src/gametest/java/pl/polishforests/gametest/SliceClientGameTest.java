@@ -205,6 +205,11 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 			PlankSamples.run(context);
 			return;
 		}
+		if (only.equals("young")) {
+			// Step DR3: the census of the young stages of the managed stands (clearcuts, plantations, thickets).
+			YoungStandCensus.run(context);
+			return;
+		}
 		if (only.equals("snow_under_trees")) {
 			SnowUnderTreesSamples.run(context);
 			return;
@@ -454,6 +459,16 @@ public final class SliceClientGameTest implements FabricClientGameTest {
 		long seed = server.overworld().getSeed();
 		int code = gen.classifier(seed).classify(gen.model(seed).sample(x, z), x, z);
 		pl.polishforests.worldgen.tree.StandComposition type = gen.standMap(seed).composition(x, z, code);
+		// Step DR3: a plot centered in a stand of a young stage (where the tree stand clears or plants it) goes to the
+		// stage's column (plantation, thicket, clearcut) of the card.
+		pl.polishforests.worldgen.tree.AgeClass young = gen.standMap(seed).youngStage(x, z);
+		if (young != null && pl.polishforests.worldgen.feature.plan.YoungStandPlan.use(gen.standMap(seed), seed, code, x, z)
+				!= pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use.OLD) {
+			ForestNorms.Forest stage = ForestNorms.Forest.ofYoung(young);
+			PolishForests.LOG.info("[slice] {}: center in a managed stand of the young stage {}, column {}", name, young.id(),
+					stage.name().toLowerCase(Locale.ROOT));
+			return stage;
+		}
 		ForestNorms.Forest forest = NormsCensus.forest(biome, natural, type);
 		if (type != pl.polishforests.worldgen.tree.StandComposition.BASIC) {
 			PolishForests.LOG.info("[slice] {}: center in a managed stand of the composition type {}, column {}", name, type.id(),

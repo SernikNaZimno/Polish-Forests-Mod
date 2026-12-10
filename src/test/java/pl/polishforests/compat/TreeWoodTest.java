@@ -157,7 +157,7 @@ class TreeWoodTest {
 		StringBuilder report = new StringBuilder();
 		for (Species s : SpeciesShape.species()) {
 			for (CrownLayer layer : List.of(CrownLayer.CANOPY, CrownLayer.SUBCANOPY)) {
-				for (AgeClass age : AgeClass.values()) {
+				for (AgeClass age : AgeClass.grown()) {
 					World w = new World();
 					TreeVoxels v = plan(s, layer, age, 0, 0);
 					Set<BlockPos> expected = new HashSet<>(w.tree(v, s));
@@ -216,7 +216,7 @@ class TreeWoodTest {
 		List<String> bare = new ArrayList<>();
 		for (Species s : SpeciesShape.species()) {
 			for (CrownLayer layer : List.of(CrownLayer.CANOPY, CrownLayer.SUBCANOPY)) {
-				for (AgeClass age : AgeClass.values()) {
+				for (AgeClass age : AgeClass.grown()) {
 					for (int k = 0; k < 8; k++) {
 						World w = new World();
 						Set<BlockPos> wood = w.tree(plan(s, layer, age, 53 * k, 31 * k), s);
@@ -501,7 +501,7 @@ class TreeWoodTest {
 	void recommendedFallingTreeLimitsCoverTheLargestTree() throws IOException {
 		int largest = 0;
 		for (Species s : SpeciesShape.species()) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				for (int k = 0; k < 4; k++) {
 					World w = new World();
 					TreeVoxels v = plan(s, CrownLayer.CANOPY, age, 97 * k, -61 * k);

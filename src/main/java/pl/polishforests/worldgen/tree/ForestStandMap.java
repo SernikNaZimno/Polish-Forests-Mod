@@ -44,7 +44,8 @@ import pl.polishforests.worldgen.memo.MemoTable;
  * and {@value #GAP_SALT} (the regular gap grid of V9 under {@code feature.stand.canopy_gaps} is gone; its salt is not
  * reused); step C1: {@value #SCATTERED_SALT} (the scattered gaps of a profile, {@link StandProfile#scattered}, read only in
  * the gap cells of such a profile, so the gaps of the other forests do not change); step DR1: {@value #COMPOSITION_SALT}
- * (the composition type and the admixture share of a managed stand, {@link StandComposition}). Thread-safe; the only state
+ * (the composition type and the admixture share of a managed stand, {@link StandComposition}); step DR3: {@value #YOUNG_SALT}
+ * (the young stage of a managed stand, only with {@link #withYoungStands}). Thread-safe; the only state
  * is the cache of {@link #stand} (step O1), which never changes an answer.
  */
 public final class ForestStandMap implements StandMap {
@@ -61,6 +62,18 @@ public final class ForestStandMap implements StandMap {
 	public static final String COMPOSITION_SALT = "feature.stand.composition";
 	private static final long COMPOSITION = 1;
 	private static final long ADMIXTURE = 2;
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md: the salt of the young stages of the managed stands (a new field, rule ZM-2): one hash
+	 * of a stand's site picks {@link #YOUNG_SHARES} of the managed stands as clearcuts, plantations and thickets.
+	 */
+	public static final String YOUNG_SALT = "feature.stand.young";
+	private static final long YOUNG = 1;
+	/**
+	 * Step DR3 (M3-5, M3-15): the shares of the managed stands in the young stages, in the order of {@link AgeClass#young}:
+	 * clearcut 3%, plantation 4%, thicket 5% (12% of the managed stands); the classes of the other 88% are those of the build
+	 * before DR3, so the grown classes take 17.6 / 51 / 19.4% (the shares of {@link StandProfile#DEFAULT} times 0.88).
+	 */
+	public static final double[] YOUNG_SHARES = {0.03, 0.04, 0.05};
 	/** Step C1: most scattered gaps of a gap cell. */
 	public static final int SCATTERED_MAX = 4;
 	/** Step C1: distance of a scattered gap's center from the cell's gap center (m), from–to. */
@@ -128,6 +141,9 @@ public final class ForestStandMap implements StandMap {
 	private final Noise gaps;
 	private final Noise scatteredGaps;
 	private final Noise compositions;
+	private final Noise youngs;
+	/** Step DR3: whether the managed stands have the young stages ({@link #withYoungStands}). */
+	private boolean youngStands;
 	/** Step DR1: whether the world is in the present-day mode (the composition types of that mode grow). */
 	private boolean presentDay;
 	private final double k;
@@ -171,6 +187,7 @@ public final class ForestStandMap implements StandMap {
 		this.gaps = root.derive(GAP_SALT);
 		this.scatteredGaps = root.derive(SCATTERED_SALT);
 		this.compositions = root.derive(COMPOSITION_SALT);
+		this.youngs = root.derive(YOUNG_SALT);
 		this.k = k;
 		this.spacing = SPACING * k;
 		this.naturalShare = 1 - Math.clamp(managedShare, 0, 1);
@@ -232,12 +249,23 @@ public final class ForestStandMap implements StandMap {
 	}
 
 	/**
-	 * A stand: the grid cell of its site (its identity), its age class and whether it is natural.
+	 * A stand: the grid cell of its site (its identity), its age class and whether it is natural; step DR3: the young stage
+	 * of a managed stand (null: grown trees), while {@code age} stays the class of the grown stand.
 	 *
 	 * @param siteX grid cell of the site, x
 	 * @param siteZ grid cell of the site, z
 	 */
-	public record Stand(int siteX, int siteZ, AgeClass age, boolean natural) {
+	public record Stand(int siteX, int siteZ, AgeClass age, boolean natural, @org.jspecify.annotations.Nullable AgeClass young) {
+		/** A stand of grown trees. */
+		public Stand(int siteX, int siteZ, AgeClass age, boolean natural) {
+			this(siteX, siteZ, age, natural, null);
+		}
+
+		/** Step DR3: the age class with the young stage ({@link StandMap#stage}). */
+		public AgeClass stage() {
+			return young != null ? young : age;
+		}
+
 		/** A number identifying the stand. */
 		public long id() {
 			return (long) siteX << 32 | siteZ & 0xFFFF_FFFFL;
@@ -470,7 +498,67 @@ public final class ForestStandMap implements StandMap {
 		double[] shares = natural ? p.naturalAges() : p.managedAges();
 		double u = ages.unit(i, j, natural ? 2 : 1);
 		AgeClass age = u < shares[0] ? AgeClass.POLE_STAGE : u < shares[0] + shares[1] ? AgeClass.MATURE : AgeClass.OLD_GROWTH;
-		return new Stand(i, j, age, natural);
+		return new Stand(i, j, age, natural, natural || !youngStands ? null : young(youngs.unit(i, j, YOUNG)));
+	}
+
+	/** Step DR3: the young stage of a managed stand of the draw u ({@link #YOUNG_SHARES}), or null. */
+	static @org.jspecify.annotations.Nullable AgeClass young(double u) {
+		AgeClass[] young = AgeClass.young();
+		double edge = 0;
+		for (int a = 0; a < young.length; a++) {
+			edge += YOUNG_SHARES[a];
+			if (u < edge) {
+				return young[a];
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md: this map with the young stages of the managed stands (true: {@link #YOUNG_SHARES} of
+	 * them are clearcuts, plantations and thickets; the world "Poland") or without (false, the default: the world type
+	 * "Default + Polish Forests", previews and the tests of the earlier steps). The other stands, their classes and every
+	 * other draw do not change. Returns this map.
+	 */
+	public ForestStandMap withYoungStands(boolean young) {
+		this.youngStands = young;
+		standCache.clear();
+		return this;
+	}
+
+	/** Step DR3: whether the managed stands have the young stages ({@link #withYoungStands}). */
+	public boolean youngStands() {
+		return youngStands;
+	}
+
+	@Override
+	public @org.jspecify.annotations.Nullable AgeClass youngStage(int x, int z) {
+		return youngStands ? stand(x, z).young() : null;
+	}
+
+	@Override
+	public long standKey(int x, int z) {
+		return stand(x, z).id();
+	}
+
+	@Override
+	public double[] standSite(int x, int z) {
+		Stand s = stand(x, z);
+		return siteCenter(s.siteX(), s.siteZ());
+	}
+
+	/** Step DR3: the site point {x, z} of grid cell (i, j) (blocks). */
+	public double[] siteCenter(int i, int j) {
+		return new double[] {(i + cells.unit(i, j, SITE_X)) * spacing, (j + cells.unit(i, j, SITE_Z)) * spacing};
+	}
+
+	/**
+	 * Step DR3: whether a young stage may lie in the columns [minX, maxX] × [minZ, maxZ]: whether the map has the young
+	 * stages at all (a test of the area would cost as much as the stages of its columns, which the stand cache answers).
+	 */
+	@Override
+	public boolean youngNear(int minX, int minZ, int maxX, int maxZ) {
+		return youngStands;
 	}
 
 	/**

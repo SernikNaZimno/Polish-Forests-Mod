@@ -57,12 +57,58 @@ class StandStructureCensusTest {
 			System.out.printf(Locale.ROOT, "[structure] %s: natural %.1f%% (managed %.1f%%); managed ages %s; natural ages %s%n",
 					scale.getSerializedName(), 100.0 * nat / all, 100.0 * man / all, shares(managed, man), shares(natural, nat));
 			assertEquals(1 - MANAGED_SHARE, (double) nat / all, TOLERANCE, scale + ": share of the natural stands (D9)");
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				int a = age.ordinal();
 				if (a < StandProfile.DEFAULT.managedAges().length) {
 					assertEquals(StandProfile.DEFAULT.managedAges()[a], (double) managed[a] / man, TOLERANCE, scale + ": managed " + age);
 					assertEquals(StandProfile.DEFAULT.naturalAges()[a], (double) natural[a] / nat, TOLERANCE, scale + ": natural " + age);
 				}
+			}
+		}
+	}
+
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md (M3-15): with the young stages ({@link ForestStandMap#withYoungStands}) the managed
+	 * stands hold the clearcuts, plantations and thickets at 3 / 4 / 5% and the grown classes at the shares of the profile
+	 * times 0.88 (17.6 / 51 / 19.4%), each within ±1 p.p.; the natural stands have no young stage, and every stand keeps its
+	 * natural flag and grown class (the young stage is a separate answer).
+	 */
+	@Test
+	void youngStagesHoldTheirShares() {
+		for (PolandScale scale : PolandScale.values()) {
+			ForestStandMap old = new ForestStandMap(SEED, scale.landscape().local(), MANAGED_SHARE);
+			ForestStandMap map = new ForestStandMap(SEED, scale.landscape().local(), MANAGED_SHARE).withYoungStands(true);
+			long[] managed = new long[AgeClass.values().length];
+			long man = 0;
+			long naturalYoung = 0;
+			long changed = 0;
+			for (int x = -SIDE / 2; x < SIDE / 2; x += STEP) {
+				for (int z = -SIDE / 2; z < SIDE / 2; z += STEP) {
+					ForestStandMap.Stand s = map.stand(x, z);
+					ForestStandMap.Stand o = old.stand(x, z);
+					if (s.natural() != o.natural() || s.age() != o.age() || s.siteX() != o.siteX() || s.siteZ() != o.siteZ()) {
+						changed++;
+					}
+					if (s.natural()) {
+						naturalYoung += s.young() != null ? 1 : 0;
+						continue;
+					}
+					managed[s.stage().ordinal()]++;
+					man++;
+				}
+			}
+			System.out.printf(Locale.ROOT, "[structure] %s young stages: managed stages %s%n", scale.getSerializedName(),
+					shares(managed, man));
+			assertEquals(0, changed, scale + ": stands whose flag, class or site changed with the young stages");
+			assertEquals(0, naturalYoung, scale + ": natural stands with a young stage");
+			AgeClass[] young = AgeClass.young();
+			for (int a = 0; a < young.length; a++) {
+				assertEquals(ForestStandMap.YOUNG_SHARES[a], (double) managed[young[a].ordinal()] / man, 0.01, scale + ": " + young[a]);
+			}
+			double grown = 1 - java.util.Arrays.stream(ForestStandMap.YOUNG_SHARES).sum();
+			for (AgeClass age : AgeClass.grown()) {
+				assertEquals(StandProfile.DEFAULT.managedAges()[age.ordinal()] * grown, (double) managed[age.ordinal()] / man, 0.01,
+						scale + ": managed " + age);
 			}
 		}
 	}

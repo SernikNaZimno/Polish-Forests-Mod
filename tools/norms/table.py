@@ -58,6 +58,8 @@ PLACE = {'natural_1': 'nat1', 'natural_2': 'nat2', 'managed_1': 'gosp1', 'manage
 # Step DR1 (docs/05-m3-drzewa.md, DR1-h): the columns of the composition types; a plot or site whose center lies in a
 # managed stand of a type is measured against the type's column and labelled with it.
 COMPOSITION = {'birch_managed': 'brzezina', 'pine_planted_managed': 'sośnina', 'spruce_planted_managed': 'świerczyna sadz.'}
+# Step DR3 (docs/05-m3-drzewa.md §6.2): the columns of the young stages of the managed stands, labelled like the types.
+COMPOSITION.update({'plantation_managed': 'uprawa', 'thicket_managed': 'młodnik', 'clearcut_managed': 'zrąb'})
 
 
 def label(place, forest):

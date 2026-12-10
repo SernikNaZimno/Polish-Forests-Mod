@@ -146,7 +146,7 @@ final class TreeSamples {
 		int x0 = 0;
 		int z0 = 0;
 		List<Species> species = new ArrayList<>(SpeciesShape.species());
-		AgeClass[] ages = AgeClass.values();
+		AgeClass[] ages = AgeClass.grown();
 		int failed = 0;
 		for (int s = 0; s < species.size(); s++) {
 			for (int a = 0; a < ages.length; a++) {

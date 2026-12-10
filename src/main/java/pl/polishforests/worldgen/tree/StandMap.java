@@ -44,6 +44,43 @@ public interface StandMap {
 		return 0.5;
 	}
 
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md: the young stage of the managed stand at column (x, z) ({@link AgeClass#CLEARCUT},
+	 * {@link AgeClass#PLANTATION}, {@link AgeClass#THICKET}), or null for a stand of grown trees. {@link #ageClass} stays the
+	 * class of the grown stand (the stand before the felling), so the trees of the other stands do not change. By default
+	 * none.
+	 */
+	default @org.jspecify.annotations.Nullable AgeClass youngStage(int x, int z) {
+		return null;
+	}
+
+	/** Step DR3: the age class of the stand at column (x, z) with its young stage ({@link #youngStage}, else {@link #ageClass}). */
+	default AgeClass stage(int x, int z) {
+		AgeClass young = youngStage(x, z);
+		return young != null ? young : ageClass(x, z);
+	}
+
+	/**
+	 * Step DR3: whether a young stage may lie in the area of columns [minX, maxX] × [minZ, maxZ] (false only where surely
+	 * none; the tree stand then skips the young stages of the chunk). By default none.
+	 */
+	default boolean youngNear(int minX, int minZ, int maxX, int maxZ) {
+		return false;
+	}
+
+	/** Step DR3: a number identifying the stand at column (x, z) (its site; by default one stand everywhere). */
+	default long standKey(int x, int z) {
+		return 0;
+	}
+
+	/**
+	 * Step DR3: the site point {x, z} of the stand at column (x, z) (the groups of old trees of a clearcut stand around it),
+	 * or null (no groups).
+	 */
+	default double @org.jspecify.annotations.Nullable [] standSite(int x, int z) {
+		return null;
+	}
+
 	/** One stand everywhere, without gaps (tree previews, tests). */
 	static StandMap uniform(AgeClass age, boolean natural) {
 		return new StandMap() {

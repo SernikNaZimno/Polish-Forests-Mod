@@ -26,6 +26,7 @@ import pl.polishforests.worldgen.feature.plan.ForestBlend;
 import pl.polishforests.worldgen.feature.plan.SpeciesRamp;
 import pl.polishforests.worldgen.feature.plan.StandVacancies;
 import pl.polishforests.worldgen.feature.plan.TreeStandPlan;
+import pl.polishforests.worldgen.feature.plan.YoungStandPlan;
 import pl.polishforests.worldgen.habitat.Species;
 import pl.polishforests.worldgen.landscape.Noise;
 import pl.polishforests.worldgen.tree.AgeClass;
@@ -335,11 +336,18 @@ public final class TreeStandFeature implements Feature {
 				pos.getMiddleBlockX(), pos.getMiddleBlockZ(), SpeciesRamp.WAVELENGTH * k));
 		stand = stand.withSessileOakRange(SpeciesRamp.sessileOakField(sessile, habitats.top(),
 				vertical != null ? vertical::metersAboveSea : null, pos.getMinBlockX(), pos.getMinBlockZ()));
-		int[] planned = TreeStandPlan.of(codes, VegetationColumns.waterDepth(habitats), plan, level.getSeed(), pos.x(), pos.z(),
-				stand);
+		int[] waterDepth = VegetationColumns.waterDepth(habitats);
+		int[] planned = TreeStandPlan.of(codes, waterDepth, plan, level.getSeed(), pos.x(), pos.z(), stand);
 		if (planned.length == 0) {
 			return;
 		}
+		// Step DR3 of docs/05-m3-drzewa.md: the young stages of the managed stands (clearcuts, plantations, thickets). The plan
+		// above is the one of the build before DR3 (its vacancies give the crown territories); a young stage leaves out the
+		// trees of the columns it clears and plants its own young trees after the other trees.
+		boolean young = n.stands().youngNear(pos.getMinBlockX(), pos.getMinBlockZ(), pos.getMaxBlockX(), pos.getMaxBlockZ());
+		YoungStandPlan.Chunk youngPlan = young ? YoungStandPlan.plan(codes, waterDepth, plan, level.getSeed(), pos.x(), pos.z(), stand)
+				: YoungStandPlan.Chunk.EMPTY;
+		List<int[]> stumps = null;
 		ProceduralTreeFeature[] procedural = procedural();
 		Around around = null;
 		StandVacancies vacancies = null;
@@ -417,6 +425,20 @@ public final class TreeStandFeature implements Feature {
 			if (habitats.pieceDistance(column) <= PIECE_GAP || habitats.hasWater(column)) {
 				SKIPPED_STRUCTURE.increment();
 				continue;
+			}
+			if (young && n.stands().youngStage(x, z) != null) {
+				// Step DR3: a column a young stage clears (its felled canopy leaves a stump).
+				YoungStandPlan.Use use = YoungStandPlan.use(n.stands(), worldSeed, codes[column], x, z);
+				if (use != YoungStandPlan.Use.OLD) {
+					YOUNG_CLEARED.increment();
+					if (YoungStandPlan.stump(use, TreeStandPlan.layer(p), n.stands().ageClass(x, z), worldSeed, x, z)) {
+						if (stumps == null) {
+							stumps = new ArrayList<>();
+						}
+						stumps.add(new int[] {x, z, tree});
+					}
+					continue;
+				}
 			}
 			if (session == null) {
 				session = session(n);
@@ -519,6 +541,161 @@ public final class TreeStandFeature implements Feature {
 		}
 		counts[1] += substitute[0];
 		counts[2] += substitute[1];
+		if (young) {
+			plantYoung(level, generator, chunk, habitats, codes, youngPlan, stumps, procedural, n, counts);
+		}
+	}
+
+	/** Step DR3: young trees planted, trees of the stand before the step left out, stumps, branch piles (diagnostics). */
+	public static final java.util.concurrent.atomic.LongAdder YOUNG_TREES = new java.util.concurrent.atomic.LongAdder();
+	public static final java.util.concurrent.atomic.LongAdder YOUNG_CLEARED = new java.util.concurrent.atomic.LongAdder();
+	public static final java.util.concurrent.atomic.LongAdder YOUNG_STUMPS = new java.util.concurrent.atomic.LongAdder();
+	public static final java.util.concurrent.atomic.LongAdder YOUNG_PILES = new java.util.concurrent.atomic.LongAdder();
+	/** Step DR3: an observer of the young trees written (base block and kind; the census of the game test {@code young}). */
+	public static volatile java.util.function.@Nullable BiConsumer<BlockPos, YoungStandPlan.Kind> YOUNG_PLACEMENTS;
+	/** Block update flags of the generation (as the trees and the dead wood). */
+	private static final int FLAGS = 19;
+
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md: the stumps of the felled trees, the young trees ({@link YoungStandPlan#plan}: the
+	 * plantations, thickets, nests and mantles, after the trees of the chunk, leaves only on air), the furrows of the
+	 * plantations and the branch piles of the clearcuts.
+	 */
+	private void plantYoung(WorldGenLevel level, ChunkGenerator generator, ChunkAccess chunk, ChunkHabitats habitats, int[] codes,
+			YoungStandPlan.Chunk youngPlan, @Nullable List<int[]> stumps, ProceduralTreeFeature[] procedural, Noises n, long[] counts) {
+		long seed = level.getSeed();
+		ChunkPos pos = chunk.getPos();
+		if (stumps != null) {
+			DeadwoodFeature.Ground ground = new DeadwoodFeature.Ground(level, chunk, generator, seed);
+			for (int[] s : stumps) {
+				ProceduralTreeFeature proc = procedural[s[2]];
+				if (proc == null) {
+					continue;
+				}
+				int column = (s[0] - pos.getMinBlockX()) << 4 | (s[1] - pos.getMinBlockZ());
+				BlockPos at = new BlockPos(s[0], habitats.top()[column] + 1, s[1]);
+				if (!ProceduralTreeFeature.ground(level, at.below())) {
+					continue;
+				}
+				pl.polishforests.worldgen.tree.DeadwoodVoxels v = pl.polishforests.worldgen.tree.DeadwoodPlan.plan(
+						new pl.polishforests.worldgen.tree.DeadwoodPlan.Request(proc.species(),
+								pl.polishforests.worldgen.tree.DeadwoodPlan.Kind.STUMP, CrownLayer.CANOPY,
+								pl.polishforests.worldgen.tree.DeadwoodPlan.deadAge(n.stands().ageClass(s[0], s[1]), false), false, seed, s[0],
+								at.getY(), s[1], ground));
+				if (!v.empty() && DeadwoodFeature.write(level, v) > 0) {
+					YOUNG_STUMPS.increment();
+					ModFeatures.deadwoodPlaced(at, v);
+				}
+			}
+		}
+		if (youngPlan.empty() && youngPlan.furrows()[0] == 0 && youngPlan.furrows()[1] == 0 && youngPlan.furrows()[2] == 0
+				&& youngPlan.furrows()[3] == 0) {
+			return;
+		}
+		Around around = new Around(level, pos, habitats);
+		for (YoungStandPlan.Planting t : youngPlan.trees()) {
+			ProceduralTreeFeature proc = procedural[t.tree()];
+			if (proc == null) {
+				continue;
+			}
+			int column = (t.x() - pos.getMinBlockX()) << 4 | (t.z() - pos.getMinBlockZ());
+			if (habitats.blocked(column) || habitats.hasWater(column) || habitats.pieceDistance(column) <= PIECE_GAP
+					|| habitats.buildingDistance(column) <= MIN_CROWN_GAP) {
+				continue;
+			}
+			BlockPos at = new BlockPos(t.x(), habitats.top()[column] + 1, t.z());
+			BlockState base = level.getBlockState(at);
+			if (!(base.isAir() || base.is(BlockTags.REPLACEABLE_BY_TREES)) || !ProceduralTreeFeature.ground(level, at.below())) {
+				continue;
+			}
+			// The crown stays in the chunk (no territories for the young trees: the leaves of two chunks do not depend on the order).
+			TreeVoxels voxels = pl.polishforests.worldgen.tree.YoungTreePlan.clip(YoungStandPlan.voxels(t, proc.species(), seed, at.getY()),
+					pos.getMinBlockX(), pos.getMinBlockZ());
+			if (voxels.woodCount() == 0) {
+				continue;
+			}
+			long written = ProceduralTreeFeature.writeCounted(level, voxels, proc.species(), CrownLayer.REGENERATION, AgeClass.POLE_STAGE);
+			if (written >>> 32 > 0) {
+				counts[0]++;
+				counts[1] += written >>> 32;
+				counts[2] += written & 0xFFFF_FFFFL;
+				YOUNG_TREES.increment();
+				ModFeatures.woodyPlaced(at, proc.species());
+				java.util.function.BiConsumer<BlockPos, YoungStandPlan.Kind> observer = YOUNG_PLACEMENTS;
+				if (observer != null) {
+					observer.accept(at, t.kind());
+				}
+			}
+		}
+		// The furrows of the plantations: litter or needles above the soil (M3-21; the soil itself stays).
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		for (int c = 0; c < 256; c++) {
+			if (!youngPlan.furrow(c) || habitats.blocked(c) || habitats.hasWater(c) || habitats.pieceDistance(c) <= PIECE_GAP) {
+				continue;
+			}
+			int x = pos.getMinBlockX() + (c >> 4);
+			int z = pos.getMinBlockZ() + (c & 15);
+			m.set(x, habitats.top()[c] + 1, z);
+			if (!level.getBlockState(m).isAir()) {
+				continue;
+			}
+			pl.polishforests.worldgen.tree.StandComposition type = n.stands().composition(x, z, codes[c]);
+			boolean needles = type == pl.polishforests.worldgen.tree.StandComposition.PINE_PLANTED
+					|| type == pl.polishforests.worldgen.tree.StandComposition.SPRUCE_PLANTED
+					|| needleForest(pl.polishforests.worldgen.habitat.Habitat.biome(codes[c]));
+			long h = Noise.mix(seed ^ Noise.key(x, z, 0xF0_4404L));
+			BlockState litter = needles
+					? pl.polishforests.block.ModBlocks.ground(pl.polishforests.block.GroundPlant.NEEDLE_LITTER).defaultBlockState()
+					: net.minecraft.world.level.block.Blocks.LEAF_LITTER.defaultBlockState()
+							.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SEGMENT_AMOUNT, 1 + (int) (h & 3))
+							.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,
+									net.minecraft.core.Direction.from2DDataValue((int) (h >>> 2 & 3)));
+			if (litter.canSurvive(level, m)) {
+				level.setBlock(m, litter, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+			}
+		}
+		// The branch piles of the clearcuts: thin trunks lying along the pile's axis, on solid ground or on the pile.
+		for (YoungStandPlan.Pile pile : youngPlan.piles()) {
+			ProceduralTreeFeature proc = procedural[pile.tree()];
+			if (proc == null) {
+				continue;
+			}
+			net.minecraft.core.Direction along = pile.alongX() ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.SOUTH;
+			BlockState wood = ProceduralTreeFeature.wood(proc.species(), TreeVoxels.LOWER, pile.radius(), along);
+			int placed = 0;
+			for (int[] b : YoungStandPlan.pileBlocks(pile)) {
+				if (!pl.polishforests.worldgen.tree.YoungTreePlan.inside(b[0], b[2], pos.getMinBlockX(), pos.getMinBlockZ())) {
+					continue;
+				}
+				int top = around.rootGround(b[0], b[2]);
+				if (top == TreeShapePlan.Ground.UNKNOWN) {
+					continue;
+				}
+				m.set(b[0], top + 1 + b[1], b[2]);
+				BlockState here = level.getBlockState(m);
+				if (m.getY() >= level.getMaxY() || !(here.isAir() || here.is(BlockTags.REPLACEABLE_BY_TREES) && !here.is(BlockTags.LEAVES))) {
+					continue;
+				}
+				BlockState below = level.getBlockState(m.below());
+				if (b[1] == 0 ? !DeadwoodFeature.supports(below) : !below.is(wood.getBlock())) {
+					continue;
+				}
+				level.setBlock(m, wood, FLAGS);
+				placed++;
+			}
+			if (placed > 0) {
+				YOUNG_PILES.increment();
+			}
+		}
+	}
+
+	/** Step DR3: the forests whose plantations are conifers (needles in the furrows). */
+	private static boolean needleForest(pl.polishforests.worldgen.habitat.HabitatBiome b) {
+		return switch (b) {
+			case FRESH_PINE_FOREST, DRY_PINE_FOREST, MOIST_PINE_FOREST, BOG_WOODLAND, COASTAL_PINE_FOREST, MIXED_PINE_FOREST,
+					MONTANE_SPRUCE_FOREST, UPLAND_FIR_FOREST -> true;
+			default -> false;
+		};
 	}
 
 	@Override

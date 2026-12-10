@@ -101,22 +101,51 @@ public final class ForestNorms {
 		 */
 		BIRCH_MANAGED("brzezina gospodarcza", HabitatBiome.MIXED_PINE_FOREST, false, StandComposition.BIRCH),
 		PINE_PLANTED_MANAGED("sośnina na siedlisku lasowym (D)", HabitatBiome.MIXED_FOREST, false, StandComposition.PINE_PLANTED),
-		SPRUCE_PLANTED_MANAGED("świerczyna sadzona (D)", HabitatBiome.MIXED_FOREST, false, StandComposition.SPRUCE_PLANTED);
+		SPRUCE_PLANTED_MANAGED("świerczyna sadzona (D)", HabitatBiome.MIXED_FOREST, false, StandComposition.SPRUCE_PLANTED),
+		/**
+		 * Step DR3 of docs/05-m3-drzewa.md (§6.1 point 1, §6.2): the young stages of the managed stands, one column each (the
+		 * biome is the forest of the stage's simulation: the fresh pine forest, the most common managed forest; the stages
+		 * grow in every managed forest). {@link #of(HabitatBiome, boolean)} never gives them.
+		 */
+		PLANTATION_MANAGED("uprawa", HabitatBiome.FRESH_PINE_FOREST, false, StandComposition.BASIC, AgeClass.PLANTATION),
+		THICKET_MANAGED("młodnik", HabitatBiome.FRESH_PINE_FOREST, false, StandComposition.BASIC, AgeClass.THICKET),
+		CLEARCUT_MANAGED("zrąb", HabitatBiome.FRESH_PINE_FOREST, false, StandComposition.BASIC, AgeClass.CLEARCUT);
 
 		private final String polishName;
 		private final HabitatBiome biome;
 		private final boolean natural;
 		private final StandComposition composition;
+		private final @Nullable AgeClass young;
 
 		Forest(String polishName, HabitatBiome biome, boolean natural) {
 			this(polishName, biome, natural, StandComposition.BASIC);
 		}
 
 		Forest(String polishName, HabitatBiome biome, boolean natural, StandComposition composition) {
+			this(polishName, biome, natural, composition, null);
+		}
+
+		Forest(String polishName, HabitatBiome biome, boolean natural, StandComposition composition, @Nullable AgeClass young) {
 			this.polishName = polishName;
 			this.biome = biome;
 			this.natural = natural;
 			this.composition = composition;
+			this.young = young;
+		}
+
+		/** Step DR3: the young stage of the column's stands (null for the columns of grown stands). */
+		public @Nullable AgeClass young() {
+			return young;
+		}
+
+		/** Step DR3: the column of a young stage ({@link AgeClass#CLEARCUT}, {@code PLANTATION}, {@code THICKET}), or null. */
+		public static @Nullable Forest ofYoung(AgeClass young) {
+			for (Forest f : values()) {
+				if (f.young == young) {
+					return f;
+				}
+			}
+			return null;
 		}
 
 		/** Step DR1: the composition type of the column's stands ({@link StandComposition#BASIC} for a forest's own columns). */
@@ -151,7 +180,7 @@ public final class ForestNorms {
 		public static @Nullable Forest of(HabitatBiome biome, boolean natural) {
 			Forest any = null;
 			for (Forest f : values()) {
-				if (f.composition != StandComposition.BASIC) {
+				if (f.composition != StandComposition.BASIC || f.young != null) {
 					continue;
 				}
 				if (f.biome == biome && f.natural == natural) {
@@ -572,6 +601,7 @@ public final class ForestNorms {
 		stonePineCard();
 		mixedCard();
 		compositionCard();
+		youngCard();
 		// N15 transect: the same for every forest of the transect (the transect crosses all four).
 		for (Forest f : Forest.values()) {
 			if (!f.transect()) {
@@ -1077,6 +1107,31 @@ public final class ForestNorms {
 			wide(PIECES_PER_CHUNK, f, 0.1, 0.25, deadwood);
 			wide(STUMPS_PER_CHUNK, f, 1, 2, deadwood);
 		}
+	}
+
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md (§6.2): the young stages of the managed stands [S R-eko M3 §4.2, §4.3]. The plantation:
+	 * N1 40–48 young trees per chunk at the start (M3-14; 64–128 is the upper bound of R-eko, no binding norm), N2 a1 1–3
+	 * blocks, N4 below 30%, N10 the stumps of the previous stand (8–10 per chunk, as the clearcut). The thicket: N1 40–64
+	 * trees per chunk, N2 a1 3–8 blocks, N4 80–100%. The clearcut: N1 no living trees outside the groups of old trees (at
+	 * most 5% of the area: up to 1 tree per chunk), N10 8–10 stumps per chunk [Ź R-eko §4.3]; the dead wood volume of R-eko
+	 * (3.6 m³/ha, 60% stumps) has no norm (a stump of thin trunk blocks is no volume the census can weigh; choice DR3).
+	 */
+	private static void youngCard() {
+		String young = "[S R-eko M3 §4.2; M3-14]";
+		String clearcut = "[Ź R-eko M3 §4.3; S]";
+		Forest p = Forest.PLANTATION_MANAGED;
+		Forest t = Forest.THICKET_MANAGED;
+		Forest c = Forest.CLEARCUT_MANAGED;
+		norm(TREES_PER_CHUNK, p, 40, 48, young);
+		norm(A1_HEIGHT, p, 1, 3, young);
+		norm(CANOPY, p, 0, 30, young + " [S]");
+		wide(STUMPS_PER_CHUNK, p, 8, 10, clearcut);
+		norm(TREES_PER_CHUNK, t, 40, 64, young);
+		norm(A1_HEIGHT, t, 3, 8, young);
+		norm(CANOPY, t, 80, 100, young);
+		norm(TREES_PER_CHUNK, c, 0, 1, clearcut);
+		wide(STUMPS_PER_CHUNK, c, 8, 10, clearcut);
 	}
 
 	/**

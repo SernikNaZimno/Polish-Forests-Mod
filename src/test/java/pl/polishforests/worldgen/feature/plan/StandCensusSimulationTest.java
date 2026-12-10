@@ -71,8 +71,9 @@ public class StandCensusSimulationTest {
 		for (ForestNorms.Forest forest : ForestNorms.Forest.values()) {
 			HabitatBiome biome = forest.biome();
 			boolean natural = forest.natural();
-			if (biome.group() != HabitatBiome.Group.FOREST) {
-				// Step F5: the osier scrub is no stand of the planner (its shrubs are a plant layer).
+			if (biome.group() != HabitatBiome.Group.FOREST || forest.young() != null) {
+				// Step F5: the osier scrub is no stand of the planner (its shrubs are a plant layer). Step DR3: the young
+				// stages are simulated by YoungStandPlanTest (their trees are no trees of the planner's classes).
 				continue;
 			}
 			if (forest.composition() != pl.polishforests.worldgen.tree.StandComposition.BASIC) {
@@ -120,7 +121,7 @@ public class StandCensusSimulationTest {
 	void reportNormsOfSimulatedStands() {
 		String only = System.getProperty("polishforests.slice.calibrate.only", "");
 		for (Variant v : variants()) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				if (only.isBlank() || only.contains(v.forest().biome().id() + (v.forest().natural() ? ":natural" : ":managed"))) {
 					report(v, age);
 				}

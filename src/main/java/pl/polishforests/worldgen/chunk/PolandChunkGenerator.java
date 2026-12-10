@@ -159,6 +159,8 @@ public final class PolandChunkGenerator extends ChunkGenerator implements Forest
 		m = new pl.polishforests.worldgen.tree.ForestStandMap(seed, k, managed, forestBlend(seed).standProfiles());
 		// Step DR1: the composition types of the present-day mode grow in its managed stands.
 		m.withPresentDay(settings.agriculture());
+		// Step DR3 of docs/05-m3-drzewa.md: the young stages of the managed stands (clearcuts, plantations, thickets).
+		m.withYoungStands(true);
 		// Step TT3: the Tatras are a national park, their stands all natural (no change without the Tatras).
 		LandscapeModel model = model(seed);
 		if (model.hasTatra()) {

@@ -333,7 +333,7 @@ class CrownTerritoryTest {
 	@Test
 	void reportCoverByStand() {
 		for (boolean natural : new boolean[] {false, true}) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				Cover c = cover(new CrownTerritories(SEED, StandMap.uniform(age, natural)).session(), null, null);
 				System.out.printf(Locale.ROOT, "[crowns] %s %s: trunks per chunk canopy %.2f, subcanopy %.2f, regeneration %.2f; "
 						+ "mean territory %.1f / %.1f / %.1f columns; canopy cover %.0f%%, any layer %.0f%%%n",
@@ -357,7 +357,7 @@ class CrownTerritoryTest {
 		double[] shares = {1.0, 0.9, 0.72, 0.55, 0.42};
 		List<Runnable> checks = new ArrayList<>();
 		for (boolean natural : new boolean[] {false, true}) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				CrownTerritories t = new CrownTerritories(SEED, StandMap.uniform(age, natural));
 				StringBuilder line = new StringBuilder();
 				for (double p : shares) {

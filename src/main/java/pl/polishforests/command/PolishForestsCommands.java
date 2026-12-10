@@ -397,7 +397,8 @@ public final class PolishForestsCommands {
 				StandComposition type = stands.composition(bx, bz, code);
 				source.sendSuccess(() -> Component.translatable("polishforests.command.here_stand",
 						Component.translatable(stand.natural() ? "polishforests.stand.natural" : "polishforests.stand.managed"),
-						Component.translatable("polishforests.age." + stand.age().name().toLowerCase(Locale.ROOT)),
+						// Step DR3: the young stage of a managed stand (clearcut, plantation, thicket) in place of its class.
+						Component.translatable("polishforests.age." + stand.stage().id()),
 						Component.translatable("polishforests.composition." + type.id())), false);
 			}
 		}
@@ -604,9 +605,13 @@ public final class PolishForestsCommands {
 		return 1;
 	}
 
-	/** Step DR1: the composition types of {@code find stand} (every type but the basic one). */
+	/**
+	 * Step DR1: the composition types of {@code find stand} (every type but the basic one); step DR3: and the young stages
+	 * of the managed stands ({@code clearcut}, {@code plantation}, {@code thicket}).
+	 */
 	static Stream<String> standIds() {
-		return Arrays.stream(StandComposition.values()).filter(c -> c != StandComposition.BASIC).map(StandComposition::id);
+		return Stream.concat(Arrays.stream(StandComposition.values()).filter(c -> c != StandComposition.BASIC).map(StandComposition::id),
+				Arrays.stream(pl.polishforests.worldgen.tree.AgeClass.young()).map(pl.polishforests.worldgen.tree.AgeClass::id));
 	}
 
 	/**
@@ -625,6 +630,19 @@ public final class PolishForestsCommands {
 			return 0;
 		}
 		String arg = StringArgumentType.getString(ctx, "stand").toLowerCase(Locale.ROOT);
+		pl.polishforests.worldgen.tree.AgeClass young = pl.polishforests.worldgen.tree.AgeClass.byId(arg);
+		if (young != null && young.isYoung()) {
+			// Step DR3: the nearest stand of a young stage (the clearcut without the fellings in nests of the beech and fir
+			// forests), from the world's stand map and the habitat codes, as the tree stand clears and plants it.
+			Component stage = Component.translatable("polishforests.age." + young.id());
+			long worldSeed = source.getLevel().getSeed();
+			pl.polishforests.worldgen.tree.ForestStandMap map = generator(source).standMap(worldSeed);
+			Vec3 at = source.getPosition();
+			source.sendSuccess(() -> Component.translatable("polishforests.command.searching", stage), false);
+			runSearch(source, at, cancelled -> HabitatTargets.locate(world, worldSeed, map, young, at.x, at.z, cancelled),
+					HabitatTargets.radius(world, StandComposition.BIRCH), stage);
+			return 1;
+		}
 		StandComposition type = StandComposition.byId(arg);
 		if (type == null || type == StandComposition.BASIC) {
 			source.sendFailure(Component.translatable("polishforests.command.unknown_stand", arg));
