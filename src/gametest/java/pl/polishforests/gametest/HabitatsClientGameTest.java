@@ -337,6 +337,11 @@ public final class HabitatsClientGameTest implements FabricClientGameTest {
 		// does not count as trees (TreeBases: the coppice stems of the riverside willows, their root flares).
 		long[] sliceVanilla = new long[n];
 		long[] stems = new long[n];
+		// Batch Q3 of the 1.1 plan (INT, stage 2): the columns of a managed stand in a young stage of step DR3 (a clearcut, a
+		// nest, a plantation or a thicket, YoungStandPlan.use not OLD) are no grown stand: they leave the N1 envelope and KF-1
+		// (N1 by age class, docs/05 DR3; their trees are counted by the census slice -Psites=young) and are reported.
+		long[] youngColumns = new long[n];
+		pl.polishforests.worldgen.tree.ForestStandMap standMap = gen.standMap(seed);
 		// Stage 2 of F3: where the vanilla log trunks deep in a forest stand (position, block and zone of the column).
 		List<String> deepVanillaAt = new ArrayList<>();
 		ForestBlend blend = gen.forestBlend(seed);
@@ -406,7 +411,10 @@ public final class HabitatsClientGameTest implements FabricClientGameTest {
 					// Step F2 (stage 2): the forests of the planner count trees as N1 does, not the coppice stems of a
 					// stool, the root flares and the stems of the shrubs (TreeBases).
 					boolean tree = trunk && TreeBases.tree(level, new BlockPos(x, top + 1, z));
-					if (SLICE_FORESTS.contains(b)) {
+					if (SLICE_FORESTS.contains(b) && pl.polishforests.worldgen.feature.plan.YoungStandPlan.use(standMap, seed, code, x, z)
+							!= pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use.OLD) {
+						youngColumns[b.ordinal()]++;
+					} else if (SLICE_FORESTS.contains(b)) {
 						sliceColumns[b.ordinal()]++;
 						sliceTrunks[b.ordinal()] += tree ? 1 : 0;
 						sliceVanilla[b.ordinal()] += trunk && !BuiltInRegistries.BLOCK.getKey(level.getBlockState(new BlockPos(x, top + 1, z))
@@ -474,8 +482,9 @@ public final class HabitatsClientGameTest implements FabricClientGameTest {
 				continue;
 			}
 			double perChunk = 256.0 * sliceTrunks[b.ordinal()] / columns;
-			report.append(String.format(Locale.ROOT, " %s %.1f (%d columns, %d vanilla log trunks);", b.id(), perChunk, columns,
-					sliceVanilla[b.ordinal()]));
+			report.append(String.format(Locale.ROOT, " %s %.1f (%d columns, %d vanilla log trunks%s);", b.id(), perChunk, columns,
+					sliceVanilla[b.ordinal()], youngColumns[b.ordinal()] > 0 ? String.format(Locale.ROOT, ", %d columns of young stages"
+							+ " left out", youngColumns[b.ordinal()]) : ""));
 			if (columns >= SLICE_MIN_COLUMNS && (perChunk < SLICE_N1_LOW || perChunk > SLICE_N1_HIGH)) {
 				failures.add(String.format(Locale.ROOT, "%s %.1f trunks per chunk outside the N1 envelope %.1f-%.1f", b.id(), perChunk,
 						SLICE_N1_LOW, SLICE_N1_HIGH));

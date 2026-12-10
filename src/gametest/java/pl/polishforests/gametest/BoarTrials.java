@@ -420,7 +420,7 @@ final class BoarTrials {
 				Vec3 at = p.position().add(to.scale(STEP / d));
 				int bx = (int) Math.floor(at.x);
 				int bz = (int) Math.floor(at.z);
-				return new double[] {at.x, s.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz), at.z};
+				return new double[] {at.x, groundY(s.overworld(), bx, bz), at.z};
 			});
 			if (move != null && !warned) {
 				sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.2f %.0f %.2f", move[0], move[1], move[2]));
@@ -532,8 +532,11 @@ final class BoarTrials {
 		long swings0 = BoarAttack.SWINGS.sum();
 		List<WildBoar> trial = sp.getServer().computeOnServer(s -> {
 			ServerLevel level = s.overworld();
-			int bx = (int) Math.floor(stand.x) + side[0] * PROVOKE_FROM;
-			int bz = (int) Math.floor(stand.z) + side[1] * PROVOKE_FROM;
+			// Batch Q3 (INT, stage 2): the boars on ground the player's own ground leads to (the INT runs saw the sounder 4
+			// blocks below the player, out of reach, at the place of the open side).
+			int[] b0 = walkableFrom(level, stand, side, PROVOKE_FROM);
+			int bx = b0[0];
+			int bz = b0[1];
 			List<WildBoar> out = new ArrayList<>();
 			WildBoar first = create(level, bx, bz);
 			if (!sounder) {
@@ -649,12 +652,14 @@ final class BoarTrials {
 		long charges0 = BoarAttack.CHARGES.sum();
 		WildBoar sow = sp.getServer().computeOnServer(s -> {
 			ServerLevel level = s.overworld();
-			WildBoar mother = create(level, x + side[0] * 14, z + side[1] * 14);
+			// Batch Q3 (INT, stage 2): the sow on ground the place's own ground leads to.
+			int[] at = walkableFrom(level, new Vec3(x + 0.5, groundY(level, x, z), z + 0.5), side, 14);
+			WildBoar mother = create(level, at[0], at[1]);
 			mother.becomeHerdLeader();
 			mother.becomeMother();
 			level.addFreshEntity(mother);
 			for (int i = 0; i < 2; i++) {
-				WildBoar young = create(level, x + side[0] * 14, z + side[1] * 14);
+				WildBoar young = create(level, at[0], at[1]);
 				young.snapTo(mother.getX() + (i == 0 ? 0.7 : -0.7), mother.getY(), mother.getZ() + 0.4, young.getYRot(), 0);
 				young.setBaby(true);
 				young.setMother(mother);
@@ -741,7 +746,8 @@ final class BoarTrials {
 					bx = (int) Math.floor(near.x + Math.cos(a) * k);
 					bz = (int) Math.floor(near.z + Math.sin(a) * k);
 					int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
-					walkable = Math.abs(y - last) <= 1 && level.getFluidState(new BlockPos(bx, y - 1, bz)).isEmpty();
+					walkable = Math.abs(y - last) <= 1 && level.getFluidState(new BlockPos(bx, y - 1, bz)).isEmpty()
+							&& onGround(level, new BlockPos(bx, y, bz));
 					last = y;
 				}
 				if (walkable) {
@@ -750,6 +756,69 @@ final class BoarTrials {
 			}
 		}
 		return fallback;
+	}
+
+	/**
+	 * Batch Q3 of the 1.1 plan (INT, stage 2): whether {@code feet} is a place on the ground: no trunk, root flare, log or
+	 * leaves under it (the heightmap without leaves stands on the trunks of young trees, the branch piles and the stumps of
+	 * step DR3; the INT runs saw the player 3-4 blocks above the sows) and nothing solid at the feet and the head (leaves of
+	 * a low crown).
+	 */
+	private static boolean onGround(ServerLevel level, BlockPos feet) {
+		net.minecraft.world.level.block.state.BlockState below = level.getBlockState(feet.below());
+		if (below.getBlock() instanceof pl.polishforests.block.TrunkBlock || below.getBlock() instanceof pl.polishforests.block.RootFlareBlock
+				|| below.is(net.minecraft.tags.BlockTags.LOGS) || below.is(net.minecraft.tags.BlockTags.LEAVES)
+				|| below.getCollisionShape(level, feet.below()).isEmpty()) {
+			return false;
+		}
+		return level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+				&& level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty();
+	}
+
+	/**
+	 * Batch Q3 of the 1.1 plan (INT, stage 2): the feet height of the ground of column (x, z): the top of the heightmap
+	 * without leaves, or under it the first place {@link #onGround} within 24 blocks (under the trunk tops of young trees,
+	 * branch piles and branches; the third INT run saw the walking player of the warning stop more than 10 blocks from the
+	 * sow), else the top of the heightmap.
+	 */
+	private static int groundY(ServerLevel level, int x, int z) {
+		int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+		for (int y = top; y > top - 24 && y > level.getMinY(); y--) {
+			if (onGround(level, new BlockPos(x, y, z))) {
+				return y;
+			}
+		}
+		return top;
+	}
+
+	/**
+	 * Batch Q3 of the 1.1 plan (INT, stage 2): the column {@code dist} blocks (down to half of it) from {@code from} at the
+	 * end of a straight line of ground on which no step is higher than 1 block ({@link #onGround}, no water), the first of
+	 * 16 directions from the open side {@code side}; else the column {@code dist} blocks off on the open side.
+	 */
+	private static int[] walkableFrom(ServerLevel level, Vec3 from, int[] side, int dist) {
+		double start = Math.atan2(side[1], side[0]);
+		for (int r = dist; r >= Math.max(2, dist / 2); r--) {
+			for (int i = 0; i < 16; i++) {
+				double a = start + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * Math.PI / 8;
+				int last = (int) Math.floor(from.y + 0.01);
+				boolean walkable = true;
+				int bx = 0;
+				int bz = 0;
+				for (int k = 1; k <= r && walkable; k++) {
+					bx = (int) Math.floor(from.x + Math.cos(a) * k);
+					bz = (int) Math.floor(from.z + Math.sin(a) * k);
+					int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+					walkable = Math.abs(y - last) <= 1 && level.getFluidState(new BlockPos(bx, y - 1, bz)).isEmpty()
+							&& onGround(level, new BlockPos(bx, y, bz));
+					last = y;
+				}
+				if (walkable) {
+					return new int[] {bx, bz};
+				}
+			}
+		}
+		return new int[] {(int) Math.floor(from.x) + side[0] * dist, (int) Math.floor(from.z) + side[1] * dist};
 	}
 
 	/** Teleports the player to {@code dist} blocks from a boar, on the player's side of it, on the ground. */
@@ -767,7 +836,7 @@ final class BoarTrials {
 			Vec3 to = boar.position().add(dir.scale(dist));
 			int bx = (int) Math.floor(to.x);
 			int bz = (int) Math.floor(to.z);
-			return new double[] {to.x, s.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz), to.z};
+			return new double[] {to.x, groundY(s.overworld(), bx, bz), to.z};
 		});
 	}
 

@@ -402,6 +402,11 @@ final class NormsCensus {
 				nonForest++;
 			}
 		}
+		// Batch Q3 of the 1.1 plan (INT, stage 2; N1 by age class, docs/05 DR3): the plot is the columns of its own age class.
+		// A plot of a grown stand leaves out the columns of a young stage of step DR3 (a clearcut next to it is no canopy gap
+		// of the stand, a plantation no thin canopy), a plot of a young stage's column the columns outside that stage (the
+		// grown stand around it, the zones and the groups of old trees the stage keeps); like a meadow, they end a gap.
+		int otherClass = otherAgeClass(level, g, area, nonForestColumns, forest);
 		ForestCensus.Census census = ForestCensus.of(g);
 		// Step C1 (CP-D.8): in a plot of the spruce-stone pine forest the stunted spruces of the timberline zone (lone trees
 		// in the forest's own upper margin, a fine mosaic in the whole series) and the mountain brooks (TT7) leave the plot
@@ -531,6 +536,9 @@ final class NormsCensus {
 			if (norm.isPresent() && ForestNorms.verdict(e.getValue(), norm.get()) == ForestNorms.Verdict.OUT) {
 				outside.add(e.getKey() + " " + ForestNorms.number(e.getValue()) + " (" + norm.get().range() + ")");
 			}
+		}
+		if (otherClass > 0) {
+			log.append(String.format(Locale.ROOT, "[%d columns of the square in another age class (DR3)] ", otherClass));
 		}
 		if (nonForest > 0) {
 			log.append(String.format(Locale.ROOT, "[%d columns of the square outside the forest] ", nonForest));
@@ -688,6 +696,47 @@ final class NormsCensus {
 			int x = g.columnX(c);
 			int z = g.columnZ(c);
 			out[c] = ForestNorms.breaksStonePineGap(k.classify(m.sample(x, z), x, z));
+		}
+		return out;
+	}
+
+	/**
+	 * Batch Q3 of the 1.1 plan (INT, stage 2): marks as non-forest ({@code nonForest}, the gap edges) the columns of the grid
+	 * outside the plot's age class and takes them out of {@code area}: for a column of a grown stand the columns of a young
+	 * stage ({@code YoungStandPlan.use} not {@code OLD}), for a young stage's column ({@link Forest#young}) the columns that
+	 * are not of that stage. Returns the columns taken out of the area.
+	 */
+	private static int otherAgeClass(ServerLevel level, CensusGrid g, boolean[] area, boolean[] nonForest, Forest forest) {
+		if (!(level.getChunkSource().getGenerator() instanceof pl.polishforests.worldgen.chunk.PolandChunkGenerator gen)) {
+			return 0;
+		}
+		long seed = level.getSeed();
+		pl.polishforests.worldgen.tree.ForestStandMap stands = gen.standMap(seed);
+		pl.polishforests.worldgen.landscape.LandscapeModel m = gen.model(seed);
+		pl.polishforests.worldgen.habitat.HabitatClassifier k = gen.classifier(seed);
+		AgeClass young = forest.young();
+		int out = 0;
+		for (int c = 0; c < area.length; c++) {
+			int x = g.columnX(c);
+			int z = g.columnZ(c);
+			AgeClass stage = stands.youngStage(x, z);
+			boolean own;
+			if (young == null && stage == null) {
+				own = true;
+			} else if (young != null && stage != young) {
+				own = false;
+			} else {
+				pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use use = pl.polishforests.worldgen.feature.plan.YoungStandPlan.use(
+						stands, seed, k.classify(m.sample(x, z), x, z), x, z);
+				own = (use == pl.polishforests.worldgen.feature.plan.YoungStandPlan.Use.OLD) == (young == null);
+			}
+			if (!own) {
+				nonForest[c] = true;
+				if (area[c]) {
+					area[c] = false;
+					out++;
+				}
+			}
 		}
 		return out;
 	}
