@@ -1,10 +1,15 @@
 package pl.polishforests.worldgen.vanilla;
 
+import org.jspecify.annotations.Nullable;
+import pl.polishforests.worldgen.feature.plan.Ecotone;
+import pl.polishforests.worldgen.feature.plan.ForestBlend;
 import pl.polishforests.worldgen.habitat.Habitat;
 import pl.polishforests.worldgen.habitat.Soil;
 import pl.polishforests.worldgen.landscape.Substrate;
 import pl.polishforests.worldgen.surface.Material;
+import pl.polishforests.worldgen.surface.SoilBlend;
 import pl.polishforests.worldgen.surface.SoilBlocks;
+import pl.polishforests.worldgen.surface.SurfaceBuilder;
 
 /**
  * Step W1S (docs/07-wersja-1-1.md §2.5, docs/00 I.22): the full soil profiles of the mod in the world type "Default +
@@ -18,7 +23,14 @@ import pl.polishforests.worldgen.surface.SoilBlocks;
  * air of a cave, water), so the shape of the terrain, the rock, the caves and the structures stay vanilla, and a column
  * whose top is sand, snow, ice, stone or mycelium (the deserts, beaches, snowy slopes, peaks, mushroom fields) keeps it.
  *
- * <p>The functions here are pure (the world writes the blocks, {@code VanillaForestWorld}); {@code W1SoilsTest} checks them.
+ * <p><b>Soil ecotones (step W1S2, rule Z10).</b> The tops of two soils mix in a belt at their border ({@link SoilBlend}). In
+ * W1S the world did it before the decoration of each chunk, from the habitat codes the neighbors held; step W1S2 does it
+ * in the same pass as the profile, at the end of TERRAIN, from codes computed for every column of the chunk and of its 8
+ * neighbors ({@link #blend}, {@link ColumnCodes}: a pure function of the world seed and the column), so the soil of a
+ * column depends on nothing another chunk holds or did, and no chunk of the decoration writes a soil block.
+ *
+ * <p>The functions here are pure (the world writes the blocks, {@code VanillaForestWorld}); {@code W1SoilsTest} and
+ * {@code W1SoilBlendTest} check them.
  */
 public final class W1Soils {
 	private W1Soils() {
@@ -81,5 +93,61 @@ public final class W1Soils {
 			out[run - 1] = null;
 		}
 		return out;
+	}
+
+	/**
+	 * Step W1S2: the habitat code the soil blend sees at world column (x, z), a pure function of the world seed and the
+	 * column (never of a chunk's state).
+	 */
+	@FunctionalInterface
+	public interface ColumnCodes {
+		int code(int x, int z);
+	}
+
+	/** Step W1S2: the codes of the 3 × 3 chunks around chunk (chunkX, chunkZ), in the order of {@code Ecotone.Region.of}. */
+	public static int[][] blendCodes(int chunkX, int chunkZ, ColumnCodes codes) {
+		int[][] out = new int[9][256];
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				int[] c = out[(dx + 1) * 3 + dz + 1];
+				int x0 = (chunkX + dx) << 4;
+				int z0 = (chunkZ + dz) << 4;
+				for (int i = 0; i < 256; i++) {
+					c[i] = codes.code(x0 + (i >> 4), z0 + (i & 15));
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Step W1S2: the soil blend of the columns of chunk (chunkX, chunkZ) ({@link SoilBlend#tops}: {@link SoilBlend#KEEP} or
+	 * the own top and the top taken across the border, packed), from the codes of {@code codes} in the chunk and its 8
+	 * neighbors, with the wide blend of the forests ({@code forestBlend}, or null) at scale {@code k}; {@code skip} the
+	 * columns left alone (water, structure pieces, no soil of the mod).
+	 */
+	public static int[] blend(int chunkX, int chunkZ, ColumnCodes codes, boolean[] skip, double k,
+			@Nullable ForestBlend forestBlend, long worldSeed, SurfaceBuilder soil) {
+		Ecotone.Region region = Ecotone.Region.of(chunkX, chunkZ, blendCodes(chunkX, chunkZ, codes), k).withBlend(forestBlend);
+		return SoilBlend.tops(region, worldSeed, soil, skip);
+	}
+
+	private static final Material[] MATERIALS = Material.values();
+
+	/**
+	 * Step W1S2: the column of {@link #column} with the top of the soil blend ({@code blended}, an entry of {@link #blend}):
+	 * where the profile's top is the own top of the blend it becomes the taken top, except a falling top (sand, gravel) on
+	 * a run of one block over a cave ({@code run}, {@code supported} as in {@link #column}). Returns whether the top changed.
+	 */
+	public static boolean blendTop(Material[] column, int blended, int run, boolean supported) {
+		if (blended == SoilBlend.KEEP || column.length == 0 || column[0] == null || column[0] != MATERIALS[blended >> 8]) {
+			return false;
+		}
+		Material taken = MATERIALS[blended & 0xFF];
+		if (run == 1 && !supported && falls(taken)) {
+			return false;
+		}
+		column[0] = taken;
+		return true;
 	}
 }

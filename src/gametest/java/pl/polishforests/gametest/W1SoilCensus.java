@@ -39,6 +39,7 @@ import pl.polishforests.worldgen.habitat.Habitat;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
 import pl.polishforests.worldgen.habitat.Soil;
 import pl.polishforests.worldgen.surface.Material;
+import pl.polishforests.worldgen.surface.SoilBlend;
 import pl.polishforests.worldgen.vanilla.VanillaForestWorld;
 import pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource;
 import pl.polishforests.worldgen.vanilla.W1Options;
@@ -58,7 +59,9 @@ import pl.polishforests.worldgen.vanilla.W1Soils;
  * <li>in the soil window a block differs only from vanilla loose ground to a soil block (none other may differ);</li>
  * <li>the share of the mod soils: each dry column with a habitat code ({@link W1Soils#eligible}) outside the structure
  * pieces whose top is vanilla loose ground holds in world 1 exactly the profile of {@link W1Soils#column} (none may miss
- * it), reported by soil with the materials written under the top, and the tops of the columns without the profile;</li>
+ * it), its top the top of the soil blend where the blend takes the other soil's top ({@link W1Soils#blendTop}, step W1S2:
+ * the soil ecotones are written at the end of TERRAIN), reported by soil with the materials written under the top, and the
+ * tops of the columns without the profile;</li>
  * <li>world 2 writes no soil profile (the counter {@code SOIL_PROFILES} stays).</li>
  * </ul>
  * World 2 is the world of step DR4R, not vanilla: its soil tops ({@code VanillaForestWorld.soilTops}) replace the vanilla
@@ -105,10 +108,11 @@ final class W1SoilCensus {
 	 * The columns of an area at the end of TERRAIN (index (chunk x · {@value #CHUNKS} + chunk z) · 256 + x · 16 + z): the
 	 * ground top and the surface (heightmaps), a hash of the blocks outside the soil window, the blocks of the window from the
 	 * top down ({@link W1Soils#MAX_DEPTH} + 1: the block under the deepest run too), the code, whether dry, the distance to
-	 * the structure pieces and the soil profile of the world's builder.
+	 * the structure pieces, the soil profile of the world's builder and the soil blend of the world (step W1S2,
+	 * {@link SoilBlend#KEEP} where none).
 	 */
 	private record Columns(int[] floor, int[] surface, long[] deep, BlockState[][] window, int[] codes, boolean[] dry,
-			int[] piece, int[] profile, int[] x, int[] z) {
+			int[] piece, int[] profile, int[] x, int[] z, int[] blend) {
 	}
 
 	static void run(ClientGameTestContext context, Path out) {
@@ -202,7 +206,8 @@ final class W1SoilCensus {
 		int oz = (at.getZ() >> 4) - CHUNKS / 2;
 		int depth = W1Soils.MAX_DEPTH;
 		Columns c = new Columns(new int[COLUMNS], new int[COLUMNS], new long[COLUMNS], new BlockState[COLUMNS][depth + 1],
-				new int[COLUMNS], new boolean[COLUMNS], new int[COLUMNS], new int[COLUMNS], new int[COLUMNS], new int[COLUMNS]);
+				new int[COLUMNS], new boolean[COLUMNS], new int[COLUMNS], new int[COLUMNS], new int[COLUMNS], new int[COLUMNS],
+				new int[COLUMNS]);
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int cx = 0; cx < CHUNKS; cx++) {
 			for (int cz = 0; cz < CHUNKS; cz++) {
@@ -214,6 +219,9 @@ final class W1SoilCensus {
 				}
 				int minY = chunk.getMinY();
 				int maxY = chunk.getMaxY();
+				// Step W1S2: the soil blend of the chunk, as the world computes it (no chunk read; null in world 2 and where
+				// every column is skipped).
+				int[] blend = world.modSoils() ? world.soilBlend(chunk.getPos(), h) : null;
 				for (int lx = 0; lx < 16; lx++) {
 					for (int lz = 0; lz < 16; lz++) {
 						int i = (cx * CHUNKS + cz) * 256 + lx * 16 + lz;
@@ -239,6 +247,7 @@ final class W1SoilCensus {
 						c.dry()[i] = !h.hasWater(k);
 						c.piece()[i] = h.pieceDistance(k);
 						c.profile()[i] = W1Soils.eligible(code) ? world.soilProfile(code, x, z) : 0;
+						c.blend()[i] = blend == null ? SoilBlend.KEEP : blend[k];
 						c.x()[i] = x;
 						c.z()[i] = z;
 					}
@@ -286,6 +295,7 @@ final class W1SoilCensus {
 		int matched = 0;
 		long changed = 0;
 		int replacedTops = 0;
+		int blendedTops = 0;
 		List<String> misses = new ArrayList<>();
 		List<String> foreignAt = new ArrayList<>();
 		Map<String, Integer> bare = new TreeMap<>();
@@ -337,7 +347,11 @@ final class W1SoilCensus {
 			profiled++;
 			tally[1]++;
 			BlockState under = off.window()[i][run];
-			Material[] expected = W1Soils.column(code, on.profile()[i], run, !under.isAir() && under.getFluidState().isEmpty());
+			boolean supported = !under.isAir() && under.getFluidState().isEmpty();
+			Material[] expected = W1Soils.column(code, on.profile()[i], run, supported);
+			if (W1Soils.blendTop(expected, on.blend()[i], run, supported)) {
+				blendedTops++;
+			}
 			boolean ok = true;
 			for (int d = 0; d < run && ok; d++) {
 				BlockState want = expected[d] == null ? vanilla(on, off, i, d, replaced) : MaterialStates.of(expected[d]);
@@ -355,8 +369,8 @@ final class W1SoilCensus {
 		String line = String.format(Locale.ROOT, "area %s around %d,%d: shape differs in %d columns, foreign block changes %d, "
 				+ "blocks changed %d; dry columns with a habitat code %d (%d at structure pieces), with the mod soil profile %d "
 				+ "(%.1f%%), the profile exact in %d; by soil (profile/dry):%s; under the top: %s; DR4R soil tops of world 2 "
-				+ "read as grass %d; tops without the profile: %s", name, at.getX(), at.getZ(), shape, foreign, changed, eligible,
-				atPieces, profiled, eligible == 0 ? 0.0 : 100.0 * profiled / eligible, matched, soils, below, replacedTops, bare);
+				+ "read as grass %d; tops of the soil blend %d; tops without the profile: %s", name, at.getX(), at.getZ(), shape, foreign, changed, eligible,
+				atPieces, profiled, eligible == 0 ? 0.0 : 100.0 * profiled / eligible, matched, soils, below, replacedTops, blendedTops, bare);
 		report.append(line).append('\n');
 		PolishForests.LOG.info("[vanilla_forests] soils " + line);
 		if (shape > 0) {
