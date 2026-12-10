@@ -1,5 +1,5 @@
-stan: zamknięty w torze (etap 2), do partii INT
-commit: 1c93c67 (etap 1, WIP); etap 2: commit „DR3 stage 2: young-stage census in the game, stump chance tuned” na `v11/dr` (scalone `origin/main` 2475c13)
+stan: zamknięty
+commit: bb96200 (krok: etap 1 `1c93c67`, etap 2 `52d1e0e`, scalenie z `origin/main` `4956900`, runda przeglądu 1 `bb96200`; gałąź `v11/dr`)
 
 # Tor DR, krok DR3: zręby, uprawy w rzędach, młodniki
 
@@ -91,6 +91,7 @@ Testy etapu 2 (czekanie na grę użytkownika 0 min): `YoungStandPlanTest`, `Plan
 - DR3-h: kolumny stadiów w karcie z symulacji; powierzchnie w grze według stadium czekają na wyszukiwanie powierzchni według wydzielenia (jak DR1-h); zamiast nich spis `slice -Psites=young`.
 - DR3-i: `StandCostTest` planuje wszystkie zestawy ze stadiami (zestaw `-noyoung` do diagnozy).
 - DR3-j (etap 2): szansa pniaka ściętego drzewa 0,62/0,8/0,95 (drąg., dojrz., stary) zamiast 0,5/0,63/0,8, z liczb spisu w grze.
+- DR3-l (nowe, do potwierdzenia): krzewy zastępcze palety (`polishforests:tree`: leszczyna, czeremcha, szakłak, jałowiec, wierzba) nie są pomijane w stadiach młodych (brak drzewa proceduralnego), zostają po wycince i zajmują punkty kraty uprawy; stąd REAL N ok. 34,7 zamiast ok. 40 drzew na chunk.
 - DR3-k (etap 2): spis w grze liczy najbliższe 8 chunków stadium (dowolne wydzielenie) w promieniu 10 chunków, nie jedno wydzielenie; wysokość drzewka uprawy = pień + liść szczytowy.
 
 ## Mapa testów (wpisy do `docs/mapa-testow.md` i `test_plan.py`)
@@ -117,3 +118,33 @@ DR3 (tor DR): zręby (pniaki, stosy gałęzi, biogrupy, płaszcz; gniazda w bucz
 - `/polishforests find stand plantation`: rzędy drzewek 1–3 bloki czytelne z 8–32 bloków, ściółka lub igliwie w bruzdach; po kilku dniach gry uprawa nie rośnie (brak sadzonek); drzewko ścięte ręką i FallingTree.
 - `/polishforests find stand thicket`: od środka ciemno i gęsto, drzewa 3–8 bloków; wiewiórka na młodniku nie utyka.
 - `/polishforests here` w każdym z trzech miejsc pokazuje stadium (zrąb, uprawa, młodnik); w lasach naturalnych i w świecie W1 nie ma zrębów ani upraw.
+
+## Pozycje DP z docs/05 §3 (do oznaczenia w docs/04)
+
+- DP-32: już rozwiązane (`TreeStandFeature` bierze `world.standMap(seed)` od F1); INT oznacza jako zamknięte.
+- DP-16 (alokacja `float[5]` w `twin`/`blendTotal`): nietknięte, do kroku porządkowego.
+- DP-31 i DP-131 (martwe drewno klasy I, 3,6 m³/ha z 60% pniaków): przeniesione decyzją DR3-g (bez normy objętości, liczą się pniaki); `DeadwoodPlan`, `DeadwoodFeature`, `ForestBlend`, `StandProfile`, `TreeShapePlan`, `CrownTerritories`, `ModVegetation` bez zmian.
+
+## Otwarte sprawy
+
+- Gametest determinism w trybie krokowym ze strefą Y nie był uruchomiony w torze (tylko kompilacja); robi to INT.
+- Wiersz N1 zrębu (`CLEARCUT_MANAGED`, 0–1 drzew na chunk): płaszcz i biogrupy dają ok. 2–3 drzew na chunk, możliwe ✗ w karcie; INT ocenia (wyłączyć płaszcz i biogrupy z N1 albo poszerzyć normę jako drobny wybór).
+- Gęstość uprawy REAL N 34,7 na chunk wobec M3-14 40–48 (przechodzi tylko dzięki tolerancji ±20%).
+- Kolejność dekoracji: patrz pozycja 1 listy porządkowej; INT obserwuje warianty kolejności w `determinism`.
+- Gniazda buczyn i jedlin nie mają celu `find` (sprawdzać przez `find biome lowland_beech_forest` i `here`).
+
+## Problemy blokujące
+
+[]
+
+## Do kroku porządkowego
+
+- (minor) `TreeStandFeature.java:576`: możliwa zależność od kolejności chunków na skraju drzewostanu: młode drzewa przycięte tylko do własnego chunka, liście na powietrzu; korona starego drzewa z sąsiedniego chunka może nachodzić na koronę młodego. Jeśli `determinism` (wolna i odwrócona kolejność) pokaże różnice przy młodnikach, pominąć liście młodych w kolumnach przypisanych sąsiedniemu drzewu.
+- (minor) `YoungStandCensus.java:303`: spis nie sprawdza wysokości młodnika 3–8, a mierzona wysokość liczy liście sąsiednich koron (stąd 9); liczyć do pierwszego nie-liścia nad pniem i dodać test 3–8.
+- (minor) `YoungStandPlanTest`: brak testu szerokości zrębu ≥ 15 bloków (wąskie pasy przy narożach po płaszczu i biogrupach) i gęstości pniaków dla drągowiny i starego drzewostanu.
+- (minor) `StandCostHarness.java:403`: Javadoc `Fields.young` nieaktualny wobec DR3-i; poprawić.
+- (minor) `PolishForestsCommands.java:400`: `here` pokazuje `stand.stage()`, także tam, gdzie rośnie stary drzewostan (buczyna i jedlina poza gniazdami, biogrupy, strefy nadwodne); pokazywać stadium tylko gdy `YoungStandPlan.use != OLD`.
+- (minor) `TreeStandFeature.java:407`: patrz DR3-l (krzewy zastępcze); wyczyścić albo zatwierdzić jako wybór.
+- (minor) `YoungTreePlan.java:105`: korony młodych drzew przycięte do chunka pnia, rzadkie drzewka gniazd i płaszcza przy granicy chunka mają płaską stronę (kosmetyka).
+- (minor) `ForestNorms`: N1 zrębu, patrz otwarte sprawy.
+- (minor) `YoungStandPlan`: szerokość zrębu ≥ 15 nie jest gwarantowana (cienkie pasy przy nieregularnej krawędzi wydzielenia); test udziału albo traktować wąskie pasy jako MANTLE/OLD.
