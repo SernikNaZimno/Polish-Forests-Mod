@@ -83,7 +83,12 @@ public final class TerrainBlocks {
 			// with C2ME in P1; the vanilla terrain of the type "Default + Polish Forests" under C2ME.
 			new KnownTerrain("w1", "plains", 10_883,
 					"DR4a-e: other vanilla caves and aquifers under the W1 plains window with C2ME, Y -36 ... 28, 684 columns,"
-							+ " 19 in the surface window"));
+							+ " 19 in the surface window"),
+			// Batch Q2 (INT, docs/00 I.28 Q2-m): the W1 window of the taiga (DR4R), first compared with C2ME against a
+			// reference without the pack of the same build in Q2.
+			new KnownTerrain("w1", "taiga", 2050,
+					"Q2-m: other vanilla caves and aquifers under the W1 taiga window with C2ME, 443 columns, 10 in the surface"
+							+ " window"));
 	private static final String AREA = "area ";
 
 	private TerrainBlocks() {
