@@ -408,6 +408,9 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		builder.add(pl.polishforests.item.ModFoods.cooked(pl.polishforests.item.ModFoods.Meat.VENISON), polish ? "Pieczona sarnina" : "Cooked Venison");
 		builder.add(pl.polishforests.item.ModFoods.raw(pl.polishforests.item.ModFoods.Meat.SQUIRREL), polish ? "Surowe mięso wiewiórki" : "Raw Squirrel");
 		builder.add(pl.polishforests.item.ModFoods.cooked(pl.polishforests.item.ModFoods.Meat.SQUIRREL), polish ? "Pieczone mięso wiewiórki" : "Cooked Squirrel");
+		// Track HG, step FA-A of 1.1: the game rule of the moderate aggression of the wild boar (as boar_rooting).
+		builder.add("gamerule.polishforests.boar_aggression", polish ? "Sprowokowane dziki Polish Forests atakują"
+				: "Wild boars of Polish Forests attack when provoked");
 		if (polish) {
 			polish(builder);
 		} else {

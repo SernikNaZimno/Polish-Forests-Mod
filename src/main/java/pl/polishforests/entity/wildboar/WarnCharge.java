@@ -19,8 +19,10 @@ import pl.polishforests.entity.base.PolishAnimal;
  * {@linkplain WildBoar#holdsGround() holds her ground} (her young near, March to June) does not flee from a player within
  * {@value WildBoar#WARN_DISTANCE} blocks but charges at him with a snort, stops {@value #STOP_SHORT} blocks short of him
  * (at {@value #STOP_AT} blocks at the latest, after {@value #CHARGE_TICKS} ticks at the longest), stands
- * {@value #STAND_TICKS} ticks alert and snorting, and then flees with her group as usual. No attack: the boar has no
- * attack at all (no attack damage, no attack behaviour), so a player loses no health; the charge only warns. A sow warns
+ * {@value #STAND_TICKS} ticks alert and snorting, and then flees with her group as usual. The charge itself only warns:
+ * a player loses no health. Track HG, step FA-A of 1.1: when she stands, she remembers the player and her place
+ * ({@link WildBoar#warnStood}); a player who then comes closer than {@value BoarAggression#CHARGE_DISTANCE} blocks gets the
+ * real charge ({@link BoarAggression#chargesAfterWarning}, {@link BoarAttack}), which also ends the warning. A sow warns
  * once in {@value WildBoar#WARN_COOLDOWN} ticks.
  */
 public class WarnCharge extends ExtendedBehaviour<WildBoar> {
@@ -31,6 +33,8 @@ public class WarnCharge extends ExtendedBehaviour<WildBoar> {
 	public static final double STOP_AT = 3.0;
 	public static final int CHARGE_TICKS = 40;
 	public static final int STAND_TICKS = 25;
+	/** Share of the horizontal speed kept per tick while she stands ({@link #brake}). */
+	static final double BRAKE = 0.2;
 	/** Warnings of the sows (for the census of the fauna game test). */
 	public static final LongAdder WARNINGS = new LongAdder();
 	private static final MemoryTest MEMORIES = MemoryTest.builder(1).usesMemories(MemoryModuleType.WALK_TARGET);
@@ -50,7 +54,7 @@ public class WarnCharge extends ExtendedBehaviour<WildBoar> {
 
 	@Override
 	protected boolean checkExtraStartConditions(ServerLevel level, WildBoar boar) {
-		if (!boar.holdsGround()) {
+		if (!boar.holdsGround() || boar.isAngry()) {
 			return false;
 		}
 		target = nearestPlayer(boar, WildBoar.WARN_DISTANCE);
@@ -99,7 +103,7 @@ public class WarnCharge extends ExtendedBehaviour<WildBoar> {
 	@Override
 	protected boolean shouldKeepRunning(WildBoar boar) {
 		Player p = target;
-		if (p == null || !p.isAlive() || p.isRemoved() || p.isSpectator() || p.level() != boar.level()) {
+		if (p == null || !p.isAlive() || p.isRemoved() || p.isSpectator() || p.level() != boar.level() || boar.isAngry()) {
 			return false;
 		}
 		return !standing || boar.level().getGameTime() < phaseEnd;
@@ -118,15 +122,28 @@ public class WarnCharge extends ExtendedBehaviour<WildBoar> {
 				phaseEnd = now + STAND_TICKS;
 				BrainUtil.clearMemory(boar, MemoryModuleType.WALK_TARGET);
 				boar.getNavigation().stop();
+				brake(boar);
 				boar.setAction(PolishAnimal.Action.ALERT);
 				boar.snort(false);
+				boar.warnStood(p);
 			} else if (now % 5 == 0) {
 				aim(boar);
 			}
 		}
 		if (standing) {
+			brake(boar);
 			boar.getLookControl().setLookAt(p, 30.0F, 30.0F);
 		}
+	}
+
+	/**
+	 * She plants her feet (track HG, step FA-A of 1.1): most of the run's speed is taken off when she stands and on every
+	 * tick she stands, so that the run-out of the charge (at speed {@value #SPEED} about 1-2 blocks) does not carry her into
+	 * the player she warns (the FA3 census once saw 0.65 blocks, the FA-A one 0.83: touching).
+	 */
+	private static void brake(WildBoar boar) {
+		Vec3 v = boar.getDeltaMovement();
+		boar.setDeltaMovement(v.x * BRAKE, v.y, v.z * BRAKE);
 	}
 
 	@Override

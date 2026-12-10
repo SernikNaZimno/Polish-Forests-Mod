@@ -18,7 +18,9 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -26,6 +28,7 @@ import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -43,6 +46,7 @@ import net.tslat.smartbrainlib.api.core.behaviour.custom.move.Panic;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.HurtBySensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearbyLivingEntitySensor;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jspecify.annotations.Nullable;
 import pl.polishforests.entity.base.AnimalProfile;
 import pl.polishforests.entity.base.AnimalProfile.Activity;
@@ -55,6 +59,7 @@ import pl.polishforests.entity.base.ForestAlarm;
 import pl.polishforests.entity.base.LeaveWater;
 import pl.polishforests.entity.base.PolishAnimal;
 import pl.polishforests.entity.spawn.FaunaHabitat;
+import pl.polishforests.entity.spawn.FaunaRules;
 import pl.polishforests.season.SubSeason;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
 
@@ -74,8 +79,16 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  * adult males live alone ({@link #herds()}). A sounder flees in single file behind its leader ({@link FollowHerd}), with a
  * snort at the start of the flight (a vanilla sound by id until step FA4) that raises a {@link ForestAlarm.Kind#SNORT}
  * alarm for its neighbours. From March to June a sow with her young near {@linkplain #holdsGround() holds her ground}: a
- * player within {@value #WARN_DISTANCE} blocks gets a warning charge that stops short of him ({@link WarnCharge}); the boar
- * has no attack at all (C6: no damage).
+ * player within {@value #WARN_DISTANCE} blocks gets a warning charge that stops short of him ({@link WarnCharge}).
+ *
+ * <p><b>Aggression</b> (track HG, step FA-A of the 1.1 plan, docs/07 §2.5; docs/00 I.22 changes C6 of G.3, which had no
+ * damage at all): the boar is neutral. A grown boar hit by a player, and up to {@value BoarAggression#DEFENDERS} grown sows
+ * of the sounder of a hit animal, attack that player ({@link #provokeSounder}, {@link BoarAttack}): 1-2 strikes of
+ * {@value BoarAggression#ATTACK_DAMAGE} damage on Normal (vanilla scales it with the difficulty) with knockback, then the
+ * flight as before; a boar at half of its health only flees. A warned player who comes closer than
+ * {@value BoarAggression#CHARGE_DISTANCE} blocks to the sow gets one real strike. Never on Peaceful, never with the game
+ * rule {@code polishforests:boar_aggression} off (then as in 1.0), never against a creative or spectating player, never
+ * against other animals. The target lives in the brain's memory {@code ATTACK_TARGET} (not saved: a loaded boar is calm).
  */
 public class WildBoar extends PolishAnimal<WildBoar> {
 	/** The animations of the model ({@code tools/fauna/animations.py}, {@code boar_animations}). */
@@ -167,6 +180,23 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	/** The patches this boar has rooted since it was loaded and the blocks of the last one (not saved; the fauna game test). */
 	private int rootedPatches;
 	private List<BlockPos> lastPatch = List.of();
+	/** Step FA-A of 1.1 (none saved): the strikes of the current attack and planned for it, its start and the end of the last. */
+	private int strikes;
+	private int plannedStrikes;
+	private long attackStart;
+	private long lastAttackEnd = Long.MIN_VALUE / 2;
+	/** The strikes of this boar since it was loaded (the fauna game test). */
+	private int strikesDealt;
+	/** The player of the last warning, the place where the sow stood, his distance to it then and the time (step FA-A). */
+	private java.util.@Nullable UUID warnedPlayer;
+	private Vec3 standAt = Vec3.ZERO;
+	private double warnedFrom;
+	private long standTime = Long.MIN_VALUE / 2;
+	/** How the last attack ended and its closest approach (not saved; the fauna game test). */
+	private String attackEnd = "none";
+	private double attackClosest = Double.MAX_VALUE;
+	private double attackClosestDy;
+	private int attackRushTicks;
 
 	public WildBoar(EntityType<? extends WildBoar> type, Level level) {
 		super(type, level);
@@ -202,10 +232,15 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 		return w;
 	}
 
-	/** Wild boar: 50-150 kg, strong and fast; no attack damage (C6: it never hurts a player). */
+	/**
+	 * Wild boar: 50-150 kg, strong and fast. Track HG, step FA-A of 1.1: an attack damage of
+	 * {@value BoarAggression#ATTACK_DAMAGE} (before FA-A none, C6) and a knockback of {@value BoarAggression#ATTACK_KNOCKBACK};
+	 * used only by a provoked boar ({@link BoarAttack}).
+	 */
 	public static AttributeSupplier.Builder createAttributes() {
 		return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 20.0).add(Attributes.MOVEMENT_SPEED, 0.25)
-				.add(Attributes.FOLLOW_RANGE, PROFILE.fleeMax());
+				.add(Attributes.FOLLOW_RANGE, PROFILE.fleeMax()).add(Attributes.ATTACK_DAMAGE, BoarAggression.ATTACK_DAMAGE)
+				.add(Attributes.ATTACK_KNOCKBACK, BoarAggression.ATTACK_KNOCKBACK);
 	}
 
 	@Override
@@ -379,7 +414,7 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	 */
 	@Override
 	public boolean fleesAlone() {
-		if (warning || isBaby() && motherHolds()) {
+		if (warning || isAngry() || isBaby() && motherHolds()) {
 			return false;
 		}
 		PolishAnimal<?> leader = leader();
@@ -441,6 +476,208 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 		}
 	}
 
+	// ------------------------------------------------------------------ aggression (track HG, step FA-A of 1.1)
+
+	/** Whether the boar attacks a player now (its memory of the attack target holds one). */
+	public boolean isAngry() {
+		return BrainUtil.hasMemory(this, MemoryModuleType.ATTACK_TARGET);
+	}
+
+	/** Whether this boar may start an attack now ({@link BoarAggression#mayAttack}). */
+	boolean mayAttack(ServerLevel level) {
+		return BoarAggression.mayAttack(level.getGameRules().get(FaunaRules.boarAggression()), level.getDifficulty() == Difficulty.PEACEFUL,
+				isBaby(), getHealth(), getMaxHealth(), level.getGameTime() - lastAttackEnd);
+	}
+
+	/** Whether a player may be attacked at all: alive, in this level, neither creative nor spectating. */
+	static boolean attackable(Player player, Level level) {
+		return player.isAlive() && !player.isRemoved() && !player.isCreative() && !player.isSpectator() && player.level() == level;
+	}
+
+	/**
+	 * Starts an attack on a player ({@link BoarAttack} runs it): the memory of the attack target, the planned strikes, the
+	 * flight ended at once, a snort.
+	 */
+	void provoke(Player player, int planned, boolean charge) {
+		BrainUtil.setMemory(this, MemoryModuleType.ATTACK_TARGET, player);
+		BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
+		strikes = 0;
+		plannedStrikes = planned;
+		attackStart = level().getGameTime();
+		attackEnd = "running";
+		attackClosest = Double.MAX_VALUE;
+		attackRushTicks = 0;
+		warnedPlayer = null;
+		stopFleeing();
+		setAction(Action.NONE);
+		snort(false);
+		BoarAttack.ATTACKS.increment();
+		if (charge) {
+			BoarAttack.CHARGES.increment();
+		}
+	}
+
+	/**
+	 * A player hit this boar: the boar itself (grown) and the grown sows of its sounder within
+	 * {@value BoarAggression#PROVOKE_RADIUS} blocks of the player attack him, at most {@value BoarAggression#DEFENDERS}: the hit
+	 * boar first, then the mother of a hit young one, then the nearest. A lone male defends only itself.
+	 */
+	void provokeSounder(ServerLevel level, Player player) {
+		if (!FaunaRules.aggression(level) || !attackable(player, level)) {
+			return;
+		}
+		List<WildBoar> defenders = new ArrayList<>();
+		defenders.add(this);
+		PolishAnimal<?> leader = leader();
+		PolishAnimal<?> head = leader != null ? leader : this;
+		List<WildBoar> others = new ArrayList<>();
+		if (head != this && head instanceof WildBoar b) {
+			others.add(b);
+		}
+		for (PolishAnimal<?> m : PolishAnimal.members(level, head)) {
+			if (m != this && m instanceof WildBoar b && !others.contains(b)) {
+				others.add(b);
+			}
+		}
+		java.util.UUID mother = motherId();
+		others.sort(java.util.Comparator.<WildBoar>comparingInt(b -> b.getUUID().equals(mother) ? 0 : 1)
+				.thenComparingDouble(b -> b.distanceToSqr(this)));
+		for (WildBoar b : others) {
+			if (!b.isMale()) {
+				defenders.add(b);
+			}
+		}
+		int started = 0;
+		for (WildBoar b : defenders) {
+			if (started >= BoarAggression.DEFENDERS) {
+				break;
+			}
+			if (b.isAlive() && !b.isAngry() && b.mayAttack(level) && b.distanceTo(player) <= BoarAggression.PROVOKE_RADIUS) {
+				b.provoke(player, BoarAggression.plannedStrikes(b.getRandom().nextFloat()), false);
+				started++;
+			}
+		}
+	}
+
+	@Override
+	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+		boolean hurt = super.hurtServer(level, source, damage);
+		if (hurt && isAlive() && source.getEntity() instanceof Player player) {
+			provokeSounder(level, player);
+		}
+		return hurt;
+	}
+
+	/** Whether the attack on a player goes on ({@link BoarAggression#breaksOff}, the game rule, Peaceful, the player). */
+	boolean attackGoesOn(Player player) {
+		if (!(level() instanceof ServerLevel level) || !FaunaRules.aggression(level) || !attackable(player, level)) {
+			attackEnd = "rule or player";
+			return false;
+		}
+		if (BoarAggression.breaksOff(strikes, plannedStrikes, getHealth(), getMaxHealth(), distanceTo(player),
+				level.getGameTime() - attackStart)) {
+			attackEnd = strikes >= plannedStrikes ? "strikes done" : getHealth() <= getMaxHealth() * BoarAggression.FLEE_HEALTH ? "health"
+					: distanceTo(player) > BoarAggression.GIVE_UP ? "too far" : "time";
+			return false;
+		}
+		return true;
+	}
+
+	/** Notes the closest approach of the current attack (horizontal distance and height above the boar; the fauna game test). */
+	void noteApproach(Player player, boolean rush) {
+		attackRushTicks += rush ? 1 : 0;
+		double h = horizontal(player.position(), position());
+		if (h < attackClosest) {
+			attackClosest = h;
+			attackClosestDy = player.getY() - getY();
+		}
+	}
+
+	/** How the last attack of this boar went (the fauna game test): how it ended and its closest approach. */
+	public String attackNote() {
+		return attackClosest == Double.MAX_VALUE ? "end " + attackEnd
+				: String.format(java.util.Locale.ROOT, "end %s, closest %.2f (player %+.2f above), %d ticks straight at him", attackEnd,
+						attackClosest, attackClosestDy, attackRushTicks);
+	}
+
+	/**
+	 * One strike of an attack: vanilla's melee hit of a mob (the attributes' damage and knockback, the attack sound). Only a
+	 * strike that lands, or that the player blocks with a shield, counts towards the planned strikes; one that does not land
+	 * (the player's invulnerable ticks) is tried again after {@value BoarAggression#STRIKE_INTERVAL} ticks.
+	 */
+	void strike(ServerLevel level, Player player) {
+		BoarAttack.SWINGS.increment();
+		boolean blocking = player.isBlocking();
+		if (doHurtTarget(level, player) || blocking) {
+			strikes++;
+			strikesDealt++;
+			BoarAttack.STRIKES.increment();
+		}
+	}
+
+	/** The end of an attack: the memory cleared, the cooldown started, and the flight with the sounder as in 1.0. */
+	void endAttack() {
+		BrainUtil.clearMemory(this, MemoryModuleType.ATTACK_TARGET);
+		BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
+		lastAttackEnd = level().getGameTime();
+		if ("running".equals(attackEnd)) {
+			attackEnd = "stopped after " + (lastAttackEnd - attackStart) + " ticks";
+		}
+		strikes = 0;
+		plannedStrikes = 0;
+		if (isAlive()) {
+			markFleeing(100);
+		}
+	}
+
+	/** The strike of a boar: its snort, deeper and louder (the mod's own sound, step FA4). */
+	@Override
+	protected void playAttackSound() {
+		playSound(pl.polishforests.sound.ModSounds.WILD_BOAR_SNORT, 2.0F, 0.7F + getRandom().nextFloat() * 0.1F);
+	}
+
+	/** The strikes of this boar since it was loaded (the fauna game test). */
+	public int strikesDealt() {
+		return strikesDealt;
+	}
+
+	/** The warning charge ended standing in front of a player ({@link WarnCharge}): the sow remembers him and her place. */
+	void warnStood(Player player) {
+		warnedPlayer = player.getUUID();
+		standAt = position();
+		warnedFrom = horizontal(player.position(), standAt);
+		standTime = level().getGameTime();
+	}
+
+	/** Whether the sow stands after her warning charge, watching the warned player (the fauna game test). */
+	public boolean standsWarning() {
+		return warning && warnedPlayer != null;
+	}
+
+	/** The real charge of a warning sow at a player who came closer ({@link BoarAggression#chargesAfterWarning}). */
+	private void watchWarned(ServerLevel level) {
+		java.util.UUID id = warnedPlayer;
+		if (id == null) {
+			return;
+		}
+		long since = level.getGameTime() - standTime;
+		Player p = level.getPlayerByUUID(id);
+		if (since > BoarAggression.WARN_WATCH || p == null || !attackable(p, level) || isAngry()) {
+			warnedPlayer = null;
+			return;
+		}
+		if (FaunaRules.aggression(level) && mayAttack(level) && BoarAggression.chargesAfterWarning(since, horizontal(p.position(), position()),
+				horizontal(p.position(), standAt), warnedFrom)) {
+			provoke(p, 1, true);
+		}
+	}
+
+	private static double horizontal(Vec3 a, Vec3 b) {
+		double dx = a.x - b.x;
+		double dz = a.z - b.z;
+		return Math.sqrt(dx * dx + dz * dz);
+	}
+
 	// ------------------------------------------------------------------ daily routine: rooting, beds, wallows
 
 	@Override
@@ -499,6 +736,7 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 		if ((tickCount + getId()) % 20 == 0) {
 			youngNear = !isMale() && !isBaby() && youngNear(level);
 		}
+		watchWarned(level);
 	}
 
 	/** The patches this boar has rooted since it was loaded (the fauna game test). */
@@ -557,9 +795,11 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	@Override
 	public List<? extends BehaviorControl<? super WildBoar>> getAlwaysRunningBehaviours(WildBoar boar) {
 		return List.of(new FloatToSurfaceOfFluid<>(), new LeaveWater<WildBoar>(1.2F),
-				new Panic<WildBoar>().speedModifier(2.2F).whenStarting(b -> b.markFleeing(100)),
+				new Panic<WildBoar>().speedModifier(2.2F).whenStarting(b -> b.markFleeing(100)).startCondition(b -> !b.isAngry())
+						.stopIf(WildBoar::isAngry),
+				new BoarAttack(),
 				new WarnCharge(),
-				new FollowHerd<WildBoar>().startCondition(b -> !b.isWarning()).stopIf(WildBoar::isWarning),
+				new FollowHerd<WildBoar>().startCondition(b -> !b.isWarning() && !b.isAngry()).stopIf(b -> b.isWarning() || b.isAngry()),
 				new FleeFromPlayers<WildBoar>(2.3F, FLEE_BEYOND),
 				new LookAtTarget<>(), new MoveToWalkTarget<>());
 	}
@@ -572,14 +812,14 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 				new DailyRoutine<WildBoar>(b -> watchful(b) || FollowHerd.wantsToFollow(b), WildBoar::walkTargetOk)));
 	}
 
-	/** It stands and watches: a player near, or after an alarm below the flight intensity. */
+	/** It stands and watches: a player near, or after an alarm below the flight intensity; no daily routine while it attacks. */
 	private static boolean watchful(WildBoar b) {
-		return b.isAlerted() || playerNear(b);
+		return b.isAngry() || b.isAlerted() || playerNear(b);
 	}
 
 	/** A player is within the flight distance plus {@value #ALERT_BEYOND} blocks (and the boar is not running or warning). */
 	private static boolean playerNear(WildBoar b) {
-		if (b.isFleeing() || b.isWarning()) {
+		if (b.isFleeing() || b.isWarning() || b.isAngry()) {
 			return false;
 		}
 		for (Player p : b.level().players()) {

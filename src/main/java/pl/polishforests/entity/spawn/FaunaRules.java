@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRuleCategory;
@@ -23,12 +24,17 @@ import pl.polishforests.PolishForests;
  * the wild boar roots up the ground (grass to coarse or rooted dirt) and leaves mud at a wallow. Vanilla game rule
  * {@code mob_griefing} off turns it off as well ({@link #rooting}). Lower case for the same reason as above.
  *
+ * <p>{@code polishforests:boar_aggression} (boolean, default true, category mobs; track HG, step FA-A of the 1.1 plan,
+ * docs/07 §2.5): whether a provoked wild boar attacks the player ({@code BoarAggression}); off, the boar behaves as in 1.0
+ * (no attack at all). Never on Peaceful ({@link #aggression}).
+ *
  * <p>{@code #polishforests:forest_animals_spawnable_on}: the ground the forest animals of the mod appear on (data/…/tags).
  */
 public final class FaunaRules {
 	public static final TagKey<Block> SPAWNABLE_ON = TagKey.create(Registries.BLOCK, PolishForests.id("forest_animals_spawnable_on"));
 	private static @Nullable GameRule<Boolean> forestFauna;
 	private static @Nullable GameRule<Boolean> boarRooting;
+	private static @Nullable GameRule<Boolean> boarAggression;
 
 	private FaunaRules() {
 	}
@@ -42,6 +48,25 @@ public final class FaunaRules {
 			boarRooting = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS)
 					.buildAndRegister(PolishForests.id("boar_rooting"));
 		}
+		if (boarAggression == null) {
+			boarAggression = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS)
+					.buildAndRegister(PolishForests.id("boar_aggression"));
+		}
+	}
+
+	public static GameRule<Boolean> boarAggression() {
+		if (boarAggression == null) {
+			throw new IllegalStateException("The fauna game rules are not registered yet");
+		}
+		return boarAggression;
+	}
+
+	/**
+	 * Whether a provoked wild boar may attack in the level (track HG, step FA-A of 1.1): the own rule
+	 * {@code polishforests:boar_aggression} on and the difficulty not Peaceful.
+	 */
+	public static boolean aggression(ServerLevel level) {
+		return level.getGameRules().get(boarAggression()) && level.getDifficulty() != Difficulty.PEACEFUL;
 	}
 
 	public static GameRule<Boolean> boarRooting() {
