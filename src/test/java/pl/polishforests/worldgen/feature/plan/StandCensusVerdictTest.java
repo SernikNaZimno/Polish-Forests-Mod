@@ -48,7 +48,7 @@ class StandCensusVerdictTest {
 		List<String> measures = measures();
 		for (StandCensusSimulationTest.Variant v : StandCensusSimulationTest.variants()) {
 			ForestNorms.Site site = StandCensusSimulationTest.siteOf(v);
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				Map<String, List<Double>> values = StandCensusSimulationTest.values(v, age);
 				for (String k : measures) {
 					Optional<ForestNorms.Norm> norm = ForestNorms.of(k, v.forest(), ForestNorms.Aspect.SUMMER, age, site);

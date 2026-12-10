@@ -21,7 +21,7 @@ class ChanceCeilingTest {
 
 	@Test
 	void standProfilesStayUnderTheGapAndNestCeilings() {
-		int ages = AgeClass.values().length;
+		int ages = AgeClass.grown().length;
 		assertEquals(ages, ForestStandMap.GAP_CHANCE_CEILING.length, "one gap ceiling per age class");
 		assertEquals(ages, ForestStandMap.NEST_CHANCE_CEILING.length, "one nest ceiling per age class");
 		double[] gap = new double[ages];
@@ -34,11 +34,11 @@ class ChanceCeilingTest {
 		}
 		System.out.printf(Locale.ROOT, "[ceiling] gap %s nest %s%n", java.util.Arrays.toString(gap), java.util.Arrays.toString(nest));
 		for (int a = 0; a < ages; a++) {
-			assertTrue(gap[a] <= ForestStandMap.GAP_CHANCE_CEILING[a], "a gap chance above the ceiling for " + AgeClass.values()[a]);
-			assertTrue(nest[a] <= ForestStandMap.NEST_CHANCE_CEILING[a], "a nest chance above the ceiling for " + AgeClass.values()[a]);
+			assertTrue(gap[a] <= ForestStandMap.GAP_CHANCE_CEILING[a], "a gap chance above the ceiling for " + AgeClass.grown()[a]);
+			assertTrue(nest[a] <= ForestStandMap.NEST_CHANCE_CEILING[a], "a nest chance above the ceiling for " + AgeClass.grown()[a]);
 			// Equal today: the ceiling is the maximum of the profiles of the build before DR0 (no change of the world).
-			assertEquals(gap[a], ForestStandMap.GAP_CHANCE_CEILING[a], 0, "gap ceiling " + AgeClass.values()[a]);
-			assertEquals(nest[a], ForestStandMap.NEST_CHANCE_CEILING[a], 0, "nest ceiling " + AgeClass.values()[a]);
+			assertEquals(gap[a], ForestStandMap.GAP_CHANCE_CEILING[a], 0, "gap ceiling " + AgeClass.grown()[a]);
+			assertEquals(nest[a], ForestStandMap.NEST_CHANCE_CEILING[a], 0, "nest ceiling " + AgeClass.grown()[a]);
 		}
 	}
 
@@ -47,7 +47,7 @@ class ChanceCeilingTest {
 		double m2 = 0;
 		double m2Gaps = 0;
 		double gap = 0;
-		int ages = AgeClass.values().length;
+		int ages = AgeClass.grown().length;
 		double[] managed = new double[ages];
 		double[] natural = new double[ages];
 		for (TreeStandPlan.Rule rule : GENERATED.palette.rules()) {
@@ -57,7 +57,7 @@ class ChanceCeilingTest {
 				m2Gaps = Math.max(m2Gaps, TreeStandPlan.chance(rule.treesPerChunk(), true));
 			} else {
 				gap = Math.max(gap, l.gap());
-				for (AgeClass age : AgeClass.values()) {
+				for (AgeClass age : AgeClass.grown()) {
 					managed[age.ordinal()] = Math.max(managed[age.ordinal()], l.chance(false, age, false));
 					natural[age.ordinal()] = Math.max(natural[age.ordinal()], l.chance(true, age, false));
 				}
@@ -71,8 +71,8 @@ class ChanceCeilingTest {
 		assertEquals(ages, TreeStandPlan.MANAGED_CHANCE_CEILING.length, "one managed ceiling per age class");
 		assertEquals(ages, TreeStandPlan.NATURAL_CHANCE_CEILING.length, "one natural ceiling per age class");
 		for (int a = 0; a < ages; a++) {
-			assertEquals(managed[a], TreeStandPlan.MANAGED_CHANCE_CEILING[a], 0, "managed ceiling " + AgeClass.values()[a]);
-			assertEquals(natural[a], TreeStandPlan.NATURAL_CHANCE_CEILING[a], 0, "natural ceiling " + AgeClass.values()[a]);
+			assertEquals(managed[a], TreeStandPlan.MANAGED_CHANCE_CEILING[a], 0, "managed ceiling " + AgeClass.grown()[a]);
+			assertEquals(natural[a], TreeStandPlan.NATURAL_CHANCE_CEILING[a], 0, "natural ceiling " + AgeClass.grown()[a]);
 		}
 	}
 

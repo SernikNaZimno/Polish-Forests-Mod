@@ -80,7 +80,7 @@ class RootPlanTest {
 		long legacyDirt = 0;
 		long dirt = 0;
 		for (Species s : SPECIES) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				for (int k = 0; k < 8; k++) {
 					RootPlan.Request r = request(s, age, 83 * k - 250 + s.ordinal(), 47 * k + 5, g, null, 2 + k % 6);
 					RootVoxels before = RootPlan.plan(r, RootPlan.LEGACY_DIRT_SHARE);
@@ -121,7 +121,7 @@ class RootPlanTest {
 		TreeShapePlan.Ground g = RootPlanTest::wavy;
 		int planned = 0;
 		for (Species s : SPECIES) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				for (int k = 0; k < 12; k++) {
 					int x = 97 * k - 300 + s.ordinal();
 					int z = 61 * k + 17;

@@ -45,7 +45,7 @@ class TreeShapePlanTest {
 				continue;
 			}
 			for (CrownLayer layer : CrownLayer.values()) {
-				for (AgeClass age : AgeClass.values()) {
+				for (AgeClass age : AgeClass.grown()) {
 					for (int k = 0; k < perCell; k++) {
 						int x = k == 0 ? 16 * 5 : k == 1 ? 16 * -3 + 15 : random.nextInt(4000) - 2000;
 						int z = k == 0 ? 16 * -7 + 15 : k == 1 ? 16 * 9 : random.nextInt(4000) - 2000;
@@ -428,7 +428,7 @@ class TreeShapePlanTest {
 
 	@Test
 	void splitSurfacesAreWavyAndOrdered() {
-		for (AgeClass age : AgeClass.values()) {
+		for (AgeClass age : AgeClass.grown()) {
 			Set<Integer> uppers = new HashSet<>();
 			for (int x = -200; x < 200; x += 7) {
 				for (int z = -200; z < 200; z += 11) {
@@ -587,7 +587,7 @@ class TreeShapePlanTest {
 	@Test
 	void pineBarkChangesThroughTheTransitionZoneAtHalfTheHeight() {
 		Random random = new Random(3);
-		for (AgeClass age : AgeClass.values()) {
+		for (AgeClass age : AgeClass.grown()) {
 			for (CrownLayer layer : List.of(CrownLayer.CANOPY, CrownLayer.SUBCANOPY)) {
 				for (int k = 0; k < 40; k++) {
 					TreeRequest r = new TreeRequest(Species.SCOTS_PINE, layer, age, SEED, random.nextInt(5000), 70,
@@ -656,7 +656,7 @@ class TreeShapePlanTest {
 		int spruceGaps = 0;
 		int firGaps = 0;
 		for (Species s : List.of(Species.SPRUCE, Species.SCOTS_PINE, Species.FIR)) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				int[] gaps = new int[2];
 				for (int form = 0; form < 2; form++) {
 					for (int k = 0; k < 100; k++) {
@@ -760,7 +760,7 @@ class TreeShapePlanTest {
 		StringBuilder report = new StringBuilder("[tree shape] species, age (stand form): height, lowest leaf share, crown "
 				+ "width, low/high third width, trees with dry stubs of 40\n");
 		for (Species s : SpeciesShape.species()) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				Silhouette m = mean(s, CrownLayer.CANOPY, age);
 				if (age == AgeClass.MATURE) {
 					mature.put(s, m);
@@ -955,7 +955,7 @@ class TreeShapePlanTest {
 		for (Species s : species) {
 			report.append(String.format(Locale.ROOT, "  %-13s", s.id()));
 			for (CrownLayer layer : CrownLayer.values()) {
-				for (AgeClass age : AgeClass.values()) {
+				for (AgeClass age : AgeClass.grown()) {
 					int wood = 0;
 					int leaves = 0;
 					for (int k = 0; k < 40; k++) {

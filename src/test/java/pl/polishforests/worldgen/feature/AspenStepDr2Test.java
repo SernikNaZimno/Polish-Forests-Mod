@@ -82,7 +82,7 @@ class AspenStepDr2Test {
 		assertNotNull(aspen);
 		assertEquals(SpeciesShape.Archetype.SLENDER, aspen.archetype());
 		assertTrue(aspen.bend() > 0 && birch.bend() < 0, "rising shoots, not the birch's hanging ones");
-		for (AgeClass age : AgeClass.values()) {
+		for (AgeClass age : AgeClass.grown()) {
 			assertTrue(aspen.height().get(age) > birch.height().get(age), age + " taller than the birch");
 			assertTrue(aspen.crownRadius().get(age) <= birch.crownRadius().get(age), age + " narrower than the birch");
 			assertTrue(aspen.crownRatio().get(age) <= 0.45F, age + " a high crown");

@@ -450,7 +450,7 @@ public final class TreeStandPlan {
 			h.m2 = stand.gaps() != null ? M2_GAPS_CHANCE_CEILING : M2_CHANCE_CEILING;
 			h.layeredAny = layeredCeilingAny();
 			for (boolean natural : new boolean[] {false, true}) {
-				for (AgeClass age : AgeClass.values()) {
+				for (AgeClass age : AgeClass.grown()) {
 					for (boolean gap : new boolean[] {false, true}) {
 						h.layered[Highest.index(natural, age, gap)] = layeredCeiling(natural, age, gap);
 					}
@@ -464,7 +464,7 @@ public final class TreeStandPlan {
 					h.anyLayered = true;
 					h.layeredAny = Math.max(h.layeredAny, l.highest());
 					for (boolean natural : new boolean[] {false, true}) {
-						for (AgeClass age : AgeClass.values()) {
+						for (AgeClass age : AgeClass.grown()) {
 							for (boolean gap : new boolean[] {false, true}) {
 								int i = Highest.index(natural, age, gap);
 								h.layered[i] = Math.max(h.layered[i], l.chance(natural, age, gap));
@@ -785,6 +785,50 @@ public final class TreeStandPlan {
 			return -1;
 		}
 		return site == null ? tree : site.layer().ordinal() << LAYER_SHIFT | tree;
+	}
+
+	/** Step DR3: the species list of a young tree ({@link #youngTree}). */
+	public enum YoungList {
+		/** The canopy of the managed stand: its composition type's, else the managed canopy, else the rule's own trees. */
+		CANOPY,
+		/** The regeneration under the canopy (the young trees of a forest mantle). */
+		REGENERATION,
+		/** The regeneration of the canopy gaps (the young trees of a regeneration nest). */
+		GAP_REGENERATION
+	}
+
+	/**
+	 * Step DR3 of docs/05-m3-drzewa.md: the tree index of a young tree (a plantation, a thicket, a nest, a mantle) at world
+	 * column (x, z) of habitat code {@code code} and water depth {@code depth}, from a list of the layered rule of the code
+	 * with the uniform number {@code u}; -1 without a layered rule or without a tree of the list that grows there. The
+	 * composition type of the managed stand ({@link StandMap#composition}) picks its canopy.
+	 */
+	public static int youngTree(Palette palette, int code, int depth, Stand stand, int x, int z, YoungList kind, double u) {
+		int r = palette.ruleFor(code);
+		if (r < 0) {
+			return -1;
+		}
+		Rule rule = palette.rules().get(r);
+		Layers layers = rule.layers();
+		if (layers == null) {
+			return -1;
+		}
+		Rule list = switch (kind) {
+			case CANOPY -> {
+				Rule composed = layers.compositions() != null && stand.map() != null
+						? layers.composition(stand.map().composition(x, z, code)) : null;
+				yield composed != null ? composed : layers.managedCanopy() != null ? layers.managedCanopy() : rule;
+			}
+			case REGENERATION -> layers.regeneration();
+			case GAP_REGENERATION -> layers.gapRegeneration();
+		};
+		return pickTree(list, pl.polishforests.worldgen.habitat.Habitat.flags(code), depth, stand.ramp(), u);
+	}
+
+	/** Step DR3: whether the habitat code has a layered rule (a forest of the tree planner). */
+	public static boolean layered(Palette palette, int code) {
+		int r = palette.ruleFor(code);
+		return r >= 0 && palette.rules().get(r).layers() != null;
 	}
 
 	/** Salt of a canopy tree's admixture draw and of the pick of its species (step DR1: new fields, new salts). */

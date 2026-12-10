@@ -367,7 +367,7 @@ class SlicePlotsTest {
 			assertEquals(2, count(here, HabitatBiome.OAK_HORNBEAM_FOREST, true, null), scale.id());
 			assertEquals(2, count(here, HabitatBiome.OAK_HORNBEAM_FOREST, false, null), scale.id());
 			assertEquals(2, count(here, HabitatBiome.FRESH_PINE_FOREST, true, null), scale.id());
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				assertEquals(1, here.stream().filter(p -> p.biome() == HabitatBiome.FRESH_PINE_FOREST && !p.natural() && p.age() == age)
 						.count(), scale.id() + " managed pine " + age);
 			}
@@ -604,7 +604,7 @@ class SlicePlotsTest {
 					wanted.add(new Object[] {false, null, prefix + "_managed_1"});
 					wanted.add(new Object[] {false, null, prefix + "_managed_2"});
 				} else {
-					for (AgeClass age : AgeClass.values()) {
+					for (AgeClass age : AgeClass.grown()) {
 						wanted.add(new Object[] {false, age, prefix + "_managed_" + age.name().toLowerCase(Locale.ROOT)});
 					}
 				}

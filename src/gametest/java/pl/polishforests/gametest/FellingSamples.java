@@ -246,7 +246,7 @@ final class FellingSamples {
 			int y = sp.getServer().computeOnServer(s -> s.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0)) + LIFT;
 			int i = 0;
 			for (Species s : species()) {
-				for (AgeClass age : AgeClass.values()) {
+				for (AgeClass age : AgeClass.grown()) {
 					int cx = CELL * i++;
 					String name = s.id() + "_" + age.name().toLowerCase(Locale.ROOT);
 					stand(sp, cx + 0.5 - 8, y + 2, 0.5 - 8);

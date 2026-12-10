@@ -605,6 +605,10 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 			b.add(t.key(), t.english());
 		}
 		b.add("gamerule.polishforests.forest_ambience", "Forest sounds of Polish Forests (birds, owls, frogs)");
+		// Lane DR, step DR3 of docs/05-m3-drzewa.md: the young stages of the managed stands (here, find stand).
+		b.add("polishforests.age.clearcut", "clearcut");
+		b.add("polishforests.age.plantation", "plantation");
+		b.add("polishforests.age.thicket", "thicket");
 	}
 
 	private static void polish(TranslationBuilder b) {
@@ -772,6 +776,10 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("gamerule.polishforests.forest_ambience", "Odgłosy lasu Polish Forests (ptaki, sowy, żaby)");
 		b.add("modmenu.descriptionTranslation.polishforests", "Proceduralne krajobrazy Polski w skali 1:1 z przyrodniczo "
 				+ "wiernymi lasami, florą i fauną oraz integracją z porami roku Serene Seasons.");
+		// Lane DR, step DR3 of docs/05-m3-drzewa.md: the young stages of the managed stands (here, find stand).
+		b.add("polishforests.age.clearcut", "zrąb");
+		b.add("polishforests.age.plantation", "uprawa");
+		b.add("polishforests.age.thicket", "młodnik");
 	}
 
 	@Override

@@ -86,6 +86,8 @@ public record SpeciesShape(Archetype archetype, ByAge height, ByAge dbh, ByAge c
 				case POLE_STAGE -> pole;
 				case MATURE -> mature;
 				case OLD_GROWTH -> old;
+				// Step DR3: the young stages are no class of the planner's trees (their young trees are pole-stage trees).
+				case CLEARCUT, PLANTATION, THICKET -> pole;
 			};
 		}
 	}

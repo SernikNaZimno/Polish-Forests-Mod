@@ -87,7 +87,7 @@ class SessileOakStepDr2Test {
 		assertEquals(SpeciesShape.Archetype.BROAD, s.archetype());
 		// A continuous leader into the crown (no fork into limbs as the pedunculate oak's).
 		assertEquals(0, s.limbs(), "no limbs");
-		for (AgeClass age : AgeClass.values()) {
+		for (AgeClass age : AgeClass.grown()) {
 			assertTrue(s.crownRadius().get(age) < o.crownRadius().get(age), age + " narrower crown");
 			assertTrue(s.height().get(age) >= o.height().get(age), age + " at least as tall");
 		}

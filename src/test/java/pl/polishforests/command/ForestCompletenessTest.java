@@ -145,6 +145,15 @@ class ForestCompletenessTest {
 				problems.add(type.id() + ": no plot of the card and no reason (COMPOSITION_SIMULATION_ONLY)");
 			}
 		}
+		// Step DR3: the young stages of the managed stands, a column each, simulated by YoungStandPlanTest (no plot of the
+		// slice plots: the plots are chosen by biome, not by stage, as the composition types, CP-M3-1).
+		for (pl.polishforests.worldgen.tree.AgeClass young : pl.polishforests.worldgen.tree.AgeClass.young()) {
+			ForestNorms.Forest column = ForestNorms.Forest.ofYoung(young);
+			if (column == null || column.natural() || ForestNorms.Forest.of(column.biome(), false) == column) {
+				problems.add(young.id() + ": no column of the norms card of its own");
+			}
+			report.append(String.format(java.util.Locale.ROOT, "%n    %-48s %s", "stage " + young.id(), "simulation only (YoungStandPlanTest)"));
+		}
 		for (ForestNorms.Site site : ForestNorms.Site.values()) {
 			if (!simulatedSites.contains(site)) {
 				problems.add("the site variant " + site + " is not in StandCensusSimulationTest");

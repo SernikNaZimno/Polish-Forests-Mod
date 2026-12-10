@@ -127,7 +127,7 @@ class StandCrownCoverTest {
 		CrownCover.Totals t = new CrownCover.Totals();
 		StringBuilder report = new StringBuilder();
 		for (Species sp : SpeciesShape.species()) {
-			for (AgeClass age : AgeClass.values()) {
+			for (AgeClass age : AgeClass.grown()) {
 				CrownCover c = CrownCover.of(TreeShapePlan.plan(new TreeRequest(sp, CrownLayer.CANOPY, age, SimulatedStands.SEED, 0, 64, 0)));
 				t.add(c);
 				report.append(String.format(Locale.ROOT, " %s/%s %d", sp.id(), age.ordinal(), c.exposed()));

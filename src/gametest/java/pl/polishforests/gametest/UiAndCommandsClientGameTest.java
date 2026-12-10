@@ -232,6 +232,10 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 					commands.add("polishforests find stand " + type.id());
 				}
 			}
+			// Step DR3: the young stages of the managed stands (clearcut, plantation, thicket), in both modes.
+			for (pl.polishforests.worldgen.tree.AgeClass young : pl.polishforests.worldgen.tree.AgeClass.young()) {
+				commands.add("polishforests find stand " + young.id());
+			}
 			commands.add("polishforests elevation 300 500");
 			commands.add("polishforests highest 5");
 			for (String command : commands) {

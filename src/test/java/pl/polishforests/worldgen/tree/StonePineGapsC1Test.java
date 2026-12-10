@@ -108,7 +108,7 @@ class StonePineGapsC1Test {
 	void plannedOpenShareGrows() {
 		ForestStandMap world = new ForestStandMap(SEED, 1, 0.85);
 		int side = 1_536;
-		for (AgeClass age : AgeClass.values()) {
+		for (AgeClass age : AgeClass.grown()) {
 			double now = openShare(world, age, StandProfile.STONE_PINE, side);
 			double before = openShare(world, age, TT4, side);
 			double spruce = openShare(world, age, StandProfile.MONTANE_SPRUCE, side);
