@@ -1,5 +1,7 @@
 package pl.polishforests.entity.wildboar;
 
+import net.minecraft.world.phys.AABB;
+
 /**
  * The rules of the moderate aggression of the wild boar (track HG, step FA-A of the 1.1 plan, docs/07 §2.5; docs/00 I.22
  * changes C6 of G.3), in plain numbers so that JUnit checks them without a world.
@@ -53,6 +55,18 @@ public final class BoarAggression {
 	 * the sow's own run-out (she may slide a little closer than she stops) never provokes a charge.
 	 */
 	public static final double APPROACH_MIN = 0.5;
+	/**
+	 * Vanilla's melee reach of a mob (blocks) around its box, sideways ({@code Mob.DEFAULT_ATTACK_REACH}, private there): a
+	 * mob strikes a target whose box meets its own box grown by this much to the sides.
+	 */
+	public static final double REACH = Math.sqrt(2.04F) - 0.6F;
+	/**
+	 * Step H2 of track HG (1.1, DP-269): how far above the top of its box a boar reaches. Vanilla grows the box of a mob only
+	 * to the sides, so a mob of player height reaches a player standing one block higher, but the boar (0.95 high) does
+	 * not: its real charge at a player on a step of one block ended with no strike. With this a boar reaches a player
+	 * whose feet are less than 1.5 blocks above its own (a step of one block), never one on a block and a slab or higher.
+	 */
+	public static final double REACH_UP = 0.55;
 	/** Ticks from the end of the warning charge during which a closer approach provokes the real charge. */
 	public static final int WARN_WATCH = WarnCharge.STAND_TICKS + 60;
 
@@ -84,5 +98,15 @@ public final class BoarAggression {
 	 */
 	public static boolean chargesAfterWarning(long sinceStand, double toSow, double toStandNow, double toStandThen) {
 		return sinceStand >= 0 && sinceStand <= WARN_WATCH && toSow < CHARGE_DISTANCE && toStandNow <= toStandThen - APPROACH_MIN;
+	}
+
+	/**
+	 * Step H2 of track HG (1.1, DP-269): whether a boar with the box {@code boar} reaches a target with the box {@code target}:
+	 * vanilla's melee reach ({@link #REACH} to the sides) and {@link #REACH_UP} above its box. A strike also needs the line
+	 * of sight (as vanilla's melee attack), so no strike goes through blocks.
+	 */
+	public static boolean inReach(AABB boar, AABB target) {
+		return new AABB(boar.minX - REACH, boar.minY, boar.minZ - REACH, boar.maxX + REACH, boar.maxY + REACH_UP, boar.maxZ + REACH)
+				.intersects(target);
 	}
 }

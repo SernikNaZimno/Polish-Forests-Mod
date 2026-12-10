@@ -119,6 +119,14 @@ final class FaunaCensus {
 	private final boolean allSites;
 	private final String scales = System.getProperty("polishforests.scales", "");
 	private final String modes = System.getProperty("polishforests.modes", "");
+	/**
+	 * Step H2 of track HG (1.1, DP-245): {@code -Psites=census,part<n>} runs one part of the census, each in one world and
+	 * well under 80 minutes, together exactly the census without it (about 4.6 hours in one run): 1 realistic/natural,
+	 * 2 realistic/present_day, 3 gameplay/natural (with the trials of that world: the 12 sub-seasons, the warning and the
+	 * rooting of the wild boar, the despawn, the flight and the wandering), 4 gameplay/present_day, 5 the world "Default +
+	 * Polish Forests" and the vanilla animals (KFA-4); 0 (no part) runs all.
+	 */
+	private final int part;
 	/** Step FA2: the census of the places with the trials of FA1, the behaviour trials, the MSPT scene. */
 	private final boolean places;
 	private final boolean behaviour;
@@ -153,6 +161,8 @@ final class FaunaCensus {
 		this.behaviour = !only || sites.contains("behaviour");
 		this.mspt = sites.contains("mspt");
 		this.aggression = sites.contains("aggression");
+		java.util.regex.Matcher partMatch = java.util.regex.Pattern.compile("part([1-5])").matcher(sites);
+		this.part = partMatch.find() ? Integer.parseInt(partMatch.group(1)) : 0;
 		this.trials = new FaunaTrials(context, this);
 		this.habitats = sites.contains("habitats") ? new FaunaHabitatCensus(context, this) : null;
 		this.reportName = aggression && !behaviour && !mspt ? "aggression.txt" : habitatsOnly && !behaviour && !mspt ? "habitats.txt"
@@ -166,6 +176,9 @@ final class FaunaCensus {
 			mc.options.renderDistance().set(12);
 			mc.options.simulationDistance().set(12);
 		});
+		if (part != 0) {
+			line("census: part %d of 5 (step H2, DP-245)", part);
+		}
 		line("census: %d ticks per place, radius %d, densities per block: generation %.6f (real %.3f/ha × %.0f), spawner %.6f (× %.0f);"
 				+ " places %s, behaviour %s, mspt %s", ticks, RADIUS, RoeDeer.PROFILE.generationDensityPerBlock(), RoeDeer.PROFILE.realDensity(),
 				RoeDeer.PROFILE.generationFactor(), RoeDeer.PROFILE.spawnerDensityPerBlock(), RoeDeer.PROFILE.spawnerFactor(), places, behaviour,
@@ -203,13 +216,16 @@ final class FaunaCensus {
 				if (!modes.isBlank() && !modes.contains(mode)) {
 					continue;
 				}
+				if (part != 0 && part != (real ? 1 : 3) + (presentDay ? 1 : 0)) {
+					continue;
+				}
 				polandWorld(real, presentDay, scale + "/" + mode);
 			}
 		}
-		if (scales.isBlank() || scales.contains("vanilla")) {
+		if ((scales.isBlank() || scales.contains("vanilla")) && (part == 0 || part == 5)) {
 			vanillaWorld();
 		}
-			if (places && (scales.isBlank() || scales.contains("gameplay"))) {
+		if (places && (part == 0 ? scales.isBlank() || scales.contains("gameplay") : part == 5)) {
 			vanillaAnimals();
 		}
 		if (mspt) {

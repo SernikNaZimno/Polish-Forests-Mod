@@ -16,7 +16,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The attack of a provoked wild boar (track HG, step FA-A of the 1.1 plan; the rules in {@link BoarAggression}): while the
  * memory of the attack target ({@link MemoryModuleType#ATTACK_TARGET}, set by {@link WildBoar#provoke}) holds a player, the
- * boar runs at him and strikes when he is within its reach (vanilla's melee reach of a mob), once in
+ * boar runs at him and strikes when he is within its reach ({@link #inReach}: vanilla's melee reach of a mob, a little
+ * higher for the low boar, and the line of sight), once in
  * {@value BoarAggression#STRIKE_INTERVAL} ticks, with the damage and the knockback of its attributes. The attack ends when
  * {@link WildBoar#attackGoesOn} says so (its strikes done, half of its health lost, the player too far or gone, the game rule
  * off or Peaceful) or after {@value BoarAggression#ANGER_TICKS} ticks; then the boar flees ({@link WildBoar#endAttack}).
@@ -85,7 +86,7 @@ public class BoarAttack extends ExtendedBehaviour<WildBoar> {
 		}
 		boar.getLookControl().setLookAt(p, 30.0F, 30.0F);
 		long now = level.getGameTime();
-		if (now >= nextStrike && boar.isWithinMeleeAttackRange(p)) {
+		if (now >= nextStrike && inReach(boar, p)) {
 			nextStrike = now + BoarAggression.STRIKE_INTERVAL;
 			boar.strike(level, p);
 		}
@@ -102,6 +103,16 @@ public class BoarAttack extends ExtendedBehaviour<WildBoar> {
 		} else if (now % 5 == 0 || !boar.getNavigation().isInProgress()) {
 			aim(boar);
 		}
+	}
+
+	/**
+	 * Step H2 of track HG (1.1, DP-269): whether the player is within the boar's strike: {@link BoarAggression#inReach} (also
+	 * a player on a step of one block, whom vanilla's reach of a mob as low as the boar misses) and in its line of sight, as
+	 * vanilla's melee attack (no strike through a block). A boar that never gets in reach gives up after
+	 * {@value BoarAggression#ANGER_TICKS} ticks, as before.
+	 */
+	static boolean inReach(WildBoar boar, Player p) {
+		return BoarAggression.inReach(boar.getBoundingBox(), p.getBoundingBox()) && boar.hasLineOfSight(p);
 	}
 
 	/**

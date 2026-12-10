@@ -48,7 +48,8 @@ import pl.polishforests.season.SubSeason;
  * (a charge), come no closer than 1 block, and the player loses no health.
  * <li><b>MSPT</b> ({@link #mspt}): 40 boars (the roe deer removed), the server ticks of the animals timed: at most
  * {@value FaunaTrials#MSPT_BUDGET} ms per boar and tick (report only with {@code -PtimingsReportOnly}).
- * <li><b>Aggression</b> ({@link #aggression}; track HG, step FA-A of 1.1, {@code -Psites=aggression} alone): on Normal, a
+ * <li><b>Aggression</b> ({@link #aggression}; track HG, step FA-A of 1.1, {@code -Psites=aggression} alone; from step H2 on
+ * a flat plot the test builds at the place, {@link #flatPlot}): on Normal, a
  * survival player without regeneration and fall damage; (1) the warning above (no loss of health); (2) a lone male
  * {@value #PROVOKE_FROM} blocks away hit by the player: at least one attack, 1-2 strikes, a loss of health, then the flight;
  * (3) a young one of a sounder hit: a grown sow defends it (1 to {@value BoarAggression#DEFENDERS} attacks, a loss of
@@ -78,6 +79,13 @@ final class BoarTrials {
 	static final int PROVOKE_TICKS = 300;
 	/** Step FA-A of 1.1: how close (blocks) the warned player steps up to the sow for her real charge. */
 	static final double CHARGE_STEP = 1.5;
+	/**
+	 * Step H2 of track HG (1.1, DP-268): the half side (blocks) of the flat plot of the aggression trials around the place:
+	 * the sow of the warning and of the real charge stands 14 blocks off on any side, the provoked boars 5.
+	 */
+	static final int PLOT_HALF = 22;
+	/** Blocks cleared above the plot's ground at least (more where a tree stands higher). */
+	static final int PLOT_CLEAR = 8;
 
 	private final ClientGameTestContext context;
 	private final FaunaCensus census;
@@ -470,6 +478,13 @@ final class BoarTrials {
 	void aggression(TestSingleplayerContext sp, String label, int x, int z) {
 		FaunaCensus.teleport(sp, x, z);
 		context.waitTicks(200);
+		// Step H2 (DP-268): the trials on a flat plot of their own (the INT runs of batch Q3 failed on the uneven ground of the
+		// place: the player 1 or 3-4 blocks above the boars, a sow fleeing before her stand).
+		int plotY = sp.getServer().computeOnServer(s -> flatPlot(s.overworld(), x, z));
+		census.line("%s wild boar aggression: flat trial plot of %d x %d columns at %d %d, ground at %d", label, 2 * PLOT_HALF + 1,
+				2 * PLOT_HALF + 1, x, z, plotY);
+		FaunaCensus.teleport(sp, x, z);
+		context.waitTicks(40);
 		SeasonDates.setTimeOfDay(sp, 6_000, label);
 		sp.getServer().runOnServer(s -> new ArrayList<>(s.overworld().getEntities(ModEntities.wildBoar(), Entity::isAlive))
 				.forEach(Entity::discard));
@@ -499,6 +514,38 @@ final class BoarTrials {
 			sp.getServer().runCommand(c);
 		}
 		SeasonDates.set(sp, SubSeason.MID_SUMMER, 0, label);
+	}
+
+	/**
+	 * Step H2 of track HG (1.1, DP-268): levels the ground of the aggression trials, built by the test in its own world (the
+	 * generation of the world is not changed): the columns within {@value #PLOT_HALF} blocks of (x, z) get grass at the
+	 * height of the place's ground ({@link #groundY}) over three blocks of dirt, and nothing above it (trees, plants, rocks
+	 * and deadwood cleared up to the top of the column, at least {@value #PLOT_CLEAR} blocks). Returns the feet height.
+	 */
+	static int flatPlot(ServerLevel level, int x, int z) {
+		for (int cx = (x - PLOT_HALF) >> 4; cx <= (x + PLOT_HALF) >> 4; cx++) {
+			for (int cz = (z - PLOT_HALF) >> 4; cz <= (z + PLOT_HALF) >> 4; cz++) {
+				level.getChunk(cx, cz);
+			}
+		}
+		int y0 = groundY(level, x, z);
+		BlockState air = Blocks.AIR.defaultBlockState();
+		BlockState grass = Blocks.GRASS_BLOCK.defaultBlockState();
+		BlockState dirt = Blocks.DIRT.defaultBlockState();
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int dx = -PLOT_HALF; dx <= PLOT_HALF; dx++) {
+			for (int dz = -PLOT_HALF; dz <= PLOT_HALF; dz++) {
+				int top = Math.max(y0 + PLOT_CLEAR, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + dx, z + dz));
+				for (int y = y0 - 4; y < top; y++) {
+					BlockState b = y >= y0 ? air : y == y0 - 1 ? grass : dirt;
+					p.set(x + dx, y, z + dz);
+					if (level.getBlockState(p) != b) {
+						level.setBlock(p, b, 2);
+					}
+				}
+			}
+		}
+		return y0;
 	}
 
 	/** A visible survival player without fall damage at full health. */
