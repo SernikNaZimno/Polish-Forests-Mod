@@ -65,9 +65,11 @@ public final class YoungStandPlan {
 	public static final int MANTLE_WIDTH = 3;
 	/**
 	 * Chance of a felled canopy tree of the previous stand to leave a stump, by its age class (pole stage, mature, old
-	 * growth), for 8–10 stumps per chunk with the stumps of the dead wood palette [Ź R-eko §4.3; S].
+	 * growth), for 8–10 stumps per chunk with the stumps of the dead wood palette [Ź R-eko §4.3; S]. Stage 2 of DR3: raised
+	 * from 0.5/0.63/0.8 after the census of the game test {@code young} (6.6–8.4 per chunk: some felled trees stand where
+	 * no stump fits, and the palette adds few stumps in the cleared columns).
 	 */
-	public static final double[] STUMP_CHANCE = {0.5, 0.63, 0.8};
+	public static final double[] STUMP_CHANCE = {0.62, 0.8, 0.95};
 	/** Radius of a group of old trees of a clearcut (blocks, both scales: trees keep their size) [S]. */
 	public static final double BIOGROUP_RADIUS_MIN = 9;
 	public static final double BIOGROUP_RADIUS_MAX = 15;

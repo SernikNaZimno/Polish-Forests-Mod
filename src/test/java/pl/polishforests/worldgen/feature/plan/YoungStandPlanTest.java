@@ -218,8 +218,9 @@ class YoungStandPlanTest {
 		double pilesPerChunk = piles / (double) (CHUNKS * CHUNKS);
 		System.out.printf(Locale.ROOT, "[young] clearcut %.1f stumps of the felled canopy per chunk, %.2f branch piles per chunk%n",
 				perChunk, pilesPerChunk);
-		// With the 1–2 stumps of the dead wood palette of the managed stands: 8–10 per chunk (the wide tolerance, ±30%).
-		assertTrue(perChunk >= 6.5 && perChunk <= 8.5, "felled stumps per chunk " + perChunk);
+		// 8–10 per chunk in the game (the census of the game test young: a few felled trees leave no stump where none fits,
+		// the dead wood palette adds a few), so the plan a little above 9.
+		assertTrue(perChunk >= 8.0 && perChunk <= 10.5, "felled stumps per chunk " + perChunk);
 		assertTrue(pilesPerChunk >= 0.2 && pilesPerChunk <= 1.2, "branch piles per chunk " + pilesPerChunk);
 	}
 
