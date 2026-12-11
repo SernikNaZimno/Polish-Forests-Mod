@@ -80,6 +80,7 @@ fn build(
     let ids = if own { place::biomes::BiomeIds::Own } else { place::biomes::BiomeIds::VanillaStandIn };
     let with_caves = settings.caves;
     let world = Arc::new(place::world::PolandWorld::new(seed, settings));
+    commands::set_world(&world);
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     let mapper = Arc::new(biome_mapper::PolandBiomes::new(world.clone(), ids));
     let decoration = Arc::new(feature::ChunkDecoration::new(world.clone(), blocks.clone()));
@@ -307,5 +308,75 @@ impl SeededPipeline for PolandPipeline {
     }
     fn jigsaw_pieces(&self, worker: &mut WorkerState, query: &JigsawQuery<'_>) -> Option<JigsawPieces> {
         SeededPipeline::jigsaw_pieces(&self.vanilla, worker, query)
+    }
+}
+
+/// The game side of the `/polishforests` commands (R8a-2, 02-adapter.md section 19): the world they read (the last
+/// "Poland" overworld built), the searches running on their own threads and the replies they leave for the server tick.
+/// The helpers of the [[injection]]s `commands`, `command` and `command_replies` (horizon-client) call these.
+pub mod commands {
+    use super::place::commands::{self as pc, Reply};
+    use super::place::world::PolandWorld;
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    static WORLD: Mutex<Option<Arc<PolandWorld>>> = Mutex::new(None);
+    static REPLIES: Mutex<Vec<(u128, Vec<Reply>)>> = Mutex::new(Vec::new());
+    static RUNNING: Mutex<Option<HashMap<u128, Arc<AtomicBool>>>> = Mutex::new(None);
+
+    /// Remembers the world the commands read.
+    pub fn set_world(world: &Arc<PolandWorld>) {
+        *WORLD.lock().expect("the command world") = Some(world.clone());
+    }
+
+    /// The usages with their operator levels, for `native_register_commands`.
+    pub fn usages() -> Vec<(String, u8)> {
+        pc::usages()
+    }
+
+    /// A player's command line (without its slash): `None` when it is not ours, else the immediate replies. A search
+    /// runs on its own thread (a new one of the same player stops the old one); its replies wait for [`finished`].
+    pub fn perform(line: &str, player: u128, dimension: &str, position: [f64; 3]) -> Option<Vec<Reply>> {
+        let word = line.split_whitespace().next()?;
+        if word != "polishforests" {
+            return None;
+        }
+        let world = WORLD.lock().expect("the command world").clone();
+        let Some(world) = world.filter(|_| dimension == "minecraft:overworld") else {
+            return Some(vec![Reply::fail(pc::Msg::key("polishforests.command.not_poland"))]);
+        };
+        let command = match pc::parse(line) {
+            Ok(command) => command,
+            Err(msg) => return Some(vec![Reply::fail(msg)]),
+        };
+        let started = pc::start(&world, &command, position);
+        if let Some(search) = started.search {
+            let stop = Arc::new(AtomicBool::new(false));
+            if let Some(old) = RUNNING.lock().expect("the searches").get_or_insert_with(HashMap::new).insert(player, stop.clone()) {
+                old.store(true, Ordering::Relaxed);
+            }
+            std::thread::Builder::new()
+                .name("polishforests-search".into())
+                .spawn(move || {
+                    let replies = search.run(&world, &stop);
+                    if !stop.load(Ordering::Relaxed) {
+                        REPLIES.lock().expect("the replies").push((player, replies));
+                    }
+                    let mut running = RUNNING.lock().expect("the searches");
+                    if let Some(map) = running.as_mut()
+                        && map.get(&player).is_some_and(|s| Arc::ptr_eq(s, &stop))
+                    {
+                        map.remove(&player);
+                    }
+                })
+                .ok()?;
+        }
+        Some(started.replies)
+    }
+
+    /// The replies of the searches finished since the last call, by player.
+    pub fn finished() -> Vec<(u128, Vec<Reply>)> {
+        std::mem::take(&mut *REPLIES.lock().expect("the replies"))
     }
 }

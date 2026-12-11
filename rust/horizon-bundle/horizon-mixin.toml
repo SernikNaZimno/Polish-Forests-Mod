@@ -64,6 +64,37 @@ kind = "HEAD"
 helper = "polish_forests/register_preset.rs"
 bindings = [{ name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" }]
 
+# The `/polishforests` commands (R8a-2): registered into every player's command tree, run on the server, the replies of
+# their searches sent at the server tick.
+[[injection]]
+id = "commands"
+hook = "register_commands"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/commands_register.rs"
+bindings = [{ name = "commands", ty = "&mut Vec<horizon_client::mod_api::NativeCommand>", value = "commands" }]
+
+[[injection]]
+id = "command"
+hook = "perform_command"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/command_perform.rs"
+bindings = [
+    { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+    { name = "player", ty = "&horizon_client::mod_api::NativeServerPlayer", value = "player" },
+    { name = "command", ty = "&str", value = "command" },
+    { name = "ran", ty = "&mut bool", value = "ran" },
+]
+
+[[injection]]
+id = "command_replies"
+hook = "server_tick"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/command_replies.rs"
+bindings = [{ name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" }]
+
 # pf-core (terrain model, habitats, surface, trees), vendored from rust/crates/pf-core at build time.
 [[crate]]
 id = "engine"

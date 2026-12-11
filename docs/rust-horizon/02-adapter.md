@@ -416,3 +416,16 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   drzewostanu, `elevation`, `highest`. Pominięte: świat „Default + Polish Forests”, `fauna` (R7).
 - Różnice: `highest` daje Y z powierzchni (Java brała metry jako Y), współrzędne szczegółów Tatr bez linku.
 - `pack.py` obsługuje moduły-katalogi (`commands/mod.rs`).
+
+## 19. R8a-2: komendy w grze
+
+- Trzy wstrzyknięcia w hooki stabilne: `register_commands` (usages z poziomami operatora), `perform_command` (linia
+  gracza: odpowiedzi natychmiastowe jako `native_feedback`, wyszukiwanie w osobnym wątku; nowe wyszukiwanie tego
+  samego gracza zatrzymuje poprzednie) i `server_tick` (odpowiedzi zakończonych wyszukiwań przez `native_tell`).
+- Stan w module pakietu (`polish_forests::commands`): świat komend = ostatni zbudowany świat „Polska” (jeden świat
+  naraz w kliencie i na serwerze), odpowiedzi czekające na tick. Poza overworldem i w innym świecie:
+  `polishforests.command.not_poland`.
+- `Msg` → `Text`: klucze tłumaczeń (pliki lang moda treści), kolory, kursywa, podpowiedź komendy z dymkiem, link
+  teleportu; porażka na czerwono.
+- Sprawdzone `stage-check-client.sh` (wstrzyknięcia wpisane w `native_hooks.rs`). Niesprawdzone bez gry: czy
+  horizon-mixins wymaga deklaracji wersji API hooków (`"hooks": N`) dla wstrzyknięć w hooki stabilne.
