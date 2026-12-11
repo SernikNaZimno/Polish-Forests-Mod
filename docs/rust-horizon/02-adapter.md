@@ -145,7 +145,8 @@ mogą zapisać (cztery kierunki, obie połowy, z wodą i bez, forma jednoblokowa
 | R5b-2 | warstwy roślin (`PlantLayerFeature`: martwe drewno i pniaki przez `DeadwoodFeature`, podszyt, strefy nadwodne, runo, rośliny wodne), `AnthillFeature`, ich mapowanie bloków | **zrobione 2026-12-09** (sekcja 10) |
 | R5c-1 | detale Tatr (`tatra/details`: wodospady, wywierzyska, wyloty jaskiń, szałasy, głazy z porostami i piargiem): planery w `pf-core::tatra` złote z Javą, cecha w `place::tatra` | **zrobione 2026-12-11** (sekcja 11) |
 | R5c | własne biomy (hak `Biomes::load` i `GeneratorData`); rudy, lochy, geody i głazy narzutowe przez cechy wanilii z ziarnami Javy (`FeatureDecorationPlan` z listami kroków `BiomeDecoration`); `freeze_top_layer` | |
-| R5d | wysoki świat (pakiet danych kształtu), jaskinie, struktury na naszym terenie, pełniejsza próbka LOD | |
+| R5d-1 | wysoki świat (wysokość skali dla generatora i kształtu poziomu klienta) i typ świata „Poland (Gameplay Scale)” | **zrobione 2026-12-11** (sekcja 13), niesprawdzone w grze |
+| R5d | jaskinie, struktury na naszym terenie, pełniejsza próbka LOD | |
 | R5e | pierwsza budowa `horizon-launcher` u użytkownika, sprawdzenie w grze, pomiar wydajności | wymaga użytkownika |
 
 ## 9. Do decyzji użytkownika
@@ -258,7 +259,7 @@ próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to
 - **Pamięć siedlisk** trzyma 4096 chunków na świat i czyści się w całości po przepełnieniu (siedliska liczy się
   wtedy od nowa z planu chunka, wynik ten sam).
 - **Wysokość świata w testach**: -64..319; świat realistyczny wyższy niż 319 czeka na R5d.
-- **Tatry ścięte na Y 319.** Skala gameplay sięga Y 767 (`VerticalScale.GAMEPLAY`), a świat Horizon ma -64..319:
+- **Tatry ścięte na Y 319 (do R5d-1).** Skala gameplay sięga Y 767 (`VerticalScale.GAMEPLAY`), a świat Horizon ma -64..319:
   plan chunka jest przycinany, więc cała część Tatr ponad 319 to płaski płaskowyż na samej górze świata. Na
   kotwicach wodospadów (800–1850 m) wierzch jest wszędzie 319 i żaden wodospad nie znajduje spadku. Wysoki świat
   (R5d) jest więc warunkiem Tatr w grze. Droga w Horizon (przegląd źródeł 62e533e): wysokość poziomu klient bierze
@@ -307,3 +308,22 @@ próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to
 pionowej świata i szumem o stałym ziarnie. Złoty test `golden_climate.rs` (sekcja `climate`): 4000 punktów obu skal,
 temperatura i szum równe Javie bit w bit. Podstawa pod zamarzanie wierzchu (`freeze_top_layer`) z naszymi
 temperaturami.
+
+## 13. R5d-1: wysoki świat i dwa typy świata
+
+- **Wysokość.** Świat „Poland” ma zakres skali jak typy wymiaru Javy: 1:1 `min_y` -64, wysokość 2096 (Y do 2031),
+  gameplay -64 + 832 (Y do 767); `place::preset::level_height`. Generator (`pipeline.rs` `build`) daje ten zakres
+  potokowi wanilii i terenowi (`PolandTerrain`); szum wanilii mieści się w nim i zostaje bez zmian.
+- **Klient.** Horizon bierze kształt poziomu tylko z paczek danych świata, więc pakiet ma drugie wstrzyknięcie,
+  `shape`: HEAD z anulowaniem na `horizon_client::game::world_loading::level_shapes`
+  (`level_shape_head.rs`). Dla zapisu, którego gałąź overworldu niesie nasze ustawienia, zwraca kształty z naszym
+  overworldem (Nether i End nadal z paczek świata, powtórzone ciało funkcji z 62e533e); dla każdego innego świata
+  idzie ciało oryginalne. Magazyn chunków, światło i renderer dostają wtedy ten sam zakres co generator. Paczka danych
+  od gracza nie jest potrzebna.
+- **Typy świata.** Pakiet rejestruje dwa: `polishforests:poland` (1:1, `PolandSettings::PRESET`) i
+  `polishforests:poland_gameplay` (`PRESET_GAMEPLAY`), etykiety z plików językowych moda treści
+  (`generator.polishforests.poland`, `…poland_gameplay`). Rozpoznanie zapisu po polu `scale` ustawień.
+- **Niesprawdzone (bez gry):** wstrzyknięcie `shape` nie przechodzi przez `stage-check.sh` (ten kompiluje tylko
+  `horizon-world`), ścieżki są te same, których używa przypięte ciało funkcji; stałe `MIN_Y`/`SECTIONS` w
+  `light.rs`, `gfx/block_light.rs` i `lod/mesh.rs` mogą nie obsłużyć wysokiego świata; wysokość chmur i inne atrybuty
+  typów wymiaru Javy (`cloud_height` 1060 i 381) zostają jak w wanilii.

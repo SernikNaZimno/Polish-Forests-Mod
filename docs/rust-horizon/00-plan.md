@@ -173,6 +173,31 @@ razem z solami).
   Uwaga (2026-12-09): launcher buduje mody na commitach oficjalnych Nightly/wydań, a `62e533e` to scalenie z
   forka; przed pierwszą budową przepinamy na Nightly zainstalowany przez użytkownika (`03-pierwsza-gra.md` §2).
 
+## 6a. Droga do pełnego 1.0 (lista kontrolna)
+
+Polecenie użytkownika (2026-12-11): „Rób wszystko do końca bez gry, kiedy dojdziesz do wszystkiego w 1.0 daj znać”.
+Zakres 1.0 według `CHANGELOG.md` (1.0.0, „What is in this version” i „Changes since 0.2.0-alpha.2”). Kolejność:
+najpierw świat, potem zachowania bloków, pory roku, fauna, komendy. Każda pozycja kończy się testami i commitem;
+czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pierwsza-gra.md`).
+
+| # | Funkcja 1.0 | Stan |
+|---|---|---|
+| 1 | Teren, siedliska, powierzchnia, gleby, cienka okrywa luźna, LOD | zrobione (R2–R5a) |
+| 2 | Drzewostany, warstwy roślin, martwe drewno, korzenie i nabiegi, mrowiska | zrobione (R3, R5b) |
+| 3 | Tatry: detale (wodospady, wywierzyska, wyloty jaskiń, szałasy, głazy) | zrobione (R5c-1) |
+| 4 | Wysoki świat (Y do 2031 i 767) i dwa typy świata „Poland” (1:1, Gameplay) | zrobione (R5d-1), niesprawdzone w grze |
+| 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | R5c-2 |
+| 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, `freeze_top_layer`, porost jaskiń | R5c-3 |
+| 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves* | R5d-2 |
+| 8 | Struktury wanilii na naszym terenie | R5d-3 |
+| 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | R5d-4 (zależy od Horizon) |
+| 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | R6a |
+| 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | R6b |
+| 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | R6c |
+| 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | R7 |
+| 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | R8a |
+| 15 | Typ świata *Default + Polish Forests* | R8b |
+
 ## 7. Dziennik
 
 - 2026-12-08: rozpoznanie, ten plan, workspace `rust/`, start R1.
@@ -191,3 +216,4 @@ razem z solami).
 - 2026-12-09: R5b: `ChunkObjects::decorate` w `pf-horizon-place`: mieszanie gleb i pełny `TreeStandFeature` (plan z kodami ekotonów i głębokościami wody z `ChunkSurface`, terytoria koron, wakaty, drzewa proceduralne z korzeniami, nabiegami, mchem, kępą i chmielem, krzewy `FastTreeFeature` z `WorldgenRandom`/Xoroshiro128++, kosodrzewina); plan drzew równy złotym danym Javy w 111 ze 117 chunków (reszta tylko przez głębokości wody zrzutu, plan z głębokościami zrzutu równy wszędzie); każdy zapisany blok w migawce rejestru; `pf-core` czyta JSON przez `RawValue` (bez `arbitrary_precision`); warstwy roślin, martwe drewno i mrowiska zostają na R5b-2.
 - 2026-12-09: R5b-2: warstwy kolumn w `ChunkObjects::decorate` po drzewostanie, w kolejności Javy (martwe drewno, podszyt, strefy nadwodne, runo, rośliny wodne: palety `PlantLayerFeature` czytane jak w Javie, `ColumnPlan.of` z solą warstwy, losowanie rośliny z ziarna kolumny, `canSurvive` z tablic Horizon 26.3, kierunki, połowy, woda, forma jednoblokowa, grunt rośliny i krok V13; 61 cech-roślin: `DeadwoodFeature` z brzozą DR1, dołem wywrotu, glebą i okrywą, samotne drzewa, krzewy, kosodrzewina), potem `AnthillFeature`; każdy stan palet i każdy zapisany blok w migawce rejestru albo na liście wanilii; w 29 chunkach złotych każda warstwa stawia rośliny (runo 5173, martwe drewno 45, 1 mrowisko); bez porównania całych chunków z Javą (decyzje po planie zależą od świata gry), planery `pf-core` złote od R3; luki: `cave/glow_lichen`, `tatra/details`, zamarzanie, przetwarzanie końcowe chunka.
 - 2026-12-11: R5c-1: detale Tatr. Planery `feature/tatra` w `pf-core::tatra` (`TatraSites` z `find`/`nearest`, `WaterPlan` z `FluidSim`, `MouthPlan`, `HutPlan`, `BoulderPlan`, `Fit`) zgodne z Javą bit w bit (`golden_tatra.rs`: 60 gruntów syntetycznych, 954 kandydatów wodospadu, 300 głazów, kotwice świata gameplay i realistycznego); cecha `place::tatra` (Java `TatraDetailsFeature`) po warstwach roślin, przed mrowiskami. W teście o pełnej wysokości gameplay 32 chunki dają 11 wodospadów, 12 wywierzysk, wylot jaskini i 4 głazy. Odkrycie: w świecie Horizon -64..319 Tatry ponad Y 319 są ścięte do płaskiego płaskowyżu i wodospady się nie budują, więc wysoki świat (R5d) jest warunkiem Tatr w grze. Kopia robocza przeniesiona na D: (`D:/MyProjects/Polish Forests/...`).
+- 2026-12-11: R5d-1: wysoki świat. Generator i kształt poziomu klienta (nowe wstrzyknięcie `shape` na `level_shapes`) biorą zakres skali jak typy wymiaru Javy (-64 + 2096, -64 + 832), bez paczki danych od gracza; drugi typ świata „Poland (Gameplay Scale)”. Lista kontrolna drogi do 1.0 w §6a. `PolandClimate` w `pf-core::climate` zgodny z Javą bit w bit.

@@ -1,4 +1,5 @@
-// HEAD helper of [[injection]] "preset" (hook `frame` v1, horizon-client): registers the "Poland" world type once.
+// HEAD helper of [[injection]] "preset" (hook `frame` v1, horizon-client): registers the world types "Poland" (1:1
+// scale) and "Poland (Gameplay Scale)" once.
 // The label is a translation key; the content mod's lang files carry it. A failed registration (catalog full, id
 // taken) is logged and the game goes on without the world type.
 fn preset(_game: &mut crate::game::Game<'_>) {
@@ -13,6 +14,15 @@ fn preset(_game: &mut crate::game::Game<'_>) {
         });
         if let Err(e) = registered {
             log::warn!("Polish Forests: world type not registered: {e}");
+        }
+        let registered = crate::save::custom_presets::register(crate::save::custom_presets::CustomPreset {
+            id: preset::PRESET_GAMEPLAY_ID,
+            label: preset::PRESET_GAMEPLAY_LABEL,
+            overworld: preset::overworld_gameplay,
+            recognizes: preset::recognizes_gameplay,
+        });
+        if let Err(e) = registered {
+            log::warn!("Polish Forests: world type (gameplay scale) not registered: {e}");
         }
     });
 }

@@ -41,6 +41,19 @@ bindings = [
     { name = "saved_stem", ty = "Option<&serde_json::Value>", value = "saved_stem" },
 ]
 
+# The build range of a "Poland" overworld (the scale's: -64 + 2096 or -64 + 832) for the chunk storage, lighting and
+# renderer; Horizon otherwise takes it only from the world's data packs. Revision-pinned like "generator".
+[[injection]]
+id = "shape"
+target = "horizon_client::game::world_loading::level_shapes"
+kind = "HEAD"
+cancellable = true
+helper = "polish_forests/level_shape_head.rs"
+bindings = [
+    { name = "world_root", ty = "&std::path::Path", value = "world_root" },
+    { name = "biomes", ty = "&horizon_client::biome::Biomes", value = "biomes" },
+]
+
 # The "Poland" world type on the create-world screen (horizon_client::save::custom_presets), registered once at the
 # first frame, before the screen reads the catalog.
 [[injection]]

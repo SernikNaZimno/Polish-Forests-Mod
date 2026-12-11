@@ -9,7 +9,7 @@ use super::place::preset::{self, SETTINGS_KEY};
 use super::place::settings::PolandSettings;
 use serde_json::Value;
 
-pub use super::place::preset::{PRESET_ID, PRESET_LABEL};
+pub use super::place::preset::{PRESET_GAMEPLAY_ID, PRESET_GAMEPLAY_LABEL, PRESET_ID, PRESET_LABEL};
 
 /// JSON as NBT the way vanilla's `JsonOps` → `NbtOps` conversion stores it: booleans as bytes, integers as ints (or
 /// longs), other numbers as doubles, arrays as lists, objects as compounds.
@@ -34,8 +34,29 @@ pub fn overworld() -> Result<Tag, String> {
     Ok(json_to_tag(&preset::overworld_stem(&PolandSettings::PRESET)))
 }
 
+/// `CustomPreset::overworld` of "Poland (Gameplay Scale)" (the Java `poland_gameplay` preset's settings).
+pub fn overworld_gameplay() -> Result<Tag, String> {
+    Ok(json_to_tag(&preset::overworld_stem(&PolandSettings::PRESET_GAMEPLAY)))
+}
+
+/// The build range (minimum Y, height) of the overworld whose saved level stem (as JSON) is `stem`, when it is a
+/// "Poland" one: the client's level shape (the [[injection]] "shape", `level_shape_head.rs`) and the generator take
+/// the same range.
+pub fn overworld_height(stem: Option<&Value>) -> Option<(i32, i32)> {
+    preset::saved_level_height(stem)
+}
+
 /// `CustomPreset::recognizes`: a saved overworld generator that carries our settings (narrow on purpose: the
 /// built-in presets keep priority).
 pub fn recognizes(generator: &Tag) -> bool {
-    matches!(generator.get(SETTINGS_KEY), Some(Tag::Compound(_)))
+    matches!(generator.get(SETTINGS_KEY), Some(Tag::Compound(_))) && !is_gameplay(generator)
+}
+
+/// `CustomPreset::recognizes` of "Poland (Gameplay Scale)": our settings with `scale: "gameplay"`.
+pub fn recognizes_gameplay(generator: &Tag) -> bool {
+    matches!(generator.get(SETTINGS_KEY), Some(Tag::Compound(_))) && is_gameplay(generator)
+}
+
+fn is_gameplay(generator: &Tag) -> bool {
+    matches!(generator.get(SETTINGS_KEY).and_then(|s| s.get("scale")), Some(Tag::String(s)) if s.to_string_lossy() == "gameplay")
 }

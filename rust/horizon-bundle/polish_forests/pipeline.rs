@@ -22,8 +22,7 @@ pub(super) fn hook(
     // The stem the vanilla constructor would use: a data pack's, else the saved one, else the preset's (ours when the
     // world was created with our preset and saved no stem).
     let pack_stem: Option<Value> = data.dimensions.get(dimension).and_then(|json| serde_json::from_str(json).ok());
-    let preset_stem = (preset == place::preset::PRESET_ID)
-        .then(|| place::preset::overworld_stem(&place::settings::PolandSettings::PRESET));
+    let preset_stem = place::preset::preset_settings(preset).map(|s| place::preset::overworld_stem(&s));
     let stem = pack_stem.as_ref().or(saved_stem).or(preset_stem.as_ref());
     match place::preset::gate(dimension, stem) {
         place::preset::Gate::Vanilla => ControlFlow::Continue(()),
@@ -44,7 +43,9 @@ fn build(
     stem: &Value,
     settings: place::settings::PolandSettings,
 ) -> Result<OverworldGenerator, GeneratorError> {
-    let level = overrides::LevelHeight::of_type(&stem["type"], &data.dimension_types).map(|h| (h.min_y, h.height));
+    // The scale's build range (the Java dimension type), not the stem's vanilla type: the client's level shape takes the
+    // same one (the [[injection]] "shape"). The vanilla noise settings fit inside it and stay as they are.
+    let level = Some(place::preset::level_height(&settings));
     let generator = stem["generator"].clone();
     let mut settings_json: Value = serde_json::from_str(
         data.settings

@@ -5,8 +5,9 @@
 //! source, the vanilla `minecraft:overworld` dimension type), so every Horizon path that reads the stem keeps working,
 //! and carries the world settings under the key [`SETTINGS_KEY`]. Only the hook reads that key: it replaces the
 //! terrain, the biomes and the decoration, while the vanilla pipeline it wraps keeps structures, spawn search and
-//! locating. The level's build height is the dimension type's, so a taller world needs a data pack that reshapes
-//! `minecraft:overworld` (02-adapter.md, "Wysokość świata").
+//! locating. The level's build height is the scale's ([`level_height`], the Java dimension types `polishforests:poland`
+//! and `polishforests:poland_gameplay`): the bundle gives it to the generator and, through the client's level shapes,
+//! to the chunk storage and the renderer (02-adapter.md, section 13).
 
 use super::settings::PolandSettings;
 use serde_json::{Value, json};
@@ -15,6 +16,11 @@ use serde_json::{Value, json};
 pub const PRESET_ID: &str = "polishforests:poland";
 /// The preset's label (Horizon shows it as the button text; a translation key of our content mod's lang files).
 pub const PRESET_LABEL: &str = "generator.polishforests.poland";
+/// The id of the second world type, "Poland (Gameplay Scale)" (Java preset `polishforests:poland_gameplay`).
+pub const PRESET_GAMEPLAY_ID: &str = "polishforests:poland_gameplay";
+/// Its label (a translation key of our content mod's lang files).
+pub const PRESET_GAMEPLAY_LABEL: &str = "generator.polishforests.poland_gameplay";
+
 /// The key of the generator object that holds the settings of a "Poland" world.
 pub const SETTINGS_KEY: &str = "polishforests:poland";
 /// The dimension the generator replaces.
@@ -36,6 +42,23 @@ pub fn overworld_stem(settings: &PolandSettings) -> Value {
 /// Whether a saved overworld generator object is ours (Horizon `CustomPreset::recognizes`).
 pub fn recognizes(generator: &Value) -> bool {
     generator.get(SETTINGS_KEY).is_some_and(Value::is_object)
+}
+
+/// The world type a saved overworld generator object of ours belongs to: [`PRESET_GAMEPLAY_ID`] for the gameplay
+/// scale, [`PRESET_ID`] for the rest (also for settings that cannot be read, so the world still shows as ours).
+pub fn preset_of(generator: &Value) -> Option<&'static str> {
+    let settings = generator.get(SETTINGS_KEY).filter(|s| s.is_object())?;
+    let gameplay = PolandSettings::from_json(settings).is_ok_and(|s| s.scale == super::settings::Scale::Gameplay);
+    Some(if gameplay { PRESET_GAMEPLAY_ID } else { PRESET_ID })
+}
+
+/// The settings a new world of the world type `preset` starts with (None: not one of ours).
+pub fn preset_settings(preset: &str) -> Option<PolandSettings> {
+    match preset {
+        PRESET_ID => Some(PolandSettings::PRESET),
+        PRESET_GAMEPLAY_ID => Some(PolandSettings::PRESET_GAMEPLAY),
+        _ => None,
+    }
 }
 
 /// What the constructor hook decided for one call.
@@ -68,8 +91,46 @@ pub fn gate(dimension: &str, stem: Option<&Value>) -> Gate {
     }
 }
 
+/// The build range (minimum Y, height) of a "Poland" overworld: the Java dimension type of the scale (-64 + 2096 for
+/// the realistic scale, -64 + 832 for the gameplay one).
+pub fn level_height(settings: &PolandSettings) -> (i32, i32) {
+    let v = settings.scale.vertical();
+    (v.min_y(), v.height())
+}
+
+/// The build range of the overworld whose saved level stem is `stem`, when it is a "Poland" one with readable settings.
+pub fn saved_level_height(stem: Option<&Value>) -> Option<(i32, i32)> {
+    match gate(DIMENSION, stem) {
+        Gate::Poland(settings) => Some(level_height(&settings)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn each_scale_has_its_world_type() {
+        use super::*;
+        let realistic = overworld_stem(&preset_settings(PRESET_ID).unwrap());
+        let gameplay = overworld_stem(&preset_settings(PRESET_GAMEPLAY_ID).unwrap());
+        assert_eq!(preset_of(&realistic["generator"]), Some(PRESET_ID));
+        assert_eq!(preset_of(&gameplay["generator"]), Some(PRESET_GAMEPLAY_ID));
+        assert_eq!(preset_of(&json!({"type": "minecraft:noise"})), None);
+        assert_eq!(preset_settings("minecraft:normal"), None);
+    }
+
+    #[test]
+    fn the_level_height_is_the_java_dimension_type() {
+        use super::*;
+        assert_eq!(level_height(&PolandSettings::PRESET), (-64, 2096));
+        assert_eq!(level_height(&PolandSettings::PRESET_GAMEPLAY), (-64, 832));
+        let stem = overworld_stem(&PolandSettings::PRESET_GAMEPLAY);
+        assert_eq!(saved_level_height(Some(&stem)), Some((-64, 832)));
+        let vanilla = json!({"type": "minecraft:overworld", "generator": {"type": "minecraft:noise"}});
+        assert_eq!(saved_level_height(Some(&vanilla)), None);
+        assert_eq!(saved_level_height(None), None);
+    }
+
     use super::*;
 
     #[test]
