@@ -115,7 +115,24 @@ final class W1SoilCensus {
 			int[] piece, int[] profile, int[] x, int[] z, int[] blend) {
 	}
 
+	/**
+	 * Step W1S2, stage 2: the census leaves the chunks of eleven areas far apart (each with its ring of structure starts) to
+	 * be saved when a world closes. With the client's synchronous chunk writes (on by default on Windows) every chunk is one
+	 * synchronous write; on the hard disk the project moved to (D:) closing world 1 took longer than the stall limit of the
+	 * watchdog (two runs stopped in {@code ChunkMap.saveAllChunks}, the IO worker writing, 0.04 cores). The census reads its
+	 * blocks before the world closes and never loads a saved chunk, so it creates its worlds with asynchronous writes.
+	 */
 	static void run(ClientGameTestContext context, Path out) {
+		boolean sync = context.computeOnClient(mc -> mc.options.syncWrites);
+		context.runOnClient(mc -> mc.options.syncWrites = false);
+		try {
+			census(context, out);
+		} finally {
+			context.runOnClient(mc -> mc.options.syncWrites = sync);
+		}
+	}
+
+	private static void census(ClientGameTestContext context, Path out) {
 		List<String> failures = new ArrayList<>();
 		StringBuilder report = new StringBuilder();
 		Map<String, BlockPos> found = new LinkedHashMap<>();

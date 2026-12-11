@@ -53,6 +53,9 @@ public final class VanillaForestsBiomeSource extends BiomeSource {
 	private final VanillaForestWorld world;
 	private volatile @Nullable Map<Holder<Biome>, Holder<Biome>> swaps;
 	private volatile @Nullable Map<Holder<Biome>, Float> replacedBases;
+	/** Step W1S2: the R-tree hint of the wrapped source ({@link StableClimateTies}), read on first use. */
+	private volatile @Nullable ThreadLocal<?> tieHint;
+	private volatile boolean tieHintKnown;
 
 	public VanillaForestsBiomeSource(BiomeSource source, HolderGetter<Biome> biomes) {
 		this(source, biomes, W1Options.OLD_WORLD);
@@ -82,6 +85,27 @@ public final class VanillaForestsBiomeSource extends BiomeSource {
 	/** The source whose forests are replaced. */
 	public BiomeSource source() {
 		return source;
+	}
+
+	/**
+	 * Step W1S2 (stage 2): before a lookup in the wrapped source, a world with the mod soils forgets the thread's hint of the
+	 * vanilla R-tree ({@link StableClimateTies}), so a climate point that ties two biomes gets the same biome in every
+	 * thread and in any order of the chunks: the biomes the chunks hold, their carvers, the biomes the forests read around a
+	 * chunk and at Y 319 (the forest blend, the soil blend, the site forests). A world without them (made before W1S, or
+	 * with the option switched off) keeps the lookups of 1.0, so its new chunks meet its saved ones as before (minor choice
+	 * W1S2-d).
+	 */
+	void stableTie() {
+		if (!options.modSoils()) {
+			return;
+		}
+		ThreadLocal<?> h = tieHint;
+		if (!tieHintKnown) {
+			h = StableClimateTies.hint(source);
+			tieHint = h;
+			tieHintKnown = true;
+		}
+		StableClimateTies.clear(h);
 	}
 
 	/** The forests of the world of this source. */
@@ -200,6 +224,7 @@ public final class VanillaForestsBiomeSource extends BiomeSource {
 	public record SwappedResolver(VanillaForestsBiomeSource owner, BiomeResolver inner) implements BiomeResolver {
 		@Override
 		public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ) {
+			owner.stableTie();
 			return owner.swap(inner.getNoiseBiome(quartX, quartY, quartZ));
 		}
 	}
@@ -207,11 +232,15 @@ public final class VanillaForestsBiomeSource extends BiomeSource {
 	/**
 	 * The biome whose carvers a source chunk uses (round 1 of the W1 review): for a resolver of this source the vanilla biome
 	 * before the swap, so the replaced forests keep the caves and canyons of the vanilla forests (the habitat biomes carry no
-	 * carvers, the "Poland" world has its own list); for any other resolver its own biome.
+	 * carvers, the "Poland" world has its own list); for any other resolver its own biome. Step W1S2: with the stable ties
+	 * of {@link #stableTie}.
 	 */
 	public static Holder<Biome> carverBiome(BiomeResolver resolver, int quartX, int quartY, int quartZ) {
-		BiomeResolver r = resolver instanceof SwappedResolver swapped ? swapped.inner() : resolver;
-		return r.getNoiseBiome(quartX, quartY, quartZ);
+		if (resolver instanceof SwappedResolver swapped) {
+			swapped.owner().stableTie();
+			return swapped.inner().getNoiseBiome(quartX, quartY, quartZ);
+		}
+		return resolver.getNoiseBiome(quartX, quartY, quartZ);
 	}
 
 	@Override
