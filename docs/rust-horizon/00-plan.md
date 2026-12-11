@@ -191,7 +191,7 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | zrobione (R5d-2a, R5d-2b), niesprawdzone w grze |
 | 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3), bez reguły wiosek *present day*; niesprawdzone w grze |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | zrobione jako plik konfiguracji (R5d-4): Horizon nie ma edytora typu świata moda |
-| 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | R6a |
+| 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | logika (R6a-1); wpięcie w grę R6a-2 |
 | 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | logika (R6b-1); wpięcie w grę R6b-2 |
 | 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | logika (R6c-1); wpięcie w grę R6c-2 |
 | 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | R7 |
@@ -224,3 +224,4 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R8a-2: komendy w hookach Horizon; R5d-2b: biomy jaskiniowe w mapperze biomów, pasma siarki.
 - 2026-12-11: R5d-3: struktury wanilii na naszym terenie (broda, maska roślin, kolumny otwarte przez jaskinie w siedliskach).
 - 2026-12-11: R5d-4: opcje nowego świata w pliku konfiguracji moda; R6b/R6c-1: logika pór roku i dźwięku lasu z danymi złotymi Javy.
+- 2026-12-11: R6a-1: logika zachowań bloków (pnie, siekiera, sadzonki, liście, rośliny) z testami.

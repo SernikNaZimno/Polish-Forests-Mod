@@ -12,6 +12,7 @@
 pub mod anthills;
 pub mod biomes;
 pub mod blocks;
+pub mod blocks_behavior;
 pub mod cave_biomes;
 pub mod caves;
 pub mod columns;

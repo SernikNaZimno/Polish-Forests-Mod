@@ -517,3 +517,26 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - sin i cos w wyszukiwaniu pnia z fdlibm.
 - Do podpięcia w grze (R6-wiring): odcienie i modele klienta, cząstki liści i mrówek, kształty roślin, losowy tick
   borówek, dźwięki moda, tick dźwięku lasu.
+
+## 24. R6a-1: logika zachowań bloków
+
+- `place::blocks_behavior` (Java `block/`):
+  - cienkie pnie (rodziny, stan, kształty obrysu, kolizji i podparcia w pikselach, nabiegi korzeniowe, pnie leżące);
+  - siekiera (ścinanie kory i ścienianie 7→1, kolejność kroków, zużycie);
+  - postawienie i obrót pnia, podstawa pnia;
+  - 15 zestawów drewna;
+  - sadzonki (rozmiar z danych, gatunek i forma drzewa, wzrost z budowniczymi drzew dekoracji, mączka kostna, światło);
+  - liście (odległość, rozpad, liście zimotrwałe);
+  - rośliny sezonowe, borówki, pnącza, mrowiska, ukrywanie korzeni pod ściółką.
+- Testy: `tests/blocks_behavior.rs` (16) i 12 jednostkowych. Pokrywają:
+  - kształty dla promieni 1–7;
+  - łańcuchy siekiery;
+  - wzrost sadzonek 19 gatunków proceduralnych, czeremchy i kosodrzewiny;
+  - współczynniki `SaplingSize` równe 57 plikom JSON sadzonek;
+  - id i własności zgodne z `registry_snapshot.txt`.
+- Różnice:
+  - kształty jako niescalone pudełka;
+  - losowość ticka sadzonki to `WorldgenRandom`;
+  - podparcie mrowiska przez `sturdy_up`.
+- Do podpięcia w grze (R6a-2): kształty bloków w paczce treści albo hookach, `use_item_on` (siekiera), `random_tick`
+  (sadzonki, liście, borówki), mączka kostna, `update_shape`, `can_survive`.
