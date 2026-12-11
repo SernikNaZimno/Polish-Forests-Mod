@@ -429,3 +429,24 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   teleportu; porażka na czerwono.
 - Sprawdzone `stage-check-client.sh` (wstrzyknięcia wpisane w `native_hooks.rs`). Niesprawdzone bez gry: czy
   horizon-mixins wymaga deklaracji wersji API hooków (`"hooks": N`) dla wstrzyknięć w hooki stabilne.
+
+## 20. R5d-2b: biomy jaskiniowe (J2) i pasma siarki
+
+- **Wybór** (`place::cave_biomes`, Java `CaveBiomes`): bujne jaskinie, jaskinie naciekowe, jaskinie siarkowe i deep
+  dark, jak w źródle multi-noise wanilii. Biom jaskiniowy wygrywa, gdy jego pełna odległość jest mniejsza od członu
+  głębokości biomów powierzchni `min(d², (d − 1)²)`. Głębokość liczona od wygładzonego wierzchu modelu (siatka 64 bloków)
+  z własną rzeźbą (`Relief`). Nie bliżej niż 16 bloków od wierzchu kolumny. Tylko poniżej Y 256, z wygaszaniem od Y 224.
+  Kontynentalność przemapowana na rozkład pod lądem wanilii (kwantyle Javy).
+- **Punkty klimatu** czytane z tabeli multi-noise świata (`presets["minecraft:overworld"]` Horizon), a nie przepisane
+  z wanilii. Brak któregoś z czterech biomów to błąd budowy świata.
+- **Klimat** z pięciu funkcji gęstości 26.3 (`minecraft:overworld/temperature`, `vegetation`, `continents`, `erosion`,
+  `ridges`, nazwy z kodu bajtowego `NoiseRouterData`), skompilowanych z ziarnem świata. Próbkowany w rogu kwartu,
+  wierzch i poziom w środku kwartu, jak Java.
+- **Mapper biomów** (`biome_mapper::CaveClimate`): pamięć kolumn mapowana bezpośrednio (4096 miejsc). Biomy jaskiniowe
+  są dopisane do `additional_biomes`, więc ich cechy wanilii (mech, nacieki, sculk) robi dekoracja wanilii.
+- **Pasma siarki** (`caves::SulfurBands`, Java `SulfurBands`): reguła wanilii `overworld/sulfur_cave_bands` na skale
+  planu (kamień, deepslate, andezyt), gdzie biom bloku to jaskinie siarkowe. Biom czytany rozmytym zoomem wanilii
+  (`BiomeZoom`) z kwartów własnego chunku. Szum `minecraft:sulfur_cave_gradient`. Wpisywane w `fill` przed jaskiniami.
+- **Pominięte:** `SculkFastPath`, bo to tylko przyspieszenie Javy (Horizon ma własny sculk).
+- **Różnice:** szum pasm w f32 (Java: double), na granicach pasm możliwe pojedyncze bloki inaczej.
+- **Niesprawdzone bez gry:** udział biomów i długości płatów (Java `CaveBiomesTest`).

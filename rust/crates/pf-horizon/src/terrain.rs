@@ -9,6 +9,7 @@ use super::hw::worldgen::biome::BiomeId;
 use super::hw::worldgen::generator::{GenBlockStates, GeneratorData, LodColumn, SurfaceSample};
 use super::hw::worldgen::terrain::{PreLightChunkStage, TerrainChunk, TerrainError};
 use super::place::biomes::{self, BiomeIds};
+use super::caves::SulfurChunk;
 use super::place::caves::CaveCarving;
 use super::place::columns::column_runs;
 use super::place::world::{ChunkPlan, PolandWorld};
@@ -98,6 +99,7 @@ impl PolandTerrain {
         &self,
         plan: &ChunkPlan,
         carving: Option<&CaveCarving>,
+        sulfur: Option<&SulfurChunk<'_>>,
         chunk: &mut TerrainChunk<'_, GenBlockStates>,
     ) -> Result<(), TerrainError> {
         let bounds = plan.surface.rock_bounds();
@@ -107,6 +109,16 @@ impl PolandTerrain {
             let z = plan.min_z() + (i & 15) as i32;
             for run in column_runs(&plan.surface, &bounds, i, self.min_y, max_y) {
                 chunk.fill_solid_run(x, run.top, z, run.len, self.blocks.material(run.material))?;
+                // The rock bands of the sulfur caves over the plan's rock, before the caves (Java `fill()`).
+                if let Some(sulfur) = sulfur {
+                    for y in run.bottom()..=run.top {
+                        if sulfur.section(((y - self.min_y) >> 4) as usize)
+                            && let Some(band) = sulfur.material(x, y, z, run.material)
+                        {
+                            chunk.set_block_raw(x, y, z, self.blocks.material(band))?;
+                        }
+                    }
+                }
             }
         }
         if let Some(carving) = carving {

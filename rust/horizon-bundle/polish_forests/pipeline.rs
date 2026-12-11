@@ -82,7 +82,14 @@ fn build(
     let world = Arc::new(place::world::PolandWorld::new(seed, settings));
     commands::set_world(&world);
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
-    let mapper = Arc::new(biome_mapper::PolandBiomes::new(world.clone(), ids));
+    // The vanilla cave biomes below the surface (step J2, 02-adapter.md section 20) in worlds with caves.
+    let cave_climate = if with_caves {
+        let preset = data.presets.get("minecraft:overworld").ok_or_else(|| resource("missing the overworld multi-noise table"))?;
+        Some(biome_mapper::CaveClimate::new(seed, &data.noises, &data.densities, preset).map_err(resource)?)
+    } else {
+        None
+    };
+    let mapper = Arc::new(biome_mapper::PolandBiomes::new(world.clone(), ids, cave_climate));
     let decoration = Arc::new(feature::ChunkDecoration::new(world.clone(), blocks.clone()));
     let decoder = Arc::new(feature::PolandFeatures::new(decoration.clone()));
     let vanilla = Pipeline::new_with_extensions(
@@ -111,9 +118,14 @@ fn build(
     } else {
         None
     };
+    // The rock bands of the sulfur caves (step J2) where the cave biomes hold them.
+    let sulfur = match (with_caves, data.biome_id(place::cave_biomes::KEYS[place::cave_biomes::SULFUR])) {
+        (true, Some(id)) => Some(caves::SulfurBands::new(seed, &data.noises, &data.densities, id).map_err(resource)?),
+        _ => None,
+    };
     let terrain = terrain::PolandTerrain::new(world, blocks, data, ids, level).map_err(resource)?;
     Ok(OverworldGenerator {
-        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own, caves }),
+        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own, caves, sulfur }),
         noise_clamped,
     })
 }
@@ -128,6 +140,8 @@ struct PolandPipeline {
     own_biomes: bool,
     /// The vanilla caves, or none when the world's settings have no caves.
     caves: Option<caves::PolandCaves>,
+    /// The rock bands of the sulfur caves (step J2), with the cave biomes.
+    sulfur: Option<caves::SulfurBands>,
 }
 
 impl PolandPipeline {
@@ -180,7 +194,8 @@ impl SeededPipeline for PolandPipeline {
             }
             None => None,
         };
-        self.terrain.fill(&plan, carving.as_ref(), &mut chunk).map_err(stage("polishforests"))?;
+        let sulfur = self.sulfur.as_ref().and_then(|s| s.chunk(&biomes, pos, (height / 16) as usize));
+        self.terrain.fill(&plan, carving.as_ref(), sulfur.as_ref(), &mut chunk).map_err(stage("polishforests"))?;
         Ok(ProtoChunk {
             terrain: chunk,
             biomes: (*biomes).clone(),

@@ -29,7 +29,10 @@ use super::place::world::{ChunkPlan, PolandWorld};
 use horizon_core::density::graph::DensityCompiler;
 use horizon_core::density::{DensitySampler, SampleError, SamplerContext, WorldField, WorldFields};
 use horizon_core::noise::DensityVolume;
-use horizon_core::position::ChunkPos;
+use super::hw::worldgen::biome::BiomeId;
+use super::hw::worldgen::biome_chunk::BiomeChunk;
+use horizon_core::biome::{BiomeZoom, obfuscate_seed};
+use horizon_core::position::{BlockPos, ChunkPos};
 use horizon_core::random::{PositionalRandom, RandomSource, XoroshiroPositionalRandom, XoroshiroRandom};
 use pf_core::landscape::ColumnSample;
 use pf_core::surface::Material;
@@ -515,6 +518,96 @@ impl PolandCaves {
             }
         }
         Ok(())
+    }
+}
+
+/// `SulfurBands` (step J2): the rock of the sulfur caves, the vanilla material rule `overworld/sulfur_cave_bands`. The 3D
+/// noise `minecraft:sulfur_cave_gradient` at the block gives cinnabar from -0.4 to -0.1, sulfur from 0 to 0.4 and cinnabar
+/// above 0.4, in the plan's rock (stone, deepslate, andesite) where the block's biome, read through vanilla's fuzzy zoom
+/// from the chunk's own quart cells, is the sulfur caves.
+pub struct SulfurBands {
+    noise: Arc<dyn DensitySampler>,
+    sulfur: BiomeId,
+    zoom: BiomeZoom,
+}
+
+/// The noise of the bands.
+pub const SULFUR_NOISE: &str = "minecraft:sulfur_cave_gradient";
+
+impl std::fmt::Debug for SulfurBands {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SulfurBands").field("sulfur", &self.sulfur).finish_non_exhaustive()
+    }
+}
+
+impl SulfurBands {
+    pub fn new(seed: i64, noises: &BTreeMap<String, String>, densities: &BTreeMap<String, String>, sulfur: BiomeId) -> Result<Self, String> {
+        let mut registry = DensityRegistry::from_json(noises, densities).map_err(|e| format!("sulfur bands: {e}"))?;
+        let noise = json!({"type": "minecraft:noise", "noise": SULFUR_NOISE, "xz_scale": 1.0, "y_scale": 1.0}).to_string();
+        let ids = registry.decode_functions(&[&noise]).map_err(|e| format!("sulfur bands: {e}"))?;
+        let mut compiler = DensityCompiler::new_seeded(registry.into_graph(), seed, false);
+        let noise = compiler.get_sampler(ids[0]).map_err(|e| format!("sulfur bands: {e}"))?;
+        Ok(SulfurBands { noise, sulfur, zoom: BiomeZoom::new(obfuscate_seed(seed)) })
+    }
+
+    /// `SulfurBands.band`: the band at the noise value `v`, or none where the rock stays.
+    pub fn band(v: f64) -> Option<Material> {
+        if (-0.4..=-0.1).contains(&v) {
+            Some(Material::CINNABAR)
+        } else if (0.0..=0.4).contains(&v) {
+            Some(Material::SULFUR)
+        } else if v >= 0.4 {
+            Some(Material::CINNABAR)
+        } else {
+            None
+        }
+    }
+
+    /// `SulfurBands.rock`: the rock the bands replace.
+    pub fn rock(m: Material) -> bool {
+        m == Material::STONE || m == Material::DEEPSLATE || m == Material::ANDESITE
+    }
+
+    /// The bands of one chunk, or none when no section holds the sulfur caves.
+    pub fn chunk<'a>(&'a self, biomes: &'a BiomeChunk<BiomeId>, pos: ChunkPos, sections: usize) -> Option<SulfurChunk<'a>> {
+        let has: Vec<bool> = (0..sections).map(|i| biomes.section(i).is_some_and(|s| s.contains(&self.sulfur))).collect();
+        if !has.contains(&true) {
+            return None;
+        }
+        // The fuzzy zoom reaches the quart cells next to a block, so a section next to one with sulfur may hold banded rock.
+        let near = (0..sections).map(|i| has[i] || (i > 0 && has[i - 1]) || (i + 1 < sections && has[i + 1])).collect();
+        Some(SulfurChunk { bands: self, biomes, near, min_qx: pos.x.wrapping_shl(2), min_qz: pos.z.wrapping_shl(2) })
+    }
+}
+
+/// The bands of one chunk: which sections they may touch and the material of a block.
+pub struct SulfurChunk<'a> {
+    bands: &'a SulfurBands,
+    biomes: &'a BiomeChunk<BiomeId>,
+    near: Vec<bool>,
+    min_qx: i32,
+    min_qz: i32,
+}
+
+impl SulfurChunk<'_> {
+    /// Whether section `index` (from the bottom of the level) may hold banded rock.
+    pub fn section(&self, index: usize) -> bool {
+        self.near.get(index).copied().unwrap_or(false)
+    }
+
+    /// The band at block (x, y, z) (world coordinates) in rock of the plan `m`, or none.
+    pub fn material(&self, x: i32, y: i32, z: i32, m: Material) -> Option<Material> {
+        if !SulfurBands::rock(m) {
+            return None;
+        }
+        let [qx, qy, qz] = self.bands.zoom.quart_at_block(BlockPos { x, y, z });
+        // Cells beyond the chunk count as the nearest cell of the chunk (Java's clamped BiomeManager).
+        let quart = [qx.clamp(self.min_qx, self.min_qx + 3), qy, qz.clamp(self.min_qz, self.min_qz + 3)];
+        if *self.biomes.noise_biome(quart) != self.bands.sulfur {
+            return None;
+        }
+        let v = self.bands.noise.sample_value(&mut SamplerContext::default(), [x, y, z]).ok()?;
+        SulfurBands::band(f64::from(v))
     }
 }
 

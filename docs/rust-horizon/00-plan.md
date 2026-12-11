@@ -188,14 +188,14 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 4 | Wysoki świat (Y do 2031 i 767) i dwa typy świata „Poland” (1:1, Gameplay) | zrobione (R5d-1), niesprawdzone w grze |
 | 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | zrobione (R5c-2, paczka danych świata), niesprawdzone w grze |
 | 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2), głazy narzutowe (R5c-3b); cechy jaskiń z jaskiniami (R5d-2) |
-| 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves* | R5d-2 |
+| 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | zrobione (R5d-2a, R5d-2b), niesprawdzone w grze |
 | 8 | Struktury wanilii na naszym terenie | R5d-3 |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | R5d-4 (zależy od Horizon) |
 | 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | R6a |
 | 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | R6b |
 | 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | R6c |
 | 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | R7 |
-| 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | R8a |
+| 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | komendy bez `fauna` (R8a-1, R8a-2); `fauna` z R7, F3 w R8a-3 |
 | 15 | Typ świata *Default + Polish Forests* | R8b |
 
 ## 7. Dziennik
@@ -221,3 +221,4 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R5c-2: 38 biomów moda w Horizon przez paczkę danych świata zapisywaną przez wstrzyknięcie `shape`; generator na szachownicy własnych biomów (kolejność cech jak w Javie), dekoracja wanilii z rudami, geodami, lochami i jeziorami lawy.
 - 2026-12-11: R5c-3b: głazy narzutowe z ziarnem dekoracji Javy (losowanie równe Horizon); sprawdzanie typów całego klienta Horizon z wstrzyknięciami pakietu (`stage-check-client.sh`).
 - 2026-12-11: R5d-2a: jaskinie wanilii (gęstość 26.3 w rejestrze świata, akwifer, carvery) w potoku; R8a-1: logika komend `/polishforests` z testami.
+- 2026-12-11: R8a-2: komendy w hookach Horizon; R5d-2b: biomy jaskiniowe w mapperze biomów, pasma siarki.
