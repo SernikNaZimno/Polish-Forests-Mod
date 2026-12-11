@@ -20,6 +20,7 @@ pub use pf_horizon_place as place;
 
 pub mod biome_mapper;
 pub mod blocks;
+pub mod caves;
 pub mod feature;
 pub mod preset;
 pub mod terrain;

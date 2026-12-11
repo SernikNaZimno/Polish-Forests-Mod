@@ -220,3 +220,4 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R5c-3a: zamarzanie wierzchu z klimatem moda (`place::freeze`, krok 10 przed mrowiskami), biom bloku przez zoom biomów wanilii; szczyt Tatr gameplay dostaje śnieg, nizina nie.
 - 2026-12-11: R5c-2: 38 biomów moda w Horizon przez paczkę danych świata zapisywaną przez wstrzyknięcie `shape`; generator na szachownicy własnych biomów (kolejność cech jak w Javie), dekoracja wanilii z rudami, geodami, lochami i jeziorami lawy.
 - 2026-12-11: R5c-3b: głazy narzutowe z ziarnem dekoracji Javy (losowanie równe Horizon); sprawdzanie typów całego klienta Horizon z wstrzyknięciami pakietu (`stage-check-client.sh`).
+- 2026-12-11: R5d-2a: jaskinie wanilii (gęstość 26.3 w rejestrze świata, akwifer, carvery) w potoku; R8a-1: logika komend `/polishforests` z testami.

@@ -9,6 +9,7 @@ use super::hw::worldgen::biome::BiomeId;
 use super::hw::worldgen::generator::{GenBlockStates, GeneratorData, LodColumn, SurfaceSample};
 use super::hw::worldgen::terrain::{PreLightChunkStage, TerrainChunk, TerrainError};
 use super::place::biomes::{self, BiomeIds};
+use super::place::caves::CaveCarving;
 use super::place::columns::column_runs;
 use super::place::world::{ChunkPlan, PolandWorld};
 use horizon_core::position::ChunkPos;
@@ -91,8 +92,14 @@ impl PolandTerrain {
         self.world.chunk(pos.x, pos.z, self.min_y, self.max_y())
     }
 
-    /// Writes the plan into an empty chunk, primes its heightmaps and marks it TERRAIN.
-    pub fn fill(&self, plan: &ChunkPlan, chunk: &mut TerrainChunk<'_, GenBlockStates>) -> Result<(), TerrainError> {
+    /// Writes the plan into an empty chunk, with the blocks the caves change (`carving`, step J1) over it, primes its
+    /// heightmaps and marks it TERRAIN.
+    pub fn fill(
+        &self,
+        plan: &ChunkPlan,
+        carving: Option<&CaveCarving>,
+        chunk: &mut TerrainChunk<'_, GenBlockStates>,
+    ) -> Result<(), TerrainError> {
         let bounds = plan.surface.rock_bounds();
         let max_y = self.max_y();
         for i in 0..256usize {
@@ -100,6 +107,15 @@ impl PolandTerrain {
             let z = plan.min_z() + (i & 15) as i32;
             for run in column_runs(&plan.surface, &bounds, i, self.min_y, max_y) {
                 chunk.fill_solid_run(x, run.top, z, run.len, self.blocks.material(run.material))?;
+            }
+        }
+        if let Some(carving) = carving {
+            for (i, y, m) in carving.changes() {
+                let (x, z) = (plan.min_x() + (i >> 4) as i32, plan.min_z() + (i & 15) as i32);
+                chunk.set_block_raw(x, y, z, self.blocks.material(m))?;
+            }
+            for &[x, y, z] in carving.marks() {
+                chunk.mark_postprocessing(x, y, z);
             }
         }
         chunk.prime_heightmaps(&HEIGHTMAPS)?;

@@ -23,6 +23,8 @@ pub struct ChunkPlan {
     pub chunk_z: i32,
     pub codes: [i32; 256],
     pub surface: ChunkSurface,
+    /// The model samples of the 256 columns (index x · 16 + z), for the caves.
+    pub samples: Vec<ColumnSample>,
 }
 
 impl ChunkPlan {
@@ -127,7 +129,7 @@ impl PolandWorld {
         }
         let outside = |x: i32, z: i32| self.sample(x, z);
         let surface = self.surface.build(&columns, &codes, min_x, min_z, min_y, max_y, DEEP_ROCK_Y, &outside);
-        let plan = ChunkPlan { chunk_x, chunk_z, codes, surface };
+        let plan = ChunkPlan { chunk_x, chunk_z, codes, surface, samples: columns };
         self.keep_habitats(&plan);
         plan
     }

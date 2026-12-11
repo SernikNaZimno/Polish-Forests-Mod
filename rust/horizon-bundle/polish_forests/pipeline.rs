@@ -78,6 +78,7 @@ fn build(
         }
     }
     let ids = if own { place::biomes::BiomeIds::Own } else { place::biomes::BiomeIds::VanillaStandIn };
+    let with_caves = settings.caves;
     let world = Arc::new(place::world::PolandWorld::new(seed, settings));
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     let mapper = Arc::new(biome_mapper::PolandBiomes::new(world.clone(), ids));
@@ -95,9 +96,23 @@ fn build(
         Some(decoder),
     )?;
     let level = SeededPipeline::level(&vanilla);
+    // The vanilla caves (step J1, 02-adapter.md section 17) when the world's settings have them.
+    let caves = if with_caves {
+        let carvers = data
+            .biome_id(caves::CARVER_BIOME)
+            .map(|id| data.biome_carvers[id.0 as usize].clone())
+            .ok_or_else(|| resource(format!("missing biome {}", caves::CARVER_BIOME)))?;
+        let aquifers = settings_json.get("aquifers").cloned().unwrap_or(Value::Null);
+        Some(
+            caves::PolandCaves::new(world.clone(), seed, &data.noises, &data.densities, &aquifers, carvers, data.registry, level.0, level.1)
+                .map_err(resource)?,
+        )
+    } else {
+        None
+    };
     let terrain = terrain::PolandTerrain::new(world, blocks, data, ids, level).map_err(resource)?;
     Ok(OverworldGenerator {
-        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own }),
+        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own, caves }),
         noise_clamped,
     })
 }
@@ -110,6 +125,8 @@ struct PolandPipeline {
     seed: i64,
     /// Whether the chunks hold the mod's own biomes (their vanilla features run in the vanilla decoration).
     own_biomes: bool,
+    /// The vanilla caves, or none when the world's settings have no caves.
+    caves: Option<caves::PolandCaves>,
 }
 
 impl PolandPipeline {
@@ -153,7 +170,16 @@ impl SeededPipeline for PolandPipeline {
             None => (Vec::new(), super::super::generator_structures::Starts::default()),
         };
         let plan = self.terrain.plan(pos);
-        self.terrain.fill(&plan, &mut chunk).map_err(stage("polishforests"))?;
+        // The caves over the final plan, with the beard of the structures of the chunk (Java's order).
+        let carving = match &self.caves {
+            Some(caves) => {
+                let beard = self.vanilla.structures.as_ref().and_then(|s| s.beardifier(&references, pos));
+                let beard = beard.map(|b| Arc::new(b) as Arc<dyn horizon_core::density::DensitySampler>);
+                Some(caves.carve(&plan, &plan.samples, beard).map_err(stage("polishforests"))?)
+            }
+            None => None,
+        };
+        self.terrain.fill(&plan, carving.as_ref(), &mut chunk).map_err(stage("polishforests"))?;
         Ok(ProtoChunk {
             terrain: chunk,
             biomes: (*biomes).clone(),

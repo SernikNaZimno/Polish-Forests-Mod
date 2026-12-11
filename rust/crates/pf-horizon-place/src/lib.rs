@@ -12,7 +12,9 @@
 pub mod anthills;
 pub mod biomes;
 pub mod blocks;
+pub mod caves;
 pub mod columns;
+pub mod commands;
 pub mod data;
 pub mod deadwood;
 pub mod erratics;

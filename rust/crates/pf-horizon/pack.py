@@ -71,6 +71,9 @@ def inline_includes(path: Path, text: str) -> str:
 
 def inline_module(vis: str, name: str, directory: Path) -> str:
     path = directory / f"{name}.rs"
+    if not path.exists():
+        # A directory module (`name/mod.rs`), whose submodules sit next to it.
+        path = directory / name / "mod.rs"
     text = path.read_text(encoding="utf-8")
     check(path, text)
     text = inline_includes(path, text)

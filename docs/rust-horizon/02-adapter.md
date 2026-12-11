@@ -381,3 +381,38 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   anulowaniem: `if let Break(r) = helper(..) { return r; }`), potem `cargo check -p horizon-client`. Pierwsze
   sprawdzenie ok. 5 min, kolejne kilkanaście sekund. Sprawdzone, że łapie błąd w helperze klienta. Wstrzyknięcia
   `shape` i `preset` (rejestr typów świata) przechodzą.
+
+## 17. R5d-2a: jaskinie wanilii (J1)
+
+- **Część czysta** (`place::caves`): kolumny modelu (`Columns`: wierzch i woda ze streszczeń kolumn, suche skały i kras
+  Tatr), osłona den wód (`guards`, `edge_near`, 4 bloki pod najniższym dnem sąsiedztwa 3 × 3), zapis zmienionych bloków
+  (`CaveCarving`), `dry` (suche skały Tatr nad poziomem morza) i `finish` (strop z piasku → piaskowiec, ze żwiru →
+  kamień, odsłonięta ziemia pod darnią → wierzch kolumny), rzeźba poziomu biomów jaskiniowych (`Relief`, `smooth_top`).
+- **Część Horizon** (`pf-horizon::caves`): gęstość jaskiń 26.3 złożona jako JSON w rejestrze gęstości świata. Formy
+  `postProcess` (mnożenie przez 0,64 wewnątrz interpolacji), `yLimitedInterpolatable`, `remap`, `mappedNoise` i
+  `underground` sprawdzone w kodzie bajtowym 26.3 (javap na jarze z pamięci Gradle, nic nie trafia do repozytorium).
+  Graf gęstości Horizon czyta tylko JSON i trzy pola świata, a świat „Polska” nie miesza starych chunków. Dlatego wierzch
+  kolumny modelu jedzie w `minecraft:blend_offset`, a kras w `minecraft:blend_alpha`. `entrances` wanilii jest
+  dekodowane z definicji świata, z gradientem dużych wejść po Y (−10..30) zamienionym na gradient po głębokości
+  (`polishforests:caves/entrances`). Brodę struktur daje `beardifier` potoku wanilii.
+- **Akwifer** wanilii (bariery, zalanie, rozlew, lawa z ustawień świata), ale z poziomem powierzchni = wierzch kolumny
+  modelu i wykluczeniem deep dark z głębokości biomów jaskiniowych (erozja wanilii). **Carvery** z biomu
+  `minecraft:plains` (cave, cave_extra_underground, canyon w kolejności Javy), nakładane jak w Javie: nigdy ponad
+  wierzch planu ani osłonę wody.
+- W potoku: `PolandPipeline::generate` rzeźbi po planie, `PolandTerrain::fill` wpisuje zmiany i znaczy płyny do
+  przetworzenia. Ustawienie świata `caves` włącza je jak w Javie.
+- **Niesprawdzone bez gry:** dokładna zgodność z Javą (brak danych 26.3 w repozytorium do testów złotych), czy nazwy
+  rejestru gęstości z danych Horizon to `minecraft:overworld/caves/*` (przy braku `entrances` świat się nie
+  zbuduje, z czytelnym błędem). Różnice: kolumny otwarte przez jaskinie nie wyłączają jeszcze roślin (Java
+  `ChunkHabitats.caveOpened`); biomy jaskiniowe (J2) w R5d-2b.
+
+## 18. R8a-1: logika komend `/polishforests`
+
+- `place::commands`: `list`, `here`, każde `find` (cele, biomy, strefy, drzewostany), `elevation`, `highest` w
+  świecie „Polska”, jako drzewo wiadomości (`Msg`: klucze tłumaczeń Javy, linki teleportu), parser składni Horizon
+  (`usages`, `parse`, poziomy uprawnień 2 dla wyszukiwań) i wyszukiwania do uruchomienia w wątku (`Search`, limit 60 s).
+  Testy `tests/commands.rs` (17): składnia, klucze w `en_us.json` i `pl_pl.json`, `here` w kilku miejscach, `find`
+  dla rzeki, jeziora, Beskidów, strumienia, plaży, kotła, stawu, wylotu jaskini, płatu śniegu, biomów, strefy,
+  drzewostanu, `elevation`, `highest`. Pominięte: świat „Default + Polish Forests”, `fauna` (R7).
+- Różnice: `highest` daje Y z powierzchni (Java brała metry jako Y), współrzędne szczegółów Tatr bez linku.
+- `pack.py` obsługuje moduły-katalogi (`commands/mod.rs`).
