@@ -161,7 +161,7 @@ public final class VanillaForestWorld implements ForestWorld {
 		SurfaceBuilder soil = new SurfaceBuilder(new Noise(seed).derive(SOIL_SALT).seed(), PolandScale.GAMEPLAY.vertical(), true,
 				LooseCover.THIN, false);
 		binding = new Binding(randomState, seed, soil,
-				ThreadLocal.withInitial(() -> source.createUncachedResolver(randomState)),
+				ThreadLocal.withInitial(() -> source.stableResolver(randomState)),
 				new Noise(seed).derive(VanillaForests.COPSE_SALT),
 				ThreadLocal.withInitial(() -> randomState.createClimateSampler(
 						net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED)),
