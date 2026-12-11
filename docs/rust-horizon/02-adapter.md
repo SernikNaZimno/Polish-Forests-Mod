@@ -261,7 +261,14 @@ próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to
 - **Tatry ścięte na Y 319.** Skala gameplay sięga Y 767 (`VerticalScale.GAMEPLAY`), a świat Horizon ma -64..319:
   plan chunka jest przycinany, więc cała część Tatr ponad 319 to płaski płaskowyż na samej górze świata. Na
   kotwicach wodospadów (800–1850 m) wierzch jest wszędzie 319 i żaden wodospad nie znajduje spadku. Wysoki świat
-  (R5d) jest więc warunkiem Tatr w grze.
+  (R5d) jest więc warunkiem Tatr w grze. Droga w Horizon (przegląd źródeł 62e533e): wysokość poziomu klient bierze
+  wyłącznie z włączonych paczek danych w folderze `datapacks/` świata (`world_loading.rs` `level_shapes`,
+  `overrides.rs` `level_height`), domyślnie -64..319. Paczka świata z `data/minecraft/dimension_type/overworld.json`
+  (np. `min_y` -64, `height` 832) zmienia wysokość i dla klienta, i dla generatora (limit 4064 bloków, wielokrotności
+  16). Typ wpisany w gałęzi `level.dat` (np. `polishforests:poland_gameplay`) czyta tylko generator, klient go
+  pomija, więc nadpisywać trzeba `minecraft:overworld` albo dać gałąź `data/minecraft/dimension/overworld.json` w
+  paczce. Mod treści (`.hmod`) nie może nieść typów wymiaru (`WORLDGEN_BUNDLES` bez nich), haki natywne tylko
+  odczytują wysokość. Niesprawdzone: stałe `MIN_Y`/`SECTIONS` w `light.rs`, `gfx/block_light.rs`, `lod/mesh.rs`.
 
 ## 11. R5c-1: detale Tatr
 
@@ -293,3 +300,10 @@ próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to
   chunków obok, w świecie o pełnej wysokości gameplay i ze skałą 48 bloków w głąb: 11 wodospadów, 12 wywierzysk, 1
   wylot jaskini, 4 głazy, żadna kotwica odrzucona, każdy zapisany blok w migawce rejestru albo na liście wanilii. W
   świecie -64..319 te same kotwice wodospadów nie dają nic (sekcja 10, Tatry ścięte).
+
+## 12. Klimat
+
+`pf-core::climate` (Java `PolandClimate`): T = T_bazowa - Γ·max(0, m(y)) + 0,011·n(x, z), z metrami n.p.m. ze skali
+pionowej świata i szumem o stałym ziarnie. Złoty test `golden_climate.rs` (sekcja `climate`): 4000 punktów obu skal,
+temperatura i szum równe Javie bit w bit. Podstawa pod zamarzanie wierzchu (`freeze_top_layer`) z naszymi
+temperaturami.
