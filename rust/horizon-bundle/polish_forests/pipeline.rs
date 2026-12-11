@@ -9,8 +9,9 @@
 use super::*;
 use std::ops::ControlFlow;
 
-/// The cancellable HEAD of `OverworldGenerator::for_world_with_settings`: `Break` with our generator for a "Poland"
-/// overworld (or with an error when its settings cannot be read), `Continue` for everything else.
+/// The cancellable HEAD of `OverworldGenerator::for_world_with_settings`: `Break` with our generator for a "Poland" or
+/// "Default + Polish Forests" overworld (or with an error when its settings cannot be read), `Continue` for everything
+/// else.
 pub(super) fn hook(
     data: &Arc<GeneratorData>,
     seed: i64,
@@ -22,7 +23,7 @@ pub(super) fn hook(
     // The stem the vanilla constructor would use: a data pack's, else the saved one, else the preset's (ours when the
     // world was created with our preset and saved no stem).
     let pack_stem: Option<Value> = data.dimensions.get(dimension).and_then(|json| serde_json::from_str(json).ok());
-    let preset_stem = place::preset::preset_settings(preset).map(|s| place::preset::overworld_stem(&s));
+    let preset_stem = place::preset::preset_stem(preset);
     let stem = pack_stem.as_ref().or(saved_stem).or(preset_stem.as_ref());
     match place::preset::gate(dimension, stem) {
         place::preset::Gate::Vanilla => ControlFlow::Continue(()),
@@ -30,6 +31,11 @@ pub(super) fn hook(
         place::preset::Gate::Poland(settings) => {
             let stem = stem.cloned().unwrap_or(Value::Null);
             ControlFlow::Break(build(data, seed, with_structures, &stem, settings))
+        }
+        // R8b (vanilla_pipeline.rs, 02-adapter.md section 27).
+        place::preset::Gate::VanillaForests => {
+            let stem = stem.cloned().unwrap_or(Value::Null);
+            ControlFlow::Break(build_vanilla_forests(data, seed, with_structures, &stem))
         }
     }
 }

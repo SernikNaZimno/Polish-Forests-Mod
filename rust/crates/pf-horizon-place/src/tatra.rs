@@ -375,8 +375,7 @@ fn boulders<W: ObjectWorld>(
         let lx = tatra::MAX_RADIUS + (tatra::unit(seed ^ BOULDER_SALT, cx * 64 + i, cz * 3 + 1) * 10.0) as i32;
         let lz = tatra::MAX_RADIUS + (tatra::unit(seed ^ BOULDER_SALT, cx * 64 + i, cz * 3 + 2) * 10.0) as i32;
         let idx = ChunkHabitats::index(lx, lz);
-        // A "Poland" world has no blocked columns.
-        if h.has_water(idx) || h.cave_opened(idx) || h.piece_distance(idx) <= 4 {
+        if h.has_water(idx) || h.cave_opened(idx) || h.blocked(idx) || h.piece_distance(idx) <= 4 {
             continue;
         }
         let zone = Habitat::zone(h.codes[idx]);

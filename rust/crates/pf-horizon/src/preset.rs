@@ -11,6 +11,8 @@ use super::place::settings::PolandSettings;
 use serde_json::Value;
 
 pub use super::place::preset::{PRESET_GAMEPLAY_ID, PRESET_GAMEPLAY_LABEL, PRESET_ID, PRESET_LABEL};
+pub use super::place::vanilla_forests::{PRESET_ID as VANILLA_FORESTS_ID, PRESET_LABEL as VANILLA_FORESTS_LABEL};
+use super::place::vanilla_forests as vf;
 
 /// JSON as NBT the way vanilla's `JsonOps` → `NbtOps` conversion stores it: booleans as bytes, integers as ints (or
 /// longs), other numbers as doubles, arrays as lists, objects as compounds.
@@ -78,4 +80,22 @@ pub fn recognizes_gameplay(generator: &Tag) -> bool {
 
 fn is_gameplay(generator: &Tag) -> bool {
     matches!(generator.get(SETTINGS_KEY).and_then(|s| s.get("scale")), Some(Tag::String(s)) if s.to_string_lossy() == "gameplay")
+}
+
+/// `CustomPreset::overworld` of "Default + Polish Forests" (R8b): the vanilla overworld stem with the world type's
+/// marker (`place::vanilla_forests::overworld_stem`).
+pub fn overworld_vanilla_forests() -> Result<Tag, String> {
+    Ok(json_to_tag(&vf::overworld_stem()))
+}
+
+/// `CustomPreset::recognizes` of "Default + Polish Forests": the marker, or the Java biome source of the world type.
+pub fn recognizes_vanilla_forests(generator: &Tag) -> bool {
+    matches!(generator.get(vf::MARKER_KEY), Some(Tag::Byte(1)))
+        || matches!(generator.get("biome_source").and_then(|s| s.get("type")), Some(Tag::String(s)) if s.to_string_lossy() == vf::BIOME_SOURCE)
+}
+
+/// Whether the overworld whose saved level stem (as JSON) is `stem` is one of "Default + Polish Forests" (the
+/// [[injection]] "shape" writes its biome pack).
+pub fn is_vanilla_forests(stem: Option<&Value>) -> bool {
+    matches!(super::place::preset::gate(super::place::preset::DIMENSION, stem), super::place::preset::Gate::VanillaForests)
 }

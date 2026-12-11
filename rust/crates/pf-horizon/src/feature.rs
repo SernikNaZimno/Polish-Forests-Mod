@@ -63,17 +63,30 @@ impl ChunkDecoration {
         seed: i64,
         center: ChunkPos,
     ) -> (Vec<TerrainChunk<'r, B>>, Result<DecorationStats, String>) {
-        let region = TerrainRegion::new(chunks, generation)
-            .and_then(|r| r.with_block_bindings(bindings))
-            .map(|r| r.with_world_seed(seed));
-        let mut region = match region {
-            Ok(region) => region,
-            Err(e) => return (Vec::new(), Err(e.to_string())),
-        };
-        let origin = [center.x.wrapping_mul(16), generation.min_y, center.z.wrapping_mul(16)];
-        let result = self.decorate(&mut region, origin).map_err(|e| format!("{e:?}"));
-        (region.into_chunks(), result)
+        in_region(chunks, bindings, generation, seed, center, |w, origin| self.decorate(w, origin))
     }
+}
+
+/// Runs `decorate` over a 3×3 region of terrain chunks bound to the world's block tags and seed, with the origin of the
+/// centre chunk; the chunks come back in X-then-Z order (lost, with the error, when the region cannot be built).
+pub fn in_region<'r, B: TerrainBlockStates>(
+    chunks: Vec<TerrainChunk<'r, B>>,
+    bindings: &FeatureBlockBindings<'r>,
+    generation: WorldGenerationContext,
+    seed: i64,
+    center: ChunkPos,
+    decorate: impl FnOnce(&mut dyn ExternalFeatureWorld, [i32; 3]) -> Result<DecorationStats, PlacementQueryError>,
+) -> (Vec<TerrainChunk<'r, B>>, Result<DecorationStats, String>) {
+    let region = TerrainRegion::new(chunks, generation)
+        .and_then(|r| r.with_block_bindings(bindings))
+        .map(|r| r.with_world_seed(seed));
+    let mut region = match region {
+        Ok(region) => region,
+        Err(e) => return (Vec::new(), Err(e.to_string())),
+    };
+    let origin = [center.x.wrapping_mul(16), generation.min_y, center.z.wrapping_mul(16)];
+    let result = decorate(&mut region, origin).map_err(|e| format!("{e:?}"));
+    (region.into_chunks(), result)
 }
 
 impl ExternalFeature for ChunkDecoration {
@@ -84,7 +97,7 @@ impl ExternalFeature for ChunkDecoration {
 }
 
 /// `ExternalFeatureWorld` as the writers' world.
-struct FeatureWorld<'a> {
+pub struct FeatureWorld<'a> {
     world: &'a mut dyn ExternalFeatureWorld,
     blocks: &'a BlockStates,
     seed: i64,
@@ -94,7 +107,7 @@ struct FeatureWorld<'a> {
 }
 
 impl<'a> FeatureWorld<'a> {
-    fn new(world: &'a mut dyn ExternalFeatureWorld, blocks: &'a BlockStates) -> Result<Self, PlacementQueryError> {
+    pub fn new(world: &'a mut dyn ExternalFeatureWorld, blocks: &'a BlockStates) -> Result<Self, PlacementQueryError> {
         let seed = world.world_seed()?;
         let min_y = world.min_y()?;
         let max_y = world.max_y()?;

@@ -52,7 +52,16 @@ pub fn preset_of(generator: &Value) -> Option<&'static str> {
     Some(if gameplay { PRESET_GAMEPLAY_ID } else { PRESET_ID })
 }
 
-/// The settings a new world of the world type `preset` starts with (None: not one of ours).
+/// The overworld stem of a new world of one of our world types (None: not one of ours), for the generator hook when
+/// the world saved no stem.
+pub fn preset_stem(preset: &str) -> Option<Value> {
+    match preset {
+        super::vanilla_forests::PRESET_ID => Some(super::vanilla_forests::overworld_stem()),
+        _ => preset_settings(preset).map(|s| overworld_stem(&s)),
+    }
+}
+
+/// The settings a new "Poland" world of the world type `preset` starts with (None: not a "Poland" one).
 pub fn preset_settings(preset: &str) -> Option<PolandSettings> {
     match preset {
         PRESET_ID => Some(PolandSettings::PRESET),
@@ -68,6 +77,8 @@ pub enum Gate {
     Vanilla,
     /// A "Poland" overworld with these settings.
     Poland(PolandSettings),
+    /// The world type "Default + Polish Forests" (`super::vanilla_forests`): the vanilla overworld with our forests.
+    VanillaForests,
     /// Ours, but the settings cannot be read: the constructor must fail rather than generate vanilla terrain into a
     /// "Poland" world.
     Invalid(String),
@@ -83,6 +94,7 @@ pub fn gate(dimension: &str, stem: Option<&Value>) -> Gate {
         return Gate::Vanilla;
     };
     match generator.get(SETTINGS_KEY) {
+        None if super::vanilla_forests::recognizes(generator) => Gate::VanillaForests,
         None => Gate::Vanilla,
         Some(settings) => match PolandSettings::from_json(settings) {
             Ok(s) => Gate::Poland(s),
@@ -148,6 +160,17 @@ mod tests {
         assert!(!recognizes(&vanilla["generator"]));
         assert_eq!(gate(DIMENSION, Some(&vanilla)), Gate::Vanilla);
         assert_eq!(gate(DIMENSION, None), Gate::Vanilla);
+    }
+
+    #[test]
+    fn the_default_with_polish_forests_stem_has_its_own_gate() {
+        let stem = preset_stem(super::super::vanilla_forests::PRESET_ID).unwrap();
+        assert_eq!(gate(DIMENSION, Some(&stem)), Gate::VanillaForests);
+        assert_eq!(gate("minecraft:the_end", Some(&stem)), Gate::Vanilla);
+        assert_eq!(saved_level_height(Some(&stem)), None, "the vanilla build range");
+        assert_eq!(preset_of(&stem["generator"]), None);
+        assert_eq!(preset_stem(PRESET_ID), Some(overworld_stem(&PolandSettings::PRESET)));
+        assert_eq!(preset_stem("minecraft:normal"), None);
     }
 
     #[test]

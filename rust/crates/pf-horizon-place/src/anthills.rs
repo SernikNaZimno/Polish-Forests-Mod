@@ -108,7 +108,7 @@ pub fn write<W: ObjectWorld>(w: &mut W, habitats: &ChunkHabitats, a: &Anthill) -
         for dz in 0..width {
             let (x, z) = (a.x + dx, a.z + dz);
             let i = ChunkHabitats::index(x & 15, z & 15);
-            if habitats.has_water(i) || habitats.piece_distance(i) <= PIECE_GAP || habitats.cave_opened(i) {
+            if habitats.has_water(i) || habitats.piece_distance(i) <= PIECE_GAP || habitats.cave_opened(i) || habitats.blocked(i) {
                 return Ok(Some(Rejection::Terrain));
             }
             let top = habitats.top[i] as i32;
@@ -198,6 +198,8 @@ mod tests {
             mountain_influence: 0.0,
             structures: [pf_core::surface::structure_ground::NO_PIECES; 256],
             cave_opened: [0; 4],
+            blocked: [0; 4],
+            open_trees: [0; 4],
         }
     }
 

@@ -60,6 +60,52 @@ impl TreeKind {
     }
 }
 
+/// What a world's forest is built from (Java `ForestWorld`: the world seed, the scale's k, the stand map's seed and
+/// managed share, the present-day stands).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ForestParams {
+    pub seed: i64,
+    pub k: f64,
+    /// The seed of the stand map: the world seed in a "Poland" world, a derived one in "Default + Polish Forests".
+    pub stand_seed: i64,
+    pub managed_share: f64,
+    pub present_day: bool,
+}
+
+/// The forests of the mod in a world (Java `ForestWorld`): what the decoration reads besides the chunk habitats. Two
+/// kinds: a "Poland" world ([`PolandWorld`]) and the world type "Default + Polish Forests"
+/// (`super::vanilla_forests::VanillaForestWorld`).
+pub trait ForestWorld: Send + Sync {
+    fn seed(&self) -> i64;
+    /// The forest objects of the world (built on first use).
+    fn forest(&self) -> Result<&Forest, String>;
+    /// The surface builder of the soil tops (the soil blend).
+    fn soil_builder(&self) -> &pf_core::surface::SurfaceBuilder;
+    /// The world's vertical scale for the larch range by elevation, or none (Java `ForestWorld.vertical`: none in the
+    /// world type "Default + Polish Forests").
+    fn vertical(&self) -> Option<pf_core::surface::VerticalScale>;
+    /// The direction away from the sea at block column (x, z) (radians), NaN where the world has no coast model.
+    fn lee_azimuth(&self, x: f64, z: f64) -> f64;
+}
+
+impl ForestWorld for PolandWorld {
+    fn seed(&self) -> i64 {
+        PolandWorld::seed(self)
+    }
+    fn forest(&self) -> Result<&Forest, String> {
+        PolandWorld::forest(self)
+    }
+    fn soil_builder(&self) -> &pf_core::surface::SurfaceBuilder {
+        self.surface_builder()
+    }
+    fn vertical(&self) -> Option<pf_core::surface::VerticalScale> {
+        Some(PolandWorld::vertical(self))
+    }
+    fn lee_azimuth(&self, x: f64, z: f64) -> f64 {
+        self.model().lee_azimuth(x, z)
+    }
+}
+
 /// The forest objects of one world (shared by all generation threads).
 pub struct Forest {
     pub seed: i64,
@@ -87,7 +133,30 @@ impl Forest {
     pub fn new(world: &PolandWorld) -> Result<Forest, String> {
         let seed = world.seed();
         let settings = world.settings();
-        let k = settings.scale.landscape().local;
+        let (model, classifier) = (world.model().clone(), world.classifier().clone());
+        let sampler = move |x: i32, z: i32| classifier.classify(&model.sample(x as f64, z as f64), x as f64, z as f64);
+        let park = world.model().has_tatra().then(|| {
+            let model = world.model().clone();
+            Box::new(move |x: f64, z: f64| model.tatra_park(x, z)) as Box<dyn Fn(f64, f64) -> bool + Send + Sync>
+        });
+        let params = ForestParams {
+            seed,
+            k: settings.scale.landscape().local,
+            stand_seed: seed,
+            managed_share: settings.managed_forest_share,
+            present_day: settings.agriculture,
+        };
+        Forest::build(params, Box::new(sampler), park)
+    }
+
+    /// The forest of a world from its parameters, the habitat sampler of the forest blend and the Tatra park (the
+    /// world type "Default + Polish Forests" has its own stand seed and sampler, `super::vanilla_forests`).
+    pub fn build(
+        p: ForestParams,
+        sampler: Box<dyn pf_core::stand::forest_blend::Sampler>,
+        park: Option<Box<dyn Fn(f64, f64) -> bool + Send + Sync>>,
+    ) -> Result<Forest, String> {
+        let ForestParams { seed, k, stand_seed, managed_share, present_day } = p;
         let palette = TreePalette::from_json(data::TREE_STAND)?;
         let shrubs = data::SHRUBS
             .iter()
@@ -99,17 +168,11 @@ impl Forest {
             .zip(&palette.species)
             .map(|(id, &s)| TreeKind::of(id, s, &shrubs))
             .collect::<Result<Vec<_>, _>>()?;
-        let (model, classifier) = (world.model().clone(), world.classifier().clone());
-        let blend = Arc::new(ForestBlend::new(
-            seed,
-            k,
-            Box::new(move |x: i32, z: i32| classifier.classify(&model.sample(x as f64, z as f64), x as f64, z as f64)),
-        ));
-        let mut map = ForestStandMap::with_profiles(seed, k, settings.managed_forest_share, Box::new(blend.stand_profiles()))
-            .with_present_day(settings.agriculture);
-        if world.model().has_tatra() {
-            let model = world.model().clone();
-            map = map.with_park(Some(Box::new(move |x: f64, z: f64| model.tatra_park(x, z))));
+        let blend = Arc::new(ForestBlend::new(seed, k, sampler));
+        let mut map =
+            ForestStandMap::with_profiles(stand_seed, k, managed_share, Box::new(blend.stand_profiles())).with_present_day(present_day);
+        if let Some(park) = park {
+            map = map.with_park(Some(Box::new(park)));
         }
         let stands = Arc::new(map);
         let crowns = CrownTerritories::new(seed, stands.clone() as Arc<dyn StandMap>);

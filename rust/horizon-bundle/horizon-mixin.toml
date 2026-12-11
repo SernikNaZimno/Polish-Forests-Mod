@@ -4,7 +4,7 @@
 # a guess and must be checked against horizon-mixins before the first build.
 #
 # Before a build:
-#   python rust/crates/pf-horizon/pack.py          -> polish_forests/module.rs (pf-horizon-place + pf-horizon + pipeline.rs)
+#   python rust/crates/pf-horizon/pack.py          -> polish_forests/module.rs (pf-horizon-place + pf-horizon + pipeline.rs + vanilla_pipeline.rs)
 #   copy rust/crates/pf-core to engine/             (the [[crate]]: bundle crates cannot have path dependencies)
 # Type-check without horizon-mixins: bash rust/crates/pf-horizon/stage-check.sh (emulates the module and the hook).
 

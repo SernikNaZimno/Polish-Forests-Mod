@@ -92,6 +92,50 @@ pub fn place<W: ObjectWorld>(world: &PolandWorld, w: &mut W, chunk_x: i32, chunk
     Ok(frozen)
 }
 
+/// `freeze_top_layer` with the vanilla rule over the columns whose temperature `temperature(column, pos)` gives (the
+/// world type "Default + Polish Forests", Java step C2: the habitat columns at the base temperature of their vanilla
+/// biome; `None` leaves a column to the vanilla decoration). Ice on a cold water source block, a snow layer on a cold
+/// top where one can stand.
+pub fn place_columns<W: ObjectWorld>(
+    w: &mut W,
+    chunk_x: i32,
+    chunk_z: i32,
+    temperature: impl Fn(usize, [i32; 3]) -> Option<f32>,
+) -> Result<Frozen, W::Error> {
+    let mut frozen = Frozen::default();
+    let (min_y, max_y) = (w.min_y(), w.max_y());
+    for i in 0..256usize {
+        let (x, z) = (chunk_x * 16 + (i as i32 >> 4), chunk_z * 16 + (i as i32 & 15));
+        let y = w.motion_blocking_top(x, z)?;
+        let (pos, below) = ([x, y, z], [x, y - 1, z]);
+        // The water block below is one block lower and so never colder: a warm snow spot rules out ice as well.
+        if !temperature(i, pos).is_some_and(|t| t < climate::SNOW_THRESHOLD) {
+            continue;
+        }
+        if below[1] >= min_y && below[1] <= max_y {
+            let state = w.block(below)?;
+            if temperature(i, below).is_some_and(|t| t < climate::SNOW_THRESHOLD) && shape::water_block_source(&state) {
+                w.set(below, &BlockKey::of("minecraft:ice"))?;
+                frozen.ice += 1;
+            }
+        }
+        if y < min_y || y > max_y || below[1] < min_y {
+            continue;
+        }
+        let state = w.block(pos)?;
+        let under = w.block(below)?;
+        // A column that holds its snow layer already stays as it is (Java `BorderFreeze`: the rule is idempotent).
+        if shape::air(&state) && snow_survives_on(&under) {
+            w.set(pos, &BlockKey::of("minecraft:snow"))?;
+            frozen.snow += 1;
+            if under.property("snowy").is_some() {
+                w.set(below, &(*under).clone().with("snowy", true))?;
+            }
+        }
+    }
+    Ok(frozen)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -196,7 +196,7 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | zrobione (R6c-1, R6c-2), reguła jako przełącznik w pliku konfiguracji; niesprawdzone w grze |
 | 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | logika (R7-1); w świecie (R7-2): ciała wanilii z modelami GeckoLib, spawn przy generacji i spawner, ucieczka, alarmy, głosy, buchtowanie, reguły jako przełączniki w pliku konfiguracji; bez stad, trybu drzewa wiewiórki, tras sójki, kąpieli w błocie i żaby moda; niesprawdzone w grze |
 | 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | zrobione (R8a-1–R8a-3); `fauna` liczy zwierzęta wanilii, dopóki fauna moda nie żyje w świecie (R7-2) |
-| 15 | Typ świata *Default + Polish Forests* | R8b |
+| 15 | Typ świata *Default + Polish Forests* | zrobione (R8b, 02-adapter.md sekcja 27), sprawdzone kontrolą typów i testami, nie w grze; bez komend, F3, fauny i dźwięku lasu w tym typie świata |
 
 ## 7. Dziennik
 

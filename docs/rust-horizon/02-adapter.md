@@ -645,3 +645,76 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - zmiana nazwy dociera do gości LAN tylko wtedy, gdy Horizon wysyła ją z `needs_sync` (niesprawdzone).
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`) i testach
   `pf-horizon-place`.
+
+## 27. R8b: typ świata *Default + Polish Forests*
+
+- Preset `polishforests:default_polish_forests`, etykieta `generator.polishforests.default_polish_forests` (klucz z
+  plików językowych moda Javy, idzie w paczce treści). Trzeci `CustomPreset` w `register_preset.rs`; wywołania w
+  `pf-horizon/src/preset.rs` (`overworld_vanilla_forests`, `recognizes_vanilla_forests`).
+- Pień overworldu (`pf-horizon-place/src/vanilla_forests.rs`, `overworld_stem`): pień wanilii (noise, ustawienia
+  `minecraft:overworld`, multi-noise z presetem `minecraft:overworld`) z kluczem `polishforests:vanilla_forests`.
+  - `recognizes` przyjmuje ten klucz (`true` albo bajt 1 po NBT) i pień świata Javy ze źródłem biomów
+    `polishforests:vanilla_forests`; `vanilla_generator` zdejmuje klucz albo rozpakowuje źródło Javy.
+  - `preset.rs` (`pf-horizon-place`): `Gate::VanillaForests`, `preset_stem` (pień nowego świata dla haka generatora);
+    zakres budowy zostaje wanilii (`saved_level_height` → brak).
+- Część czysta (`vanilla_forests.rs`, przeniesione z `VanillaForests` i `VanillaForestWorld`, sole bez zmian):
+  - tabela zamian (las i las kwiecisty → grąd; lasy brzozowe → las mieszany; ciemny las → buczyna niżowa; tajga →
+    bór mieszany; stara tajga sosnowa → bór świeży; stara tajga świerkowa i śnieżna tajga → górska świerczyna; wietrzny
+    las → buczyna górska; bagno → ols), lista zostających, flagi gatunków, typy siedliskowe, kody kanoniczne;
+  - kody obce (łąka, rzeka, morze, plaża według tagów albo ścieżki), teren otwarty (równiny, łąka, gaj), kody zadrzewień
+    śródpolnych i gaju, pole zadrzewień (`vanilla_forests.copses`, 40 bloków, próg 0,55);
+  - siedliska chunka (`chunk_habitats`): kody z zadrzewieniami i gajem, wierzchy, woda, maska struktur, O = 0,45,
+    P = 0,65, maski `blocked` (nie nasz las, bez gleby, stromo: różnica ≥ 4) i `open_trees` (teren otwarty z glebą,
+    nie stromo); wierzchy gleby (`soil_tops`);
+  - świat lasu (`VanillaForestWorld`): własne ziarno drzewostanów (`vanilla_forests.stands`), k skali rozgrywki,
+    udział lasów gospodarczych 0,85, bez drzewostanów współczesnych i parków, sampler mieszania lasu z kodu biomu
+    powierzchni (ćwiartka Y 319, bez zoomu), gleba z soli `vanilla_forests.soil`, bez modrzewia i zawietrznej;
+    magazyn siedlisk chunków (do 16384) z temperaturą bazową biomu wanilii każdej kolumny;
+  - dekoracja chunka (`decorate`): w chunku z kolumną naszego lasu mieszanie gleby, drzewostan, warstwy, szron i
+    śnieg według temperatury bazowej kolumny (reguła wanilii, `freeze::place_columns`) i mrowiska; w chunku tylko z
+    terenem otwartym z drzewami sam drzewostan; bez siedlisk sąsiadów chunk zostaje jak jest.
+- Maski w istniejących pisarzach (jak w Javie): drzewostan pomija kolumny `blocked`, chyba że to teren otwarty z
+  drzewami; `root_ground` daje UNKNOWN dla `blocked && !open_trees`; mieszanie gleby, martwe drewno, rośliny i pętla
+  V13 warstw, mrowiska, głazy narzutowe i detale Tatr pomijają kolumny `blocked`. W świecie „Poland” maski są zerowe.
+- `Forest` wydzielony za cechą `ForestWorld` (`forest.rs`: `ForestParams`, `Forest::build` z samplerem i parkiem),
+  więc `stand.rs` i `soil.rs` obsługują oba typy świata.
+- Zamiana lasów w Horizon (`horizon-bundle/polish_forests/vanilla_pipeline.rs`, dołączany przez `pack.py` za
+  `pipeline.rs`):
+  - `build_vanilla_forests` buduje potok wanilii (`Pipeline::new`, jak konstruktor wanilii) ze źródłem multi-noise
+    inline: tabela kwantowana `presets["minecraft:overworld"]` z nazwami zamienionych lasów zmienionymi na
+    `polishforests:<biom>` (`swapped_source`; każda liczba dobrana tak, by Horizon skwantował ją z powrotem dokładnie).
+    Drzewo klimatu i liście zostają wanilii, a lista możliwych biomów ma kolejność Javy
+    (`possibleBiomes().map(swap).distinct()`), więc ziarna cech wanilii są jak w Javie. Mapper biomów dopisałby
+    nasze biomy na końcu i zmienił tę kolejność.
+  - Bez biomów z paczki świata generator zwraca błąd (brak sensownego świata tego typu).
+  - `VanillaForestsPipeline::generate`: chunk wanilii (teren, powierzchnia, jaskinie), potem siedliska z mapy wysokości
+    `OCEAN_FLOOR_WG` i `WORLD_SURFACE_WG`, zoomu biomów wanilii przy wierzchu (własne ćwiartki chunka, poza nim źródło),
+    bloku wierzchu (`#minecraft:substrate_overworld`, `#minecraft:sand`, żwir, blok śniegu gaju) i maski struktur;
+    wierzchy gleby zapisane od razu (jak w Javie na końcu `buildTerrain`). Temperatura bazowa: biom wanilii za
+    biomem; dla górskiej świerczyny (0,25 i -0,5) biom źródła sprzed zamiany w tej ćwiartce.
+  - `decorate`: dekoracja wanilii, uzupełnienie brakujących siedlisk chunków regionu (chunki z poprzedniej sesji),
+    potem nasza dekoracja (`pf-horizon/src/vanilla_forests.rs`, `VanillaDecoration`, przez `feature::in_region`).
+  - Reszta (struktury, spawn, lokalizowanie, zapytania biomów, LOD) idzie do potoku wanilii.
+- Paczka świata `datapacks/polishforests_vanilla_forests` (`world_pack::install_vanilla_forests`, z `level_shape_head.rs`
+  dla tego typu świata, potem `Continue`): pliki paczki „Poland” oraz
+  - jaskinie wanilii (`cave`, `cave_extra_underground`, `canyon`) w biomach zastępujących lasy (Java bierze jaskinie
+    biomu wanilii sprzed zamiany; wszystkie biomy overworldu mają te same);
+  - `minecraft:trees_plains` i `minecraft:trees_grove` z `count 0`: cecha zostaje na swoim miejscu (indeksy i ziarna
+    innych cech bez zmian), ale nic nie stawia, jak pominięcie w Javie. `trees_meadow` (pszczele drzewa łąki) zostaje.
+- Testy: `vanilla_forests.rs` (odpowiedniki `VanillaForestsTest`: tabela, kody, kody obce, teren otwarty, udział i
+  wielkość zadrzewień, stromizna, rampa zasięgów, siedliska z maskami, rozpoznanie pnia, dokładne kwantowanie źródła,
+  wierzchy gleby), `tests/vanilla_forests.rs` (dekoracja na płaskim terenie: las zamieniony, teren otwarty, inna
+  wanilia, zimny las, brak sąsiadów), paczka i bramka w `world_pack.rs` i `preset.rs`. Złotego zrzutu Javy nie ma
+  (tabela jest mała i testy jednostkowe ją pokrywają).
+- Przybliżenia:
+  - nasze obiekty powstają po całej dekoracji wanilii chunka, w Javie dyspozytory biegną w kroku
+    `vegetal_decoration`, a mieszanie gleby na początku dekoracji;
+  - szron i śnieg w kolumnach naszego lasu wybiera kolumny według kodu przy wierzchu; reszty pilnuje
+    `freeze_top_layer` wanilii z temperaturą biomu siedliska (0,7, alder carr 0,67), która nic nie zamraża;
+  - bez `BorderFreeze` (ponownego zamrożenia udekorowanych sąsiadów);
+  - siedliska odtworzone w `decorate` dla chunków z poprzedniej sesji czytają wierzchy po dekoracji sąsiadów;
+  - komendy `/polishforests`, siedlisko w F3, fauna moda i dźwięk lasu czytają tylko świat „Poland”; w tym typie
+    świata ich nie ma.
+- Niesprawdzone bez gry: kolejność `level_shapes` przed wczytaniem paczek świata przy tworzeniu nowego świata (ta
+  sama, na której polega paczka „Poland”, sekcja 15) i nadpisanie cech umieszczonych `minecraft:` przez paczkę świata
+  w Horizon.

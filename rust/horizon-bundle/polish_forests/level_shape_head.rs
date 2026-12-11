@@ -1,7 +1,9 @@
 // HEAD helper of [[injection]] "shape" (cancellable) on horizon-client's `game::world_loading::level_shapes`: a "Poland"
 // overworld gets the build range of its scale (-64 + 2096 realistic, -64 + 832 gameplay, the Java dimension types),
 // so the chunk storage, the lighting and the renderer hold the whole Tatras; the generator takes the same range
-// (pipeline.rs `build`). Every other world returns Continue and runs the pinned body unchanged.
+// (pipeline.rs `build`). A "Default + Polish Forests" overworld (R8b) keeps the vanilla shape: it only gets its biome
+// pack written (02-adapter.md section 27) and returns Continue. Every other world returns Continue and runs the pinned
+// body unchanged.
 //
 // Break carries the whole result, so the body of the pinned `level_shapes` (62e533e) is repeated here for the Nether
 // and the End: their shapes still come from the world's enabled data packs. Not type-checked by stage-check.sh (which
@@ -15,6 +17,14 @@ fn level_shapes(
     let stem = horizon_client::save::world_gen_settings(world_root)
         .and_then(|s| s.get("dimensions")?.get("minecraft:overworld").cloned())
         .map(|stem| horizon_client::scoreboard::tag_to_json(&stem));
+    if preset::is_vanilla_forests(stem.as_ref()) {
+        match horizon_world::worldgen::generator::polish_forests::place::world_pack::install_vanilla_forests(world_root) {
+            Ok(0) => {}
+            Ok(n) => log::info!("Polish Forests: wrote {n} files of the world's biome pack (Default + Polish Forests)"),
+            Err(e) => log::warn!("Polish Forests: the world's biome pack cannot be written: {e}"),
+        }
+        return std::ops::ControlFlow::Continue(());
+    }
     let Some((min_y, height)) = preset::overworld_height(stem.as_ref()) else {
         return std::ops::ControlFlow::Continue(());
     };

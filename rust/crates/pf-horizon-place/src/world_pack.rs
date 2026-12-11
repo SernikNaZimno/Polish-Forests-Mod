@@ -56,11 +56,63 @@ fn biome(text: &str) -> String {
     s
 }
 
+/// The pack's folder in a world of the type "Default + Polish Forests" (R8b, `super::vanilla_forests`).
+pub const VANILLA_FORESTS_PACK_DIR: &str = "polishforests_vanilla_forests";
+/// The carvers of the vanilla forests (every vanilla overworld biome's): the replaced forests keep the vanilla caves
+/// and canyons (Java `VanillaForestsBiomeSource.carverBiome`).
+pub const VANILLA_CARVERS: [&str; 3] = ["minecraft:cave", "minecraft:cave_extra_underground", "minecraft:canyon"];
+
+/// Every file of the pack of a world of the type "Default + Polish Forests": the pack of a "Poland" world, with
+/// - the vanilla carvers in the habitat biomes that replace vanilla forests ([`VANILLA_CARVERS`]: Horizon carves a
+///   chunk by its stored biome, Java by the vanilla biome before the swap, the same caves);
+/// - the vanilla tree features of the open land with trees (`trees_plains`, `trees_grove`, Java
+///   `VanillaForests.REPLACED_TREE_FEATURES` without the meadow's bee trees, which still run) placed nowhere: a
+///   placed feature with zero positions keeps its index, and so every other feature its seed (Java skips them).
+pub fn vanilla_forests_files() -> Vec<(String, String)> {
+    let replaced: Vec<String> = super::vanilla_forests::habitat_biome_ids()
+        .iter()
+        .map(|id| format!("data/polishforests/worldgen/biome/{}.json", id.trim_start_matches("polishforests:")))
+        .collect();
+    let mut out: Vec<(String, String)> = files()
+        .into_iter()
+        .map(|(path, text)| {
+            if path == "pack.mcmeta" {
+                let text = text.replace("the biomes of the Poland world", "the forests of the Default + Polish Forests world");
+                return (path, text);
+            }
+            if !replaced.contains(&path) {
+                return (path, text);
+            }
+            let mut v: Value = serde_json::from_str(&text).expect("the pack's biomes are JSON");
+            v["carvers"] = Value::from(VANILLA_CARVERS.to_vec());
+            let mut s = serde_json::to_string_pretty(&v).expect("a JSON value serialises");
+            s.push('\n');
+            (path, s)
+        })
+        .collect();
+    for (path, feature) in super::vanilla_forests::REPLACED_TREE_FEATURES
+        .iter()
+        .filter(|f| !super::vanilla_forests::BEE_TREE_FEATURES.contains(f))
+        .map(|f| (format!("data/minecraft/worldgen/placed_feature/{f}.json"), f))
+    {
+        out.push((path, format!("{{\"feature\":\"minecraft:{feature}\",\"placement\":[{{\"type\":\"minecraft:count\",\"count\":0}}]}}\n")));
+    }
+    out
+}
+
 /// Writes the pack into `world_root/datapacks/` where a file is missing or differs; the number of files written.
 pub fn install(world_root: &Path) -> std::io::Result<usize> {
-    let dir = world_root.join("datapacks").join(PACK_DIR);
+    write_pack(&world_root.join("datapacks").join(PACK_DIR), files())
+}
+
+/// Writes the pack of a world of the type "Default + Polish Forests" ([`vanilla_forests_files`]), as [`install`].
+pub fn install_vanilla_forests(world_root: &Path) -> std::io::Result<usize> {
+    write_pack(&world_root.join("datapacks").join(VANILLA_FORESTS_PACK_DIR), vanilla_forests_files())
+}
+
+fn write_pack(dir: &Path, files: Vec<(String, String)>) -> std::io::Result<usize> {
     let mut written = 0;
-    for (path, text) in files() {
+    for (path, text) in files {
         let file = dir.join(&path);
         if std::fs::read(&file).is_ok_and(|old| old == text.as_bytes()) {
             continue;
@@ -106,6 +158,27 @@ mod tests {
             }
             assert!(v["carvers"].is_array() && v["temperature"].is_number() && v["has_precipitation"].is_boolean(), "{path}");
         }
+    }
+
+    #[test]
+    fn the_vanilla_forests_pack_keeps_the_caves_and_places_no_open_land_trees() {
+        let all = vanilla_forests_files();
+        assert_eq!(all.len(), files().len() + 2);
+        let get = |p: &str| all.iter().find(|(path, _)| path == p).map(|(_, t)| t.clone()).unwrap_or_else(|| panic!("{p}"));
+        let oak: Value = serde_json::from_str(&get("data/polishforests/worldgen/biome/oak_hornbeam_forest.json")).unwrap();
+        assert_eq!(oak["carvers"], serde_json::json!(VANILLA_CARVERS));
+        let meadow: Value = serde_json::from_str(&get("data/polishforests/worldgen/biome/hay_meadow.json")).unwrap();
+        assert_ne!(meadow["carvers"], serde_json::json!(VANILLA_CARVERS), "only the replacing biomes change");
+        let plains: Value = serde_json::from_str(&get("data/minecraft/worldgen/placed_feature/trees_plains.json")).unwrap();
+        assert_eq!(plains["placement"][0]["count"], 0);
+        assert!(all.iter().any(|(p, _)| p.ends_with("trees_grove.json")));
+        assert!(!all.iter().any(|(p, _)| p.ends_with("trees_meadow.json")), "the meadow's bee trees stay");
+        let dir = std::env::temp_dir().join(format!("pf-world-pack-vf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(install_vanilla_forests(&dir).unwrap(), all.len());
+        assert_eq!(install_vanilla_forests(&dir).unwrap(), 0);
+        assert!(dir.join("datapacks").join(VANILLA_FORESTS_PACK_DIR).join("pack.mcmeta").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

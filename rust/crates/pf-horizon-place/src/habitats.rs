@@ -5,7 +5,8 @@
 //! The generator keeps the final habitats of a chunk (R5d-3, [`PolandWorld::keep_final_habitats`]): the plan after the
 //! structure beard, the vegetation mask of the structure pieces and the columns the caves opened. Habitats computed
 //! again from the plan alone (Java `computeHabitats`) have no pieces and no opened columns. A "Poland" world has no
-//! blocked columns (those belong to the world type "Default + Polish Forests").
+//! blocked columns and no open land with trees: those masks belong to the world type "Default + Polish Forests"
+//! ([`super::vanilla_forests`]).
 
 use super::world::{ChunkPlan, PolandWorld};
 use pf_core::landscape::ColumnSample;
@@ -44,6 +45,11 @@ pub struct ChunkHabitats {
     pub structures: [u8; 256],
     /// The columns whose top ground block the caves took away (step J1), one bit per column.
     pub cave_opened: [u64; 4],
+    /// The columns the mod places nothing on (Java `ChunkHabitats.blocked`, world type "Default + Polish Forests": a
+    /// vanilla biome, too steep, no soil), one bit per column; none in a "Poland" world.
+    pub blocked: [u64; 4],
+    /// The blocked columns of the open land with trees that take the planner's trees (Java `openTrees`, step DR4-lite).
+    pub open_trees: [u64; 4],
 }
 
 impl ChunkHabitats {
@@ -67,7 +73,24 @@ impl ChunkHabitats {
             mountain_influence: center.region.mountain_influence as f32,
             structures: [structure_ground::NO_PIECES; 256],
             cave_opened: [0; 4],
+            blocked: [0; 4],
+            open_trees: [0; 4],
         }
+    }
+
+    /// Whether the mod places nothing on the column (Java `blocked`).
+    pub fn blocked(&self, i: usize) -> bool {
+        self.blocked[i >> 6] >> (i & 63) & 1 != 0
+    }
+
+    /// Whether the column is open land with trees (Java `openTrees`).
+    pub fn open_trees(&self, i: usize) -> bool {
+        self.open_trees[i >> 6] >> (i & 63) & 1 != 0
+    }
+
+    /// Whether any column is open land with trees (Java `anyOpenTrees`).
+    pub fn any_open_trees(&self) -> bool {
+        self.open_trees.iter().any(|&b| b != 0)
     }
 
     /// Distance of the column to the nearest building piece of a structure (blocks, 15 = none nearby).
@@ -135,6 +158,12 @@ impl Around {
         Around { chunk_x, chunk_z, chunks }
     }
 
+    /// The chunk (chunk_x, chunk_z) and its neighbours from habitats kept elsewhere (the world type "Default + Polish
+    /// Forests"), neighbour `n = (dx + 1) * 3 + dz + 1`.
+    pub fn of_chunks(chunk_x: i32, chunk_z: i32, chunks: [Arc<ChunkHabitats>; 9]) -> Self {
+        Around { chunk_x, chunk_z, chunks }
+    }
+
     /// The chunk being decorated.
     pub fn own(&self) -> &ChunkHabitats {
         &self.chunks[4]
@@ -166,13 +195,13 @@ impl Around {
     }
 
     /// The ground of a column for the roots (`Around.rootGround`): its top, or unknown for a column with water, on or
-    /// near a structure piece (`PIECE_GAP`) or opened by a cave.
+    /// near a structure piece (`PIECE_GAP`), opened by a cave or blocked (but the open land with trees).
     pub fn root_ground(&self, x: i32, z: i32) -> i32 {
         match self.at(x, z) {
             None => tree_request::UNKNOWN,
             Some(h) => {
                 let i = ChunkHabitats::index(x & 15, z & 15);
-                if h.has_water(i) || h.piece_distance(i) <= PIECE_GAP || h.cave_opened(i) {
+                if h.has_water(i) || h.piece_distance(i) <= PIECE_GAP || h.cave_opened(i) || h.blocked(i) && !h.open_trees(i) {
                     tree_request::UNKNOWN
                 } else {
                     h.top[i] as i32
@@ -207,7 +236,7 @@ impl Ground for Around {
 }
 
 /// `DeadwoodFeature.Ground`: the top of a column, unknown over water, on or near a structure piece
-/// ([`FEATURE_GAP`]) or over a top a cave took away (dead wood, creeping shrubs).
+/// ([`FEATURE_GAP`]), over a top a cave took away or on a blocked column (dead wood, creeping shrubs).
 pub struct DryGround<'a>(pub &'a Around);
 
 impl Ground for DryGround<'_> {
@@ -216,7 +245,7 @@ impl Ground for DryGround<'_> {
             None => tree_request::UNKNOWN,
             Some(h) => {
                 let i = ChunkHabitats::index(x & 15, z & 15);
-                if h.has_water(i) || h.piece_distance(i) <= FEATURE_GAP || h.cave_opened(i) {
+                if h.has_water(i) || h.piece_distance(i) <= FEATURE_GAP || h.cave_opened(i) || h.blocked(i) {
                     tree_request::UNKNOWN
                 } else {
                     h.top[i] as i32

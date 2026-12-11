@@ -7,7 +7,7 @@
 //! the same random draws as Java.
 //!
 //! Differences: the heightmap is the terrain top of the chunk plan (Java reads `OCEAN_FLOOR_WG` at step 2, before the
-//! structures; the bundle runs after Horizon's vanilla decoration placed them), and Horizon has no blocked columns.
+//! structures; the bundle runs after Horizon's vanilla decoration placed them).
 
 use super::blocks::BlockKey;
 use super::data;
@@ -76,7 +76,7 @@ pub fn place<W: ObjectWorld>(around: &Around, w: &mut W, chunk_x: i32, chunk_z: 
         return Ok(0);
     }
     // polishforests:habitat
-    if habitats.mountain_influence > f.max_mountain_influence || !f.matcher.matches(habitats.codes[i]) {
+    if habitats.mountain_influence > f.max_mountain_influence || !f.matcher.matches(habitats.codes[i]) || habitats.blocked(i) {
         return Ok(0);
     }
     // minecraft:biome passes: every biome of the source lists the feature.

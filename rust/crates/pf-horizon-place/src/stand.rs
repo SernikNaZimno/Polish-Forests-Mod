@@ -5,17 +5,17 @@
 //! checks its trunk base in the world, is planned (`TreeShapePlan`) and written, then gets its roots, moss, tussock
 //! and hop.
 //!
-//! A "Poland" world in Horizon has no structures, blocked columns or caves: the structure gaps and the vanilla-biome
-//! branches of the Java feature never apply, and the palette has no placeholder twins (`tree_substitute/`).
+//! The blocked columns of the world type "Default + Polish Forests" plant nothing, but the open land with trees under
+//! its own open-land rule (Java step DR4-lite); a "Poland" world has none. The palette has no placeholder twins
+//! (`tree_substitute/`).
 
 use super::decoration::{tags, DecorationStats, ObjectWorld};
-use super::forest::{Forest, TreeKind};
+use super::forest::{Forest, ForestWorld, TreeKind};
 use super::habitats::{Around, BUILDING_GAP, ChunkHabitats, MIN_CROWN_GAP, PIECE_GAP, RootGround};
 use super::random::WorldgenRandom;
 use super::shrubs;
 use super::tree_extras;
 use super::trees;
-use super::world::PolandWorld;
 use pf_core::habitat::{Habitat, HabitatBiome, Soil, Species};
 use pf_core::stand::ecotone::{self, Region};
 use pf_core::stand::plant_layer::decoration_random;
@@ -36,7 +36,8 @@ pub struct StandInputs {
     /// The water depths of the habitats (`VegetationColumns.waterDepth`).
     pub depth: Vec<i32>,
     pub ramp: [f32; 4],
-    pub larch: LarchField,
+    /// The larch range by elevation, none in a world without its own vertical scale (Java `ForestWorld.vertical`).
+    pub larch: Option<LarchField>,
 }
 
 /// The region of the chunk's ecotones (with the world's forest blend).
@@ -45,14 +46,15 @@ pub fn region<'a>(forest: &'a Forest, around: &'a Around) -> Region<'a> {
 }
 
 /// The stand plan's inputs of the chunk.
-pub fn inputs(world: &PolandWorld, forest: &Forest, around: &Around, ecotones: &ChunkEcotones) -> StandInputs {
+pub fn inputs(world: &dyn ForestWorld, forest: &Forest, around: &Around, ecotones: &ChunkEcotones) -> StandInputs {
     let own = around.own();
     let (cx, cz) = (around.chunk_x, around.chunk_z);
     let ramp = forest.ramp(own.oceanicity, own.mountain_influence, cx, cz);
     let (mid_x, mid_z) = ((own.min_x() + 8) as f64, (own.min_z() + 8) as f64);
     let part = species_ramp::larch(own.mountain_influence as f64, forest.ramp.at(mid_x, mid_z, WAVELENGTH * forest.k));
-    let vertical = world.vertical();
-    let larch = species_ramp::larch_field(part, &own.top, |y| vertical.meters_above_sea(y), own.min_x(), own.min_z());
+    let larch = world
+        .vertical()
+        .map(|vertical| species_ramp::larch_field(part, &own.top, |y| vertical.meters_above_sea(y), own.min_x(), own.min_z()));
     let depth = (0..256).map(|i| own.water_depth(i)).collect();
     StandInputs { codes: ecotones.trees().to_vec(), depth, ramp, larch }
 }
@@ -60,11 +62,11 @@ pub fn inputs(world: &PolandWorld, forest: &Forest, around: &Around, ecotones: &
 /// The stand conditions of the chunk.
 pub fn stand<'a>(forest: &'a Forest, inputs: &'a StandInputs) -> Stand<'a> {
     Stand::with_stands(inputs.ramp, Some(forest.gaps), forest.k, Some(&*forest.stands as &dyn StandMap), Some(&forest.crowns))
-        .with_larch_range(Some(&inputs.larch))
+        .with_larch_range(inputs.larch.as_ref().map(|l| l as &dyn tree_stand_plan::RangeField))
 }
 
 /// The planned trees of a chunk (`TreeStandPlan.of`), packed as the Java plan.
-pub fn planned(world: &PolandWorld, forest: &Forest, around: &Around) -> (StandInputs, Vec<i32>) {
+pub fn planned(world: &dyn ForestWorld, forest: &Forest, around: &Around) -> (StandInputs, Vec<i32>) {
     let ecotones = ChunkEcotones::new(world.seed(), region(forest, around));
     let inputs = inputs(world, forest, around, &ecotones);
     let plan = tree_stand_plan::of(
@@ -123,7 +125,7 @@ impl Open for OpenLand<'_, '_> {
 /// Plants the trees of the chunk (`TreeStandFeature.plant`); `ecotones` the chunk's ecotones ([`region`]), shared
 /// with the column layers (`ChunkEcotones.of`).
 pub fn place<W: ObjectWorld>(
-    world: &PolandWorld,
+    world: &dyn ForestWorld,
     forest: &Forest,
     around: &Around,
     ecotones: &ChunkEcotones,
@@ -153,6 +155,12 @@ pub fn place<W: ObjectWorld>(
         let x = own.min_x() + (column as i32 >> 4);
         let z = own.min_z() + (column as i32 & 15);
         let at = [x, own.top[column] as i32 + 1, z];
+        // Step W1: a column of a vanilla biome, too steep or without soil (the world type "Default + Polish Forests");
+        // step DR4-lite: the open land with trees takes the trees of its own open-land rule, a forest rule that an ecotone
+        // gives it still plants nothing there.
+        if own.blocked(column) && !(own.open_trees(column) && super::vanilla_forests::open_land_code(codes[column])) {
+            continue;
+        }
         // A structure nearby (Java round 1 of the S8 review): no trunk on a street, no crown in a house.
         let near_structure = own.building_distance(column) <= BUILDING_GAP || own.piece_distance(column) <= PIECE_GAP;
         let (species, form_kind) = match &forest.kinds[tree] {
@@ -201,7 +209,7 @@ pub fn place<W: ObjectWorld>(
         }
         let mut form = TreeForm::of(form_kind);
         if form_kind == TreeFormKind::WINDSWEPT {
-            let l = *lee.get_or_insert_with(|| world.model().lee_azimuth((own.min_x() + 8) as f64, (own.min_z() + 8) as f64));
+            let l = *lee.get_or_insert_with(|| world.lee_azimuth((own.min_x() + 8) as f64, (own.min_z() + 8) as f64));
             if !l.is_nan() {
                 form = form.toward(l);
             }

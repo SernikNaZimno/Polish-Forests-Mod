@@ -12,7 +12,7 @@
 //! the dwarf pine, small trees) passes its placed feature's filter and is placed by its feature.
 //!
 //! Nothing grows on the footprint of a structure piece, and no feature plant within [`FEATURE_GAP`] of one (Java round 1
-//! of the S8 review); a "Poland" world has no blocked columns. The post-processing marks of the double plants have no counterpart (the chunk is not post-processed).
+//! of the S8 review), and nothing on a blocked column (the world type "Default + Polish Forests"). The post-processing marks of the double plants have no counterpart (the chunk is not post-processed).
 
 use super::blocks::{shape, BlockKey};
 use super::data;
@@ -431,7 +431,7 @@ pub fn place<W: ObjectWorld>(
         random.set_seed(decoration_random::plant_seed(seed, x, z, salt));
         // Nothing on the footprint of a structure piece, no shrub or fallen tree reaching into it.
         let piece = own.piece_distance(column);
-        if piece == 0 || (piece <= FEATURE_GAP && matches!(layer.plants[plant], Plant::Feature(_))) {
+        if piece == 0 || (piece <= FEATURE_GAP && matches!(layer.plants[plant], Plant::Feature(_))) || own.blocked(column) {
             continue;
         }
         let medium = column_plan::medium(p);
@@ -456,7 +456,7 @@ pub fn place<W: ObjectWorld>(
     if layer.plant_ground_columns.iter().any(|&c| c) {
         // Step V13: the podzol of every land column claimed by such a rule turns into its plant ground.
         for column in 0..256 {
-            if own.piece_distance(column) == 0 {
+            if own.piece_distance(column) == 0 || own.blocked(column) {
                 continue;
             }
             let r = layer.rule_of(&columns, column);

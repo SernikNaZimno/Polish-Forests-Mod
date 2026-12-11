@@ -26,3 +26,4 @@ pub mod live;
 pub mod preset;
 pub mod structures;
 pub mod terrain;
+pub mod vanilla_forests;
