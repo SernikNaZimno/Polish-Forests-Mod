@@ -67,7 +67,8 @@ fn vanilla(name: &str) -> Option<&'static [(&'static str, &'static [&'static str
     const HALF: &[(&str, &[&str])] = &[("half", &["lower", "upper"])];
     const FOUR: &[&str] = &["1", "2", "3", "4"];
     Some(match name.strip_prefix("minecraft:")? {
-        "dirt" | "rooted_dirt" | "coarse_dirt" | "air" | "moss_block" | "mud" | "sand" | "gravel" | "clay" | "ice" => &[],
+        "dirt" | "rooted_dirt" | "coarse_dirt" | "air" | "moss_block" | "mud" | "sand" | "gravel" | "clay" | "ice" | "granite"
+        | "diorite" | "mossy_cobblestone" => &[],
         "grass_block" | "podzol" | "mycelium" => &[("snowy", BOOL)],
         "hanging_roots" => &[("waterlogged", BOOL)],
         "short_grass" | "fern" | "bush" | "firefly_bush" | "short_dry_grass" | "tall_dry_grass" | "seagrass" | "lily_pad"
@@ -187,6 +188,8 @@ fn the_golden_chunks_get_every_layer() {
     assert!(total.layers[1..].iter().all(|&n| n > 0), "a layer placed nothing: {total:?}");
     assert!(total.deadwood.iter().filter(|&&n| n > 0).count() >= 3, "{total:?}");
     assert!(total.shrubs > 0 && total.layer_trees > 0 && total.plant_ground > 0 && total.anthills > 0, "{total:?}");
+    // Glacial erratics: 1 chunk in 6 rolls one, on the moraine soils of the lowlands.
+    assert!(total.erratics > 0, "no glacial erratic: {total:?}");
 }
 
 /// The chunks of the Tatra anchors of the gameplay world (`tatra_sites_gameplay_a.txt`, the golden anchors of the

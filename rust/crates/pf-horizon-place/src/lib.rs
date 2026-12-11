@@ -15,6 +15,7 @@ pub mod blocks;
 pub mod columns;
 pub mod data;
 pub mod deadwood;
+pub mod erratics;
 pub mod decoration;
 pub mod forest;
 pub mod freeze;

@@ -322,8 +322,7 @@ temperaturami.
 - **Typy świata.** Pakiet rejestruje dwa: `polishforests:poland` (1:1, `PolandSettings::PRESET`) i
   `polishforests:poland_gameplay` (`PRESET_GAMEPLAY`), etykiety z plików językowych moda treści
   (`generator.polishforests.poland`, `…poland_gameplay`). Rozpoznanie zapisu po polu `scale` ustawień.
-- **Niesprawdzone (bez gry):** wstrzyknięcie `shape` nie przechodzi przez `stage-check.sh` (ten kompiluje tylko
-  `horizon-world`), ścieżki są te same, których używa przypięte ciało funkcji; stałe `MIN_Y`/`SECTIONS` w
+- **Niesprawdzone (bez gry):** stałe `MIN_Y`/`SECTIONS` w
   `light.rs`, `gfx/block_light.rs` i `lod/mesh.rs` mogą nie obsłużyć wysokiego świata; wysokość chmur i inne atrybuty
   typów wymiaru Javy (`cloud_height` 1060 i 381) zostają jak w wanilii.
 
@@ -365,3 +364,20 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   błędu całego ładowania (przegląd mówi: pominięte z wpisem w logu); F3 nie pokazuje biomu z paczki (Horizon
   `debug_lines.rs` czyta tabelę bazową); świat otwarty bez moda zamieni nasze biomy na równiny na stałe; serwer
   `horizon-server` nie zapisuje paczki sam.
+
+## 16. R5c-3b: głazy narzutowe i sprawdzanie typów całego klienta
+
+- **Głazy narzutowe** (`place::erratics`, Java `polishforests:glacial_erratics`): w naszym przebiegu po mieszaniu gleb,
+  przed drzewami (krok 2 w Javie). Cały łańcuch umieszczenia jak w Javie, z ziarnem dekoracji wanilii cechy (indeks 1,
+  krok 2: `setDecorationSeed`, `setFeatureSeed`): `rarity_filter` 1 na 6, `in_square`, wysokość z wierzchu terenu planu
+  (Java `OCEAN_FLOOR_WG` przed strukturami), filtr siedliska (wpływ gór najwyżej 0,3 i gleby moren z pliku cechy),
+  wybór ważony (granit 5, dioryt 2, omszały bruk 3) i `block_blob` wanilii (zejście do bloku z
+  `#minecraft:forest_rock_can_place_on`, trzy kule). Test `pf-horizon/tests/random.rs`: nasze losowanie dekoracji
+  (`WorldgenRandom` z ziarnem dekoracji i cechy, `nextFloat`, `nextInt`) równe `WorldgenRandom<XoroshiroRandom>` Horizon.
+  Test dekoracji złotych chunków wymaga co najmniej jednego głazu.
+- **Sprawdzanie typów klienta** (`pf-horizon/stage-check-client.sh` ze `stage-client.py`): kopia całego przypiętego
+  obszaru roboczego Horizon w `rust/.horizon-target/client-stage` (synchronizowana plik po pliku), z modułem pakietu,
+  crate'em `pf-core` i każdym wstrzyknięciem z `horizon-mixin.toml` wpisanym ręcznie w funkcję docelową (HEAD, z
+  anulowaniem: `if let Break(r) = helper(..) { return r; }`), potem `cargo check -p horizon-client`. Pierwsze
+  sprawdzenie ok. 5 min, kolejne kilkanaście sekund. Sprawdzone, że łapie błąd w helperze klienta. Wstrzyknięcia
+  `shape` i `preset` (rejestr typów świata) przechodzą.

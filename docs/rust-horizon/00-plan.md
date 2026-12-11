@@ -187,7 +187,7 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 3 | Tatry: detale (wodospady, wywierzyska, wyloty jaskiń, szałasy, głazy) | zrobione (R5c-1) |
 | 4 | Wysoki świat (Y do 2031 i 767) i dwa typy świata „Poland” (1:1, Gameplay) | zrobione (R5d-1), niesprawdzone w grze |
 | 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | zrobione (R5c-2, paczka danych świata), niesprawdzone w grze |
-| 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2); głazy narzutowe i cechy jaskiń: R5c-3 |
+| 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2), głazy narzutowe (R5c-3b); cechy jaskiń z jaskiniami (R5d-2) |
 | 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves* | R5d-2 |
 | 8 | Struktury wanilii na naszym terenie | R5d-3 |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | R5d-4 (zależy od Horizon) |
@@ -219,3 +219,4 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R5d-1: wysoki świat. Generator i kształt poziomu klienta (nowe wstrzyknięcie `shape` na `level_shapes`) biorą zakres skali jak typy wymiaru Javy (-64 + 2096, -64 + 832), bez paczki danych od gracza; drugi typ świata „Poland (Gameplay Scale)”. Lista kontrolna drogi do 1.0 w §6a. `PolandClimate` w `pf-core::climate` zgodny z Javą bit w bit.
 - 2026-12-11: R5c-3a: zamarzanie wierzchu z klimatem moda (`place::freeze`, krok 10 przed mrowiskami), biom bloku przez zoom biomów wanilii; szczyt Tatr gameplay dostaje śnieg, nizina nie.
 - 2026-12-11: R5c-2: 38 biomów moda w Horizon przez paczkę danych świata zapisywaną przez wstrzyknięcie `shape`; generator na szachownicy własnych biomów (kolejność cech jak w Javie), dekoracja wanilii z rudami, geodami, lochami i jeziorami lawy.
+- 2026-12-11: R5c-3b: głazy narzutowe z ziarnem dekoracji Javy (losowanie równe Horizon); sprawdzanie typów całego klienta Horizon z wstrzyknięciami pakietu (`stage-check-client.sh`).

@@ -111,6 +111,26 @@ impl WorldgenRandom {
     pub fn next_boolean(&mut self) -> bool {
         self.next(1) != 0
     }
+
+    /// `nextFloat()`: 24 bits.
+    pub fn next_float(&mut self) -> f32 {
+        self.next(24) as f32 * 5.960_464_5e-8
+    }
+
+    /// `setDecorationSeed(seed, minX, minZ)`: the chunk's decoration seed (also set as the seed).
+    pub fn set_decoration_seed(&mut self, seed: i64, x: i32, z: i32) -> i64 {
+        self.set_seed(seed);
+        let a = self.next_long() | 1;
+        let b = self.next_long() | 1;
+        let mixed = (x as i64).wrapping_mul(a).wrapping_add((z as i64).wrapping_mul(b)) ^ seed;
+        self.set_seed(mixed);
+        mixed
+    }
+
+    /// `setFeatureSeed(decorationSeed, index, step)`.
+    pub fn set_feature_seed(&mut self, decoration_seed: i64, index: i32, step: i32) {
+        self.set_seed(decoration_seed.wrapping_add(index as i64).wrapping_add(10_000i64 * step as i64));
+    }
 }
 
 #[cfg(test)]

@@ -14,6 +14,9 @@ pub const GROUND_LAYER: &str = include_str!("../../../../src/main/generated/data
 /// `worldgen/feature/aquatic_plants.json`: a column layer palette.
 pub const AQUATIC_PLANTS: &str = include_str!("../../../../src/main/generated/data/polishforests/worldgen/feature/aquatic_plants.json");
 /// The vanilla-shaped shrubs (`worldgen/feature/shrub/<name>.json`, feature type `polishforests:tree`).
+/// The placed feature of the glacial erratics (rarity and habitat condition).
+pub const GLACIAL_ERRATICS_PLACED: &str =
+    include_str!("../../../../src/main/generated/data/polishforests/worldgen/placed_feature/glacial_erratics.json");
 pub const SHRUBS: &[(&str, &str)] = &[
     ("alder_buckthorn", include_str!("../../../../src/main/generated/data/polishforests/worldgen/feature/shrub/alder_buckthorn.json")),
     ("alder_buckthorn_thin", include_str!("../../../../src/main/generated/data/polishforests/worldgen/feature/shrub/alder_buckthorn_thin.json")),

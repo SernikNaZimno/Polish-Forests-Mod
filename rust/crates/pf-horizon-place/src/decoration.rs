@@ -111,6 +111,8 @@ pub struct DecorationStats {
     /// Tatra details by `tatra::WATERFALLS` .. `tatra::BOULDERS`, and the anchors whose plan found no place
     /// (`tatra::REJECTED`).
     pub tatra: [u32; 6],
+    /// Glacial erratics (block blobs) written.
+    pub erratics: u32,
     /// Water turned into ice and snow layers laid by the top-layer freezing.
     pub ice: u32,
     pub snow: u32,
@@ -121,6 +123,7 @@ impl DecorationStats {
     pub fn add(&mut self, o: &DecorationStats) {
         self.trees += o.trees;
         self.ice += o.ice;
+        self.erratics += o.erratics;
         self.snow += o.snow;
         self.wood += o.wood;
         self.leaves += o.leaves;
@@ -167,6 +170,8 @@ impl ChunkObjects {
         let around = Around::new(world, chunk_x, chunk_z, w.min_y(), w.max_y());
         let mut stats = DecorationStats::default();
         stats.soil = super::soil::blend(world, forest, &around, w)?;
+        // Step 2: the glacial erratics (before the trees, as in Java).
+        stats.erratics = super::erratics::place(&around, w, chunk_x, chunk_z)?;
         let ecotones = ChunkEcotones::new(world.seed(), super::stand::region(forest, &around));
         super::stand::place(world, forest, &around, &ecotones, w, &mut stats)?;
         let cx = layers::Context { forest, around: &around };
@@ -239,6 +244,7 @@ pub fn map_tag(name: &str, tag: &str) -> bool {
         pt::CANNOT_SUPPORT_SEAGRASS => path == "magma_block",
         pt::SAPLINGS => path.ends_with("_sapling"),
         tags::CANNOT_REPLACE_BELOW_TREE_TRUNK => dirt && !matches!(path, "grass_block" | "mycelium"),
+        super::erratics::CAN_PLACE_ON => super::erratics::can_place_on(name),
         tags::REPLACEABLE_BY_TREES => {
             leaves
                 || if ours {
