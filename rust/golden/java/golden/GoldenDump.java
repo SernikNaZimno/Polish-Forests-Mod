@@ -35,7 +35,7 @@ public final class GoldenDump {
 	public static void main(String[] args) throws IOException {
 		Path out = Path.of(args[0]);
 		Files.createDirectories(out);
-		List<String> sections = args.length > 1 ? List.of(args).subList(1, args.length) : List.of("noise", "habitat", "stand", "tree", "ecotone", "surface");
+		List<String> sections = args.length > 1 ? List.of(args).subList(1, args.length) : List.of("noise", "habitat", "stand", "tree", "ecotone", "surface", "tatra");
 		if (sections.contains("noise")) {
 			noise(out.resolve("noise.txt"));
 		}
@@ -66,6 +66,11 @@ public final class GoldenDump {
 		if (sections.contains("surface")) {
 			SurfaceDump.dump(out, LandscapeScale.GAMEPLAY, SEED_A, "gameplay_a", 8_000, false);
 			SurfaceDump.dump(out, LandscapeScale.REALISTIC, SEED_B, "realistic_b", 150_000, true);
+		}
+		if (sections.contains("tatra")) {
+			TatraDump.planners(out.resolve("tatra_plans.txt"));
+			TatraDump.sites(out.resolve("tatra_sites_gameplay_a.txt"), LandscapeScale.GAMEPLAY, SEED_A, "gameplay_a");
+			TatraDump.sites(out.resolve("tatra_sites_realistic_b.txt"), LandscapeScale.REALISTIC, SEED_B, "realistic_b");
 		}
 	}
 

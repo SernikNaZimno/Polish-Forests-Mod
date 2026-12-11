@@ -15,6 +15,7 @@ pub mod noise;
 pub mod norms;
 pub mod stand;
 pub mod surface;
+pub mod tatra;
 pub mod tree;
 
 pub use noise::Noise;

@@ -2,7 +2,7 @@
 # Regenerates the golden files of the Rust port from the Java mod (read-only use of src/main/java).
 # Compiles a copy of the pure-Java worldgen packages with javac (no Gradle, no Minecraft) plus GoldenDump.
 #
-# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand tree ecotone surface; default all)
+# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand tree ecotone surface tatra; default all)
 # On this machine run it through the slot tool: slot.sh run light -- bash rust/golden/regen.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -18,6 +18,8 @@ done
 # mappings and the loose cover of the chunk package for the surface package.
 mkdir -p "$build/src/pl/polishforests/worldgen/feature" "$build/src/pl/polishforests/season" "$build/src/pl/polishforests/worldgen/chunk"
 cp -r "$root/src/main/java/pl/polishforests/worldgen/feature/plan" "$build/src/pl/polishforests/worldgen/feature/"
+# The planners of the Tatra details (feature/tatra) and the accessor of their package-private parts.
+cp -r "$root/src/main/java/pl/polishforests/worldgen/feature/tatra" "$build/src/pl/polishforests/worldgen/feature/"
 cp "$root/src/main/java/pl/polishforests/season/SubSeason.java" "$build/src/pl/polishforests/season/"
 for f in LooseCover VerticalScale PolandDimension; do
 	cp "$root/src/main/java/pl/polishforests/worldgen/chunk/$f.java" "$build/src/pl/polishforests/worldgen/chunk/"
@@ -26,6 +28,7 @@ done
 # the dump never runs (codecs, the level height check).
 cp -r "$here/java/stubs/." "$build/src/"
 cp -r "$here/java/golden" "$build/src/"
+cp -r "$here/java/access/." "$build/src/"
 # javac runs on Windows: give it Windows paths, quoted in the argument file (the repository path has spaces).
 win() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 find "$build/src" -name '*.java' | while read -r f; do printf '"%s"\n' "$(win "$f")"; done > "$build/sources.txt"
