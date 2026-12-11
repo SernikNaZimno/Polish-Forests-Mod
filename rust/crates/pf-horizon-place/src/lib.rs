@@ -17,6 +17,7 @@ pub mod data;
 pub mod deadwood;
 pub mod decoration;
 pub mod forest;
+pub mod freeze;
 pub mod habitats;
 pub mod layers;
 pub mod plant_blocks;

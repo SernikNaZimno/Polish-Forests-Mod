@@ -228,9 +228,8 @@ próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to
 
 **Luki i przybliżenia.**
 
-- **Reszta kroku 9 i krok 10.** `cave/glow_lichen` czeka na jaskinie (filtr `polishforests:caves`), zamarzanie
-  wierzchu (`freeze_top_layer`, przed mrowiskami) jeszcze się nie zapisuje; śnieg na kopcu mrowiska wraca więc tylko,
-  gdy leżał tam wcześniej. `tatra/details` od R5c-1 (sekcja 11). Nośnik mączki kostnej (`bone_meal/*`) ma `count: 0`
+- **Reszta kroku 9.** `cave/glow_lichen` czeka na jaskinie (filtr `polishforests:caves`). Zamarzanie wierzchu od
+  R5c-3a (sekcja 14). `tatra/details` od R5c-1 (sekcja 11). Nośnik mączki kostnej (`bone_meal/*`) ma `count: 0`
   i niczego nie stawia.
 - **Brak przetwarzania końcowego chunka.** Java znaczy rośliny do `markPosForPostProcessing` (roślina, która po
   zmianie podłoża przez późniejszy chunk nie może stać, znika; górna połowa bez dolnej też). Adapter tego nie robi:
@@ -327,3 +326,15 @@ temperaturami.
   `horizon-world`), ścieżki są te same, których używa przypięte ciało funkcji; stałe `MIN_Y`/`SECTIONS` w
   `light.rs`, `gfx/block_light.rs` i `lod/mesh.rs` mogą nie obsłużyć wysokiego świata; wysokość chmur i inne atrybuty
   typów wymiaru Javy (`cloud_height` 1060 i 381) zostają jak w wanilii.
+
+## 14. R5c-3a: zamarzanie wierzchu
+
+`place::freeze` (wanilia `FreezeTopLayerFeature` z `Biome.shouldFreeze`/`shouldSnow`) w kroku 10, przed mrowiskami.
+Temperatura z `pf-core::climate` (Java `BiomeTemperatureMixin`) dla biomu siedliska bloku nad wierzchem, tryby
+`BiomeFreezeMixin` (morze nigdy, rzeka i potok poniżej 0,05). Biom bloku: zoom biomów wanilii (`ObjectWorld::biome_quart`,
+w adapterze `horizon_core::biome::BiomeZoom` z zaciemnionym ziarnem świata) nad biomami kwartów `PolandWorld`.
+Wierzch: `MOTION_BLOCKING` (w adapterze mapa wysokości chunka regionu, w testach skan od góry). Woda źródłowa
+zimniejsza niż 0,15 staje się lodem; powietrze z pełną górną ścianą pod spodem dostaje warstwę śniegu, a blok z
+właściwością `snowy` pod nią staje się ośnieżony. Test: szczyt Tatr gameplay (2510 m) dostaje 200 warstw śniegu w
+jednym chunku; kotwice wodospadów (800–1850 m) i nizina nic (granica śniegu w klimacie moda ok. 2000 m n.p.m.).
+Bez Serene Seasons pora roku nie zmienia temperatury.

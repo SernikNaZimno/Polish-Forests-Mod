@@ -8,7 +8,9 @@ use super::hw::worldgen::DecodeError;
 use super::hw::worldgen::anchor::WorldGenerationContext;
 use super::hw::worldgen::feature_region::TerrainRegion;
 use super::hw::worldgen::terrain::{TerrainBlockStates, TerrainChunk};
-use horizon_core::position::ChunkPos;
+use horizon_core::biome::{BiomeZoom, obfuscate_seed};
+use horizon_core::position::{BlockPos, ChunkPos};
+use super::hw::heightmap::HeightmapType;
 use super::hw::worldgen::block_feature::FeatureBlockBindings;
 use super::hw::worldgen::external_feature::{ExternalFeature, ExternalFeatureDecoder, ExternalFeatureWorld};
 use super::hw::worldgen::placement::PlacementQueryError;
@@ -88,6 +90,7 @@ struct FeatureWorld<'a> {
     seed: i64,
     min_y: i32,
     max_y: i32,
+    zoom: BiomeZoom,
 }
 
 impl<'a> FeatureWorld<'a> {
@@ -95,7 +98,7 @@ impl<'a> FeatureWorld<'a> {
         let seed = world.world_seed()?;
         let min_y = world.min_y()?;
         let max_y = world.max_y()?;
-        Ok(FeatureWorld { world, blocks, seed, min_y, max_y })
+        Ok(FeatureWorld { world, blocks, seed, min_y, max_y, zoom: BiomeZoom::new(obfuscate_seed(seed)) })
     }
 }
 
@@ -138,6 +141,14 @@ impl ObjectWorld for FeatureWorld<'_> {
     fn set(&mut self, pos: [i32; 3], block: &BlockKey) -> Result<(), PlacementQueryError> {
         let id = self.blocks.resolve(block).map_err(PlacementQueryError::Failed)?;
         self.world.set_chunk_block(pos, id)
+    }
+
+    fn biome_quart(&self, pos: [i32; 3]) -> [i32; 3] {
+        self.zoom.quart_at_block(BlockPos::new(pos[0], pos[1], pos[2]))
+    }
+
+    fn motion_blocking_top(&mut self, x: i32, z: i32) -> Result<i32, PlacementQueryError> {
+        self.world.height(HeightmapType::MotionBlocking, x, z)
     }
 }
 

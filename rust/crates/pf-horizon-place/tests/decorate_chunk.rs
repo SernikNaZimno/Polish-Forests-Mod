@@ -67,8 +67,8 @@ fn vanilla(name: &str) -> Option<&'static [(&'static str, &'static [&'static str
     const HALF: &[(&str, &[&str])] = &[("half", &["lower", "upper"])];
     const FOUR: &[&str] = &["1", "2", "3", "4"];
     Some(match name.strip_prefix("minecraft:")? {
-        "dirt" | "rooted_dirt" | "coarse_dirt" | "air" | "grass_block" | "podzol" | "moss_block" | "mud" | "sand" | "gravel"
-        | "clay" => &[],
+        "dirt" | "rooted_dirt" | "coarse_dirt" | "air" | "moss_block" | "mud" | "sand" | "gravel" | "clay" | "ice" => &[],
+        "grass_block" | "podzol" | "mycelium" => &[("snowy", BOOL)],
         "hanging_roots" => &[("waterlogged", BOOL)],
         "short_grass" | "fern" | "bush" | "firefly_bush" | "short_dry_grass" | "tall_dry_grass" | "seagrass" | "lily_pad"
         | "moss_carpet" | "allium" | "azure_bluet" | "cornflower" | "dandelion" | "lily_of_the_valley" | "oxeye_daisy"
@@ -226,6 +226,31 @@ fn the_tatra_anchors_get_their_details() {
         + total.tatra[pf_horizon_place::tatra::MOUTHS];
     assert!(built > 0, "no Tatra detail was built: {:?}", total.tatra);
     assert!(total.tatra[pf_horizon_place::tatra::BOULDERS] > 0, "no boulder: {:?}", total.tatra);
+}
+
+/// The highest summit of the gameplay Tatras (above the snow line of the Poland climate, about 2000 m) gets snow on its
+/// top layer; the lowland chunks of the other tests get none (mean annual temperature above -1 °C).
+#[test]
+fn the_tatra_summits_freeze() {
+    let world = PolandWorld::new(20_260_927, PolandSettings { agriculture: false, ..PolandSettings::PRESET_GAMEPLAY });
+    let (cx0, cz0) = (-24_650, 87_918);
+    let mut best = (f64::MIN, 0, 0);
+    for i in -60..=60 {
+        for j in -60..=60 {
+            let (x, z) = (cx0 + i * 128, cz0 + j * 128);
+            let s = world.sample(x, z);
+            if s.surface_meters() as f64 > best.0 {
+                best = (s.surface_meters() as f64, x, z);
+            }
+        }
+    }
+    println!("highest sample: {} m at {} {}", best.0, best.1, best.2);
+    assert!(best.0 > 2100.0, "no summit above the snow line: {best:?}");
+    let max_y = world.vertical().max_y();
+    let check = |_: &BlockKey| true;
+    let (stats, _, _) = decorate_with(&world, best.1 >> 4, best.2 >> 4, 5, max_y, &check);
+    println!("frozen: ice {} snow {}", stats.ice, stats.snow);
+    assert!(stats.snow > 50, "too little snow on the summit: {stats:?}");
 }
 
 /// Every state a layer palette can write is a registered block state: each drawn facing, both halves of a double

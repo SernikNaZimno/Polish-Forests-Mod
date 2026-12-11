@@ -55,6 +55,25 @@ pub trait ObjectWorld {
     /// Whether the block at a position is in a block tag (`minecraft:dirt`, see [`tags`]).
     fn is(&mut self, pos: [i32; 3], tag: &str) -> Result<bool, Self::Error>;
     fn set(&mut self, pos: [i32; 3], block: &BlockKey) -> Result<(), Self::Error>;
+    /// The quart (biome cell) whose biome the block at `pos` has (Java `BiomeManager.getBiome`'s zoom). The default,
+    /// for tests, takes the quart that holds the block; the adapter uses the vanilla zoom with the world's seed.
+    fn biome_quart(&self, pos: [i32; 3]) -> [i32; 3] {
+        pos.map(|v| v >> 2)
+    }
+    /// The first block Y above the highest motion-blocking block of column (x, z) (Java `getHeight(MOTION_BLOCKING)`):
+    /// a block that blocks motion or holds a fluid. The default scans down from the top of the level; the adapter reads
+    /// the chunk's heightmap.
+    fn motion_blocking_top(&mut self, x: i32, z: i32) -> Result<i32, Self::Error> {
+        let mut y = self.max_y();
+        while y >= self.min_y() {
+            let k = self.block([x, y, z])?;
+            if !super::blocks::shape::fluid_empty(&k) || super::tatra::solid(&k) || k.name.ends_with("_leaves") {
+                return Ok(y + 1);
+            }
+            y -= 1;
+        }
+        Ok(self.min_y())
+    }
 }
 
 /// One object of a chunk's decoration.
@@ -92,12 +111,17 @@ pub struct DecorationStats {
     /// Tatra details by `tatra::WATERFALLS` .. `tatra::BOULDERS`, and the anchors whose plan found no place
     /// (`tatra::REJECTED`).
     pub tatra: [u32; 6],
+    /// Water turned into ice and snow layers laid by the top-layer freezing.
+    pub ice: u32,
+    pub snow: u32,
 }
 
 impl DecorationStats {
     /// Adds another chunk's counters.
     pub fn add(&mut self, o: &DecorationStats) {
         self.trees += o.trees;
+        self.ice += o.ice;
+        self.snow += o.snow;
         self.wood += o.wood;
         self.leaves += o.leaves;
         self.soil += o.soil;
@@ -151,6 +175,10 @@ impl ChunkObjects {
         }
         // `cave/glow_lichen` needs caves (none in a Horizon "Poland" world yet); then the Tatra details.
         super::tatra::place(world, &around, w, &mut stats)?;
+        // Step 10: the top-layer freezing, then the anthills.
+        let frozen = super::freeze::place(world, w, chunk_x, chunk_z)?;
+        stats.ice = frozen.ice;
+        stats.snow = frozen.snow;
         super::anthills::place(forest, &around, w, &mut stats)?;
         Ok(Ok(stats))
     }
