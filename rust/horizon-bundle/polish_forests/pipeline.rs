@@ -616,3 +616,60 @@ pub mod ambience {
         sounds
     }
 }
+
+/// The mod's animals in the "Poland" overworld (R7-2, docs/rust-horizon/02-adapter.md section 26): one
+/// [`FaunaLive`](super::place::fauna::live::FaunaLive) for the world, its config switches and the chunks generated.
+/// The game side (fauna_*.rs helpers) gives the snapshot of each overworld tick and applies the commands.
+pub mod fauna {
+    use super::commands;
+    use super::place::fauna::live::{Command, FaunaLive, TickInput};
+    use super::place::fauna::world::FaunaWorld;
+    use std::sync::Mutex;
+
+    /// The habitat biome of the fauna's world queries, for the client helpers (pf-core is horizon-world's crate).
+    pub use pf_core::habitat::HabitatBiome;
+
+    /// The fauna of the world open now, with the seed it was made for.
+    static LIVE: Mutex<Option<(i64, FaunaLive)>> = Mutex::new(None);
+    /// The text of the mod's config, for a fauna made later.
+    static OPTIONS: Mutex<Option<String>> = Mutex::new(None);
+    /// The chunks generated since the last tick, with the level's seed.
+    static GENERATED: Mutex<Vec<(i64, [i32; 2])>> = Mutex::new(Vec::new());
+
+    /// The `forest_fauna` and `boar_rooting` switches of the mod's config (Java's game rules
+    /// `polishforests:forest_fauna` and `polishforests:boar_rooting`).
+    pub fn set_options(text: &str) {
+        *OPTIONS.lock().unwrap_or_else(|p| p.into_inner()) = Some(text.to_owned());
+        if let Some((_, live)) = LIVE.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+            live.set_options(text);
+        }
+    }
+
+    /// A chunk of the overworld of a level of `seed` was just generated (`native_chunk_load` with `new`).
+    pub fn chunk_generated(seed: i64, chunk: [i32; 2]) {
+        let mut g = GENERATED.lock().unwrap_or_else(|p| p.into_inner());
+        if g.len() < 4096 {
+            g.push((seed, chunk));
+        }
+    }
+
+    /// One tick of the overworld: the commands for the game side (none outside a "Poland" world of the level's seed).
+    pub fn tick(input: &TickInput, w: &dyn FaunaWorld, ticking: &dyn Fn(i32, i32, i32) -> bool) -> Vec<Command> {
+        let Some(world) = commands::world() else { return Vec::new() };
+        let mut guard = LIVE.lock().unwrap_or_else(|p| p.into_inner());
+        if guard.as_ref().is_none_or(|(seed, _)| *seed != input.seed) {
+            let mut live = FaunaLive::new(input.seed);
+            if let Some(text) = OPTIONS.lock().unwrap_or_else(|p| p.into_inner()).as_deref() {
+                live.set_options(text);
+            }
+            *guard = Some((input.seed, live));
+        }
+        let (_, live) = guard.as_mut().expect("made above");
+        for (seed, c) in GENERATED.lock().unwrap_or_else(|p| p.into_inner()).drain(..) {
+            if seed == input.seed {
+                live.chunk_generated(c);
+            }
+        }
+        live.tick(input, w, &world, ticking)
+    }
+}

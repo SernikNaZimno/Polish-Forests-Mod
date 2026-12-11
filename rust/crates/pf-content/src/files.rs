@@ -93,6 +93,9 @@ const COPY: &[(&str, &[Rule])] = &[
         &[
             Rule { from: "assets/polishforests/textures/block", to: "assets/polishforests/textures/block" },
             Rule { from: "assets/polishforests/textures/item", to: "assets/polishforests/textures/item" },
+            // The fauna's textures (stage R7-2): the atlas sprites `polishforests:entity/<species>/<variant>` the native
+            // mod draws its animals with (`native_draw_cube`).
+            Rule { from: "assets/polishforests/textures/entity", to: "assets/polishforests/textures/entity" },
             Rule { from: "assets/polishforests/sounds.json", to: "assets/polishforests/sounds.json" },
             Rule { from: "assets/polishforests/sounds", to: "assets/polishforests/sounds" },
             Rule { from: "assets/polishforests/lang", to: "assets/polishforests/lang" },
@@ -112,8 +115,7 @@ const SKIP: &[(&str, &str, &str)] = &[
     ("resources", "data/polishforests/frog_variant", "frog variant of the mod's fauna (stage R7)"),
     ("resources", "data/minecraft/tags/worldgen", "world preset tag (stage R5/R8)"),
     ("resources", "assets/minecraft/atlases", "atlas sources polishforests:derived_planks / derived_wood are Java client code (textures derived from vanilla's at load); Horizon would not know the source types"),
-    ("resources", "assets/polishforests/geckolib", "GeckoLib entity models and animations (fauna, stage R7)"),
-    ("resources", "assets/polishforests/textures/entity", "entity textures of the fauna (stage R7)"),
+    ("resources", "assets/polishforests/geckolib", "GeckoLib entity models and animations of the fauna: the native mod embeds them (pf-horizon-place fauna::geo, stage R7-2)"),
     ("resources", "assets/polishforests/particles", "particle definition of the polishforests:ant particle type, registered in Java (native mod)"),
     ("resources", "assets/polishforests/icon.png", "Fabric mod icon (fabric.mod.json), not content"),
     ("resources", "assets/polishforests/icon_16.png", "Fabric mod icon"),
@@ -213,6 +215,14 @@ mod tests {
         assert!(under("assets/polishforests/sounds/a.ogg", "assets/polishforests/sounds"));
         assert!(under("assets/polishforests/sounds.json", "assets/polishforests/sounds.json"));
         assert!(!under("assets/polishforests/sounds.json", "assets/polishforests/sounds"));
+    }
+
+    #[test]
+    fn the_fauna_textures_are_carried_and_their_models_are_not() {
+        let rules = COPY.iter().find(|(root, _)| *root == "resources").unwrap().1;
+        assert!(rules.iter().any(|r| r.from == "assets/polishforests/textures/entity" && r.to == r.from));
+        assert!(SKIP.iter().any(|(root, p, _)| *root == "resources" && *p == "assets/polishforests/geckolib"));
+        assert!(!SKIP.iter().any(|(_, p, _)| p.contains("textures/entity")));
     }
 
     #[test]

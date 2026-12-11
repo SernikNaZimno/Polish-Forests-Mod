@@ -194,6 +194,74 @@ bindings = [
     { name = "canceled", ty = "&mut bool", value = "&mut *canceled" },
 ]
 
+# The mod's animals (R7-2): roe deer, wild boar, red squirrel and Eurasian jay live in a "Poland" overworld as vanilla
+# bodies (cow, pig, rabbit, parrot) named with their tag; spawned at generation and by the fauna spawner, they flee,
+# bark, snort, grunt, screech and root, and every client draws them with their GeckoLib models.
+[[injection]]
+id = "fauna_tick"
+hook = "level_tick_post"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_tick.rs"
+bindings = [
+    { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+    { name = "dimension", ty = "&str", value = "dimension" },
+]
+
+[[injection]]
+id = "fauna_chunk"
+hook = "chunk_load"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_chunk.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "dimension", ty = "&str", value = "dimension" },
+    { name = "chunk", ty = "[i32; 2]", value = "chunk" },
+    { name = "new", ty = "bool", value = "new" },
+]
+
+[[injection]]
+id = "fauna_draw"
+hook = "mob_submit"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_draw.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "self" },
+    { name = "mob", ty = "&crate::game::native_mob_draw::NativeMobRender<'_>", value = "mob" },
+    { name = "draw", ty = "&mut crate::game::native_block_entity_draw::BlockEntityDraw", value = "&mut *draw" },
+    { name = "drawn", ty = "&mut bool", value = "&mut *drawn" },
+]
+
+[[injection]]
+id = "fauna_name_tag"
+hook = "render_name_tag"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_name_tag.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "self" },
+    { name = "entity_id", ty = "u32", value = "entity_id" },
+    { name = "visible", ty = "&mut bool", value = "&mut *visible" },
+]
+
+[[injection]]
+id = "fauna_config_load"
+hook = "config_loading"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_config.rs"
+bindings = [{ name = "config", ty = "&crate::game::native_configs::NativeConfigFile", value = "config" }]
+
+[[injection]]
+id = "fauna_config_reload"
+hook = "config_reloading"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_config.rs"
+bindings = [{ name = "config", ty = "&crate::game::native_configs::NativeConfigFile", value = "config" }]
+
 # The seasons and the forest ambience (R6b-2, R6c-2): the foliage of the mod's biomes through the year, the voices of
 # the forest around each player.
 [[injection]]

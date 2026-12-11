@@ -194,7 +194,7 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | zrobione (R6a-1, R6a-2): wzrost, siekiera, liście, borówki; pień bez ramion do sąsiadów; niesprawdzone w grze |
 | 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | kalendarz, owoce i kolor liści biomów (R6b-1, R6b-2); bez koloru na gatunek, faz liści i opadania liści (Horizon); niesprawdzone w grze |
 | 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | zrobione (R6c-1, R6c-2), reguła jako przełącznik w pliku konfiguracji; niesprawdzone w grze |
-| 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | R7 |
+| 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | logika (R7-1); w świecie (R7-2): ciała wanilii z modelami GeckoLib, spawn przy generacji i spawner, ucieczka, alarmy, głosy, buchtowanie, reguły jako przełączniki w pliku konfiguracji; bez stad, trybu drzewa wiewiórki, tras sójki, kąpieli w błocie i żaby moda; niesprawdzone w grze |
 | 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | zrobione (R8a-1–R8a-3); `fauna` liczy zwierzęta wanilii, dopóki fauna moda nie żyje w świecie (R7-2) |
 | 15 | Typ świata *Default + Polish Forests* | R8b |
 

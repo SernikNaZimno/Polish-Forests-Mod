@@ -33,6 +33,12 @@ tatra = true
 # Not a world option: the forest ambience (birds, woodpeckers, owls by habitat, season and hour) in every world
 # (the Java mod's game rule polishforests:forest_ambience).
 forest_ambience = true
+
+# Not world options either: the mod's animals (roe deer, wild boar, red squirrel, Eurasian jay) appear in a "Poland"
+# world (the game rule polishforests:forest_fauna; animals already there stay), and the wild boar roots up the ground
+# (polishforests:boar_rooting; vanilla's mob_griefing must be on too).
+forest_fauna = true
+boar_rooting = true
 "#;
 
 /// The settings of a new world: `base` (the world type's preset) with the options of `text` over it. Keys missing
@@ -69,7 +75,7 @@ pub fn apply(text: &str, base: PolandSettings) -> Result<PolandSettings, String>
             }
             "caves" => s.caves = boolean()?,
             "tatra" => s.tatra = boolean()?,
-            "forest_ambience" => {
+            "forest_ambience" | "forest_fauna" | "boar_rooting" => {
                 boolean()?;
             }
             _ => return Err(format!("line {}: unknown option {key}", n + 1)),
@@ -80,10 +86,25 @@ pub fn apply(text: &str, base: PolandSettings) -> Result<PolandSettings, String>
 
 /// The `forest_ambience` switch of the text (default on; a malformed value keeps it on).
 pub fn forest_ambience(text: &str) -> bool {
+    switch(text, "forest_ambience")
+}
+
+/// The `forest_fauna` switch of the text (default on; a malformed value keeps it on).
+pub fn forest_fauna(text: &str) -> bool {
+    switch(text, "forest_fauna")
+}
+
+/// The `boar_rooting` switch of the text (default on; a malformed value keeps it on).
+pub fn boar_rooting(text: &str) -> bool {
+    switch(text, "boar_rooting")
+}
+
+/// A switch of the text: off only when its line says `false`.
+fn switch(text: &str, name: &str) -> bool {
     for raw in text.lines() {
         let line = raw.split('#').next().unwrap_or("").trim();
         if let Some((key, value)) = line.split_once('=') {
-            if key.trim() == "forest_ambience" {
+            if key.trim() == name {
                 return value.trim() != "false";
             }
         }
@@ -127,5 +148,16 @@ mod tests {
         assert!(forest_ambience(""));
         assert!(!forest_ambience("forest_ambience = false # quiet"));
         assert_eq!(apply("forest_ambience = false", PolandSettings::PRESET).unwrap(), PolandSettings::PRESET);
+    }
+
+    #[test]
+    fn the_fauna_switches() {
+        assert!(forest_fauna(DEFAULT) && boar_rooting(DEFAULT));
+        assert!(forest_fauna("") && boar_rooting(""));
+        assert!(!forest_fauna("forest_fauna = false") && boar_rooting("forest_fauna = false"));
+        assert!(!boar_rooting("boar_rooting=false # tidy lawns") && forest_fauna("boar_rooting=false"));
+        assert_eq!(apply("forest_fauna = false
+boar_rooting = false", PolandSettings::PRESET).unwrap(), PolandSettings::PRESET);
+        assert!(apply("boar_rooting = sometimes", PolandSettings::PRESET).is_err());
     }
 }

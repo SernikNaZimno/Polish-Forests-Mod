@@ -27,6 +27,9 @@
 //! | [`squirrel`] | `RedSquirrel`, `SquirrelMind`, `TreeGeometry`, `TreeSpace` |
 //! | [`jay`] | `EurasianJay`, `JayMind`, `JayGeometry`, `JaySpace` |
 //! | [`report`] | `command/FaunaCommand` |
+//! | [`geo`] | GeckoLib's model, animation and renderer (`PolishAnimalRenderer`), for Horizon's draw helpers (R7-2) |
+//! | [`body`] | the vanilla mob that carries each species in Horizon and the name that tags it (R7-2) |
+//! | [`live`] | the game side of the spawners, the despawn and the minds in a running Horizon world (R7-2) |
 //!
 //! # What the game side does (Java entry point → Rust function)
 //!
@@ -95,11 +98,14 @@
 //! [`report::census`], [`report::report`].
 
 pub mod alarm;
+pub mod body;
 pub mod flee;
 pub mod frog;
+pub mod geo;
 pub mod habitat;
 pub mod herd;
 pub mod jay;
+pub mod live;
 pub mod profile;
 pub mod random;
 pub mod report;

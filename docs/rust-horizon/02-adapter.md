@@ -579,3 +579,69 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - głos lasu słyszą gracze w pobliżu punktu, nie tylko słuchacz;
   - sójka moda jeszcze nie żyje w świecie (R7-2), więc dźwięk lasu sam gra jej głos.
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`).
+
+## 26. R7-2: fauna moda w świecie
+
+- Ciała. Horizon nie pozwala modowi dodać typu bytu, więc każdy gatunek to cichy mob wanilii:
+  - sarna: krowa;
+  - dzik: świnia;
+  - wiewiórka: królik;
+  - sójka: papuga.
+- Rozpoznawanie przez nazwę (`pf-horizon-place/src/fauna/body.rs`): `polishforests:<gatunek>|<cechy>|<wariant>|<ukryte kości>|<akcja>`.
+  - Cechy:
+    - `m`: samiec;
+    - `d`: ciemna wiewiórka;
+    - `c`: wiewiórka jedząca szyszki;
+    - `e`: kozioł zrzucający poroże wcześnie;
+    - `g`: z generacji, nigdy nie znika.
+  - Serwer czyta z nazwy, które moby są nasze, i zmienia ją, gdy zmienia się wygląd (sierść, poroże, lustro, akcja).
+  - Klient czyta z nazwy, co narysować.
+  - Plakietka z nazwą jest ukryta (`fauna_name_tag.rs`).
+  - Nazwa nadana plakietką gracza zamienia zwierzę z powrotem w moba wanilii.
+- Model (`fauna/geo.rs`, czysty i w paczce):
+  - parser geo i animacji GeckoLib, osadzonych przez `include_str!`;
+  - pozy kości, kinematyka Bedrock jak `tools/fauna/model.py`;
+  - UV pudełek na ściany w kolejności `Direction`;
+  - kroki rysowania (push/pop/translate/rotate/scale/cube) dla `native_draw_cube`.
+  - Testy porównują pozy spoczynku i alarmu z `fauna_expected.json`, położenie każdego narożnika i teksele ścian.
+  - `fauna_draw.rs` (`mob_submit`):
+    - animacja z `animate` gatunku według prędkości chodu, akcji i ziemi;
+    - wariant tekstury z nazwy;
+    - czerwony błysk zranienia jako odcień;
+    - przewrócenie przy śmierci;
+    - model wanilii pominięty.
+  - Tekstury idą w paczce treści (`assets/polishforests/textures/entity`); modele geo nie, bo moduł natywny je osadza.
+- Życie (`fauna/live.rs`, `FaunaLive` bez typów gry; `pipeline.rs` `fauna`; `fauna_tick.rs` na `level_tick_post` w
+  overworldzie; `fauna_chunk.rs` na `chunk_load`):
+  - spawn przy generacji: nowe chunki z `chunk_load` idą do kolejki i dostają grupy w kolejnych tickach (do 8
+    chunków na tick), siedliska z modelu świata „Poland”;
+  - runda spawnera co `spawn::INTERVAL` ticków wokół graczy (wędrowcy);
+  - znikanie wędrowców dalej niż 128 bloków od wszystkich graczy;
+  - role i cechy grup (matka, młode, samotny odyniec, ciemna wiewiórka, wiewiórka jedząca szyszki);
+  - uproszczony rytm doby: akcja odcinka (żer, odpoczynek, ruch, buchtowanie dzika w siedliskach buchtowania)
+    losowana z harmonogramu gatunku o tej godzinie; sarna i dzik stoją czujnie, gdy gracz jest blisko;
+  - ucieczka przed graczem w odległości ucieczki albo po alarmie o sile ucieczki;
+  - szczek sarny, prychnięcie dzika i skrzek sójki na początku ucieczki, z alarmem, który słyszą inne zwierzęta;
+  - alarm biegnącego gracza co 10 ticków;
+  - pochrząkiwanie dzika i głos sójki według zegara dźwięku otoczenia wanilii;
+  - lustro sarny w czasie alarmu;
+  - buchtowanie dzika przez `set_block` (ziemia gruboziarnista i zakorzeniona, powietrze nad nią).
+- Przełączniki `forest_fauna` i `boar_rooting` w `config/polishforests-common.toml` (`customize`, `fauna_config.rs`)
+  zastępują reguły gry. Spawn wymaga też `spawn_mobs`, buchtowanie `mob_griefing`.
+- Przybliżenia i braki, z ograniczeń Horizon:
+  - ucieczka to pchanie ciała od zagrożenia co tick (skok, gdy stoi), bo mod nie ma celu ścieżki; ciała same
+    chodzą jak moby wanilii;
+  - nie ma stad i szyku, szukania gęstwiny i miejsc odpoczynku ani areału;
+  - nie ma trybu drzewa wiewiórki, tras lotu i ukrywania żołędzi sójki, babrania się dzika w błocie i szarży lochy;
+  - nie ma płynnego przejścia między animacjami ani obrotu głowy (jak w Javie);
+  - młode rosną jak wanilii (20 minut); krowę można wydoić, świnię osiodłać;
+  - łup, rozmnażanie i dźwięki ran oraz śmierci są wanilii (krowa, świnia, królik, papuga);
+  - niewidzialność i zbroja graczy LAN nie zmniejszają odległości ucieczki (Horizon nie podaje ich gościom);
+  - kolizja bloków w zapytaniach świata to obrys bloku (pomocniki nie czytają kształtu kolizji);
+  - każde zwierzę ma własny `JavaRandom`, nie losowanie poziomu;
+  - żaby: zostają żabami wanilii, bo paczka treści nie niesie wariantu żaby moda;
+  - `/polishforests fauna` liczy nasze zwierzęta jako ich ciała wanilii;
+  - dźwięk lasu (R6c-2) dalej sam gra głos sójki;
+  - zmiana nazwy dociera do gości LAN tylko wtedy, gdy Horizon wysyła ją z `needs_sync` (niesprawdzone).
+- Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`) i testach
+  `pf-horizon-place`.

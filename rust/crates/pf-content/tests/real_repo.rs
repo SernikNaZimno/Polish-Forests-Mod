@@ -45,7 +45,12 @@ fn builds_the_mod_from_the_repository() {
     assert_eq!(c.blockstates, count_files(&gen_assets.join("blockstates"), ".json"));
     assert_eq!(c.block_models, count_files(&gen_assets.join("models/block"), ".json"));
     assert_eq!(c.item_models, count_files(&gen_assets.join("models/item"), ".json"));
-    assert_eq!(c.textures, count_files(&res_assets.join("textures/block"), ".png") + count_files(&res_assets.join("textures/item"), ".png"));
+    assert_eq!(
+        c.textures,
+        count_files(&res_assets.join("textures/block"), ".png")
+            + count_files(&res_assets.join("textures/item"), ".png")
+            + count_files(&res_assets.join("textures/entity"), ".png")
+    );
     assert_eq!(c.sounds, count_files(&res_assets.join("sounds"), ".ogg"));
     assert_eq!(c.recipes, count_files(&repo().join("src/main/generated/data/polishforests/recipe"), ".json"));
     assert_eq!(c.lang, 2);
