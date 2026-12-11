@@ -18,6 +18,12 @@ fn level_shapes(
     let Some((min_y, height)) = preset::overworld_height(stem.as_ref()) else {
         return std::ops::ControlFlow::Continue(());
     };
+    // The biome pack before the game reads the world's packs (02-adapter.md section 15).
+    match horizon_world::worldgen::generator::polish_forests::place::world_pack::install(world_root) {
+        Ok(0) => {}
+        Ok(n) => log::info!("Polish Forests: wrote {n} files of the world's biome pack"),
+        Err(e) => log::warn!("Polish Forests: the world's biome pack cannot be written: {e}"),
+    }
     let overworld = match LevelShape::new(min_y, height, height, true, false) {
         Ok(shape) => shape,
         Err(e) => {

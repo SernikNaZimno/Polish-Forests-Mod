@@ -46,7 +46,18 @@ fn build(
     // The scale's build range (the Java dimension type), not the stem's vanilla type: the client's level shape takes the
     // same one (the [[injection]] "shape"). The vanilla noise settings fit inside it and stay as they are.
     let level = Some(place::preset::level_height(&settings));
-    let generator = stem["generator"].clone();
+    let mut generator = stem["generator"].clone();
+    // The mod's own biomes when the world's data pack defined them (the [[injection]] "shape" writes it, 02-adapter.md
+    // section 15): the vanilla source becomes a checkerboard of exactly those 38, so the decoration's feature order (and
+    // with it the seeds of the vanilla ores, geodes, lava lakes and dungeons) is the one Java computes over the Poland
+    // biome source. Without the pack: the vanilla stand-ins and the structures-only vanilla decoration of R5a.
+    let own_biomes = place::world_pack::biome_ids();
+    let own = own_biomes.iter().all(|b| data.biome_id(b).is_some());
+    if own {
+        generator["biome_source"] = serde_json::json!({ "type": "minecraft:checkerboard", "biomes": own_biomes });
+    } else {
+        log::warn!("Polish Forests: the world's biome pack is missing; the Poland world uses vanilla stand-in biomes");
+    }
     let mut settings_json: Value = serde_json::from_str(
         data.settings
             .get("minecraft:overworld")
@@ -66,7 +77,7 @@ fn build(
             noise_clamped = Some((noise, clamped));
         }
     }
-    let ids = place::biomes::BiomeIds::VanillaStandIn;
+    let ids = if own { place::biomes::BiomeIds::Own } else { place::biomes::BiomeIds::VanillaStandIn };
     let world = Arc::new(place::world::PolandWorld::new(seed, settings));
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     let mapper = Arc::new(biome_mapper::PolandBiomes::new(world.clone(), ids));
@@ -86,7 +97,7 @@ fn build(
     let level = SeededPipeline::level(&vanilla);
     let terrain = terrain::PolandTerrain::new(world, blocks, data, ids, level).map_err(resource)?;
     Ok(OverworldGenerator {
-        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed }),
+        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own }),
         noise_clamped,
     })
 }
@@ -97,6 +108,8 @@ struct PolandPipeline {
     terrain: terrain::PolandTerrain,
     decoration: Arc<feature::ChunkDecoration>,
     seed: i64,
+    /// Whether the chunks hold the mod's own biomes (their vanilla features run in the vanilla decoration).
+    own_biomes: bool,
 }
 
 impl PolandPipeline {
@@ -152,13 +165,14 @@ impl SeededPipeline for PolandPipeline {
             entities: Vec::new(),
         })
     }
-    /// The vanilla decoration with structure pieces only (no vanilla vegetation in the stand-in biomes), then ours.
+    /// The vanilla decoration (with our biomes: their vanilla features and the structure pieces; with the stand-ins:
+    /// the structure pieces only, no vanilla vegetation), then ours.
     fn decorate(&self, worker: &mut WorkerState, region: &mut [ProtoChunk; 9]) -> Result<DecorateStats, GeneratorError> {
         if region[4].is_decorated() {
             return Ok(DecorateStats::default());
         }
         let only = worker.structures_only;
-        worker.structures_only = true;
+        worker.structures_only = only || !self.own_biomes;
         let result = SeededPipeline::decorate(&self.vanilla, worker, region);
         worker.structures_only = only;
         let stats = result?;

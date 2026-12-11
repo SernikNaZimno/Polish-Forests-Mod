@@ -186,8 +186,8 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 2 | Drzewostany, warstwy roślin, martwe drewno, korzenie i nabiegi, mrowiska | zrobione (R3, R5b) |
 | 3 | Tatry: detale (wodospady, wywierzyska, wyloty jaskiń, szałasy, głazy) | zrobione (R5c-1) |
 | 4 | Wysoki świat (Y do 2031 i 767) i dwa typy świata „Poland” (1:1, Gameplay) | zrobione (R5d-1), niesprawdzone w grze |
-| 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | R5c-2 |
-| 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie zrobione (R5c-3a); reszta R5c-3 |
+| 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | zrobione (R5c-2, paczka danych świata), niesprawdzone w grze |
+| 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2); głazy narzutowe i cechy jaskiń: R5c-3 |
 | 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves* | R5d-2 |
 | 8 | Struktury wanilii na naszym terenie | R5d-3 |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | R5d-4 (zależy od Horizon) |
@@ -218,3 +218,4 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R5c-1: detale Tatr. Planery `feature/tatra` w `pf-core::tatra` (`TatraSites` z `find`/`nearest`, `WaterPlan` z `FluidSim`, `MouthPlan`, `HutPlan`, `BoulderPlan`, `Fit`) zgodne z Javą bit w bit (`golden_tatra.rs`: 60 gruntów syntetycznych, 954 kandydatów wodospadu, 300 głazów, kotwice świata gameplay i realistycznego); cecha `place::tatra` (Java `TatraDetailsFeature`) po warstwach roślin, przed mrowiskami. W teście o pełnej wysokości gameplay 32 chunki dają 11 wodospadów, 12 wywierzysk, wylot jaskini i 4 głazy. Odkrycie: w świecie Horizon -64..319 Tatry ponad Y 319 są ścięte do płaskiego płaskowyżu i wodospady się nie budują, więc wysoki świat (R5d) jest warunkiem Tatr w grze. Kopia robocza przeniesiona na D: (`D:/MyProjects/Polish Forests/...`).
 - 2026-12-11: R5d-1: wysoki świat. Generator i kształt poziomu klienta (nowe wstrzyknięcie `shape` na `level_shapes`) biorą zakres skali jak typy wymiaru Javy (-64 + 2096, -64 + 832), bez paczki danych od gracza; drugi typ świata „Poland (Gameplay Scale)”. Lista kontrolna drogi do 1.0 w §6a. `PolandClimate` w `pf-core::climate` zgodny z Javą bit w bit.
 - 2026-12-11: R5c-3a: zamarzanie wierzchu z klimatem moda (`place::freeze`, krok 10 przed mrowiskami), biom bloku przez zoom biomów wanilii; szczyt Tatr gameplay dostaje śnieg, nizina nie.
+- 2026-12-11: R5c-2: 38 biomów moda w Horizon przez paczkę danych świata zapisywaną przez wstrzyknięcie `shape`; generator na szachownicy własnych biomów (kolejność cech jak w Javie), dekoracja wanilii z rudami, geodami, lochami i jeziorami lawy.

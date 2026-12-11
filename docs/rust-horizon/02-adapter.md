@@ -338,3 +338,30 @@ zimniejsza niż 0,15 staje się lodem; powietrze z pełną górną ścianą pod 
 właściwością `snowy` pod nią staje się ośnieżony. Test: szczyt Tatr gameplay (2510 m) dostaje 200 warstw śniegu w
 jednym chunku; kotwice wodospadów (800–1850 m) i nizina nic (granica śniegu w klimacie moda ok. 2000 m n.p.m.).
 Bez Serene Seasons pora roku nie zmienia temperatury.
+
+## 15. R5c-2: biomy moda przez paczkę danych świata
+
+- **Droga (przegląd źródeł 62e533e).** Horizon robi z biomu prawdziwy biom (zapis w chunkach po nazwie, kolory
+  klienta z `effects` i `attributes`, dekoracja jego `features`) tylko wtedy, gdy definiuje go paczka danych świata
+  (`world_loading::packed_biomes`, `GeneratorData::load_with` z nakładką paczek). Mod treści biomów nie dodaje.
+- **Paczka.** `place::world_pack` (pliki z `world_pack_files.rs`, lista z `world_pack_list.py` nad
+  `src/main/generated`): 38 biomów moda, nasze cechy umieszczone, które biomy wymieniają, i tagi biomów (również
+  dopiski do tagów wanilii `has_structure/*`, `is_forest`…). Wstrzyknięcie `shape` zapisuje ją w
+  `datapacks/polishforests_poland/` każdego świata „Poland”, zanim gra przeczyta paczki świata (plik zapisywany
+  tylko, gdy brakuje go albo różni się). Paczka nowa dla świata włącza się sama (`enabled_ids`).
+- **Generator.** Gdy dane generatora mają wszystkie 38 biomów, mapper daje własne identyfikatory
+  (`BiomeIds::Own`), źródło wanilii staje się szachownicą dokładnie tych biomów, więc kolejność cech dekoracji jest ta
+  sama co nad źródłem biomów Javy i cechy wanilii dostają ziarna Javy, a dekoracja wanilii przestaje być ograniczona
+  do struktur: rudy, geody ametystu, głębokie jeziora lawy (`deep_lava_lake`) i lochy (`monster_room`) idą w
+  dekoracji Horizon. Bez paczki: biomy zastępcze i same struktury, jak w R5a (z ostrzeżeniem w logu).
+- **Co Horizon pomija.** Nasze typy cech (`polishforests:tree_stand`…) i modyfikatory umieszczenia
+  (`polishforests:caves`, `habitat`, `lake_clearance`, `top_of_world`) nie mają dekodera: te cechy są pomijane w
+  dekoracji wanilii (z zachowaniem miejsc w kolejności), a ich obiekty pisze nasz przebieg. `minecraft:freeze_top_layer`
+  zamieniamy w biomach paczki na `polishforests:freeze_top_layer` bez cechy skonfigurowanej (zamarzanie z klimatem moda
+  robi `place::freeze`). Do zrobienia w R5c-3: głazy narzutowe (`polishforests:habitat`) i cechy jaskiń
+  (`polishforests:caves`: jeziora lawy pod ziemią, skamieniałości, źródła, magma, porost jaskiń) czekają na jaskinie
+  i własny filtr.
+- **Niesprawdzone (bez gry):** czy `GeneratorData` przyjmie cechy umieszczone z nieznaną cechą skonfigurowaną bez
+  błędu całego ładowania (przegląd mówi: pominięte z wpisem w logu); F3 nie pokazuje biomu z paczki (Horizon
+  `debug_lines.rs` czyta tabelę bazową); świat otwarty bez moda zamieni nasze biomy na równiny na stałe; serwer
+  `horizon-server` nie zapisuje paczki sam.
