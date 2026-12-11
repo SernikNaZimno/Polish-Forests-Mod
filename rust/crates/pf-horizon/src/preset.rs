@@ -5,6 +5,7 @@
 //! and `recognizes: fn(&Tag) -> bool`.
 
 use super::hw::nbt::Tag;
+use super::place::customize;
 use super::place::preset::{self, SETTINGS_KEY};
 use super::place::settings::PolandSettings;
 use serde_json::Value;
@@ -28,15 +29,33 @@ pub fn json_to_tag(v: &Value) -> Tag {
     }
 }
 
-/// `CustomPreset::overworld`: the overworld level stem of a new "Poland" world (realistic scale, the Java `poland`
-/// preset's settings).
-pub fn overworld() -> Result<Tag, String> {
-    Ok(json_to_tag(&preset::overworld_stem(&PolandSettings::PRESET)))
+/// The text of the mod's config file with the options of new worlds (`place::customize`), as the game last read it;
+/// none before the first read (the defaults).
+static NEW_WORLD_OPTIONS: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Keeps the text of the options config (the [[injection]]s `config` and `config_reload`).
+pub fn set_new_world_options(text: &str) {
+    *NEW_WORLD_OPTIONS.write().unwrap_or_else(|p| p.into_inner()) = Some(text.to_owned());
 }
 
-/// `CustomPreset::overworld` of "Poland (Gameplay Scale)" (the Java `poland_gameplay` preset's settings).
+/// The settings of a new world of a world type: its preset with the options of the config over it.
+pub fn new_world_settings(base: PolandSettings) -> Result<PolandSettings, String> {
+    match &*NEW_WORLD_OPTIONS.read().unwrap_or_else(|p| p.into_inner()) {
+        Some(text) => customize::apply(text, base).map_err(|e| format!("config/polishforests-common.toml: {e}")),
+        None => Ok(base),
+    }
+}
+
+/// `CustomPreset::overworld`: the overworld level stem of a new "Poland" world (realistic scale, the Java `poland`
+/// preset's settings with the options of the config).
+pub fn overworld() -> Result<Tag, String> {
+    Ok(json_to_tag(&preset::overworld_stem(&new_world_settings(PolandSettings::PRESET)?)))
+}
+
+/// `CustomPreset::overworld` of "Poland (Gameplay Scale)" (the Java `poland_gameplay` preset's settings with the
+/// options of the config).
 pub fn overworld_gameplay() -> Result<Tag, String> {
-    Ok(json_to_tag(&preset::overworld_stem(&PolandSettings::PRESET_GAMEPLAY)))
+    Ok(json_to_tag(&preset::overworld_stem(&new_world_settings(PolandSettings::PRESET_GAMEPLAY)?)))
 }
 
 /// The build range (minimum Y, height) of the overworld whose saved level stem (as JSON) is `stem`, when it is a

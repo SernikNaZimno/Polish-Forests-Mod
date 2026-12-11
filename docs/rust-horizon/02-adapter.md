@@ -479,3 +479,41 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
     Starożytne miasto bez jaskiń i tak nie powstaje (brak biomu deep dark).
 - **Niesprawdzone bez gry:** wygląd wiosek na zboczach, czy referencje Horizon obejmują wszystkie elementy w zasięgu brody.
 - `pack.py`: zmienna `PF_PACK_SKIP` pomija w kontroli wskazane moduły (praca w toku).
+
+## 22. R5d-4: opcje nowego świata (*Customize*)
+
+- Horizon nie ma edytora dla typu świata moda. Przycisk *Customize* działa tylko dla płaskiego i jednobiomowego,
+  `NativeScreen` to ekrany menu bloków, a ekran tworzenia świata jest zaszyty w `create_world.rs`. Dlatego opcje ekranu
+  Javy (`PolandWorldOptionsScreen`) żyją w pliku konfiguracji moda `config/polishforests-common.toml` (hook
+  `register_configs`, typ `Common`). Plik powstaje z tekstem domyślnym przy pierwszym starcie. Hooki `config_loading` i
+  `config_reloading` zapamiętują tekst.
+- Opcje:
+  - `region_scale` 0,1–2;
+  - `agriculture` (krajobraz dziś / naturalny);
+  - `managed_forest_share` 0–1;
+  - `loose_cover` (`thin` / `realistic`);
+  - `caves`;
+  - `tatra`.
+- Skala to sam typ świata („Poland” lub „Poland (Gameplay Scale)”).
+- Nowy świat bierze opcje w chwili tworzenia (`CustomPreset::overworld`) i zapisuje je w ustawieniach generatora, więc
+  późniejsza zmiana pliku nie zmienia istniejących światów. Błędna linia to błąd tworzenia świata z numerem linii.
+- Testy: `customize` (3).
+- Niesprawdzone bez gry: czy ekran tworzenia świata pokazuje błąd `overworld()` czytelnie.
+
+## 23. R6b/R6c-1: logika pór roku i dźwięku lasu
+
+- `place::season` (Java `season/`, `sound/` i części klienta):
+  - kalendarz wbudowany od maja i zgodność z Serene Seasons (`SeasonState`);
+  - krzywe kolorów liści gatunków, fazy liści wanilii, opadanie liści;
+  - wygląd roślin sezonowych;
+  - owoce i borówki (losowy tick, mączka kostna, nadrabianie po wczytaniu chunku);
+  - odcienie biomów (trawa, liście, woda, gałązki, grunt, lilie);
+  - dźwięk lasu: głosy, przerwy, chór, cisza, sójka, reguła `polishforests:forest_ambience`; `Listener` z cechą
+    `AmbienceWorld` dla zapytań do świata.
+- Testy: `tests/season.rs` (12) z danymi złotymi Javy (`golden/season.txt`, 39 412 linii, sekcja `season` w
+  `rust/golden`), 6 testów jednostkowych.
+- Różnice:
+  - `XoroshiroSource` napisany z opublikowanego algorytmu, niesprawdzony bit w bit z grą;
+  - sin i cos w wyszukiwaniu pnia z fdlibm.
+- Do podpięcia w grze (R6-wiring): odcienie i modele klienta, cząstki liści i mrówek, kształty roślin, losowy tick
+  borówek, dźwięki moda, tick dźwięku lasu.

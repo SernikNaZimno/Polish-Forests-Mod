@@ -2,7 +2,7 @@
 # Regenerates the golden files of the Rust port from the Java mod (read-only use of src/main/java).
 # Compiles a copy of the pure-Java worldgen packages with javac (no Gradle, no Minecraft) plus GoldenDump.
 #
-# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand tree ecotone surface tatra climate; default all)
+# Usage: bash rust/golden/regen.sh [sections...]   (sections: noise habitat stand tree ecotone surface tatra climate season; default all)
 # On this machine run it through the slot tool: slot.sh run light -- bash rust/golden/regen.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -21,6 +21,14 @@ cp -r "$root/src/main/java/pl/polishforests/worldgen/feature/plan" "$build/src/p
 # The planners of the Tatra details (feature/tatra) and the accessor of their package-private parts.
 cp -r "$root/src/main/java/pl/polishforests/worldgen/feature/tatra" "$build/src/pl/polishforests/worldgen/feature/"
 cp "$root/src/main/java/pl/polishforests/season/SubSeason.java" "$build/src/pl/polishforests/season/"
+# The pure season rules and the forest ambience rules for the season section (Minecraft names only in code the dump never
+# runs: the level, the mod loader and the sound events, compile stubs in java/stubs); GroundPlant is pure.
+for f in Seasons SeasonProvider FallbackCalendar SeasonPhase FoliageCurve LeafFall TreeFruit VanillaLeafPhase GroundPhases; do
+	cp "$root/src/main/java/pl/polishforests/season/$f.java" "$build/src/pl/polishforests/season/"
+done
+mkdir -p "$build/src/pl/polishforests/block" "$build/src/pl/polishforests/sound"
+cp "$root/src/main/java/pl/polishforests/block/GroundPlant.java" "$build/src/pl/polishforests/block/"
+cp "$root/src/main/java/pl/polishforests/sound/AmbienceRules.java" "$root/src/main/java/pl/polishforests/sound/ForestVoice.java" "$build/src/pl/polishforests/sound/"
 # The climate of a "Poland" world (pure: the vertical mapping and the noise).
 mkdir -p "$build/src/pl/polishforests/climate"
 cp "$root/src/main/java/pl/polishforests/climate/PolandClimate.java" "$build/src/pl/polishforests/climate/"

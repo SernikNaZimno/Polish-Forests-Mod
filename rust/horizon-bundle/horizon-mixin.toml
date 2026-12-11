@@ -95,6 +95,32 @@ kind = "HEAD"
 helper = "polish_forests/command_replies.rs"
 bindings = [{ name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" }]
 
+# The options of new "Poland" worlds (R5d-4): the common config `config/polishforests-common.toml`, read at start and
+# when it changes; the world types take it when a world is created.
+[[injection]]
+id = "config"
+hook = "register_configs"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/config_register.rs"
+bindings = [{ name = "configs", ty = "&mut Vec<crate::game::native_configs::NativeConfig>", value = "configs" }]
+
+[[injection]]
+id = "config_load"
+hook = "config_loading"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/config_loaded.rs"
+bindings = [{ name = "config", ty = "&crate::game::native_configs::NativeConfigFile", value = "config" }]
+
+[[injection]]
+id = "config_reload"
+hook = "config_reloading"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/config_loaded.rs"
+bindings = [{ name = "config", ty = "&crate::game::native_configs::NativeConfigFile", value = "config" }]
+
 # pf-core (terrain model, habitats, surface, trees), vendored from rust/crates/pf-core at build time.
 [[crate]]
 id = "engine"
