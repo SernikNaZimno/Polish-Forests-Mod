@@ -5,7 +5,8 @@
 //! Stage R5b runs the soil blend and the tree stand ([`super::stand`]: the planned trees with their crown territories,
 //! vacancies and ecotones, the procedural trees with their roots, moss and hop, the vanilla-shaped shrubs and the
 //! creeping dwarf pine); stage R5b-2 the column layers ([`super::layers`]: dead wood and stumps, shrubs and small trees
-//! of the understory, the waterside, ground and aquatic plants) and the anthills ([`super::anthills`]). The remaining
+//! of the understory, the waterside, ground and aquatic plants) and the anthills ([`super::anthills`]); stage R5c-1 the
+//! Tatra details ([`super::tatra`]) between the layers and the anthills. The remaining
 //! gaps are listed in `docs/rust-horizon/02-adapter.md`.
 
 use super::blocks::BlockKey;
@@ -88,6 +89,9 @@ pub struct DecorationStats {
     pub plant_ground: u32,
     /// Anthills written.
     pub anthills: u32,
+    /// Tatra details by `tatra::WATERFALLS` .. `tatra::BOULDERS`, and the anchors whose plan found no place
+    /// (`tatra::REJECTED`).
+    pub tatra: [u32; 6],
 }
 
 impl DecorationStats {
@@ -109,6 +113,9 @@ impl DecorationStats {
         self.layer_trees += o.layer_trees;
         self.plant_ground += o.plant_ground;
         self.anthills += o.anthills;
+        for (a, b) in self.tatra.iter_mut().zip(o.tatra) {
+            *a += b;
+        }
     }
 }
 
@@ -142,6 +149,8 @@ impl ChunkObjects {
         for layer in &forest.layers {
             layers::place(&cx, &ecotones, layer, w, &mut stats)?;
         }
+        // `cave/glow_lichen` needs caves (none in a Horizon "Poland" world yet); then the Tatra details.
+        super::tatra::place(world, &around, w, &mut stats)?;
         super::anthills::place(forest, &around, w, &mut stats)?;
         Ok(Ok(stats))
     }

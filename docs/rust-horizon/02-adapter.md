@@ -143,7 +143,8 @@ mogą zapisać (cztery kierunki, obie połowy, z wodą i bez, forma jednoblokowa
 | R5a | ten projekt, `pf-horizon-place` (testy), `pf-horizon` (sprawdzony z Horizon), szkielet pakietu (sprawdzony w kopii `horizon-world`), teren, biomy zastępcze, LOD, zapis drzew, preset | **zrobione 2026-12-09** |
 | R5b | `ChunkObjects::decorate`: mieszanie gleb, `TreeStandFeature` (plan, terytoria koron, wakaty, ekotony, drzewa proceduralne z korzeniami, mchem, kępą i chmielem, krzewy waniliowego kształtu, kosodrzewina); `serde_json` bez `arbitrary_precision`; złota kontrola planu drzew z Javą | **zrobione 2026-12-09** (sekcja 10) |
 | R5b-2 | warstwy roślin (`PlantLayerFeature`: martwe drewno i pniaki przez `DeadwoodFeature`, podszyt, strefy nadwodne, runo, rośliny wodne), `AnthillFeature`, ich mapowanie bloków | **zrobione 2026-12-09** (sekcja 10) |
-| R5c | własne biomy (hak `Biomes::load` i `GeneratorData`); rudy, lochy i geody przez dekoder typów `polishforests:*` albo przez cechy wanilii w naszych biomach; `freeze_top_layer` | |
+| R5c-1 | detale Tatr (`tatra/details`: wodospady, wywierzyska, wyloty jaskiń, szałasy, głazy z porostami i piargiem): planery w `pf-core::tatra` złote z Javą, cecha w `place::tatra` | **zrobione 2026-12-11** (sekcja 11) |
+| R5c | własne biomy (hak `Biomes::load` i `GeneratorData`); rudy, lochy, geody i głazy narzutowe przez cechy wanilii z ziarnami Javy (`FeatureDecorationPlan` z listami kroków `BiomeDecoration`); `freeze_top_layer` | |
 | R5d | wysoki świat (pakiet danych kształtu), jaskinie, struktury na naszym terenie, pełniejsza próbka LOD | |
 | R5e | pierwsza budowa `horizon-launcher` u użytkownika, sprawdzenie w grze, pomiar wydajności | wymaga użytkownika |
 
@@ -226,9 +227,10 @@ próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to
 
 **Luki i przybliżenia.**
 
-- **Reszta kroku 9 i krok 10.** `cave/glow_lichen`, `tatra/details` (po roślinach wodnych) i zamarzanie wierzchu
-  (`freeze_top_layer`, przed mrowiskami) jeszcze się nie zapisują; śnieg na kopcu mrowiska wraca więc tylko, gdy
-  leżał tam wcześniej.
+- **Reszta kroku 9 i krok 10.** `cave/glow_lichen` czeka na jaskinie (filtr `polishforests:caves`), zamarzanie
+  wierzchu (`freeze_top_layer`, przed mrowiskami) jeszcze się nie zapisuje; śnieg na kopcu mrowiska wraca więc tylko,
+  gdy leżał tam wcześniej. `tatra/details` od R5c-1 (sekcja 11). Nośnik mączki kostnej (`bone_meal/*`) ma `count: 0`
+  i niczego nie stawia.
 - **Brak przetwarzania końcowego chunka.** Java znaczy rośliny do `markPosForPostProcessing` (roślina, która po
   zmianie podłoża przez późniejszy chunk nie może stać, znika; górna połowa bez dolnej też). Adapter tego nie robi:
   dekoracja idzie w kolejności przebiegu Horizon i podłoże pod rośliną zmienia tylko późniejsza warstwa tego samego
@@ -256,4 +258,38 @@ próbki modelu, gra i adapter biorą wodę planu powierzchni). Rozmiary drzew to
 - **Pamięć siedlisk** trzyma 4096 chunków na świat i czyści się w całości po przepełnieniu (siedliska liczy się
   wtedy od nowa z planu chunka, wynik ten sam).
 - **Wysokość świata w testach**: -64..319; świat realistyczny wyższy niż 319 czeka na R5d.
+- **Tatry ścięte na Y 319.** Skala gameplay sięga Y 767 (`VerticalScale.GAMEPLAY`), a świat Horizon ma -64..319:
+  plan chunka jest przycinany, więc cała część Tatr ponad 319 to płaski płaskowyż na samej górze świata. Na
+  kotwicach wodospadów (800–1850 m) wierzch jest wszędzie 319 i żaden wodospad nie znajduje spadku. Wysoki świat
+  (R5d) jest więc warunkiem Tatr w grze.
 
+## 11. R5c-1: detale Tatr
+
+`place::tatra::place` (Java `TatraDetailsFeature`) działa po pięciu warstwach roślin, przed mrowiskami, jak
+`tatra/details` na końcu kroku 9. Poza zasięgiem masywu (test pudełka chunka) nic nie robi.
+
+- **Kotwice i plany** to `pf-core::tatra` (Java `feature/tatra`): `TatraSites` (siatka komórek na rodzaj, kotwica w
+  haszowanym miejscu, test miejsca z modelu; także `find` i `nearest` dla przyszłych komend), `WaterPlan` z modelem
+  przepływu `FluidSim`, `MouthPlan`, `HutPlan` (tylko tryb PRESENT_DAY), `BoulderPlan` i `Fit`. Złoty test
+  `golden_tatra.rs` (sekcja `tatra` w `GoldenDump`, `TatraDump.java`): wodospady, źródła, wyloty i szałasy na 60
+  syntetycznych gruntach (stopnie, płaskie, puste komory, jeziora, pnie, chunk do zapisu), każdy surowy kandydat
+  wodospadu z dopasowaniem i liczbą komórek poza planem, 300 głazów i kotwice dwóch światów (środek masywu do 12 km,
+  `find`, `nearest`); wszystko równe Javie. `FluidSim` jest monotonicznym domknięciem, więc kolejność `HashSet` Javy
+  nie zmienia wyniku.
+- **Grunt planów** (`Region`): wierzchy z siedlisk 3 × 3 chunków (`Around`), bloki regionu ze świata; odczyt poza
+  oknem odrzuca kotwicę jak `OutOfWindow`. Plan pisze tylko do własnego chunka, wierzch nad najwyższą komórką kolumny
+  (rośliny, śnieg) jest czyszczony.
+- **Głazy**: 14 kandydatów na chunk, pominięte przy wodzie, korycie, płacie śniegu i w zasięgu kotwic 3 × 3 chunków;
+  rumowiska blokowe (od 1000 m, piarg, kocioł, morena, żleb, dolina U i pole szumu), moreny, dna dolin, rzadko
+  gdzie indziej; w lesie co czwarty; porosty na wierzchu (25 % na wapieniu i dolomicie, 45 % na granicie); wokół
+  dużych głazów rumowiska piarg zamiast gleby.
+- **Bloki**: skały i piargi Tatr, `minecraft:water` (źródło, `level=1` krawędź, `level=8` spadająca), porost skalny
+  `segment_amount=2..4`, modrzew moda (deski, kłoda z osią, schody z kierunkiem), `minecraft:hay_block`.
+- **Przybliżenia**: `BlockState.isSolid`, `canBeReplaced`, pusty kształt kolizji i `hasBlockEntity` po nazwie bloku
+  (`place::tatra::solid`, `can_be_replaced`, `no_collision`, `has_block_entity`); świat Horizon nie ma jaskiń, kolumn
+  zablokowanych ani maski struktur w siedliskach, więc warunki `caveOpened`, `blocked` i odstępu od kawałków struktur
+  nigdy nie odrzucają głazu.
+- **Test** (`decorate_chunk.rs`, `the_tatra_anchors_get_their_details`): 24 chunki kotwic świata gameplay 20260927 i 8
+  chunków obok, w świecie o pełnej wysokości gameplay i ze skałą 48 bloków w głąb: 11 wodospadów, 12 wywierzysk, 1
+  wylot jaskini, 4 głazy, żadna kotwica odrzucona, każdy zapisany blok w migawce rejestru albo na liście wanilii. W
+  świecie -64..319 te same kotwice wodospadów nie dają nic (sekcja 10, Tatry ścięte).

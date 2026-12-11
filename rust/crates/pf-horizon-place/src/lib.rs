@@ -26,6 +26,7 @@ pub mod settings;
 pub mod shrubs;
 pub mod soil;
 pub mod stand;
+pub mod tatra;
 pub mod tree_extras;
 pub mod trees;
 pub mod world;

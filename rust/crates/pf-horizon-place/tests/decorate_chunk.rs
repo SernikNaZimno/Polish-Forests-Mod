@@ -18,14 +18,14 @@ use std::path::PathBuf;
 const MIN_Y: i32 = -64;
 const MAX_Y: i32 = 319;
 
-/// The surface of the chunks around (cx, cz), the top blocks only (5 below the ground top) and the water.
-fn surface(world: &PolandWorld, cx: i32, cz: i32, w: &mut MapWorld) {
+/// The surface of the chunks around (cx, cz), the top blocks only (`depth` below the ground top) and the water.
+fn surface(world: &PolandWorld, cx: i32, cz: i32, depth: i32, max_y: i32, w: &mut MapWorld) {
     for dx in -2..=2 {
         for dz in -2..=2 {
-            let plan = world.chunk(cx + dx, cz + dz, MIN_Y, MAX_Y);
+            let plan = world.chunk(cx + dx, cz + dz, MIN_Y, max_y);
             for i in 0..256 {
                 let top = plan.surface.top(i);
-                for (y, m) in column_materials(&plan.surface, i, top - 5, MAX_Y) {
+                for (y, m) in column_materials(&plan.surface, i, top - depth, max_y) {
                     if m != Material::AIR {
                         w.blocks.insert([plan.min_x() + (i as i32 >> 4), y, plan.min_z() + (i as i32 & 15)], blocks::material(m));
                     }
@@ -87,6 +87,8 @@ fn vanilla(name: &str) -> Option<&'static [(&'static str, &'static [&'static str
             ("west", &["none", "low", "tall"]),
         ],
         "snow" => &[("layers", &["1", "2", "3", "4", "5", "6", "7", "8"])],
+        "water" => &[("level", &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"])],
+        "hay_block" => AXIS,
         "oak_leaves" | "spruce_leaves" | "dark_oak_leaves" | "jungle_leaves" | "birch_leaves" => LEAVES,
         "oak_log" | "spruce_log" | "dark_oak_log" | "birch_log" => AXIS,
         _ => return None,
@@ -108,8 +110,19 @@ fn known(key: &BlockKey, ours: &BTreeMap<String, BTreeMap<String, BTreeSet<Strin
 /// Decorates a chunk into a fresh world with its surface; returns the counters and the written blocks not in the
 /// registries.
 fn decorate(world: &PolandWorld, cx: i32, cz: i32, check: &dyn Fn(&BlockKey) -> bool) -> (DecorationStats, BTreeSet<String>, usize) {
-    let mut w = MapWorld { seed: world.seed(), min_y: MIN_Y, max_y: MAX_Y, ..MapWorld::default() };
-    surface(world, cx, cz, &mut w);
+    decorate_with(world, cx, cz, 5, MAX_Y, check)
+}
+
+fn decorate_with(
+    world: &PolandWorld,
+    cx: i32,
+    cz: i32,
+    depth: i32,
+    max_y: i32,
+    check: &dyn Fn(&BlockKey) -> bool,
+) -> (DecorationStats, BTreeSet<String>, usize) {
+    let mut w = MapWorld { seed: world.seed(), min_y: MIN_Y, max_y, ..MapWorld::default() };
+    surface(world, cx, cz, depth, max_y, &mut w);
     let before = w.blocks.clone();
     let stats = ChunkObjects::decorate(world, &mut w, cx, cz).unwrap().expect("forest data");
     let mut unknown = BTreeSet::new();
@@ -174,6 +187,45 @@ fn the_golden_chunks_get_every_layer() {
     assert!(total.layers[1..].iter().all(|&n| n > 0), "a layer placed nothing: {total:?}");
     assert!(total.deadwood.iter().filter(|&&n| n > 0).count() >= 3, "{total:?}");
     assert!(total.shrubs > 0 && total.layer_trees > 0 && total.plant_ground > 0 && total.anthills > 0, "{total:?}");
+}
+
+/// The chunks of the Tatra anchors of the gameplay world (`tatra_sites_gameplay_a.txt`, the golden anchors of the
+/// natural mode) get their waterfalls, springs and cave mouths where the ground holds them, the chunks three away get
+/// boulders (none within the reach of an anchor), and only registered blocks are written. The world has the full height
+/// of the gameplay scale (the Tatras above Y 319 are flat at the top of a -64..319 world) and the rock 48 blocks deep,
+/// so that a tunnel has its floor and roof.
+#[test]
+fn the_tatra_anchors_get_their_details() {
+    let world = gameplay();
+    let ours = snapshot();
+    let materials: BTreeSet<String> = blocks::material_table().iter().map(ToString::to_string).collect();
+    let check = |k: &BlockKey| known(k, &ours, &materials);
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pf-core/tests/golden/tatra_sites_gameplay_a.txt");
+    let text = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+    let mut total = DecorationStats::default();
+    let mut chunks = BTreeSet::new();
+    for l in text.lines().filter(|l| l.starts_with("site 0 ")) {
+        let v: Vec<&str> = l.split_whitespace().collect();
+        let (x, z): (i32, i32) = (v[3].parse().unwrap(), v[4].parse().unwrap());
+        if chunks.len() < 16 || v[2] != "WATERFALL" && chunks.len() < 24 {
+            chunks.insert((x >> 4, z >> 4));
+        }
+    }
+    let beside: Vec<(i32, i32)> = chunks.iter().take(8).map(|&(cx, cz)| (cx + 3, cz)).collect();
+    chunks.extend(beside);
+    let max_y = world.vertical().max_y();
+    assert!(max_y > 600, "gameplay height {max_y}");
+    for &(cx, cz) in &chunks {
+        let (stats, unknown, _) = decorate_with(&world, cx, cz, 48, max_y, &check);
+        assert!(unknown.is_empty(), "chunk {cx} {cz}: blocks not in the registries: {unknown:?}");
+        total.add(&stats);
+    }
+    println!("{} Tatra chunks: {:?}", chunks.len(), total.tatra);
+    let built = total.tatra[pf_horizon_place::tatra::WATERFALLS]
+        + total.tatra[pf_horizon_place::tatra::SPRINGS]
+        + total.tatra[pf_horizon_place::tatra::MOUTHS];
+    assert!(built > 0, "no Tatra detail was built: {:?}", total.tatra);
+    assert!(total.tatra[pf_horizon_place::tatra::BOULDERS] > 0, "no boulder: {:?}", total.tatra);
 }
 
 /// Every state a layer palette can write is a registered block state: each drawn facing, both halves of a double
