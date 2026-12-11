@@ -9,12 +9,14 @@ use pf_core::surface::vertical::DEEP_ROCK_Y;
 use pf_core::surface::{ChunkSurface, SurfaceBuilder, VerticalScale};
 use super::forest::Forest;
 use super::habitats::ChunkHabitats;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// Chunk habitats kept per world (the decoration of a chunk reads its 8 neighbours').
 const HABITATS_KEPT: usize = 4096;
+/// Final habitats of generated chunks kept per world (oldest dropped first), until their decoration reads them.
+const FINAL_KEPT: usize = 16384;
 
 /// The habitat codes and the surface plan of one chunk (columns `i = x << 4 | z`).
 #[derive(Clone, Debug)]
@@ -47,6 +49,8 @@ pub struct PolandWorld {
     quarts: QuartBiomes,
     forest: OnceLock<Result<Forest, String>>,
     habitats: Mutex<HashMap<(i32, i32), Arc<ChunkHabitats>>>,
+    /// The final habitats of generated chunks (with the structure mask and the opened columns) and their order.
+    finals: Mutex<(HashMap<(i32, i32), Arc<ChunkHabitats>>, VecDeque<(i32, i32)>)>,
 }
 
 impl PolandWorld {
@@ -64,6 +68,7 @@ impl PolandWorld {
             quarts: QuartBiomes::new(1 << 16),
             forest: OnceLock::new(),
             habitats: Mutex::new(HashMap::new()),
+            finals: Mutex::new((HashMap::new(), VecDeque::new())),
         }
     }
 
@@ -141,6 +146,9 @@ impl PolandWorld {
 
     /// The habitats of a chunk (Java `ChunkHabitats`, attached in `fill`): from the cache, else from its plan.
     pub fn habitats(&self, chunk_x: i32, chunk_z: i32, min_y: i32, max_y: i32) -> Arc<ChunkHabitats> {
+        if let Some(h) = self.finals.lock().unwrap_or_else(|p| p.into_inner()).0.get(&(chunk_x, chunk_z)) {
+            return h.clone();
+        }
         if let Some(h) = self.habitats.lock().unwrap_or_else(|p| p.into_inner()).get(&(chunk_x, chunk_z)) {
             return h.clone();
         }
@@ -148,14 +156,42 @@ impl PolandWorld {
         self.keep_habitats(&plan)
     }
 
+    /// Keeps the final habitats of a generated chunk (Java: attached in `fill`): `plan` after the structure beard, the
+    /// vegetation mask of the pieces (none without pieces) and the columns the caves opened.
+    pub fn keep_final_habitats(&self, plan: &ChunkPlan, structures: Option<[u8; 256]>, cave_opened: [u64; 4]) -> Arc<ChunkHabitats> {
+        let center = self.sample(plan.min_x() + 8, plan.min_z() + 8);
+        let mut h = ChunkHabitats::of(plan, &center);
+        if let Some(mask) = structures {
+            h.structures = mask;
+        }
+        h.cave_opened = cave_opened;
+        let h = Arc::new(h);
+        let key = (plan.chunk_x, plan.chunk_z);
+        let mut finals = self.finals.lock().unwrap_or_else(|p| p.into_inner());
+        let (map, order) = &mut *finals;
+        if map.insert(key, h.clone()).is_none() {
+            order.push_back(key);
+            while order.len() > FINAL_KEPT {
+                if let Some(old) = order.pop_front() {
+                    map.remove(&old);
+                }
+            }
+        }
+        h
+    }
+
     fn keep_habitats(&self, plan: &ChunkPlan) -> Arc<ChunkHabitats> {
         let center = self.sample(plan.min_x() + 8, plan.min_z() + 8);
-        let h = Arc::new(ChunkHabitats::of(plan, &center));
+        self.keep(Arc::new(ChunkHabitats::of(plan, &center)))
+    }
+
+    fn keep(&self, h: Arc<ChunkHabitats>) -> Arc<ChunkHabitats> {
+        let (chunk_x, chunk_z) = (h.chunk_x, h.chunk_z);
         let mut cache = self.habitats.lock().unwrap_or_else(|p| p.into_inner());
         if cache.len() >= HABITATS_KEPT {
             cache.clear();
         }
-        cache.insert((plan.chunk_x, plan.chunk_z), h.clone());
+        cache.insert((chunk_x, chunk_z), h.clone());
         h
     }
 }

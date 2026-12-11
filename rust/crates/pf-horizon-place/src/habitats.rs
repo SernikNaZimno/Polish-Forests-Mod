@@ -2,15 +2,29 @@
 //! the habitat codes, the top ground block and the water surface of the surface plan (after the bank shelf and the
 //! micro-relief, so trees stand on hummocks and not in puddles), and O and P at the chunk centre.
 //!
-//! A "Poland" world in Horizon has no structure mask, no caves and no blocked columns (R5): the piece and building
-//! distances are "far", `caveOpened` and `blocked` are false everywhere, as in Java's `computeHabitats` without
-//! structures and caves.
+//! The generator keeps the final habitats of a chunk (R5d-3, [`PolandWorld::keep_final_habitats`]): the plan after the
+//! structure beard, the vegetation mask of the structure pieces and the columns the caves opened. Habitats computed
+//! again from the plan alone (Java `computeHabitats`) have no pieces and no opened columns. A "Poland" world has no
+//! blocked columns (those belong to the world type "Default + Polish Forests").
 
 use super::world::{ChunkPlan, PolandWorld};
 use pf_core::landscape::ColumnSample;
 use pf_core::stand::plant_layer;
+use pf_core::surface::structure_ground;
 use pf_core::tree::tree_request::{self, Ground};
 use std::sync::Arc;
+
+/// `TreeStandFeature.BUILDING_GAP`: least distance of a placeholder trunk from a building piece.
+pub const BUILDING_GAP: i32 = 5;
+/// `TreeStandFeature.PIECE_GAP`: least distance of a trunk (and of dead wood, mounds) from any structure piece.
+pub const PIECE_GAP: i32 = 2;
+/// `PlantLayerFeature.FEATURE_GAP` (also `DeadwoodFeature.PIECE_GAP`): plants placed by a feature and dead wood keep
+/// this distance from structure pieces.
+pub const FEATURE_GAP: i32 = 3;
+/// `TreeStandFeature.MIN_CROWN_GAP`.
+pub const MIN_CROWN_GAP: i32 = 3;
+/// `TreeStandFeature.CROWN_BUILDING_GAP`: the crowns leave out columns this near a building piece.
+pub const CROWN_BUILDING_GAP: i32 = 1;
 
 /// No water in a column (`ChunkHabitats.NO_WATER`).
 pub const NO_WATER: i16 = i16::MIN;
@@ -25,6 +39,11 @@ pub struct ChunkHabitats {
     pub water: [i16; 256],
     pub oceanicity: f32,
     pub mountain_influence: f32,
+    /// The vegetation mask of the structure pieces (`StructureGround`: building distance in the high nibble, any-piece
+    /// distance in the low nibble).
+    pub structures: [u8; 256],
+    /// The columns whose top ground block the caves took away (step J1), one bit per column.
+    pub cave_opened: [u64; 4],
 }
 
 impl ChunkHabitats {
@@ -46,7 +65,29 @@ impl ChunkHabitats {
             water,
             oceanicity: center.region.oceanicity as f32,
             mountain_influence: center.region.mountain_influence as f32,
+            structures: [structure_ground::NO_PIECES; 256],
+            cave_opened: [0; 4],
         }
+    }
+
+    /// Distance of the column to the nearest building piece of a structure (blocks, 15 = none nearby).
+    pub fn building_distance(&self, i: usize) -> i32 {
+        structure_ground::building(self.structures[i])
+    }
+
+    /// Distance of the column to the nearest structure piece of any kind, also a street (blocks, 15 = none nearby).
+    pub fn piece_distance(&self, i: usize) -> i32 {
+        structure_ground::any(self.structures[i])
+    }
+
+    /// Whether a cave entrance took away the top ground block of the column (step J1).
+    pub fn cave_opened(&self, i: usize) -> bool {
+        self.cave_opened[i >> 6] >> (i & 63) & 1 != 0
+    }
+
+    /// Whether a cave entrance took away the top of any column of the chunk.
+    pub fn any_cave_opened(&self) -> bool {
+        self.cave_opened.iter().any(|&b| b != 0)
     }
 
     pub fn index(x: i32, z: i32) -> usize {
@@ -124,15 +165,29 @@ impl Around {
         std::array::from_fn(|n| Some(self.chunks[n].view()))
     }
 
-    /// The ground of a column for the roots (`Around.rootGround`): its top, or unknown for a column with water.
+    /// The ground of a column for the roots (`Around.rootGround`): its top, or unknown for a column with water, on or
+    /// near a structure piece (`PIECE_GAP`) or opened by a cave.
     pub fn root_ground(&self, x: i32, z: i32) -> i32 {
         match self.at(x, z) {
             None => tree_request::UNKNOWN,
             Some(h) => {
                 let i = ChunkHabitats::index(x & 15, z & 15);
-                if h.has_water(i) { tree_request::UNKNOWN } else { h.top[i] as i32 }
+                if h.has_water(i) || h.piece_distance(i) <= PIECE_GAP || h.cave_opened(i) {
+                    tree_request::UNKNOWN
+                } else {
+                    h.top[i] as i32
+                }
             }
         }
+    }
+
+    /// Whether world column (x, z) is in the structure mask of the crowns (`Around.structure`): by a building or on a
+    /// piece.
+    pub fn structure(&self, x: i32, z: i32) -> bool {
+        self.at(x, z).is_some_and(|h| {
+            let i = ChunkHabitats::index(x & 15, z & 15);
+            h.building_distance(i) <= CROWN_BUILDING_GAP || h.piece_distance(i) == 0
+        })
     }
 
     /// Whether world column (x, z) lies in the chunk being decorated (`DeadwoodFeature.Ground.known`).
@@ -151,10 +206,30 @@ impl Ground for Around {
     }
 }
 
-/// `DeadwoodFeature.Ground`: the top of a column, unknown over water (no wood over water).
+/// `DeadwoodFeature.Ground`: the top of a column, unknown over water, on or near a structure piece
+/// ([`FEATURE_GAP`]) or over a top a cave took away (dead wood, creeping shrubs).
 pub struct DryGround<'a>(pub &'a Around);
 
 impl Ground for DryGround<'_> {
+    fn top(&self, x: i32, z: i32) -> i32 {
+        match self.0.at(x, z) {
+            None => tree_request::UNKNOWN,
+            Some(h) => {
+                let i = ChunkHabitats::index(x & 15, z & 15);
+                if h.has_water(i) || h.piece_distance(i) <= FEATURE_GAP || h.cave_opened(i) {
+                    tree_request::UNKNOWN
+                } else {
+                    h.top[i] as i32
+                }
+            }
+        }
+    }
+}
+
+/// `TreeStandFeature.Around.rootGround` as a ground for the roots of the stand's trees.
+pub struct RootGround<'a>(pub &'a Around);
+
+impl Ground for RootGround<'_> {
     fn top(&self, x: i32, z: i32) -> i32 {
         self.0.root_ground(x, z)
     }

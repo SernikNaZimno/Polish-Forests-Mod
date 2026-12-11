@@ -9,6 +9,7 @@ pub mod material;
 pub mod microrelief;
 pub mod soil_blend;
 pub mod soil_blocks;
+pub mod structure_ground;
 pub mod surface_builder;
 pub mod vertical;
 

@@ -11,15 +11,15 @@
 //! it (podzol to mossy podzol or turf, the bog's moss block to sphagnum). A feature plant (dead wood, stumps, shrubs,
 //! the dwarf pine, small trees) passes its placed feature's filter and is placed by its feature.
 //!
-//! A "Poland" world in Horizon has no structure pieces, blocked columns or caves (R5), so the piece gaps of Java never
-//! apply; the post-processing marks of the double plants have no counterpart (the chunk is not post-processed).
+//! Nothing grows on the footprint of a structure piece, and no feature plant within [`FEATURE_GAP`] of one (Java round 1
+//! of the S8 review); a "Poland" world has no blocked columns. The post-processing marks of the double plants have no counterpart (the chunk is not post-processed).
 
 use super::blocks::{shape, BlockKey};
 use super::data;
 use super::deadwood;
 use super::decoration::{tags as world_tags, DecorationStats, ObjectWorld};
 use super::forest::Forest;
-use super::habitats::Around;
+use super::habitats::{Around, FEATURE_GAP};
 use super::plant_blocks::{self, can_survive};
 use super::random::WorldgenRandom;
 use super::shrubs::{self, ShrubConfig};
@@ -429,6 +429,11 @@ pub fn place<W: ObjectWorld>(
         let z = own.min_z() + (column as i32 & 15);
         // Step L1: the draws of this plant depend on its column only.
         random.set_seed(decoration_random::plant_seed(seed, x, z, salt));
+        // Nothing on the footprint of a structure piece, no shrub or fallen tree reaching into it.
+        let piece = own.piece_distance(column);
+        if piece == 0 || (piece <= FEATURE_GAP && matches!(layer.plants[plant], Plant::Feature(_))) {
+            continue;
+        }
         let medium = column_plan::medium(p);
         let y = if medium == Medium::WATER_SURFACE { own.water[column] as i32 + 1 } else { own.top[column] as i32 + 1 };
         let at = [x, y, z];
@@ -451,6 +456,9 @@ pub fn place<W: ObjectWorld>(
     if layer.plant_ground_columns.iter().any(|&c| c) {
         // Step V13: the podzol of every land column claimed by such a rule turns into its plant ground.
         for column in 0..256 {
+            if own.piece_distance(column) == 0 {
+                continue;
+            }
             let r = layer.rule_of(&columns, column);
             if r < 0 || !layer.plant_ground_columns[r as usize] {
                 continue;

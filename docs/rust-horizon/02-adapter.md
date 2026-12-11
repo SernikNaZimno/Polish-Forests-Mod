@@ -450,3 +450,32 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
 - **Pominięte:** `SculkFastPath`, bo to tylko przyspieszenie Javy (Horizon ma własny sculk).
 - **Różnice:** szum pasm w f32 (Java: double), na granicach pasm możliwe pojedyncze bloki inaczej.
 - **Niesprawdzone bez gry:** udział biomów i długości płatów (Java `CaveBiomesTest`).
+
+## 21. R5d-3: struktury wanilii na naszym terenie
+
+- Starty struktur, referencje i dekorację elementów robi potok wanilii Horizon, jak dotąd. Nowe jest to, że teren
+  dopasowuje się do budynków jak w Javie (`StructureGround`):
+  - **Broda.** Pod elementem sztywnym (`beard_thin`, `beard_box`) wierzch gruntu = poziom gruntu elementu − 1. Wokół, do
+    12 bloków, nasyp albo wkop o zboczu 1:1. Przy sprzecznych elementach decyduje najbliższy. Element głębszy niż 24
+    bloki od wierzchu jest pomijany.
+  - **Maska roślin.** Odległość Czebyszewa do najbliższego budynku i do dowolnego elementu, także ulicy.
+- Elementy zbiera `pf-horizon::structures::pieces` z referencji chunku (rejestr struktur Horizon: dopasowanie terenu,
+  rzut elementu puli, `ground_level_delta`). Broda zmienia plan przed jaskiniami.
+- **Końcowe siedliska** (`PolandWorld::keep_final_habitats`): plan po brodzie, maska i kolumny otwarte przez jaskinie.
+  Trzymane dla 16 384 ostatnich chunków (najstarsze wypadają). Dekoracja czyta je przed zwykłą pamięcią siedlisk.
+- **Odstępy jak w Javie:**
+  - drzewostan: krzew 5 od budynku i 2 od elementu; pień 2 od elementu; korona co najmniej `max(3, promień)` od
+    budynku i bez kolumn maski;
+  - korzenie: bez gruntu przy elemencie i nad otwartą jaskinią;
+  - martwe drewno i kosodrzewina: 3;
+  - mrowiska: 2;
+  - warstwy roślin: nic na elemencie, rośliny-cechy 3;
+  - głazy Tatr: 4 i nie nad jaskinią;
+  - mieszanie gleb: 1.
+- **Pominięte:**
+  - filtr `polishforests:cave_opening`: dane moda go nie używają;
+  - reguła Javy „w trybie *present day* bez wiosek w lasach” i wyszukiwanie `/locate` bez struktur niemożliwych w tym
+    świecie: Horizon nie daje hooka na predykat biomu startu. Wioski idą za tagami `has_structure` z paczki świata.
+    Starożytne miasto bez jaskiń i tak nie powstaje (brak biomu deep dark).
+- **Niesprawdzone bez gry:** wygląd wiosek na zboczach, czy referencje Horizon obejmują wszystkie elementy w zasięgu brody.
+- `pack.py`: zmienna `PF_PACK_SKIP` pomija w kontroli wskazane moduły (praca w toku).

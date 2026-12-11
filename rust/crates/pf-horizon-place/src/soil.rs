@@ -15,8 +15,8 @@ use pf_core::surface::soil_blend::{self, KEEP};
 pub fn blend<W: ObjectWorld>(world: &PolandWorld, forest: &Forest, around: &Around, w: &mut W) -> Result<u32, W::Error> {
     let own = around.own();
     let region = Region::of(around.chunk_x, around.chunk_z, &around.codes(), forest.k).with_blend(Some(&forest.blend));
-    // No structure pieces in a "Poland" world in Horizon: only the columns with water stay.
-    let skip: Vec<bool> = (0..256).map(|i| own.has_water(i)).collect();
+    // The columns with water and those on or next to a structure piece keep their soil.
+    let skip: Vec<bool> = (0..256).map(|i| own.has_water(i) || own.piece_distance(i) <= 1).collect();
     let tops = soil_blend::tops(&region, world.seed(), world.surface_builder(), Some(&skip));
     let mut changed = 0;
     for (i, &t) in tops.iter().enumerate() {

@@ -15,6 +15,7 @@ The sources keep to the rule that makes this work: no `crate::` paths, Horizon o
 Usage: python pack.py [OUTPUT]   (default: rust/horizon-bundle/polish_forests/module.rs)
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -36,10 +37,13 @@ def outer_docs(text: str) -> str:
 
 
 def module_names(lib: Path) -> list[tuple[str, str]]:
+    """The modules of a lib.rs, without those named in PF_PACK_SKIP (comma-separated: work in progress left out of a
+    check)."""
+    skip = {n.strip() for n in os.environ.get("PF_PACK_SKIP", "").split(",") if n.strip()}
     out = []
     for line in lib.read_text(encoding="utf-8").splitlines():
         m = MOD_LINE.match(line)
-        if m:
+        if m and m.group(2) not in skip:
             out.append(((m.group(1) or "").strip(), m.group(2)))
     return out
 

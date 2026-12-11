@@ -16,6 +16,9 @@ use pf_core::stand::anthill_plan::{self, Anthill, Site};
 use pf_core::stand::ecotone::Region;
 use pf_core::tree::{AgeClass, StandMap};
 
+/// `AnthillFeature.PIECE_GAP`: least distance of a mound from any structure piece.
+const PIECE_GAP: i32 = 2;
+
 /// Why a sited mound was not written (`AnthillFeature.Rejection`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rejection {
@@ -105,7 +108,7 @@ pub fn write<W: ObjectWorld>(w: &mut W, habitats: &ChunkHabitats, a: &Anthill) -
         for dz in 0..width {
             let (x, z) = (a.x + dx, a.z + dz);
             let i = ChunkHabitats::index(x & 15, z & 15);
-            if habitats.has_water(i) {
+            if habitats.has_water(i) || habitats.piece_distance(i) <= PIECE_GAP || habitats.cave_opened(i) {
                 return Ok(Some(Rejection::Terrain));
             }
             let top = habitats.top[i] as i32;
@@ -193,6 +196,8 @@ mod tests {
             water: [super::super::habitats::NO_WATER; 256],
             oceanicity: 0.0,
             mountain_influence: 0.0,
+            structures: [pf_core::surface::structure_ground::NO_PIECES; 256],
+            cave_opened: [0; 4],
         }
     }
 

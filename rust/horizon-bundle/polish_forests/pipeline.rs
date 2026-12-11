@@ -184,7 +184,15 @@ impl SeededPipeline for PolandPipeline {
             }
             None => (Vec::new(), super::super::generator_structures::Starts::default()),
         };
-        let plan = self.terrain.plan(pos);
+        let mut plan = self.terrain.plan(pos);
+        // The ground under and around the structure pieces (Java `StructureGround`, 02-adapter.md section 21), before
+        // the caves, and the vegetation mask of the pieces.
+        let pieces = match &self.vanilla.structures {
+            Some(structures) => structures::pieces(&structures.registry, &references, pos),
+            None => Vec::new(),
+        };
+        let (min_x, min_z) = (plan.min_x(), plan.min_z());
+        let mask = pf_core::surface::structure_ground::apply(&mut plan.surface, &pieces, min_x, min_z);
         // The caves over the final plan, with the beard of the structures of the chunk (Java's order).
         let carving = match &self.caves {
             Some(caves) => {
@@ -196,6 +204,9 @@ impl SeededPipeline for PolandPipeline {
         };
         let sulfur = self.sulfur.as_ref().and_then(|s| s.chunk(&biomes, pos, (height / 16) as usize));
         self.terrain.fill(&plan, carving.as_ref(), sulfur.as_ref(), &mut chunk).map_err(stage("polishforests"))?;
+        // The habitats the decoration reads: the plan after the beard, the mask and the columns the caves opened.
+        let opened = carving.as_ref().map_or([0; 4], |c| c.opened(&plan.surface));
+        self.terrain.world().keep_final_habitats(&plan, mask, opened);
         Ok(ProtoChunk {
             terrain: chunk,
             biomes: (*biomes).clone(),

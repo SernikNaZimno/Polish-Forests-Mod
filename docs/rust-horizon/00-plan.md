@@ -189,7 +189,7 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | zrobione (R5c-2, paczka danych świata), niesprawdzone w grze |
 | 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2), głazy narzutowe (R5c-3b); cechy jaskiń z jaskiniami (R5d-2) |
 | 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | zrobione (R5d-2a, R5d-2b), niesprawdzone w grze |
-| 8 | Struktury wanilii na naszym terenie | R5d-3 |
+| 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3), bez reguły wiosek *present day*; niesprawdzone w grze |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | R5d-4 (zależy od Horizon) |
 | 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | R6a |
 | 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | R6b |
@@ -222,3 +222,4 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R5c-3b: głazy narzutowe z ziarnem dekoracji Javy (losowanie równe Horizon); sprawdzanie typów całego klienta Horizon z wstrzyknięciami pakietu (`stage-check-client.sh`).
 - 2026-12-11: R5d-2a: jaskinie wanilii (gęstość 26.3 w rejestrze świata, akwifer, carvery) w potoku; R8a-1: logika komend `/polishforests` z testami.
 - 2026-12-11: R8a-2: komendy w hookach Horizon; R5d-2b: biomy jaskiniowe w mapperze biomów, pasma siarki.
+- 2026-12-11: R5d-3: struktury wanilii na naszym terenie (broda, maska roślin, kolumny otwarte przez jaskinie w siedliskach).

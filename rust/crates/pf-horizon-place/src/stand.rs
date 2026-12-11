@@ -10,7 +10,7 @@
 
 use super::decoration::{tags, DecorationStats, ObjectWorld};
 use super::forest::{Forest, TreeKind};
-use super::habitats::{Around, ChunkHabitats, DryGround};
+use super::habitats::{Around, BUILDING_GAP, ChunkHabitats, MIN_CROWN_GAP, PIECE_GAP, RootGround};
 use super::random::WorldgenRandom;
 use super::shrubs;
 use super::tree_extras;
@@ -153,7 +153,10 @@ pub fn place<W: ObjectWorld>(
         let x = own.min_x() + (column as i32 >> 4);
         let z = own.min_z() + (column as i32 & 15);
         let at = [x, own.top[column] as i32 + 1, z];
+        // A structure nearby (Java round 1 of the S8 review): no trunk on a street, no crown in a house.
+        let near_structure = own.building_distance(column) <= BUILDING_GAP || own.piece_distance(column) <= PIECE_GAP;
         let (species, form_kind) = match &forest.kinds[tree] {
+            TreeKind::Shrub { .. } | TreeKind::Creeping { .. } if near_structure => continue,
             TreeKind::Shrub { config, bars } => {
                 tree_random.set_seed(decoration_random::seed(seed, x, z, decoration_random::TREE_SALT));
                 if shrubs::shrub_filter(w, at, *bars)? && shrubs::place_shrub(w, config, &mut tree_random, at, stats)? {
@@ -170,7 +173,7 @@ pub fn place<W: ObjectWorld>(
             }
             TreeKind::Procedural { species, form, .. } => (*species, *form),
         };
-        if own.has_water(column) {
+        if own.piece_distance(column) <= PIECE_GAP || own.has_water(column) {
             continue;
         }
         let session = session.get_or_insert_with(|| forest.crowns.session());
@@ -178,12 +181,17 @@ pub fn place<W: ObjectWorld>(
             StandVacancies::new(cx, cz, &planned, ecotones.region(), &forest.palette.plan, stand, &near, &forest.candidates, seed)
         });
         let territory = session.territory(x, z, Some(&*vacancies));
+        if own.building_distance(column) <= MIN_CROWN_GAP.max(territory.radius().ceil() as i32) {
+            continue;
+        }
         // The trunk base: air or a block trees replace, on ground with a sturdy top.
         let base = w.block(at)?;
         let below = [at[0], at[1] - 1, at[2]];
         if !(super::blocks::shape::air(&base) || w.is(at, tags::REPLACEABLE_BY_TREES)?) || !shrubs::ground(w, below)? {
             continue;
         }
+        // The crown leaves out the structure mask: no crown over a roof, a building's surroundings or a street.
+        let territory = territory.without(|x, z| around.structure(x, z));
         let layer = tree_stand_plan::layer(p);
         let stand_age = stands.age_class(x, z);
         let mut age =
@@ -225,7 +233,7 @@ pub fn place<W: ObjectWorld>(
         if layer != CrownLayer::REGENERATION {
             let roots = {
                 let trunks = session.trunks();
-                let ground = DryGround(around);
+                let ground = RootGround(around);
                 root_plan::plan(&RootRequest {
                     species,
                     layer,
