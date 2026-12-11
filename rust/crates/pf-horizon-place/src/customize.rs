@@ -29,6 +29,10 @@ caves = true
 
 # The Tatra mountains in the south.
 tatra = true
+
+# Not a world option: the forest ambience (birds, woodpeckers, owls by habitat, season and hour) in every world
+# (the Java mod's game rule polishforests:forest_ambience).
+forest_ambience = true
 "#;
 
 /// The settings of a new world: `base` (the world type's preset) with the options of `text` over it. Keys missing
@@ -65,10 +69,26 @@ pub fn apply(text: &str, base: PolandSettings) -> Result<PolandSettings, String>
             }
             "caves" => s.caves = boolean()?,
             "tatra" => s.tatra = boolean()?,
+            "forest_ambience" => {
+                boolean()?;
+            }
             _ => return Err(format!("line {}: unknown option {key}", n + 1)),
         }
     }
     Ok(s)
+}
+
+/// The `forest_ambience` switch of the text (default on; a malformed value keeps it on).
+pub fn forest_ambience(text: &str) -> bool {
+    for raw in text.lines() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        if let Some((key, value)) = line.split_once('=') {
+            if key.trim() == "forest_ambience" {
+                return value.trim() != "false";
+            }
+        }
+    }
+    true
 }
 
 #[cfg(test)]
@@ -98,5 +118,14 @@ mod tests {
         assert!(apply("region_scale = 3", PolandSettings::PRESET).is_err());
         assert!(apply("seed = 1", PolandSettings::PRESET).is_err());
         assert!(apply("tatra", PolandSettings::PRESET).is_err());
+        assert!(apply("forest_ambience = maybe", PolandSettings::PRESET).is_err());
+    }
+
+    #[test]
+    fn the_ambience_switch() {
+        assert!(forest_ambience(DEFAULT));
+        assert!(forest_ambience(""));
+        assert!(!forest_ambience("forest_ambience = false # quiet"));
+        assert_eq!(apply("forest_ambience = false", PolandSettings::PRESET).unwrap(), PolandSettings::PRESET);
     }
 }

@@ -102,3 +102,47 @@ pub fn lily_tint(curve_step: i32, x: i32, z: i32, raw_grass: Option<u32>) -> u32
         None => OPAQUE | ground::lily_color(curve_step, 0, 0, DEFAULT_GRASS),
     }
 }
+
+/// Horizon only (R6b-2): the foliage color of a biome of the mod at a curve step. Horizon tints leaves by the biome's
+/// foliage color alone (no tint per block, so no species curve per leaf block): a broadleaf biome takes the oak's
+/// curve over its raw color, a mixed one half of it, a conifer one keeps its raw color (Java's conifers ignore the
+/// season). Through `native_biome_colors`, refreshed when the curve step changes.
+pub fn biome_foliage(biome: HabitatBiome, curve_step: i32) -> u32 {
+    use super::ambience::{kind, ForestKind};
+    let raw = foliage_color(biome) & 0x00FF_FFFF;
+    let Some(oak) = leaf_tint(Species::OAK, curve_step, 0, false, raw).map(|c| c & 0x00FF_FFFF) else {
+        return raw;
+    };
+    match kind(Some(biome)) {
+        Some(ForestKind::CONIFER) => raw,
+        Some(ForestKind::MIXED) => blend(raw, oak),
+        _ => oak,
+    }
+}
+
+/// [`biome_foliage`] of a biome by its id (`polishforests:pine_forest`); `None` for a biome not the mod's.
+pub fn biome_foliage_of(biome: &str, curve_step: i32) -> Option<u32> {
+    let b = HabitatBiome::by_id(biome.strip_prefix("polishforests:")?)?;
+    Some(biome_foliage(b, curve_step))
+}
+
+/// The mean of two RGB colors, channel by channel.
+fn blend(a: u32, b: u32) -> u32 {
+    let ch = |s: u32| (((a >> s) & 0xFF) + ((b >> s) & 0xFF)) / 2 << s;
+    ch(16) | ch(8) | ch(0)
+}
+
+#[cfg(test)]
+mod horizon_tests {
+    use super::*;
+
+    #[test]
+    fn biome_foliage_follows_the_oak_through_the_year() {
+        let broadleaf = HabitatBiome::ALL.iter().copied().find(|&b| super::super::ambience::kind(Some(b)) == Some(super::super::ambience::ForestKind::BROADLEAF)).unwrap();
+        let summer = biome_foliage(broadleaf, 15);
+        let autumn = biome_foliage(broadleaf, 27);
+        assert!(summer <= 0xFF_FFFF && autumn <= 0xFF_FFFF);
+        assert_ne!(summer, autumn);
+        assert_eq!(blend(0x000000, 0xFEFEFE), 0x7F7F7F);
+    }
+}

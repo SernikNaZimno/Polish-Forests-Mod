@@ -540,3 +540,42 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - podparcie mrowiska przez `sturdy_up`.
 - Do podpięcia w grze (R6a-2): kształty bloków w paczce treści albo hookach, `use_item_on` (siekiera), `random_tick`
   (sadzonki, liście, borówki), mączka kostna, `update_shape`, `can_survive`.
+
+## 25. R6a-2, R6b-2, R6c-2, R7-1, R8a-3: bloki, pory roku i dźwięk lasu w grze, komenda `fauna`, F3
+
+- Bloki (`pf-horizon/src/live.rs`, moduł klienta `polish_forests_live`, pomocniki `blocks_*.rs`):
+  - `random_tick`:
+    - sadzonki rosną w drzewa planisty (paczka treści włącza im losowy tick, a hook bierze każdy, więc szablon nie
+      wyhoduje dębu wanilii, dopóki moduł natywny jest włączony; bez niego sadzonka rośnie jak dąb wanilii);
+    - liście na granicy rozpadu łączą się na nowo z pniem;
+    - borówki dojrzewają i tracą owoce z porą roku (paczka treści włącza im losowy tick).
+  - `tick_block`: szybkie opadanie liści odciętych od drzewa (rozpad z łupem przez `destroy_block`).
+  - Mączka kostna (`is_valid_bonemeal_target`, `is_bonemeal_success`, `perform_bonemeal`) na sadzonkach i borówkach.
+  - Siekiera (`use_item_on`, przedmioty z `#minecraft:axes`):
+    - siekiera ze skradaniem ścienia pień o 1;
+    - zwykła siekiera okorowuje pnie moda;
+    - dźwięk i zużycie siekiery.
+  - Zbieranie borówek ręką albo przedmiotem (`right_click_block`): 1–2 borówki, dźwięk.
+- Pory roku (`season_colors.rs`, `season_tick.rs`):
+  - kolor liści biomów moda w ciągu roku (`biome_foliage`): w borach liściastych krzywa dębu, w mieszanych połowa,
+    w iglastych bez zmian;
+  - odświeżenie kolorów, gdy zmienia się krok koloru (36 na rok) i przy wejściu do świata.
+- Dźwięk lasu (`pipeline.rs` `ambience`, `ambience_tick.rs`, `ambience_players.rs`):
+  - słuchacz na gracza, tick gracza na serwerze, siedlisko z klasyfikatora świata;
+  - przełącznik `forest_ambience` w `config/polishforests-common.toml` zamiast reguły gry (Horizon nie ma reguł gry
+    modów);
+  - sprint płoszy sójkę;
+  - wylogowanie usuwa słuchacza.
+- F3 (`habitat_hud.rs`): linia siedliska pod stopami w ramce w lewym dolnym rogu (F3 zajmuje oba górne rogi), tylko
+  w świecie serwera w tym samym procesie, jak w Javie.
+- `/polishforests fauna [promień]`: spis żywych mobów poziomu wokół gracza (`report::census`), kategorie wanilii z
+  tabeli.
+- Różnice wobec Javy, z ograniczeń Horizon:
+  - Horizon barwi liście tylko kolorem biomu: nie ma koloru na gatunek ani fazy liścia na blok, nie ma odcieni
+    gałązek, roślin runa i lilii;
+  - nie ma cząstek opadających liści i mrówek ani modeli sezonowych (kształt i wygląd roślin w ciągu roku);
+  - kształt pnia bez ramion do sąsiadów (paczka treści ma kształty statyczne `parent,radius`), bo Horizon nie ma
+    hooka kształtu zależnego od sąsiadów;
+  - głos lasu słyszą gracze w pobliżu punktu, nie tylko słuchacz;
+  - sójka moda jeszcze nie żyje w świecie (R7-2), więc dźwięk lasu sam gra jej głos.
+- Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`).

@@ -207,7 +207,7 @@ pub const TEMPLATES: &[Template] = &[
         java: "SpeciesSaplingBlock (SaplingBlock, the stand planner's tree)",
         block: "minecraft:oak_sapling",
         properties: &[("stage", &["0", "1"])],
-        gap: Some("growth into the species tree of the planner (random ticks off, so it never grows a vanilla oak; bone meal still does: native hook)"),
+        gap: Some("growth into the species tree of the planner: random ticks and bone meal go to the native mod (native_random_tick handles them, so the template never grows a vanilla oak while the native mod is on)"),
     },
     Template {
         kind: Kind::PottedSapling,
@@ -221,7 +221,7 @@ pub const TEMPLATES: &[Template] = &[
         java: "BerryShrubBlock (VegetationBlock, berries, mossy)",
         block: "minecraft:bush",
         properties: &[],
-        gap: Some("berries ripening (random ticks), picking bilberries, the mossy underside switch"),
+        gap: Some("berries ripening (random ticks on, native_random_tick), picking bilberries (native use hook), the mossy underside switch"),
     },
     Template {
         kind: Kind::Seasonal,
@@ -382,8 +382,11 @@ pub fn property_overrides(kind: Kind, id: &str) -> serde_json::Map<String, serde
             set("map_color", json!(10));
             set("occludes", json!(false));
         }
-        // Growth is the planner's (native mod): no random ticks, so the template never grows a vanilla oak.
-        Kind::Sapling => set("random_ticks", json!(false)),
+        // Growth is the planner's: the native mod's `native_random_tick` takes every random tick (handled), so the
+        // template never grows a vanilla oak while the native mod is on.
+        Kind::Sapling => set("random_ticks", json!(true)),
+        // The bush template never ticks; the berries ripen and drop in the native mod's random tick.
+        Kind::BerryShrub => set("random_ticks", json!(true)),
         // strength 0.2, SoundType.VINE, MapColor.PLANT.
         Kind::Climber => {
             set("hardness", json!(0.2));
@@ -496,7 +499,8 @@ mod tests {
         assert_eq!(trunk["hardness"], 2.0);
         assert_eq!(trunk["sounds"], "minecraft:oak_log");
         assert_eq!(property_overrides(Kind::Rock, "limestone")["map_color"], 36);
-        assert_eq!(property_overrides(Kind::Sapling, "oak_sapling")["random_ticks"], false);
+        assert_eq!(property_overrides(Kind::Sapling, "oak_sapling")["random_ticks"], true);
+        assert_eq!(property_overrides(Kind::BerryShrub, "bilberry")["random_ticks"], true);
         assert!(property_overrides(Kind::Planks, "ash_planks").is_empty());
         let anthill = property_overrides(Kind::Anthill, "anthill");
         assert_eq!(anthill["requires_tool"], false);

@@ -22,6 +22,7 @@ pub mod biome_mapper;
 pub mod blocks;
 pub mod caves;
 pub mod feature;
+pub mod live;
 pub mod preset;
 pub mod structures;
 pub mod terrain;

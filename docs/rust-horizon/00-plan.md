@@ -130,7 +130,7 @@ ekrany) nie przeniesiemy 1:1. Gwarancji, że adapter zbuduje się na każdym now
 | R4 | mod treści `.hmod`: bloki, przedmioty, tekstury, modele, tagi, receptury, dźwięki | gra startuje z modem, bloki są w kreatywnym | 1 tydz. |
 | R5 | adapter Horizon: generator świata „Poland” (teren, biomy, powierzchnia, LOD), dekoracja drzewami i runem, typ świata w selektorze; podetapy R5a–R5e w `02-adapter.md` (R5a: projekt, `pf-horizon-place`, `pf-horizon`, szkielet pakietu natywnego, sprawdzone typami) | nowy świat „Poland” w kliencie Horizon wygląda jak w Javie (sprawdza użytkownik) | 2–4 tyg. |
 | R6 | pory roku (kolory biomów, fazy liści, opadanie), dźwięki otoczenia | jak w Javie bez Serene Seasons | 1–2 tyg. |
-| R7 | fauna: 4 zwierzęta z modelem, AI i spawnem | zwierzęta w lesie, zachowania zbliżone | 3–4 tyg. |
+| logika (R7-1, testy); ciała zwierząt w świecie R7-2 | fauna: 4 zwierzęta z modelem, AI i spawnem | zwierzęta w lesie, zachowania zbliżone | 3–4 tyg. |
 | R8 | komendy, typ świata „Default + Polish Forests”, Tatry w szczegółach, jaskinie | zestaw funkcji 1.0 | 2–3 tyg. |
 
 \* Czas pracy agentów obok 1.0, przy ograniczeniach maszyny (pomiary nocne, gametesty). Razem ok. 3–5 miesięcy. Po
@@ -191,11 +191,11 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | zrobione (R5d-2a, R5d-2b), niesprawdzone w grze |
 | 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3), bez reguły wiosek *present day*; niesprawdzone w grze |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | zrobione jako plik konfiguracji (R5d-4): Horizon nie ma edytora typu świata moda |
-| 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | logika (R6a-1); wpięcie w grę R6a-2 |
-| 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | logika (R6b-1); wpięcie w grę R6b-2 |
-| 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | logika (R6c-1); wpięcie w grę R6c-2 |
+| 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | zrobione (R6a-1, R6a-2): wzrost, siekiera, liście, borówki; pień bez ramion do sąsiadów; niesprawdzone w grze |
+| 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | kalendarz, owoce i kolor liści biomów (R6b-1, R6b-2); bez koloru na gatunek, faz liści i opadania liści (Horizon); niesprawdzone w grze |
+| 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | zrobione (R6c-1, R6c-2), reguła jako przełącznik w pliku konfiguracji; niesprawdzone w grze |
 | 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | R7 |
-| 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | komendy bez `fauna` (R8a-1, R8a-2); `fauna` z R7, F3 w R8a-3 |
+| 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | zrobione (R8a-1–R8a-3); `fauna` liczy zwierzęta wanilii, dopóki fauna moda nie żyje w świecie (R7-2) |
 | 15 | Typ świata *Default + Polish Forests* | R8b |
 
 ## 7. Dziennik
@@ -225,3 +225,4 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R5d-3: struktury wanilii na naszym terenie (broda, maska roślin, kolumny otwarte przez jaskinie w siedliskach).
 - 2026-12-11: R5d-4: opcje nowego świata w pliku konfiguracji moda; R6b/R6c-1: logika pór roku i dźwięku lasu z danymi złotymi Javy.
 - 2026-12-11: R6a-1: logika zachowań bloków (pnie, siekiera, sadzonki, liście, rośliny) z testami.
+- 2026-12-11: R6a-2, R6b-2, R6c-2: bloki, pory roku i dźwięk lasu wpięte w hooki; R8a-3: siedlisko w F3; komenda `fauna`.

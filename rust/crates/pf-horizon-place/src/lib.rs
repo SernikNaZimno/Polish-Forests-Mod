@@ -21,6 +21,7 @@ pub mod customize;
 pub mod data;
 pub mod deadwood;
 pub mod erratics;
+pub mod fauna;
 pub mod decoration;
 pub mod forest;
 pub mod freeze;

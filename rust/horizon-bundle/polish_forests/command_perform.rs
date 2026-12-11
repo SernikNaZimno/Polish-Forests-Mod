@@ -8,7 +8,14 @@ fn command(
     ran: &mut bool,
 ) {
     use horizon_world::worldgen::generator::polish_forests::commands as pf;
-    let Some(replies) = pf::perform(command, player.uuid, &player.dimension, player.position) else { return };
+    let fauna = {
+        let mobs: Vec<(String, [f64; 3])> =
+            game.native_mobs(&player.dimension).into_iter().map(|m| (m.kind, m.pos)).collect();
+        pf::fauna(command, player.position, &mobs)
+    };
+    let Some(replies) = fauna.or_else(|| pf::perform(command, player.uuid, &player.dimension, player.position)) else {
+        return;
+    };
     *ran = true;
     for reply in &replies {
         game.native_feedback(text(reply));

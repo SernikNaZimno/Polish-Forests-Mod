@@ -356,9 +356,65 @@ pub mod commands {
         *WORLD.lock().expect("the command world") = Some(world.clone());
     }
 
+    /// The last "Poland" overworld built (the forest ambience reads its habitats too).
+    pub fn world() -> Option<Arc<PolandWorld>> {
+        WORLD.lock().expect("the command world").clone()
+    }
+
     /// The usages with their operator levels, for `native_register_commands`.
     pub fn usages() -> Vec<(String, u8)> {
-        pc::usages()
+        let mut u = pc::usages();
+        u.extend(super::place::fauna::report::usage());
+        u
+    }
+
+    /// `/polishforests fauna [radius]` (Java `FaunaCommand`, R7): `None` when the line is another command, else the
+    /// census of the living mobs of the level (`mobs`: kind, position) around the player. The mod's own animals are
+    /// not in Horizon's world yet, so the census counts the vanilla animals.
+    pub fn fauna(line: &str, position: [f64; 3], mobs: &[(String, [f64; 3])]) -> Option<Vec<Reply>> {
+        use super::place::fauna::{report, Vec3};
+        let mut words = line.split_whitespace();
+        if words.next() != Some("polishforests") || words.next() != Some("fauna") {
+            return None;
+        }
+        let radius = match report::parse_radius(line) {
+            Ok(r) => r,
+            Err(msg) => return Some(vec![Reply::fail(msg)]),
+        };
+        let snapshots: Vec<report::EntitySnapshot> = mobs
+            .iter()
+            .map(|(kind, pos)| {
+                let (ns, path) = kind.split_once(':').unwrap_or(("minecraft", kind.as_str()));
+                report::EntitySnapshot {
+                    type_key: format!("entity.{ns}.{path}"),
+                    category: category(kind),
+                    pos: Vec3 { x: pos[0], y: pos[1], z: pos[2] },
+                    alive: true,
+                    animal: None,
+                }
+            })
+            .collect();
+        let at = Vec3 { x: position[0], y: position[1], z: position[2] };
+        let census = report::census(&snapshots, at, radius);
+        Some(report::report(&census, radius, true))
+    }
+
+    /// The spawn category of a vanilla mob (`EntityType.getCategory`), for the census.
+    fn category(kind: &str) -> super::place::fauna::profile::MobCategory {
+        use super::place::fauna::profile::MobCategory as C;
+        let path = kind.strip_prefix("minecraft:").unwrap_or(kind);
+        match path {
+            "bat" => C::AMBIENT,
+            "axolotl" => C::AXOLOTLS,
+            "glow_squid" => C::UNDERGROUND_WATER_CREATURE,
+            "squid" | "dolphin" => C::WATER_CREATURE,
+            "cod" | "salmon" | "tropical_fish" | "pufferfish" | "tadpole" => C::WATER_AMBIENT,
+            "pig" | "cow" | "mooshroom" | "sheep" | "chicken" | "horse" | "donkey" | "mule" | "skeleton_horse"
+            | "rabbit" | "fox" | "wolf" | "cat" | "ocelot" | "parrot" | "panda" | "polar_bear" | "llama" | "goat"
+            | "frog" | "turtle" | "bee" | "camel" | "sniffer" | "armadillo" | "strider" | "happy_ghast" => C::CREATURE,
+            _ if kind.starts_with("polishforests:") => C::CREATURE,
+            _ => C::MONSTER,
+        }
     }
 
     /// A player's command line (without its slash): `None` when it is not ours, else the immediate replies. A search
@@ -404,5 +460,159 @@ pub mod commands {
     /// The replies of the searches finished since the last call, by player.
     pub fn finished() -> Vec<(u128, Vec<Reply>)> {
         std::mem::take(&mut *REPLIES.lock().expect("the replies"))
+    }
+
+    /// The F3 line of the habitat at a block of the overworld (Java `HabitatDebugEntry`, R8a-3): `None` outside a
+    /// "Poland" overworld. Kept for the last block asked, as Java recomputes only when the feet move.
+    pub fn habitat_line(dimension: &str, feet: [i32; 3]) -> Option<pc::Msg> {
+        static LAST: Mutex<Option<([i32; 3], usize, pc::Msg)>> = Mutex::new(None);
+        if dimension != "minecraft:overworld" {
+            return None;
+        }
+        let world = WORLD.lock().expect("the command world").clone()?;
+        let key = Arc::as_ptr(&world) as usize;
+        let mut last = LAST.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((at, w, line)) = &*last {
+            if *at == feet && *w == key {
+                return Some(line.clone());
+            }
+        }
+        let line = pc::here::HabitatInfo::of(&world, feet[0], feet[1], feet[2]).line();
+        *last = Some((feet, key, line.clone()));
+        Some(line)
+    }
+}
+
+/// The forest ambience of a "Poland" overworld (Java `ForestAmbience`, R6c-2, 02-adapter.md section 25): one listener
+/// per player, ticked from the player's server tick ([[injection]] "ambience"); the voices come from the tall trunks
+/// around the player, by the habitat, the season of the built-in calendar and the part of the day.
+pub mod ambience {
+    use super::commands;
+    use super::place::customize;
+    use super::place::season::ambience::{self as am, AmbienceWorld, EventOutcome, JayOutcome, Listener, PlayerView};
+    use super::place::season::calendar::SeasonState;
+    use super::place::world::PolandWorld;
+    use pf_core::habitat::{Habitat, HabitatBiome};
+    use std::collections::{HashMap, HashSet};
+    use std::sync::Mutex;
+
+    /// What the ambience reads from the server level the player is in.
+    pub trait Level {
+        fn has_chunk(&self, chunk_x: i32, chunk_z: i32) -> bool;
+        /// The first Y above the highest block that blocks motion, leaves not counted (`MOTION_BLOCKING_NO_LEAVES`).
+        fn height_no_leaves(&self, x: i32, z: i32) -> i32;
+        /// Whether the block is in `#minecraft:logs`.
+        fn is_log(&self, x: i32, y: i32, z: i32) -> bool;
+    }
+
+    /// A sound to play: the mod's sound event at a point, category ambient.
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct Sound {
+        pub id: String,
+        pub at: [f64; 3],
+        pub volume: f32,
+        pub pitch: f32,
+    }
+
+    static LISTENERS: Mutex<Option<HashMap<u128, Listener>>> = Mutex::new(None);
+    static SPRINTING: Mutex<Option<HashSet<u128>>> = Mutex::new(None);
+    static ON: Mutex<bool> = Mutex::new(am::GAME_RULE_DEFAULT);
+
+    /// The `forest_ambience` switch of the mod's config (Java's game rule `polishforests:forest_ambience`).
+    pub fn set_options(text: &str) {
+        *ON.lock().unwrap_or_else(|p| p.into_inner()) = customize::forest_ambience(text);
+    }
+
+    /// A player starts or stops sprinting (`native_player_sprint`): a sprinting player startles the jays.
+    pub fn sprint(player: u128, sprinting: bool) {
+        let mut s = SPRINTING.lock().unwrap_or_else(|p| p.into_inner());
+        let set = s.get_or_insert_with(HashSet::new);
+        if sprinting {
+            set.insert(player);
+        } else {
+            set.remove(&player);
+        }
+    }
+
+    /// A player left (`ForestAmbience.forget`).
+    pub fn forget(player: u128) {
+        if let Some(m) = LISTENERS.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+            m.remove(&player);
+        }
+        sprint(player, false);
+    }
+
+    struct World<'a> {
+        level: &'a dyn Level,
+        world: &'a PolandWorld,
+    }
+
+    impl AmbienceWorld for World<'_> {
+        fn has_chunk(&self, chunk_x: i32, chunk_z: i32) -> bool {
+            self.level.has_chunk(chunk_x, chunk_z)
+        }
+        fn height_no_leaves(&self, x: i32, z: i32) -> i32 {
+            self.level.height_no_leaves(x, z)
+        }
+        fn is_log(&self, x: i32, y: i32, z: i32) -> bool {
+            self.level.is_log(x, y, z)
+        }
+        fn habitat(&self, x: i32, _y: i32, z: i32) -> Option<HabitatBiome> {
+            Some(habitat(self.world, x, z))
+        }
+        // No jay of the mod lives in Horizon's world yet (fauna entities, R7-2): the ambience voices the jay itself.
+        fn jay_near(&self, _x: f64, _y: f64, _z: f64) -> bool {
+            false
+        }
+        fn jay_answers(&mut self, _x: f64, _y: f64, _z: f64, _now: i64) -> bool {
+            false
+        }
+    }
+
+    /// The habitat biome of a column (`FaunaHabitat.of`): the classifier's habitat code of its sample.
+    fn habitat(world: &PolandWorld, x: i32, z: i32) -> HabitatBiome {
+        let s = world.sample(x, z);
+        Habitat::biome(world.classifier().classify(&s, x as f64, z as f64))
+    }
+
+    /// One server tick of a player in the overworld at game time `now` and world clock `clock`: the sounds to play.
+    #[allow(clippy::too_many_arguments)]
+    pub fn tick(
+        level: &dyn Level,
+        player: u128,
+        dimension: &str,
+        feet: [f64; 3],
+        eye_y: f64,
+        spectator: bool,
+        now: i64,
+        clock: i64,
+    ) -> Vec<Sound> {
+        if dimension != "minecraft:overworld" || spectator || !*ON.lock().unwrap_or_else(|p| p.into_inner()) {
+            return Vec::new();
+        }
+        let Some(world) = commands::world() else { return Vec::new() };
+        let running = SPRINTING.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|s| s.contains(&player));
+        // The surface habitat only matters to the jay check (every tenth tick, a running player).
+        let surface_habitat =
+            (running && now.rem_euclid(am::JAY_CHECK) == 5).then(|| habitat(&world, feet[0].floor() as i32, feet[2].floor() as i32));
+        let view = PlayerView { x: feet[0], y: feet[1], z: feet[2], eye_y, running_threat: running, surface_habitat };
+        let mut listeners = LISTENERS.lock().unwrap_or_else(|p| p.into_inner());
+        let listener = listeners
+            .get_or_insert_with(HashMap::new)
+            .entry(player)
+            .or_insert_with(|| Listener::new(world.seed(), (player >> 64) as i64, player as i64, now, 1));
+        let sub = SeasonState::built_in(clock).sub_season;
+        let mut w = World { level, world: &world };
+        let out = listener.tick(&mut w, &view, now, clock, sub, 1);
+        let mut sounds = Vec::new();
+        for e in [out.chorus, out.event].into_iter().flatten() {
+            if let EventOutcome::Played(p) = e {
+                sounds.push(Sound { id: p.sound.id(), at: [p.x, p.y, p.z], volume: p.volume, pitch: p.pitch });
+            }
+        }
+        if let Some(JayOutcome::Screech { x, y, z, volume, pitch }) = out.jay {
+            sounds.push(Sound { id: am::ModSound::JAY.id(), at: [x, y, z], volume, pitch });
+        }
+        sounds
     }
 }
