@@ -2236,3 +2236,39 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **N1-c (`load` runda 1 z EXIT 1):** liczby 11 miejsc REAL z rundy 1 uznane (STALL dopiero przy zapisie świata na wyjściu, DP-272); `load` bez progu w kroku, więc ocena z rundy 2 i REAL z obu rund.
 - **N1-d (spis fauny):** pełny spis Q3 nr 16 przeniesiony do partii Q4 (za mało czasu w nocy 2); bez wpływu na wejście DR3 i FA-A.
 - **N1-e (wykluczenia uruchamiacza):** każdy worktree pomiaru (`pl-n1`, `pl-pre-*`) musi być w wykluczeniach `game.ps1` / `games.ps1` przed startem nocy — inaczej próbnik bierze własną JVM przebiegu za drugą pracę (strata ok. 3,5 h w N1).
+
+### I.35 Drobne wybory kroku W1S2 (tor W1, partia Q4, 2026-12-11; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/w1/W1S2.md` (etap 1 i 2); stan w `docs/07` „Stan po partii Q4”. Wybory W1S z I.29 znów obowiązują (W1S wraca razem z W1S2), DP-248 … DP-254 znów otwarte.
+
+- **W1S2-a (miejsce mieszania):** przy opcji przejścia gleb liczone na końcu TERRAIN razem z profilem, nie przed dekoracją; dekoracja przy opcji nie zapisuje gleby (usuwa zależność od stanu sąsiednich chunków i bufora `ChunkEcotones`, DP-270).
+- **W1S2-b (kody mieszania):** liczone z zoomu biomów wanilii na Y 319 (`blendCodes`, z lasami siedliskowymi i otwartym terenem), nie czytane z kodów siedlisk chunka ani sąsiadów; różnią się od kodów siedlisk tylko tam, gdzie biom wanilii zmienia się z wysokością (stoki, szczyty), a tam profil zwykle nie ma wierzchu mieszania.
+- **W1S2-c:** równiny śnieżne pomijane także w mieszaniu (jak w profilu, runda 1 W1S).
+- **W1S2-d (stabilne remisy klimatu):** tylko w światach z opcją wł. i tylko we własnych odczytach lasów (`StableClimateTies`, `VanillaForestsBiomeSource.stableResolver`: siatka `ForestBlend`, `blendCodes`, `hostCodes`, siedliska sąsiadów, lasy stanowisk, baza wanilii); biomy zapisywane w chunkach i biomy żłobienia zostają wanilii (przy dokładnym remisie zależne od podpowiedzi wątku, jak w wanilii); światy bez opcji jak 1.0.
+- **W1S2-e:** spis gleb (`W1SoilCensus`, tylko gametest) zapisuje chunki asynchronicznie na czas spisu (zawieszenie zapisu na HDD SMR, DP-246).
+
+### I.36 Drobne wybory kroku H2 (tor HG, partia Q4, 2026-12-11; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/hg/H2.md`; zamyka DP-268, DP-269, DP-212, DP-245 (DP-238 częściowo).
+
+- **H2-a (działka prób agresji):** `fauna -Psites=aggression` wyrównuje w swoim świecie kwadrat 45 × 45 kolumn wokół miejsca `oak_hornbeam_1` (trawa na wysokości gruntu miejsca na 3 blokach ziemi, nad nią wszystko usunięte do szczytu kolumny); generacja i inne próby bez zmian.
+- **H2-b (zasięg ciosu dzika):** zasięg wanilii na boki plus `REACH_UP` 0,55 bloku nad pudłem dzika (gracz na stopniu 1 bloku osiągalny, na bloku z płytą i wyżej nie), z linią wzroku (`hasLineOfSight`) przy każdym ataku samca, lochy i watahy; mniej agresji niż „zawsze”, nie więcej.
+- **H2-c (strażnik gametestów):** próg „bez ticku” 120 s (`CLOSE_SECONDS`), gdy wątek jest w `MinecraftServer.halt` / `IntegratedServer.halt` albo `Minecraft.disconnect*`, dla wszystkich client gametestów; prawdziwe zawieszenie przy zamykaniu kończy się po 120 s zamiast 20 s; `-PgametestStall=120` przy `vanilla_forests` opcjonalne (większa wartość wygrywa).
+- **H2-d (spis fauny w częściach):** `-Psites=census,part1` … `part5` (REAL N, REAL D, GAMEPLAY N z próbami, GAMEPLAY D, świat „Default + Polish Forests” z KFA-4); bez `partN` pełny spis jak dotąd. Tablica DR2 wiewiórki raz na ziarno świata w przebiegu — w pełnym przebiegu i w `-PfaunaOnly=squirrel` odpada 3 z 5 różnych tablic (tablica zależy od położenia), mniejsze pokrycie za oszczędność czasu; podział na części pokrycia nie traci. Do decyzji przy CP-M3-1.
+
+### I.37 Drobne wybory kroku WY1 (tor WY, partia Q4, 2026-12-11; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/WY/WY1.md` (zmiany tylko w `CHANGELOG.md`, `README.md`, `docs/modrinth/description.md`).
+
+- **WY1-a:** punkt W1S w `CHANGELOG.md` zostaje pod komentarzem HTML, poza README i opisem Modrinth; skoro W1S wraca w Q4 (W1S2), INT odsłania go przy zamknięciu partii, gdy przebiegi W1S2 przejdą (inaczej usunąć).
+- **WY1-b:** uwagi o `/locate biome` i brakujących stworzeniach tylko w „Known issues”.
+
+### I.38 Drobne wybory INT w etapie 1 partii Q4 (scalenie i przygotowanie przebiegów, 2026-12-12; termin CP-M3-1)
+
+Źródło: zlecenie partii Q4; stan w `docs/07` „Stan po partii Q4”.
+
+- **Q4-a (commity scalenia):** jak Q2-a i Q3-a — scalone końce gałęzi z propozycjami „stan: zamknięty”: W1 `f06f258` (za `c881ea4`), HG `2a575c4` (za `3440646`), WY `cb9ef8a` (za `86dc1c0`; propozycja WY1 tylko w końcu gałęzi, w katalogu `docs/research/v11/tory/WY/`); różnica to wyłącznie pliki `docs/research/v11/tory/**`. Bez konfliktów.
+- **Q4-b (datagen i rejestr):** `runDatagen`: zmienione tylko `en_us.json` / `pl_pl.json` (+4 klucze `polishforests.w1_options.*` w każdym, powrót W1S); `checkDatagen` zielony (4844 pliki); migawka rejestru bez zmian (`RegistrySnapshotTest` zielony bez `-PwriteRegistrySnapshot`: opcja gleb to pole kodeka, H2 i WY1 nie dodają wpisów).
+- **Q4-c (zestaw `determinism`):** referencja bez gleb = `handoff/v11/INT/Q3/determinism/plain.txt` (kod Q3 po cofnięciu W1S, `-Pmodes=w1_soils_off`): bez paczki i z C2ME z `-Pmodes=w1_soils_off` 0 różnic (KF-3; W1S2 i H2 nie zmieniają świata bez opcji ani „Polski”); z opcją wł. (`-Pscales=w1`, bez `-Pmodes`) świat 1 = świat 2 w kolejności stałej, teren 0 — ten przebieg daje nową referencję W1 z glebami; z C2ME wobec niej.
+- **Q4-d (fauna):** `fauna -Psites=aggression` dwa razy z rzędu; przebieg kontrolny `fauna -Psites=census,part3` (limit 80 min, DP-245) zamiast pełnego `fauna`; pełny spis Q3 nr 16 (przeniesiony z N1) nocą jako `census,all` albo w pięciu częściach (te same światy, pokrycie bez zmian).
+- **Q4-e (A/B nr 1):** sterownik `handoff/v11/INT/AB1/run_ab_v11.sh` (wzór sterowników OP1/OP2 — oryginały `handoff/OP2` nie zachowały się, odtworzone z opisu w `docs/04` „Stan po FA10/OP1/OP2” i ze sterowników N1/Q3) z poprawką próbnika DP-211; bazy M2 (`pl-m2-baseline`) i 1.0.0 (`d5861b8`, worktree `pl-pre-v11`); bez bramki DRG (krok DRG nie powstał, I.34 N1-b).
