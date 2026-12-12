@@ -2226,3 +2226,13 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **Q3-m (referencja `determinism`):** `handoff/v11/INT/Q3/determinism/plain.txt` (kod `d7d3f83`; przebieg nr 2 szedł z `w1_soils_off`, więc po cofnięciu W1S świat bez paczki powinien być ten sam — nie powtarzane, sprawdzi pierwszy `determinism` partii Q4) jest referencją dla partii Q4; referencja okien W1 z glebami (`determinism_w1soils/`) nieważna.
 - **Q3-n (datagen po cofnięciu):** `runDatagen` usuwa 4 klucze `polishforests.w1_options.*`; migawka rejestru bez zmian (W1S nie dodawał linii), `+1` FA-A zostaje.
 
+
+### I.34 Drobne wybory INT po nocy N1 (pomiary quiet bramek DR2 i DR3, `load`, 2026-12-12; termin CP-M3-1)
+
+Źródło: zlecenie zamknięcia nocy N1; wyniki w `docs/07` „Stan po nocy N1”, logi w `handoff/v11/INT/N1/` (`results.md`, `exits.log`), `Q2/cost_q2.md`, `Q3/cost_q3_gate.md`.
+
+- **N1-a (bramka DR2 przy medianie buczyny 1,048):** mediana REAL buczyny ponad 1,02, ale próg leży w przedziale rund [0,970–1,092], więc według §5.3 docs/05 bramka przechodzi (GAME 1,014, grąd 0,996 / 0,993); łęg wiązowo-jesionowy z całym przedziałem ponad 1,02 tylko do obserwacji (DP-274), bo nie jest lasem pomiaru.
+- **N1-b (bramka DR3 ze słabym dowodem):** formalnie PASS (grąd REAL 1,006, 1,00 w przedziale [0,763–1,033]; buczyna 0,991), choć w parach poprawnie sąsiednich (r2, r4) grąd ok. 1,03, a r1 i r3 są rozbite incydentem uruchamiacza i czekaniem na ciszę. Nie wracamy do `THICKET_KEEP` 40/64 (tylko przy wyraźnej porażce); `gate_failed` = nie, krok DRG nie potrzebny; czysta powtórka 2 rund ABBA DR3 zalecana (wpis w `quiet-pending.md`), wynik wchodzi do decyzji DR-R po A/B nr 1.
+- **N1-c (`load` runda 1 z EXIT 1):** liczby 11 miejsc REAL z rundy 1 uznane (STALL dopiero przy zapisie świata na wyjściu, DP-272); `load` bez progu w kroku, więc ocena z rundy 2 i REAL z obu rund.
+- **N1-d (spis fauny):** pełny spis Q3 nr 16 przeniesiony do partii Q4 (za mało czasu w nocy 2); bez wpływu na wejście DR3 i FA-A.
+- **N1-e (wykluczenia uruchamiacza):** każdy worktree pomiaru (`pl-n1`, `pl-pre-*`) musi być w wykluczeniach `game.ps1` / `games.ps1` przed startem nocy — inaczej próbnik bierze własną JVM przebiegu za drugą pracę (strata ok. 3,5 h w N1).

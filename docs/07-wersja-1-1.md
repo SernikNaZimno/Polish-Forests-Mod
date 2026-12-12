@@ -210,7 +210,7 @@ Nie scalone (następna partia): FA-A (`v11/hg`), W1S (`v11/w1`).
 | 12 | `fauna -PfaunaOnly=squirrel` | TIMEOUT 35 min (przewidziany, DP-238) — tablica PASS | tablica DR2: 12 wiewiórek żywych, utknięte 0, 198 próbek na pniach osiki |
 | 13 | `slice -Psites=snow_under_trees` z całą paczką | **PASS** (już z poprawką priorytetu mixinu) | Serene Seasons 26.1.2.0.12, Snow Under Trees 1.7.1, C2ME 0.4.2-alpha.0.88; śnieg pod koronami 307, bloki moda zamienione w śnieg 0, hak odmówił 278223 razy; ostrzeżenia jak w P6 |
 | 14 | `checkDatagen`, `checkArt` | nie powtarzane | runda poprawek nie zmienia datagenu ani `tools/art` |
-| 15–16 | bramka kosztu ABBA DR2, przebieg W1 | **odłożone do nocy** | przebiegi `machine` trwały do rana; wpis „DR2 (partia Q2)” w `quiet-pending.md` |
+| 15–16 | bramka kosztu ABBA DR2, przebieg W1 | **odłożone do nocy** | przebiegi `machine` trwały do rana; wpis „DR2 (partia Q2)” w `quiet-pending.md`. **Zamknięte (nr 15):** ABBA DR2 PASS w nocy N1 (zob. „Stan po nocy N1”); przebieg W1 (nr 16) nadal otwarty |
 
 **Runda poprawek (commity na `main`):**
 
@@ -222,13 +222,13 @@ Nie scalone (następna partia): FA-A (`v11/hg`), W1S (`v11/w1`).
 **Ocena kroków:**
 
 - **DR4R — zamknięty** (z odstępstwami DR4R-m, DR4R-o i Q2-h): `vanilla_forests` PASS (0 drewna wanilii, 18 lasów), `determinism` bez paczki — teren 0, okna W1 tylko `F`/`W`/`f`; z C2ME po poprawkach start bez błędu, kolejność stała 0 różnic, wobec przebiegu bez paczki tego samego kodu PASS (okno nad gruntem ≤ 10 kolumn, teren poza znanymi obszarami ≤ 9 bloków). Dwie usterki blokujące (start z C2ME, wyjątek palety z zFastNoise) poprawione w rundzie poprawek.
-- **DR2 — zamknięty, bramka kosztu otwarta (noc):** teren 0, „Polska” zmienia się tylko w strefie `S`; karta ✗ 245, nowe 0; `saplings` (powtórka), `samples`, `felling` (treść), tablica wiewiórek PASS; ABBA ≤ 1,02 do zrobienia w nocy.
+- **DR2 — zamknięty, bramka kosztu otwarta (noc):** teren 0, „Polska” zmienia się tylko w strefie `S`; karta ✗ 245, nowe 0; `saplings` (powtórka), `samples`, `felling` (treść), tablica wiewiórek PASS; ABBA ≤ 1,02 do zrobienia w nocy. **Zamknięte:** bramka PASS w nocy N1 (grąd 0,996, buczyna 1,048 z 1,02 w przedziale rund; „Stan po nocy N1”).
 - **H1 — zamknięty:** `deadwood` unsupported 0, `snow_under_trees` z Serene Seasons .12 i Snow Under Trees 1.7.1 PASS, `vanilla_forests` z DP-223 PASS.
 - **FA-M — zamknięty:** `ui` +16 przedmiotów (6 mięs), `MeatTest` w pełnym zestawie; zachowanie zwierząt bez zmian (próby `fauna` do limitu bez utkniętych).
 
 **Odstępstwa:** przebieg z C2ME porównany ostatecznie z `plain.txt` tej samej partii, nie z referencją 1.0 (porównanie między zestawami modów nie zna stref kroku, Q2-h); `fauna` i `fauna -PfaunaOnly=squirrel` skończone limitem czasu (ocena z logu); `felling` bez czystego EXIT 0 (IO dysku, DP-246); powtórki `saplings` i `felling` z `-PgametestStall=120`. Kolejność przebiegów: część rundy poprawek (zmiana priorytetu mixinu i testu W1) weszła do drzewa w trakcie przebiegów 6–13 (bez wpływu na nie: priorytet działa tylko przy konflikcie z C2ME, test W1 tylko w `determinism`). INT przy starcie etapu 2 omyłkowo uruchomił drugą kopię przebiegu nr 2 (zatrzymana po 1 min; początek `q2_det_plain.log` i `q2_det_plain_latest.log` pochodzą z tej kopii, wynik i liczby z końca logu — z przebiegu uruchamiacza).
 
-**Otwarte:** bramka kosztu ABBA DR2 (noc, `quiet-pending.md`); A/B W1 z lasami siedliskowymi (nr 1 1.1); DP-245, DP-246, DP-247 (`docs/04`); FA-A i W1S — następna partia.
+**Otwarte:** ~~bramka kosztu ABBA DR2 (noc, `quiet-pending.md`)~~ — zamknięta, PASS (noc N1, „Stan po nocy N1”); A/B W1 z lasami siedliskowymi (nr 1 1.1); DP-245, DP-246, DP-247 (`docs/04`); FA-A i W1S — następna partia.
 
 ## Stan po partii Q3 (2026-12-10: etap 1 scalenie, etap 2 ocena; W1S cofnięte)
 
@@ -287,8 +287,8 @@ Baza partii: `2475c13` (`main` po partii Q2). Scalone (`git merge --no-ff`, kole
 | 15a′ | trzy powtórki INT z poprawkami ustawienia próby | EXIT 1 w każdej; **każda z 6 prób przeszła co najmniej raz** | `q3fix_aggression`: obrona watahy uderzenia 4 (20 → 8), prawdziwa szarża 1 uderzenie i ucieczka, odyniec, *Peaceful*, reguła wył. — PASS; ostrzeżenie 0 (gracz zatrzymany 10,6 bloku od lochy). r2 i r3: ostrzeżenie PASS (2,6 bloku, 0 obrażeń), odyniec PASS (r3: 2 uderzenia, 20 → 14), *Peaceful* i reguła wył. 0 ataków; „young of a sounder” — gracz 3–4 bloki nad obrońcami, uderzenia 0; „real charge” — gracz po podejściu 1 blok wyżej, szarża bez uderzenia (DP-269) |
 | 15b | spis kontrolny `fauna` | TIMEOUT 100 min, ocena z logu | 0 `FAIL`, utknięte 0, REAL N i D skończone |
 | 15c | `fauna -PfaunaOnly=squirrel` | TIMEOUT 35 min (przewidziany) — PASS z logu | 12 z 12 wiewiórek żywych, utknięte 0, 223 próbki na pniach osiki, 94,1% w drzewach |
-| 16 | pełny spis fauny `-Psites=census,all` | **odłożony do nocy** | `quiet-pending.md` |
-| 17–19 | ABBA DR3, `-PstandCostSet=young`, `load` | **odłożone do nocy** (23–8) | „bramka kosztu odłożona do nocy”; wpis „DR3 (partia Q3)” |
+| 16 | pełny spis fauny `-Psites=census,all` | **odłożony do nocy** | `quiet-pending.md`; w nocy N1 zabrakło czasu — **przeniesiony do partii Q4** („Stan po nocy N1”) |
+| 17–19 | ABBA DR3, `-PstandCostSet=young`, `load` | **odłożone do nocy** (23–8) | „bramka kosztu odłożona do nocy”; wpis „DR3 (partia Q3)”. **Zamknięte w nocy N1:** ABBA PASS (słaby dowód w grądzie), `young` PASS, `load` 2 rundy (raport) — „Stan po nocy N1” |
 | 20 | `checkArt`, `checkSound` | **PASS** | 254 tekstury |
 | 21 | `runDatagen` po cofnięciu W1S (heavy) | **PASS** | zmienione tylko `en_us.json` / `pl_pl.json`: −4 klucze `polishforests.w1_options.*` (W1S nie dodawał linii rejestru, migawka bez zmian) |
 
@@ -303,10 +303,32 @@ Baza partii: `2475c13` (`main` po partii Q2). Scalone (`git merge --no-ff`, kole
 
 **Ocena kroków:**
 
-- **DR3 — zamknięty, bramka kosztu otwarta (noc):** teren 0, „Polska” zmienia się tylko w strefie `Y`, okna W1 0 różnic; z C2ME PASS; `slice -Psites=young` 0 problemów, bloki sadzonek 0; karta ✗ 238 (≤ 245), kolumny stadiów bez ✗ w N2 i N10, `N1` upraw poniżej 40 (DR3-l, DP-260 — odstępstwo do CP-M3-1); `habitats` po poprawce testu PASS; `ui`, `present_day`, `ecotones`, `vegetation`, `vanilla_forests` (W1 bez stadiów) PASS; wiewiórka bez utknięć. Odstępstwo: 6 nowych ✗ poza kolumnami stadiów na brzegu tolerancji (Q3-j, DP-271).
+- **DR3 — zamknięty, bramka kosztu otwarta (noc):** teren 0, „Polska” zmienia się tylko w strefie `Y`, okna W1 0 różnic; z C2ME PASS; `slice -Psites=young` 0 problemów, bloki sadzonek 0; karta ✗ 238 (≤ 245), kolumny stadiów bez ✗ w N2 i N10, `N1` upraw poniżej 40 (DR3-l, DP-260 — odstępstwo do CP-M3-1); `habitats` po poprawce testu PASS; `ui`, `present_day`, `ecotones`, `vegetation`, `vanilla_forests` (W1 bez stadiów) PASS; wiewiórka bez utknięć. Odstępstwo: 6 nowych ✗ poza kolumnami stadiów na brzegu tolerancji (Q3-j, DP-271). **Bramka zamknięta:** ABBA DR3 PASS według reguły przedziału (§5.3), plan stadiów młodych 0,15–0,35 ms na chunk (≤ 1,46), `load` raport — „Stan po nocy N1”.
 - **FA-A — wchodzi z otwartą próbą:** `BoarAggressionTest` zielony w pełnym zestawie (nr 1b); ostrzeżenie bez obrażeń, prowokacja z obrażeniami, obrona watahy, prawdziwa szarża, *Peaceful* 0, reguła wyłączona 0 — każde zachowanie potwierdzone co najmniej raz w powtórkach; porażki dotyczą ustawienia gracza na nierównym gruncie miejsca próby (DP-268) i ciosu przy graczu 1 blok wyżej (DP-269, mniej agresji, nie więcej) — oba drobne według progu przeglądu.
 - **W1S — cofnięty** (wyżej).
 
 **Odstępstwa:** W1S cofnięte (opcja gleb W1 nie wchodzi w Q3); karta z 6 nowymi ✗ poza kolumnami stadiów (kryterium etapu 1 „nowe ✗ poza kolumnami stadiów blokują DR3” złagodzone do progu przeglądu: wartości przy brzegu tolerancji, bez widocznej usterki — Q3-j); `fauna -Psites=aggression` bez EXIT 0 (ocena z treści trzech powtórek); spisy `fauna` i `-PfaunaOnly=squirrel` skończone limitem czasu (ocena z logu, jak w Q2); karta i `habitats` po poprawce testów powtórzone z `-PgametestStall=180`; paczka dev 2 nie zbudowana (W1S cofnięte, bramka kosztu DR3 otwarta).
 
-**Otwarte:** bramki kosztu ABBA DR2 (Q2) i DR3, miejsca `-PstandCostSet=young`, `load` i pełny spis fauny (noc, `quiet-pending.md`); W1S do ponownego scalenia po poprawce toru W1 (DP-270); DP-268, DP-269 (FA-A), DP-271 (karta), DP-260 (gęstość upraw) do CP-M3-1; paczka dev 2.
+**Otwarte:** ~~bramki kosztu ABBA DR2 (Q2) i DR3, miejsca `-PstandCostSet=young`, `load`~~ — zamknięte w nocy N1 (PASS, „Stan po nocy N1”); pełny spis fauny przeniesiony do partii Q4; W1S do ponownego scalenia po poprawce toru W1 (DP-270); DP-268, DP-269 (FA-A), DP-271 (karta), DP-260 (gęstość upraw) do CP-M3-1; paczka dev 2.
+
+## Stan po nocy N1 (pomiary quiet; noc 1: 2026-12-10 23:00 – 12-11 08:00, noc 2: 12-11 23:00 – 12-12 03:33)
+
+**Zakres:** zaległe pomiary z `quiet-pending.md` — (a) bramka ABBA DR2 z partii Q2 (`Q2/runs.md` nr 15), (b) partia Q3 nr 17–19 (ABBA DR3, `-PstandCostSet=young`, `load`), (c) pełny spis fauny Q3 nr 16. Uruchamiacz w worktree `D:/MyProjects/Polish Forests/pl-n1` (head `93ec180`), bazy `pl-pre-q2` (`d5861b8`) i `pl-pre-q3` (`2475c13`); slot quiet, strażnik gry przed każdym przebiegiem. Wyniki: `handoff/v11/INT/N1/results.md`, `exits.log`, `Q2/cost_q2.md`, `Q3/cost_q3_gate.md`, `Q3/cost_young_head.txt`, `N1/n1_load_r1.log`, `n1_load_r2.log`. Kod moda bez zmian, w nocy nic nie commitowano. Dysk: projekt na D: (HDD ST4000DM004); pre i head każdej bramki mierzone tej samej nocy (ABBA), więc porównanie ważne.
+
+**Noc 1:** tylko rundy 1–3 bramki DR2 (runda 4 czekała na ciszę od 04:49 do końca nocy: obce obciążenie CPU 40–85%, GPU 6–87%, bez gry); wynik tymczasowy, Q3 nieruszone. **Noc 2:** bramka DR2 dokończona (4 rundy, `q2_cost` EXIT 0 23:00), potem nr 17–19; uruchamiacz skończył o 03:32:49.
+
+| Przebieg | Wynik | Liczby |
+|---|---|---|
+| (a) ABBA DR2, `-PstandCostSet=all`, 4 × 15, `d5861b8` → `93ec180` | **PASS** | grąd (`oak_hornbeam`) REAL 0,996 [0,943–1,080], GAME 0,993 [0,946–1,104]; buczyna (`lowland_beech`) REAL **1,048** [0,970–1,092], GAME 1,014 [0,969–1,150] — mediana REAL ponad 1,02, ale 1,02 leży w przedziale rund, więc według §5.3 docs/05 nie porażka; wszystkie miejsca 0,963 [0,911–1,030] (zysk 3,7%); części: plan drzewostanu 1,066, terytoria 0,910, luki 0,953, planer drzew 0,937, otwarty teren 0,984, korzenie 0,937. Do obserwacji (nie las pomiaru): łęg wiązowo-jesionowy REAL 1,053 [1,036–1,105] — cały przedział ponad 1,02 (DP-274); kosodrzewina GAME 1,091 [1,025–1,119] przy 0,07–0,08 ms na chunk (pomijalne). Spadki ze zmiany palet: świerczyna górska REAL 0,184, łęg jesionowo-olszowy GAME 0,493, olsza szara 0,648 / 0,765 |
+| (b17) ABBA DR3, `-PstandCostSet=gate`, 4 × 15, `2475c13` → `93ec180` | **PASS (reguła przedziału), dowód słaby** | buczyna REAL 0,991 [0,755–1,023], GAME 0,978 [0,744–1,041]; grąd REAL **1,006** [0,763–1,033], GAME 0,998 [0,749–1,038] — 1,00 w przedziale rund; wszystkie miejsca 0,983 [0,756–1,028] (zysk 1,7%); części: plan drzewostanu 0,885, terytoria 0,937, luki 0,946, planer drzew 0,946, otwarty teren 0,933, korzenie 0,918. Grąd według rund (REAL/GAME): r1 0,981/0,966, r2 1,030/1,030, r3 0,763/0,749, r4 1,033/1,038 — w parach poprawnie sąsiednich (r2, r4) grąd ok. **1,03**, czyli ok. 3% ponad progiem; r1 rozbita incydentem uruchamiacza (pre 23:03, head 02:37), r3 odstająca (head czekał 1842 s na ciszę) |
+| (b18) `costTest -PstandCostSet=young` (head) | **PASS** | plan drzewostanu, mediana ms na chunk: REAL zrąb 0,180, uprawa 0,164, młodnik 0,237; GAME zrąb 0,147, uprawa 0,191, młodnik 0,351 (≤ 1,46); sam plan wydzieleń 0,049–0,067; liście na chunk: młodnik 531 / 595, uprawa 160 / 151, zrąb 0 wobec grądu dorosłego ok. 1700 i buczyny 2161 (≤ grąd) |
+| (b19) `load` z C2ME, 2 rundy (`performance -Psites=slice -PloadOnly -Pcaves=off -Poptimization`) | **raport** (bez progu w kroku) | r1 EXIT 1: 11 miejsc REAL zmierzonych, potem STALL strażnika przy zapisie świata na HDD przy wyjściu (3969 chunków do rozładowania, „no tick for 22 s”) — nie błąd generowania, połowa GAME nie poszła (DP-272); r2 EXIT 0, pełna. Chunki na sekundę REAL r1 / r2: 92–146 (średnio 125,6 / 127,4; najwolniej grąd 92,0 / 102,3); GAME r2 128–227 (średnio 164,5). Sterta po GC 663–712 MB. Które miejsca leżą w stadium młodym — **nieustalone** (log `load` nie niesie klasy wieku; DP-273). Próg CP-B ≥ 0,7 × M2 sprawdza A/B nr 1 |
+| (c) pełny spis fauny Q3 nr 16 | **przeniesiony do partii Q4** | o 03:32 zostało 268 min, spis potrzebuje ok. 345 min |
+
+**Werdykty bramek (docs/05 §5.3, porażka dopiero poza przedziałem par rund):** DR2 ≤ 1,02 — **PASS**; DR3 ≤ 1,00 — **PASS**, ale dowód dla grądu słaby (pary sąsiednie ok. 1,03). Wycofanie do `THICKET_KEEP` 40/64 tylko przy wyraźnej porażce — nie teraz; czysta powtórka 2 rund ABBA DR3 zalecana przy najbliższej wolnej nocy albo razem z A/B nr 1 (wpis w `quiet-pending.md`). DR-R nadal według reguły po A/B nr 1.
+
+**Incydent uruchamiacza:** `games.ps1` nie wykluczał worktree `pl-n1`, więc próbnik uznał JVM przebiegu head za „drugą pracę” i powtarzał „r1 head” ok. 55 razy (23:06–02:34, ok. 3,5 h straty). Poprawione w `game.ps1` i `games.ps1` pod `INT/N1`, `INT/Q2`, `INT/Q3` (uruchamiacz przejął poprawkę bez restartu). Poza repozytorium; wniosek dla następnych nocy: każdy nowy worktree pomiaru dopisywać do wykluczeń przed startem.
+
+**Czekanie na grę użytkownika: 0 min** (strażnik nie wykrył gry w żadnej nocy). Czekanie na ciszę z powodu obcego obciążenia CPU/GPU: noc 1 ok. 190 min (runda 4 DR2 nie doczekała), noc 2 do ok. 31 min (r3 head DR3).
+
+**Otwarte:** pełny spis fauny (partia Q4); przebieg kontrolny W1 / koszt DR4R (`Q2/runs.md` nr 16, w N1 nieuruchomiony — A/B nr 1 albo następna noc); czysta powtórka 2 rund ABBA DR3 (zalecana, nie blokuje); miejsca `load` w stadiach młodych (DP-273); DP-272, DP-274; paczka dev 2 (bramka DR3 zamknięta, czeka na INT).
