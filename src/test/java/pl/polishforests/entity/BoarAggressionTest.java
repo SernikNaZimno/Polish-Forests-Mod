@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 import pl.polishforests.block.GameRegistries;
 import pl.polishforests.block.RegistrySnapshot;
@@ -99,5 +101,33 @@ class BoarAggressionTest {
 	@Test
 	void theGameRuleIsOnByDefault() {
 		assertTrue(RegistrySnapshot.lines().contains("gamerule polishforests:boar_aggression type=boolean default=true"));
+	}
+
+	/** A box of width w and height h standing at (x, y, z) (feet in the middle of its bottom). */
+	private static AABB box(double x, double y, double z, double w, double h) {
+		return new AABB(x - w / 2, y, z - w / 2, x + w / 2, y + h, z + w / 2);
+	}
+
+	@Test
+	void theStrikeReachesAPlayerOnAStepOfOneBlockButNotHigher() throws ReflectiveOperationException {
+		// The sideways reach is vanilla's (Mob.DEFAULT_ATTACK_REACH).
+		java.lang.reflect.Field f = Mob.class.getDeclaredField("DEFAULT_ATTACK_REACH");
+		f.setAccessible(true);
+		assertEquals(f.getDouble(null), BoarAggression.REACH, 1e-12);
+		AABB boar = box(0, 64, 0, 0.9, 0.95);
+		// Beside the boar, at its height: in reach up to its box plus the reach plus half of the player's width.
+		double edge = 0.45 + BoarAggression.REACH + 0.3;
+		assertTrue(BoarAggression.inReach(boar, box(edge - 0.05, 64, 0, 0.6, 1.8)));
+		assertFalse(BoarAggression.inReach(boar, box(edge + 0.05, 64, 0, 0.6, 1.8)), "beyond the reach");
+		// DP-269: the player on a step of one block right in front of the boar: vanilla's box (grown only sideways) misses him.
+		AABB onStep = box(1.2, 65, 0, 0.6, 1.8);
+		assertFalse(boar.inflate(BoarAggression.REACH, 0, BoarAggression.REACH).intersects(onStep), "vanilla's reach misses him");
+		assertTrue(BoarAggression.inReach(boar, onStep), "the boar reaches him");
+		// A block and a slab or two blocks higher: never.
+		assertFalse(BoarAggression.inReach(boar, box(1.2, 65.5, 0, 0.6, 1.8)));
+		assertFalse(BoarAggression.inReach(boar, box(1.2, 66, 0, 0.6, 1.8)));
+		// A player one block lower is reached as by vanilla.
+		assertTrue(BoarAggression.inReach(boar, box(1.2, 63, 0, 0.6, 1.8)));
+		assertTrue(BoarAggression.REACH_UP < 0.6, "less than a block and a slab above the boar's 0.95");
 	}
 }

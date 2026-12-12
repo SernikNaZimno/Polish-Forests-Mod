@@ -133,13 +133,23 @@ final class SquirrelTrials {
 
 	// ------------------------------------------------------------------ life in the trees
 
+	/** Step H2 of track HG (1.1, DP-245): the world seeds whose board of step DR2 ran in this run. */
+	private final java.util.Set<Long> boardSeeds = new java.util.HashSet<>();
+
 	/** Every trial of the squirrel at one place of a world (the MSPT scene apart). */
 	void all(TestSingleplayerContext sp, String label, int x, int z) {
 		int[] at = mixedPine(sp, x, z);
 		life(sp, label, at[0], at[1]);
 		flight(sp, label, at[0], at[1]);
-		// Step DR2 (R-M3-13): the new trees of the step, the slender aspen and the sessile oak, on a cleared board.
-		board(sp, label, at[0], at[1]);
+		// Step DR2 (R-M3-13): the new trees of the step, the slender aspen and the sessile oak, on a cleared board. Step H2 of
+		// track HG (1.1, DP-245): once per world seed of a run (the four "Poland" worlds share the seed of the slice: the same
+		// planner with the same seed, a cleared board, the same trial; the vanilla world has its own seed).
+		long seed = sp.getServer().computeOnServer(s -> s.overworld().getSeed());
+		if (boardSeeds.add(seed)) {
+			board(sp, label, at[0], at[1]);
+		} else {
+			census.line("%s squirrels: the board of step DR2 already ran with seed %d in this run (DP-245)", label, seed);
+		}
 	}
 
 	/** The nearest mixed pine forest to the place (the search of find biome), or the place itself. */

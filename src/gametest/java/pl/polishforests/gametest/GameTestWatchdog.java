@@ -32,7 +32,8 @@ import pl.polishforests.PolishForests;
  * the process uses at least {@value #BUSY_CORES} of a core.
  * <ul>
  * <li><b>Stall</b>: no tick for {@code stallSeconds} (default {@value #STALL_SECONDS_DEFAULT}, {@code -PgametestStall=<s>})
- * and no test work, or no tick for {@value #BUSY_SECONDS} s even with test work (a loop that never ends). The watchdog
+ * and no test work ({@value #CLOSE_SECONDS} s while a world closes, step H2), or no tick for {@value #BUSY_SECONDS} s even
+ * with test work (a loop that never ends). The watchdog
  * writes every thread's full stack and locks to {@code build/gametest-stall/stall-<time>.txt}, logs the test, client and
  * server threads, and halts the game with exit status {@value #STALL_EXIT} (the Gradle task fails).
  * <li><b>Heartbeat</b>: every {@value #HEARTBEAT_SECONDS} s one line {@code [watchdog] alive: …} with the ticks of that
@@ -47,6 +48,13 @@ import pl.polishforests.PolishForests;
 public final class GameTestWatchdog implements ClientModInitializer {
 	static final int STALL_SECONDS_DEFAULT = 20;
 	static final int BUSY_SECONDS = 600;
+	/**
+	 * Step H2 of track HG (1.1, DP-212): the stall limit (s) while a world closes (the client halting the integrated server
+	 * when a test leaves its world): on a busy machine the server thread may wait in its last phase for over 20 s
+	 * ({@code vanilla_forests}, step OP2: a STALL in {@code IntegratedServer.halt}, the repeat with 120 s passed). A larger
+	 * {@code -PgametestStall} wins.
+	 */
+	static final int CLOSE_SECONDS = 120;
 	static final double BUSY_CORES = 0.1;
 	static final int HEARTBEAT_SECONDS = 10;
 	static final double GAP_REPORT_SECONDS = 3;
@@ -144,7 +152,8 @@ public final class GameTestWatchdog implements ClientModInitializer {
 				int window = (int) Math.min(Math.max(1, Math.floor(gap)), Math.min(stall, second - 1));
 				double cores = window <= 0 ? 0
 						: (cpu[(int) (second % cpu.length)] - cpu[(int) ((second - window) % cpu.length)]) / 1e9 / window;
-				if (gap >= stall && (work == null || cores < BUSY_CORES)) {
+				int limit = gap >= stall && closing() ? Math.max(stall, CLOSE_SECONDS) : stall;
+				if (gap >= limit && (work == null || cores < BUSY_CORES)) {
 					stalled(test, gap, work == null ? "no test work" : String.format(Locale.ROOT, "test work idle (%.2f cores)", cores));
 				} else if (gap >= BUSY_SECONDS) {
 					stalled(test, gap, "test work running for " + BUSY_SECONDS + " s without a tick");
@@ -190,6 +199,24 @@ public final class GameTestWatchdog implements ClientModInitializer {
 				}
 			}
 			return null;
+		}
+
+		/**
+		 * Step H2 of track HG (1.1, DP-212): whether a world is closing: a thread in {@code halt} of the (integrated) server or
+		 * in the client's {@code disconnect}.
+		 */
+		private static boolean closing() {
+			for (StackTraceElement[] stack : Thread.getAllStackTraces().values()) {
+				for (StackTraceElement f : stack) {
+					String c = f.getClassName();
+					String m = f.getMethodName();
+					if (m.equals("halt") && (c.equals("net.minecraft.server.MinecraftServer") || c.equals("net.minecraft.client.server.IntegratedServer"))
+							|| m.startsWith("disconnect") && c.equals("net.minecraft.client.Minecraft")) {
+						return true;
+					}
+				}
+			}
+			return false;
 		}
 
 		/** The innermost frame of the test thread in this package (the test's current step). */
