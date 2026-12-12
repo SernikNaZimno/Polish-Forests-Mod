@@ -18,6 +18,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -68,6 +69,13 @@ import pl.polishforests.worldgen.tree.ForestStandMap;
  * <p><b>Fields of the forest.</b> The scale of the objects is the gameplay scale's ({@link #localScale}), the managed share
  * the default of D9, the stand map has a seed of its own (salt {@value #STAND_SALT}), the soil patches too
  * ({@value #SOIL_SALT}), and the blend of the slice forests reads the habitat of the surface biome at each lattice point.
+ *
+ * <p><b>Mod soils (step W1S).</b> With the option {@link W1Options#modSoils} of the world (on in new worlds) every column
+ * with a habitat code whose top is vanilla loose ground gets the full soil profile of the mod instead of the soil top alone
+ * ({@link W1Soils}; a site forest its own soil, not its host's): the shape of the terrain stays vanilla. Off (a world made
+ * before W1S) the world is that of step DR4R. Step W1S2: with the option the soil ecotones are part of the profile at the
+ * end of TERRAIN ({@link #soilBlend}, from codes computed for the chunk and its neighbors), not written before the
+ * decoration ({@link #blendSoil} does nothing then), so the soil of a column is a function of the seed and the column.
  */
 public final class VanillaForestWorld implements ForestWorld {
 	/** Salt of the stand map's seed (a new field, a new salt). */
@@ -88,6 +96,9 @@ public final class VanillaForestWorld implements ForestWorld {
 	public static final LongAdder ATTACHED = new LongAdder();
 	public static final LongAdder SOIL_TOPS = new LongAdder();
 	public static final LongAdder SOIL_BLENDED = new LongAdder();
+	/** Step W1S: the columns that got the soil profile of the mod, and the blocks it wrote (diagnostics of the game test). */
+	public static final LongAdder SOIL_PROFILES = new LongAdder();
+	public static final LongAdder SOIL_PROFILE_BLOCKS = new LongAdder();
 
 	private final VanillaForestsBiomeSource source;
 	private final Map<Holder<Biome>, Integer> codes = new ConcurrentHashMap<>();
@@ -150,7 +161,7 @@ public final class VanillaForestWorld implements ForestWorld {
 		SurfaceBuilder soil = new SurfaceBuilder(new Noise(seed).derive(SOIL_SALT).seed(), PolandScale.GAMEPLAY.vertical(), true,
 				LooseCover.THIN, false);
 		binding = new Binding(randomState, seed, soil,
-				ThreadLocal.withInitial(() -> source.createUncachedResolver(randomState)),
+				ThreadLocal.withInitial(() -> source.stableResolver(randomState)),
 				new Noise(seed).derive(VanillaForests.COPSE_SALT),
 				ThreadLocal.withInitial(() -> randomState.createClimateSampler(
 						net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED)),
@@ -533,6 +544,8 @@ public final class VanillaForestWorld implements ForestWorld {
 		BiomeManager zoom = new BiomeManager(quart, BiomeManager.obfuscateSeed(b.seed()));
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		boolean[] ground = new boolean[256];
+		// Step W1S (round 1): the columns of the snowy plains keep their vanilla top (docs/07 section 2.5: the snowy biomes stay).
+		boolean[] snowy = new boolean[256];
 		// Steps DR4-lite and DR4R: the open land with trees of each column (null: none) and the snowy ground of a grove.
 		VanillaForests.OpenLand[] open = new VanillaForests.OpenLand[256];
 		boolean anyOpen = false;
@@ -546,6 +559,7 @@ public final class VanillaForestWorld implements ForestWorld {
 					: ChunkHabitats.NO_WATER;
 			Holder<Biome> biome = zoom.getBiome(at.set(x, top, z));
 			codes[i] = code(biome);
+			snowy[i] = biome.is(Biomes.SNOWY_PLAINS);
 			VanillaForests.OpenLand land = openLand(biome);
 			if (land != null) {
 				open[i] = land;
@@ -581,7 +595,11 @@ public final class VanillaForestWorld implements ForestWorld {
 				structures == null ? ChunkHabitats.NO_STRUCTURES : structures, ChunkHabitats.NO_CAVES,
 				anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED, openTrees);
 		if (soil) {
-			soilTops(chunk, h, b.soil(), at, b);
+			if (modSoils()) {
+				soilProfiles(chunk, h, b, at, snowy);
+			} else {
+				soilTops(chunk, h, b.soil(), at, b);
+			}
 		}
 		return h;
 	}
@@ -729,6 +747,136 @@ public final class VanillaForestWorld implements ForestWorld {
 		return out;
 	}
 
+	/** Step W1S: whether the world has the mod soils ({@link W1Options#modSoils}). */
+	public boolean modSoils() {
+		return source.options().modSoils();
+	}
+
+	/** Step W1S: the soil profile of a dry column of the code at (x, z) in this world (the census of the game test). */
+	public int soilProfile(int code, int x, int z) {
+		return binding().soil().soilProfile(code, x, z);
+	}
+
+	/**
+	 * Step W1S: whether a block is vanilla loose ground the soil profile of the mod may replace: the grass block, dirt, coarse
+	 * dirt, podzol, rooted dirt and mud (not sand, gravel, clay, snow, mycelium or moss, not the rock).
+	 */
+	public static boolean looseGround(BlockState state) {
+		return state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.PODZOL)
+				|| state.is(Blocks.ROOTED_DIRT) || state.is(Blocks.MUD);
+	}
+
+	/**
+	 * Step W1S: the soil profiles of the mod in the dry columns of the chunk with a habitat code ({@link W1Soils#eligible};
+	 * by the column's own code, so a site forest has its own soil) outside the structure pieces, whose top is vanilla loose
+	 * ground ({@link #looseGround}): the blocks of the run of loose ground from the top, at most {@link W1Soils#MAX_DEPTH},
+	 * become the blocks of {@link W1Soils#column}. Step W1S2: with the top of the soil blend ({@link #soilBlend}, rule Z10),
+	 * in the same pass, so the soil of the chunk is done at the end of its TERRAIN from the seed and the columns alone.
+	 */
+	private void soilProfiles(ChunkAccess chunk, ChunkHabitats h, Binding b, BlockPos.MutableBlockPos at, boolean[] snowy) {
+		ChunkPos pos = chunk.getPos();
+		SurfaceBuilder soil = b.soil();
+		int[] blend = soilBlend(pos, h, snowy, b);
+		int minY = chunk.getMinY();
+		long blocks = 0;
+		int columns = 0;
+		int blended = 0;
+		for (int i = 0; i < 256; i++) {
+			int code = h.codes()[i];
+			if (!W1Soils.eligible(code) || snowy[i] || h.hasWater(i) || h.pieceDistance(i) <= 1) {
+				continue;
+			}
+			int x = pos.getMinBlockX() + (i >> 4);
+			int z = pos.getMinBlockZ() + (i & 15);
+			int top = h.top()[i];
+			int run = 0;
+			while (run < W1Soils.MAX_DEPTH && top - run >= minY && looseGround(chunk.getBlockState(at.set(x, top - run, z)))) {
+				run++;
+			}
+			if (run == 0) {
+				continue;
+			}
+			BlockState under = top - run >= minY ? chunk.getBlockState(at.set(x, top - run, z)) : Blocks.BEDROCK.defaultBlockState();
+			boolean supported = !under.isAir() && under.getFluidState().isEmpty();
+			Material[] column = W1Soils.column(code, soil.soilProfile(code, x, z), run, supported);
+			if (blend != null && W1Soils.blendTop(column, blend[i], run, supported)) {
+				blended++;
+			}
+			for (int d = 0; d < run; d++) {
+				if (column[d] == null) {
+					continue;
+				}
+				BlockState state = MaterialStates.of(column[d]);
+				at.set(x, top - d, z);
+				if (chunk.getBlockState(at) != state) {
+					chunk.setBlockState(at, state, 0);
+					blocks++;
+				}
+			}
+			columns++;
+		}
+		SOIL_PROFILES.add(columns);
+		SOIL_PROFILE_BLOCKS.add(blocks);
+		SOIL_BLENDED.add(blended);
+	}
+
+	/**
+	 * Step W1S2: the soil blend of the chunk with the mod soils ({@link W1Soils#blend}; null when every column is skipped):
+	 * the dry columns with a soil of the mod outside the structure pieces (and outside the snowy plains, {@code snowy}, when
+	 * given), from the codes of {@link #blendCodes} in the chunk and its 8 neighbors. In W1S the blend ran before the
+	 * decoration of the chunk and read the habitat codes its neighbors held; here no chunk is read, so the result is the
+	 * same in any order of the chunks and in any world of the same seed. Public for the census of the game test.
+	 */
+	public int @Nullable [] soilBlend(ChunkPos pos, ChunkHabitats h) {
+		return soilBlend(pos, h, null, binding());
+	}
+
+	private int @Nullable [] soilBlend(ChunkPos pos, ChunkHabitats h, boolean @Nullable [] snowy, Binding b) {
+		boolean[] skip = new boolean[256];
+		boolean any = false;
+		for (int i = 0; i < 256; i++) {
+			skip[i] = h.hasWater(i) || h.pieceDistance(i) <= 1 || !W1Soils.eligible(h.codes()[i]) || snowy != null && snowy[i];
+			any |= !skip[i];
+		}
+		if (!any) {
+			return null;
+		}
+		return W1Soils.blend(pos.x(), pos.z(), blendCodes(b), skip, localScale(), forestBlend(b.seed()), b.seed(), b.soil());
+	}
+
+	/**
+	 * Step W1S2: the habitat code of a column as the soil blend sees it, computed, never read from a chunk: the code of the
+	 * chunk habitats ({@link #habitats}: the biome of the zoom, the site forests, the open land, the copses) with the biome
+	 * of the zoom read above the terrain ({@link #SURFACE_BIOME_Y}, where every surface biome has the same depth, as
+	 * {@link #surfaceBiome}) instead of at the column's top, which only the chunk's own terrain gives. The codes differ from
+	 * those of the habitats only where the vanilla biome changes with the height (the slopes and peaks); there the blend
+	 * writes nothing, as it writes only where the column holds the own top of the blend. The memo of the quarts is the
+	 * caller's (one chunk).
+	 */
+	private W1Soils.ColumnCodes blendCodes(Binding b) {
+		BiomeResolver outside = b.resolvers().get();
+		int qy = QuartPos.fromBlock(SURFACE_BIOME_Y);
+		Long2ObjectOpenHashMap<Holder<Biome>> quarts = new Long2ObjectOpenHashMap<>();
+		BiomeResolver surface = (qx, y, qz) -> {
+			long key = (long) qx << 32 | qz & 0xFFFF_FFFFL;
+			Holder<Biome> biome = quarts.get(key);
+			if (biome == null) {
+				biome = siteBiome(outside.getNoiseBiome(qx, qy, qz), qx, qz);
+				quarts.put(key, biome);
+			}
+			return biome;
+		};
+		BiomeManager zoom = new BiomeManager(surface, BiomeManager.obfuscateSeed(b.seed()));
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		return (x, z) -> {
+			Holder<Biome> biome = zoom.getBiome(at.set(x, SURFACE_BIOME_Y, z));
+			int code = code(biome);
+			VanillaForests.OpenLand land = openLand(biome);
+			return land == null ? code : VanillaForests.columnCode(land,
+					land == VanillaForests.OpenLand.MEADOW && VanillaForests.copse(b.copses(), x, z), code, standCode(biome));
+		};
+	}
+
 	/** The dry grass tops of the habitat biomes' columns become the top of the biome's soil. */
 	private void soilTops(ChunkAccess chunk, ChunkHabitats h, SurfaceBuilder soil, BlockPos.MutableBlockPos at, Binding b) {
 		ChunkPos pos = chunk.getPos();
@@ -763,6 +911,10 @@ public final class VanillaForestWorld implements ForestWorld {
 		ChunkHabitats habitats = chunk.getAttached(ModFeatures.CHUNK_HABITATS);
 		Binding b = binding;
 		if (habitats == null || b == null) {
+			return;
+		}
+		if (modSoils()) {
+			// Step W1S2: with the mod soils the blend is part of the soil profile at the end of TERRAIN (soilProfiles).
 			return;
 		}
 		// Step DR4R round 1: the soil sees a site column as its host column of the world of 1.0 (hostCodes), in the chunk and

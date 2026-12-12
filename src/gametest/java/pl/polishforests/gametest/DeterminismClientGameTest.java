@@ -310,6 +310,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 			}
 		}
 		if (scales.isBlank() || scales.contains(W1Windows.SCALE)) {
+			PolishForests.LOG.info("[determinism] W1 windows with the mod soils {} (step W1S)", W1_SOILS_OFF ? "off" : "on");
 			worldSet(context, new WorldSet(W1Windows.SCALE + " " + W1Windows.MODE, W1Windows.SCALE + " " + W1Windows.MODE,
 					W1Windows.SCALE + "_" + W1Windows.MODE, W1_PRESET, false, W1Windows.NAMES, null, true), tolerance, blocks,
 					windowDump, deepDir, label, out, failures);
@@ -394,6 +395,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				for (int a = 0; a < areas.length; a++) {
 					int ox = areas[a][0] >> 4;
 					int oz = areas[a][1] >> 4;
+					long[] counters = set.w1() ? w1Counters() : null;
 					Area terrain = fixedOrder ? sp.getServer().computeOnServer(s -> terrain(s.overworld(), ox, oz))
 							: terrainConcurrently(sp, ox, oz, (long) w * 31 + a);
 					String areaKey = set.keyPrefix() + " " + a;
@@ -413,6 +415,10 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 						}
 					}
 					worlds[w][a] = sp.getServer().computeOnServer(s -> decorated(s.overworld(), ox, oz, terrain));
+					if (counters != null) {
+						PolishForests.LOG.info("[determinism] {}", w1CounterLine(name + " / " + names[a] + ", world " + (w + 1),
+								counters, w1Counters()));
+					}
 					if (SPAWN_MOBS) {
 						fauna[w][a] = FaunaArea.of(placed, ox, oz);
 					}
@@ -895,7 +901,8 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				}
 			}
 		}
-		WindowDiff.Result kinds = mode == Mode.EXACT ? null
+		// Step W1S2: a failing fixed order dumps its blocks too (x y z kind world 1 world 2), so the difference can be found.
+		WindowDiff.Result kinds = mode == Mode.EXACT && d.count == 0 ? null
 				: WindowDiff.of(x.window, y.window, x.ground, structureEither(x, y), classes(states), SIZE, WINDOW, WINDOW_BELOW,
 						WINDOW_DUMP_LIMIT);
 		int free = kinds == null || !exactFloor ? 0 : kinds.count(WindowDiff.Kind.FLOOR_FREE);
@@ -1676,6 +1683,45 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	}
 
 	/**
+	 * Step W1S2: the counters of the generation (tree stand, open land, chunk habitats, mod soils) whose change while a W1
+	 * window is generated and decorated is logged by world ({@link #w1CounterLine}), so a difference between the two
+	 * fixed-order worlds shows which part of the generation took another path. The counters are global: chunks around the
+	 * spawn generated meanwhile count too (the windows keep {@code W1Windows.SPAWN_APART} chunks away from it).
+	 */
+	private static long[] w1Counters() {
+		return new long[] {pl.polishforests.worldgen.feature.TreeStandFeature.PLANNED.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.TREES.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_BASE.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_SUPPRESSED.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_EMPTY.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_STRUCTURE.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_BLOCKED.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.SKIPPED_WRITE.sum(),
+				pl.polishforests.worldgen.feature.TreeStandFeature.OPEN_LAND.sum(),
+				pl.polishforests.worldgen.vanilla.VanillaTrees.PLANTED_CHUNKS.sum(),
+				pl.polishforests.worldgen.vanilla.VanillaTrees.SKIPPED.sum(),
+				pl.polishforests.worldgen.chunk.ChunkHabitats.LOADED.sum(),
+				pl.polishforests.worldgen.feature.ModFeatures.HABITAT_MISS.sum(),
+				pl.polishforests.worldgen.vanilla.VanillaForestWorld.ATTACHED.sum(),
+				pl.polishforests.worldgen.vanilla.VanillaForestWorld.SITE_CHUNKS.sum(),
+				pl.polishforests.worldgen.vanilla.VanillaForestWorld.SOIL_PROFILES.sum(),
+				pl.polishforests.worldgen.vanilla.VanillaForestWorld.SOIL_BLENDED.sum()};
+	}
+
+	private static final String[] W1_COUNTERS = {"planned", "trees", "skipped base", "suppressed", "empty", "structure",
+			"blocked", "write", "open land", "planted chunks", "vanilla tree features", "habitats loaded", "habitats missed",
+			"habitats attached", "site chunks", "soil profiles", "soil blended"};
+
+	/** Step W1S2: the change of {@link #w1Counters} between two readings, as one log line. */
+	private static String w1CounterLine(String what, long[] before, long[] after) {
+		StringBuilder sb = new StringBuilder("W1S2 counters ").append(what).append(':');
+		for (int i = 0; i < before.length; i++) {
+			sb.append(i == 0 ? " " : ", ").append(W1_COUNTERS[i]).append(' ').append(after[i] - before[i]);
+		}
+		return sb.toString();
+	}
+
+	/**
 	 * Step DR4a: the corners of the W1 windows ({@link W1Windows}), found by the search of {@code /locate biome} in the
 	 * vanilla source the biome source of W1 wraps.
 	 */
@@ -1801,6 +1847,13 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		}
 	}
 
+	/**
+	 * Step W1S: {@code -Pmodes=w1_soils_off} (property {@code polishforests.modes}) creates the worlds of the W1 windows with
+	 * the mod soils off, so that they compare with a reference of step DR4R (expected: 0 differences); without it the W1
+	 * worlds have the mod soils of the preset (the soil blocks differ from such a reference, so that run goes without it).
+	 */
+	private static final boolean W1_SOILS_OFF = System.getProperty("polishforests.modes", "").contains("w1_soils_off");
+
 	private static void select(WorldCreationUiState ui, ResourceKey<WorldPreset> preset, boolean presentDay) {
 		ui.setSeed(SEED);
 		ui.setAllowCommands(true);
@@ -1808,6 +1861,11 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		ui.setGenerateStructures(true);
 		ui.setWorldType(ui.getNormalPresetList().stream().filter(e -> e.preset() != null && e.preset().is(preset)).findFirst()
 				.orElseThrow(() -> new AssertionError("Missing world type " + preset.identifier())));
+		if (preset.equals(W1_PRESET) && W1_SOILS_OFF) {
+			// Step W1S: -Pmodes=w1_soils_off creates the W1 worlds with the mod soils off (the world of step DR4R).
+			ui.updateDimensions(pl.polishforests.client.screen.W1PresetEditor.apply(
+					pl.polishforests.worldgen.vanilla.W1Options.NEW_WORLD.withModSoils(false)));
+		}
 		if (presentDay) {
 			if (!(ui.getSettings().selectedDimensions().overworld() instanceof PolandChunkGenerator gen)) {
 				throw new AssertionError("The preset " + preset.identifier() + " has no Poland generator");
