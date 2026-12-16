@@ -333,7 +333,7 @@ Baza partii: `2475c13` (`main` po partii Q2). Scalone (`git merge --no-ff`, kole
 
 **Otwarte:** pełny spis fauny (partia Q4); przebieg kontrolny W1 / koszt DR4R (`Q2/runs.md` nr 16, w N1 nieuruchomiony — A/B nr 1 albo następna noc); czysta powtórka 2 rund ABBA DR3 (zalecana, nie blokuje); miejsca `load` w stadiach młodych (DP-273); DP-272, DP-274; paczka dev 2 (bramka DR3 zamknięta, czeka na INT).
 
-## Stan po partii Q4 (szkic; etap 1: scalenie i przygotowanie przebiegów 2026-12-12)
+## Stan po partii Q4 (etap 1: scalenie i przygotowanie przebiegów 2026-12-12; etap 2: przebiegi, ocena i zamknięcie 2026-12-16)
 
 Baza partii: `494f88b` (`main` po nocy N1). Scalone (`git merge --no-ff`, kolejność ze zlecenia; końce gałęzi z propozycjami „stan: zamknięty”, `docs/00` I.38 Q4-a):
 
@@ -366,3 +366,40 @@ DRG nie powstał (bramka DR3 PASS w nocy N1, I.34 N1-b) — bez karty `slice` i 
 **„Gotowe” partii Q4:** W1S2 według §2.5 i DP-270 (z opcją wył. 0 różnic wobec referencji Q3, z opcją wł. powtarzalny świat w kolejności stałej i teren 0, spis gleb, JUnit zapisu opcji, `ui`); H2 (próby agresji dwa razy EXIT 0, spis kontrolny w limicie, `vanilla_forests` bez `STALL` przy rozłączeniu); WY1 (teksty zgodne z kodem po Q4, punkt W1S odsłonięty albo usunięty); pełny spis fauny bez utkniętych; rejestr bez zmian.
 
 **Otwarte z etapu 1:** DP-275 … DP-278 (W1S2: remisy w wypełnieniu chunka, koszt opcji, komunikat `StableClimateTies.hint`, testy okablowania) i DP-279 do kroku porządkowego; czasy części `fauna` (H2-d) i `-PfaunaOnly=squirrel`; H2-a … H2-d, W1S2-a … W1S2-e, WY1-a/b do CP-M3-1; A/B nr 1 (dwie noce) i decyzja DR-R; paczka dev 2 (od Q3) i rc.1 po A/B.
+
+### Etap 2 (INT; przebiegi 2026-12-16 08:22–19:00, ocena i zamknięcie 2026-12-16 wieczorem)
+
+**Przerwa 12–16.12:** sesja INT urwała się po etapie 1 (12.12 ok. 04:40); przebiegi etapu 2 ruszyły dopiero 16.12 rano (dni 4–6 planu bez pracy INT; harmonogram §4 przesuwa się o ok. 4 dni). Pełny `run-tests test` z nr 1 wystartował jeszcze 12.12 o 03:50 na drzewie etapu 1 (`936fbb95cccf` = drzewo `ba9fa07`). Kod wszystkich przebiegów: `ba9fa07` (czyste drzewo). Wyniki: `handoff/v11/INT/Q4/results.md`, logi `<nazwa>.log`, `exits.log`, `waits.log`.
+
+| Nr | Przebieg | Wynik | Liczby |
+|---|---|---|---|
+| 1 | `run-tests test` | **PASS** | 921 testów (177 klas), 6 pominiętych, 0 porażek, 2279 s; m.in. `GoldenTerrainTest`, `GoldenTatraTest`, `RegistrySnapshotTest` (migawka bez zmian), `LanguageParityTest`, `W1SoilBlendTest`, `StableClimateTiesTest`, `BoarAggressionTest` |
+| 2 | `determinism` bez paczki, `-Pmodes=w1_soils_off`, wobec referencji Q3 (KF-3) | **PASS** | EXIT 0; 240 porównań z referencją: teren identyczny (77 linii), dekoracja 0 kolumn różnic we wszystkich obszarach „Polski” (2 skale, N i D) i 9 oknach W1; kolejność stała 0. Trzy starty przerwane przez grę użytkownika (08:23, 09:58, 11:07), czwarty 18:09–19:00. Nowa referencja bez gleb: `handoff/v11/INT/Q4/determinism/plain.txt` |
+| 3 | `determinism -Pscales=w1` z opcją gleb wł. | **PASS** | EXIT 0 (6 min); kolejność stała: świat 2 = świat 1, **0/16384 kolumn w 9 oknach** (DP-270: dawniej `plains` 44), teren 0; liczniki `W1S2 counters` równe; kolejność swobodna 0–123 kolumn (0–0,75%), odwrócona tylko raport. Nowa referencja W1 z glebami: `handoff/v11/INT/Q4/determinism_w1soils/plain.txt` |
+| 4 | `determinism` z C2ME, `-Pmodes=w1_soils_off`, wobec referencji Q3 | **PASS** | EXIT 0 (27 min); teren w limitach J1-q (`w1 plains` 10883 ≤ 13059, `w1 taiga` 2050 ≤ 2460, reszta ≤ 4 bloki), okno nad gruntem ≤ 10 kolumn (limit 32); start z C2ME bez błędu mixinu |
+| 5 | `determinism -Pscales=w1` z opcją wł. i C2ME wobec nr 3 | **PASS** | EXIT 0 (4 min), w limitach, bez błędu `StableClimateTies` (DP-277 nie wystąpiło) |
+| 6 | `vanilla_forests` bez `-PgametestStall` | **PASS** | EXIT 0 (7 min); 0 kłód wanilii; raster odwrócony teren 0 / dekoracja 3,92%; rozłączenie bez `STALL` — **DP-212 potwierdzone** |
+| 7 | `vanilla_forests -Psites=soils` | **PASS** | kształt 0 kolumn, obce zmiany 0, profil dokładny; profile gleb moda w 84,0% suchych kolumn (24884 z 29628); bez zawieszenia zapisu |
+| 8 | `ui` (z ekranem „Dostosuj” W1) | **PASS** | EXIT 0 (3 min); ekran opcji W1: preset startuje z glebami wł., przełącznik wyłącza; zakładka 449 przedmiotów; `find stand thicket` 313 m, `pine_planted` 295, `spruce_planted` 413; bez „Gave up” |
+| 9 | `fauna -Psites=aggression` × 2 | **PASS** | oba EXIT 0, 0 × FAIL, 6 z 6 prób na płaskiej działce: ostrzeżenie (najbliżej 2,43, bez ataku), odyniec HP 20 → 17, obrona watahy 20 → 11, prawdziwa szarża 20 → 17, Peaceful i reguła wył. 0 ataków — **DP-268, DP-269 potwierdzone** |
+| 10 | `fauna -Psites=census,part3` (kontrolny) | **FAIL (próby, nie czas)** | EXIT 1 po 62 min (limit 80 — czas DP-245 spełniony); FAIL `gameplay/natural wild boar warning` (gracz teleportowany na wierzch pnia Y 170–174 nad gruntem 142, najbliżej 10,59, ostrzeżeń 0 — DP-280) i `gameplay/natural squirrel flight` (brak pnia ≥ 6 bloków z miejscem obok w promieniu 16 od -1845 1010 — DP-281); „crash” klienta to tylko zgłoszenie porażki spisu (`AssertionError: Fauna census failed`); utknięte 0 |
+| 11 | `fauna -PfaunaOnly=squirrel` | **TIMEOUT** | po 35 min; tablica DR2: 12/12 żywych, utknięte 0, 234 próbki na pniach osiki — **DP-238 nadal otwarte** |
+| 12 | pełny spis fauny w częściach | 3 × PASS, 1 × FAIL (+ nr 10) | `part1` (REAL N) EXIT 0, 45 min; `part2` (REAL D) EXIT 1, 45 min — FAIL `realistic/present_day: 1 falls of red squirrels with damage` (na 2178 wspinaczek, DP-282); `part4` (GAMEPLAY D) EXIT 0, 46 min; `part5` („Default + Polish Forests”, KFA-4) EXIT 0, 67 min (zwierzęta wanilii z fauną i bez: 17 / 17). We wszystkich częściach utknięte 0, gęstości w normach KFA (brak FAIL norm). Pełny spis Q3 nr 16 (przeniesiony z N1) zrobiony |
+| 13 | `checkArt`, `checkSound` | **PASS** | zielone, 254 tekstury |
+
+`release_check`: przebiegi z C2ME 105 (nr 4) i 37 (nr 5) nieoczekiwanych WARN/ERROR — mody paczki (ModernFix, asyncparticles, `IntegratedWatchdog` przy generowaniu na HDD), jak w Q3 (111 / 41); **0 ERROR polishforests** w każdym przebiegu.
+
+**Ocena (bez oceny wyglądu, G.36):**
+
+- **W1S2 wchodzi.** Wszystkie kryteria „gotowe” partii spełnione: z opcją wył. 0 różnic wobec referencji Q3 (bez paczki i z C2ME), z opcją wł. świat 1 = świat 2 w kolejności stałej (0/16384 w 9 oknach) i teren 0, spis gleb PASS, ekran W1 w `ui`, JUnit zapisu opcji w pełnym zestawie. **DP-270 zamknięte** (potwierdzone). Punkt W1S w `CHANGELOG.md` odsłonięty (I.37 WY1-a).
+- **H2 wchodzi.** Próby agresji 2 × EXIT 0, `vanilla_forests` bez `STALL` (DP-212), części spisu 45–67 min, każda ≤ 80 (DP-245). Porażki części 2 i 3 dotyczą prób, których H2 nie zmienił (ostrzeżenie lochy w naturalnym miejscu, ucieczka wiewiórki, ruch wiewiórki) — to pierwszy pełny spis od DR2/DR3, które zmieniły lasy miejsc prób; zapisane jako DP-280 … DP-282 dla toru HG (próg przeglądu: drobne — dwie to tylko test, jedna to rzadki upadek wiewiórki). DP-238 nadal otwarte (filtr `squirrel` > 35 min).
+- **WY1 wchodzi** (teksty; punkt W1S odsłonięty).
+- **Bez cofnięć i bez rundy poprawek na `main`:** poprawka prób fauny wymaga ponownego spisu `census,part3` (62 min, `machine`) wieczorem, gdy użytkownik zwykle gra, a noc ma zająć A/B nr 1 — poprawki idą do toru HG (I.39 Q4-g).
+
+**A/B nr 1 — gotowe do startu tej nocy:** sterownik `handoff/v11/INT/AB1/run_ab_v11.sh` dostał tryb suchy `DRYRUN=1` (bez worktree, bez Gradle, bez czekania); suchy bieg 2026-12-16 ok. 19:20 (sesja 1): łatka uprzęży M2 w `pl-m2-baseline` (`858965f`) na miejscu, `pl-pre-v11` (`d5861b8`) i `pl-ab1` (kod po Q4) zostaną utworzone `--detach`, pliki uprzęży `ForestPerformance` i `PerformanceClientGameTest` 1.0 = 1.1 (`git show`), slot wolny, 33 przebiegi sesji w porządku ABBA (`load` 12, jaskinie 8, `stages` 12 z 1.0, W1 1), sterownik czeka do 23:00. **Uwaga:** w chwili suchego biegu próbnik liczył emulator Androida (`emulator.exe`, `qemu-system-x86_64.exe`) — jeśli zostanie włączony na noc, sterownik czeka na ciszę (zapis w `wait.txt`). CODE = commit zamykający Q4 (kod jak `ba9fa07`; zamknięcie zmienia tylko dokumenty, `CHANGELOG.md` i komentarze `test_plan.py`).
+
+**Czekanie na grę użytkownika:** ok. 213 min (90 + 65 + 58; Modrinth App z grą) i trzy przerwane starty nr 2 (po 1–2 min); reszta bez przerw. Wszystkie przebiegi 08:00–19:00, bez pomiarów czasu.
+
+**Zmiany w zamknięciu:** `CHANGELOG.md` (punkt W1S bez komentarza), `docs/04` (DP-212, DP-238, DP-245, DP-270 z adnotacją etapu 2; nowe DP-280 … DP-282), `docs/00` I.39, `docs/mapa-testow.md` pkt 12e i `tools/dev/test_plan.py` (czasy części `fauna`, filtr `squirrel`), BRIEF. Kod bez zmian od `ba9fa07` (pełny `run-tests test` PASS na tym kodzie; potem tylko dokumenty i komentarze).
+
+**Otwarte po Q4:** A/B nr 1 (dwie noce, od 16/17.12) i decyzja DR-R; DP-238, DP-280 … DP-282 (tor HG); DP-275 … DP-279 (W1S2, H2) do kroku porządkowego; koszt opcji gleb W1 (DP-276, przebieg kontrolny W1 w A/B tylko z opcją wł.); paczka dev 3 (W1 z glebami, agresja po H2) — lista `.dev-handoff/sprawdz/Q4.md` gotowa, paczka do zbudowania przy następnej partii INT; H2-a … H2-d, W1S2-a … W1S2-e, WY1-a/b, Q4-a … Q4-l do CP-M3-1; rc.1 po A/B.
