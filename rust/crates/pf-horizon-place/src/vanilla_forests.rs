@@ -359,6 +359,9 @@ pub fn soil_tops(h: &ChunkHabitats, soil: &SurfaceBuilder, grass: &[bool]) -> Ve
 pub type SurfaceCode = Arc<dyn Fn(i32, i32) -> i32 + Send + Sync>;
 /// The vanilla temperature of a biome with base temperature `base` at a block (`Biome.getHeightAdjustedTemperature`).
 pub type VanillaTemperature = Box<dyn Fn(f32, [i32; 3]) -> f32 + Send + Sync>;
+/// The height of the generated surface of column (x, z): the first free Y above it (Java
+/// `getBaseHeight(WORLD_SURFACE_WG)`), for the coordinates of the command reports.
+pub type BaseHeight = Box<dyn Fn(i32, i32) -> i32 + Send + Sync>;
 
 /// The habitats of a generated chunk and the base temperature of each column's vanilla biome before the swap (Java
 /// `ColumnClimate`, step C2).
@@ -379,6 +382,7 @@ pub struct VanillaForestWorld {
     soil: SurfaceBuilder,
     surface_code: SurfaceCode,
     temperature: VanillaTemperature,
+    base_height: OnceLock<BaseHeight>,
     forest: OnceLock<Result<Forest, String>>,
     chunks: Mutex<(HashMap<(i32, i32), Arc<VanillaChunk>>, VecDeque<(i32, i32)>)>,
 }
@@ -401,13 +405,29 @@ impl VanillaForestWorld {
             soil: SurfaceBuilder::new(root.derive(SOIL_SALT).seed(), VerticalScale::GAMEPLAY, true, LooseCover::THIN, false),
             surface_code,
             temperature,
+            base_height: OnceLock::new(),
             forest: OnceLock::new(),
             chunks: Mutex::new((HashMap::new(), VecDeque::new())),
         }
     }
 
+    pub fn seed(&self) -> i64 {
+        self.seed
+    }
+
     pub fn sea_level(&self) -> i32 {
         self.sea_level
+    }
+
+    /// Binds the height of the generated surface (the bundle: the vanilla pipeline's base height); the first binding
+    /// stays.
+    pub fn set_base_height(&self, height: BaseHeight) {
+        let _ = self.base_height.set(height);
+    }
+
+    /// The first free Y above the generated surface of column (x, z), when bound.
+    pub fn base_height(&self, x: i32, z: i32) -> Option<i32> {
+        self.base_height.get().map(|h| h(x, z))
     }
 
     /// The copse field of the open land.

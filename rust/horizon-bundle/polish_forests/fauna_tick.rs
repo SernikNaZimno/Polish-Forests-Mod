@@ -1,7 +1,8 @@
 // HEAD helper of [[injection]] "fauna_tick" (hook `level_tick_post` v1, horizon-client): one tick of the mod's animals
-// in the overworld (R7-2, docs/rust-horizon/02-adapter.md section 26). The snapshot (the players, the animals: vanilla
-// mobs named `polishforests:<species>|...`, polish_forests::place::fauna::body) goes to `polish_forests::fauna::tick`;
-// its commands are applied here: summon a body, rename, push, remove, play a sound, set a block.
+// in the overworld (R7-2, R8b-2, docs/rust-horizon/02-adapter.md sections 26 and 28). The snapshot (the players, the
+// animals: vanilla mobs named `polishforests:<species>|...`, polish_forests::place::fauna::body) goes to
+// `polish_forests::fauna::tick`; its commands are applied here: summon a body, rename, push, remove, play a sound, set a
+// block.
 fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     use horizon_world::worldgen::generator::polish_forests::{fauna, place::fauna as pf};
     if dimension != "minecraft:overworld" || !game.native_on("polishforests") {
@@ -197,9 +198,18 @@ impl horizon_world::worldgen::generator::polish_forests::place::fauna::world::Fa
         self.top(x, z, true)
     }
 
-    // The habitats come from the "Poland" world's model (polish_forests::fauna wraps this world).
-    fn biome(&self, _: i32, _: i32, _: i32) -> Option<horizon_world::worldgen::generator::polish_forests::fauna::HabitatBiome> {
-        None
+    // `FaunaHabitat.of(level.getBiome(pos))`: the level's biome `polishforests:<habitat>` (a "Default + Polish
+    // Forests" world; a "Poland" world's plan gives the habitats first, polish_forests::fauna wraps this world).
+    fn biome(&self, x: i32, y: i32, z: i32) -> Option<horizon_world::worldgen::generator::polish_forests::fauna::HabitatBiome> {
+        use horizon_world::worldgen::generator::polish_forests::place::commands::vanilla::habitat_of;
+        let [qx, qy, qz] = self.game.streaming.biome_zoom.quart_at_block(horizon_core::position::BlockPos::new(x, y, z));
+        let (bx, by, bz) = (qx << 2, qy << 2, qz << 2);
+        let chunk = self.game.world.chunks.get(&(bx >> 4, bz >> 4))?;
+        let biomes = match &self.game.world_biomes {
+            Some(b) => b,
+            None => self.game.res.biomes(),
+        };
+        habitat_of(&biomes.list.get(chunk.biome(bx, by, bz) as usize)?.name)
     }
 
     fn block(&self, x: i32, y: i32, z: i32) -> horizon_world::worldgen::generator::polish_forests::place::fauna::world::Block {

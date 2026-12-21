@@ -8,18 +8,53 @@ fn command(
     ran: &mut bool,
 ) {
     use horizon_world::worldgen::generator::polish_forests::commands as pf;
+    use horizon_world::worldgen::generator::polish_forests::place::commands::vanilla::LevelBiome;
     let fauna = {
-        let mobs: Vec<(String, [f64; 3])> =
-            game.native_mobs(&player.dimension).into_iter().map(|m| (m.kind, m.pos)).collect();
-        pf::fauna(command, player.position, &mobs)
+        // The living mobs of the level with their custom names (the mod's animals are vanilla mobs named with their
+        // tag; `NativeMob` has no name, so it comes from the mob itself).
+        let mobs: Vec<pf::Mob> = game
+            .native_mobs(&player.dimension)
+            .into_iter()
+            .map(|n| {
+                let mob = game.mobs.iter().find(|m| m.id == n.id && !m.removed);
+                pf::Mob {
+                    id: n.id,
+                    kind: n.kind,
+                    name: mob.and_then(|m| m.custom_name.clone()),
+                    pos: n.pos,
+                    velocity: mob.map_or([0.0; 3], |m| [m.velocity.x, m.velocity.y, m.velocity.z]),
+                    on_ground: mob.is_none_or(|m| m.on_ground),
+                    baby: mob.is_some_and(|m| m.is_baby()),
+                }
+            })
+            .collect();
+        pf::fauna(command, player.position, &mobs, game.world.day_time)
     };
-    let Some(replies) = fauna.or_else(|| pf::perform(command, player.uuid, &player.dimension, player.position)) else {
+    let replies = fauna.or_else(|| {
+        let biome = |x: i32, y: i32, z: i32| {
+            level_biome(game, x, y, z).map(|b| LevelBiome { name: b.name.clone(), temperature: b.temperature })
+        };
+        pf::perform(command, player.uuid, &player.dimension, player.position, &biome)
+    });
+    let Some(replies) = replies else {
         return;
     };
     *ran = true;
     for reply in &replies {
         game.native_feedback(text(reply));
     }
+}
+
+/// The level's biome at a block (`level.getBiome(pos)`: the vanilla zoom picks the noise cell), `None` without a chunk.
+fn level_biome<'a>(game: &'a crate::game::Game<'_>, x: i32, y: i32, z: i32) -> Option<&'a horizon_client::biome::BiomeInfo> {
+    let [qx, qy, qz] = game.streaming.biome_zoom.quart_at_block(horizon_core::position::BlockPos::new(x, y, z));
+    let (bx, by, bz) = (qx << 2, qy << 2, qz << 2);
+    let chunk = game.world.chunks.get(&(bx >> 4, bz >> 4))?;
+    let biomes = match &game.world_biomes {
+        Some(b) => b,
+        None => game.res.biomes(),
+    };
+    biomes.list.get(chunk.biome(bx, by, bz) as usize)
 }
 
 /// A reply of the commands as a chat line (a failure in red, as `sendFailure`).

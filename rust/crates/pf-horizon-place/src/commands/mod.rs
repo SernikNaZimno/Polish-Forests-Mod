@@ -12,7 +12,8 @@
 //! - `here`: the terrain at the player's position and its habitat ([`here`]).
 //!
 //! `find`, `elevation` and `highest` need operator level 2 (step HG1, V1-d4); `list` and `here` are open to everyone.
-//! The world type "Default + Polish Forests" (`VanillaTargets`) and `fauna` are not part of this port.
+//! The world type "Default + Polish Forests" has its own branches ([`vanilla`], Java `VanillaTargets`, R8b-2); `fauna`
+//! is `super::fauna::report`.
 //!
 //! A search runs in two halves, as Java `runSearch`: [`start`] answers at once ("Searching for …" or a failure) and
 //! returns the [`Search`], whose [`Search::run`] may run on another thread; it checks a cancellation flag and the
@@ -25,6 +26,7 @@ pub mod parallel;
 pub mod targets;
 pub mod text;
 pub mod transect;
+pub mod vanilla;
 
 use super::world::PolandWorld;
 use pf_core::habitat::{HabitatBiome, Mode, Zone};
@@ -318,6 +320,13 @@ pub fn keys() -> Vec<String> {
         "unknown_stand",
         "unknown_target",
         "unknown_zone",
+        "not_poland",
+        "vanilla_absent",
+        "vanilla_here",
+        "vanilla_here_climate",
+        "vanilla_no_stands",
+        "vanilla_no_target",
+        "vanilla_no_zones",
     ]
     .iter()
     .map(|k| format!("polishforests.command.{k}"))
@@ -331,6 +340,7 @@ pub fn keys() -> Vec<String> {
     out.extend(Zone::ALL.iter().map(|z| format!("polishforests.zone.{}", z.id())));
     out.extend(StandComposition::ALL.iter().map(|c| format!("polishforests.composition.{}", c.id())));
     out.extend(here::keys());
+    out.extend(vanilla::keys());
     out
 }
 
@@ -563,38 +573,38 @@ impl Search {
 
     /// The report of an outcome (Java: the `whenComplete` of `runSearch`, `highest` and `runAnthillSearch`).
     pub fn report(&self, world: &PolandWorld, outcome: &Outcome) -> Vec<Reply> {
-        let seconds = Msg::lit((SEARCH_LIMIT_MS / 1000).to_string());
-        let not_found = |radius: f64| {
-            Reply::fail(Msg::tr("polishforests.command.not_found", vec![self.name.clone(), Msg::lit(text::fixed(radius / 1000.0, 0))]))
-        };
-        let reply = match outcome {
-            Outcome::TimedOut => Reply::fail(Msg::tr("polishforests.command.search_timeout", vec![self.name.clone(), seconds])),
-            Outcome::NotFound => not_found(self.radius),
-            Outcome::Found { at, elevation: Some(h), .. } => {
-                let title = Msg::tr("polishforests.command.highest_found", vec![Msg::lit(text::fixed(*h, 0))]);
-                found_reply(world, self.origin, *at, None, "polishforests.command.found", title, Vec::new())
-            }
-            Outcome::Found { at, elevation: None, unconfirmed: true } => {
-                found_reply(world, self.origin, *at, None, "polishforests.command.found_unconfirmed", self.name.clone(), vec![seconds])
-            }
-            Outcome::Found { at, elevation: None, unconfirmed: false } => {
-                found_reply(world, self.origin, *at, None, "polishforests.command.found", self.name.clone(), Vec::new())
-            }
-            Outcome::Anthills(list) => match list.first() {
-                Some(a) => found_reply(
-                    world,
-                    self.origin,
-                    [a.center_x(), a.center_z()],
-                    None,
-                    "polishforests.command.found_planned",
-                    self.name.clone(),
-                    Vec::new(),
-                ),
-                None => not_found(targets::ANTHILL_RADIUS),
-            },
-        };
-        vec![reply]
+        report(&self.name, self.radius, self.origin, outcome, &|x, z| Some(surface_y(world, x, z)))
     }
+}
+
+/// The report of an outcome of a search for `name` within `radius` blocks of `origin` (Java: the `whenComplete` of
+/// `runSearch`, `highest` and `runAnthillSearch`); `surface` gives the height of the generated surface of a column for
+/// the teleport link, when known.
+pub fn report(name: &Msg, radius: f64, origin: [f64; 3], outcome: &Outcome, surface: &dyn Fn(i32, i32) -> Option<i32>) -> Vec<Reply> {
+    let seconds = Msg::lit((SEARCH_LIMIT_MS / 1000).to_string());
+    let not_found =
+        |radius: f64| Reply::fail(Msg::tr("polishforests.command.not_found", vec![name.clone(), Msg::lit(text::fixed(radius / 1000.0, 0))]));
+    let found = |at: [f64; 2], key: &str, name: Msg, extra: Vec<Msg>| {
+        let y = surface(at[0].floor() as i32, at[1].floor() as i32);
+        found_at(origin, at, y, key, name, extra)
+    };
+    let reply = match outcome {
+        Outcome::TimedOut => Reply::fail(Msg::tr("polishforests.command.search_timeout", vec![name.clone(), seconds])),
+        Outcome::NotFound => not_found(radius),
+        Outcome::Found { at, elevation: Some(h), .. } => {
+            let title = Msg::tr("polishforests.command.highest_found", vec![Msg::lit(text::fixed(*h, 0))]);
+            found(*at, "polishforests.command.found", title, Vec::new())
+        }
+        Outcome::Found { at, elevation: None, unconfirmed: true } => {
+            found(*at, "polishforests.command.found_unconfirmed", name.clone(), vec![seconds])
+        }
+        Outcome::Found { at, elevation: None, unconfirmed: false } => found(*at, "polishforests.command.found", name.clone(), Vec::new()),
+        Outcome::Anthills(list) => match list.first() {
+            Some(a) => found([a.center_x(), a.center_z()], "polishforests.command.found_planned", name.clone(), Vec::new()),
+            None => not_found(targets::ANTHILL_RADIUS),
+        },
+    };
+    vec![reply]
 }
 
 /// Java `report`: the found message `key` with the name, the distance (m), the teleport link and `extra`. `y` is the
@@ -609,11 +619,17 @@ pub fn found_reply(
     name: Msg,
     extra: Vec<Msg>,
 ) -> Reply {
+    let y = y.unwrap_or_else(|| surface_y(world, found[0].floor() as i32, found[1].floor() as i32));
+    found_at(origin, found, Some(y), key, name, extra)
+}
+
+/// The found message `key` with the name, the distance (m) from `origin`, the teleport link to the block of `found`
+/// (at height `y` when known) and `extra`.
+pub fn found_at(origin: [f64; 3], found: [f64; 2], y: Option<i32>, key: &str, name: Msg, extra: Vec<Msg>) -> Reply {
     let x = found[0].floor() as i32;
     let z = found[1].floor() as i32;
-    let y = y.unwrap_or_else(|| surface_y(world, x, z));
     let distance = jmath::round(jmath::hypot(found[0] - origin[0], found[1] - origin[2])) as i32;
-    let mut args = vec![name, Msg::lit(distance.to_string()), Msg::Teleport { x, y: Some(y), z }];
+    let mut args = vec![name, Msg::lit(distance.to_string()), Msg::Teleport { x, y, z }];
     args.extend(extra);
     Reply::ok(Msg::tr(key, args))
 }

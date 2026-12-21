@@ -1,6 +1,6 @@
 // HEAD helper of [[injection]] "ambience" (hook `player_tick` v1, horizon-client): the forest ambience of the player
-// whose server tick ends (Java `ForestAmbience.tick`, R6c-2): the voices of the tall trunks around them. Horizon plays
-// a mod's sound for the players near the point (Java sends it to the listener alone).
+// whose server tick ends (Java `ForestAmbience.tick`, R6c-2, R8b-2): the voices of the tall trunks around them.
+// Horizon plays a mod's sound for the players near the point (Java sends it to the listener alone).
 fn ambience(game: &mut crate::game::Game<'_>) {
     use horizon_world::worldgen::generator::polish_forests::ambience;
     if !game.native_on("polishforests") {
@@ -55,6 +55,19 @@ impl horizon_world::worldgen::generator::polish_forests::ambience::Level for Lev
             y -= 1;
         }
         min
+    }
+
+    fn biome(&self, x: i32, y: i32, z: i32) -> Option<&str> {
+        // `level.getBiome(pos)`: the vanilla zoom picks the noise cell.
+        let zoom = self.game.streaming.biome_zoom;
+        let [qx, qy, qz] = zoom.quart_at_block(horizon_core::position::BlockPos::new(x, y, z));
+        let (bx, by, bz) = (qx << 2, qy << 2, qz << 2);
+        let chunk = self.game.world.chunks.get(&(bx >> 4, bz >> 4))?;
+        let biomes = match &self.game.world_biomes {
+            Some(b) => b,
+            None => self.game.res.biomes(),
+        };
+        biomes.list.get(chunk.biome(bx, by, bz) as usize).map(|b| b.name.as_str())
     }
 
     fn is_log(&self, x: i32, y: i32, z: i32) -> bool {

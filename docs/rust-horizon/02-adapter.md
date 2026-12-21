@@ -413,7 +413,8 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   (`usages`, `parse`, poziomy uprawnień 2 dla wyszukiwań) i wyszukiwania do uruchomienia w wątku (`Search`, limit 60 s).
   Testy `tests/commands.rs` (17): składnia, klucze w `en_us.json` i `pl_pl.json`, `here` w kilku miejscach, `find`
   dla rzeki, jeziora, Beskidów, strumienia, plaży, kotła, stawu, wylotu jaskini, płatu śniegu, biomów, strefy,
-  drzewostanu, `elevation`, `highest`. Pominięte: świat „Default + Polish Forests”, `fauna` (R7).
+  drzewostanu, `elevation`, `highest`. Pominięte tu: `fauna` (doszła w R7-1) i świat „Default + Polish Forests”
+  (doszedł w R8b-2, sekcja 28).
 - Różnice: `highest` daje Y z powierzchni (Java brała metry jako Y), współrzędne szczegółów Tatr bez linku.
 - `pack.py` obsługuje moduły-katalogi (`commands/mod.rs`).
 
@@ -422,9 +423,9 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
 - Trzy wstrzyknięcia w hooki stabilne: `register_commands` (usages z poziomami operatora), `perform_command` (linia
   gracza: odpowiedzi natychmiastowe jako `native_feedback`, wyszukiwanie w osobnym wątku; nowe wyszukiwanie tego
   samego gracza zatrzymuje poprzednie) i `server_tick` (odpowiedzi zakończonych wyszukiwań przez `native_tell`).
-- Stan w module pakietu (`polish_forests::commands`): świat komend = ostatni zbudowany świat „Polska” (jeden świat
-  naraz w kliencie i na serwerze), odpowiedzi czekające na tick. Poza overworldem i w innym świecie:
-  `polishforests.command.not_poland`.
+- Stan w module pakietu (`polish_forests::commands`): świat komend = ostatni zbudowany overworld naszego typu
+  („Polska” albo od R8b-2 „Default + Polish Forests”, sekcja 28; jeden świat naraz w kliencie i na serwerze),
+  odpowiedzi czekające na tick. Poza overworldem i w świecie wanilii: `polishforests.command.not_poland`.
 - `Msg` → `Text`: klucze tłumaczeń (pliki lang moda treści), kolory, kursywa, podpowiedź komendy z dymkiem, link
   teleportu; porażka na czerwono.
 - Sprawdzone `stage-check-client.sh` (wstrzyknięcia wpisane w `native_hooks.rs`). Niesprawdzone bez gry: czy
@@ -561,7 +562,8 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
     w iglastych bez zmian;
   - odświeżenie kolorów, gdy zmienia się krok koloru (36 na rok) i przy wejściu do świata.
 - Dźwięk lasu (`pipeline.rs` `ambience`, `ambience_tick.rs`, `ambience_players.rs`):
-  - słuchacz na gracza, tick gracza na serwerze, siedlisko z klasyfikatora świata;
+  - słuchacz na gracza, tick gracza na serwerze, siedlisko z klasyfikatora świata (w „Default + Polish Forests”
+    z biomu poziomu, sekcja 28);
   - przełącznik `forest_ambience` w `config/polishforests-common.toml` zamiast reguły gry (Horizon nie ma reguł gry
     modów);
   - sprint płoszy sójkę;
@@ -569,15 +571,14 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
 - F3 (`habitat_hud.rs`): linia siedliska pod stopami w ramce w lewym dolnym rogu (F3 zajmuje oba górne rogi), tylko
   w świecie serwera w tym samym procesie, jak w Javie.
 - `/polishforests fauna [promień]`: spis żywych mobów poziomu wokół gracza (`report::census`), kategorie wanilii z
-  tabeli.
+  tabeli; nasze zwierzęta liczone jako ich gatunki od R8b-2 (sekcja 28).
 - Różnice wobec Javy, z ograniczeń Horizon:
   - Horizon barwi liście tylko kolorem biomu: nie ma koloru na gatunek ani fazy liścia na blok, nie ma odcieni
     gałązek, roślin runa i lilii;
   - nie ma cząstek opadających liści i mrówek ani modeli sezonowych (kształt i wygląd roślin w ciągu roku);
   - kształt pnia bez ramion do sąsiadów (paczka treści ma kształty statyczne `parent,radius`), bo Horizon nie ma
     hooka kształtu zależnego od sąsiadów;
-  - głos lasu słyszą gracze w pobliżu punktu, nie tylko słuchacz;
-  - sójka moda jeszcze nie żyje w świecie (R7-2), więc dźwięk lasu sam gra jej głos.
+  - głos lasu słyszą gracze w pobliżu punktu, nie tylko słuchacz.
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`).
 
 ## 26. R7-2: fauna moda w świecie
@@ -614,7 +615,8 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
 - Życie (`fauna/live.rs`, `FaunaLive` bez typów gry; `pipeline.rs` `fauna`; `fauna_tick.rs` na `level_tick_post` w
   overworldzie; `fauna_chunk.rs` na `chunk_load`):
   - spawn przy generacji: nowe chunki z `chunk_load` idą do kolejki i dostają grupy w kolejnych tickach (do 8
-    chunków na tick), siedliska z modelu świata „Poland”;
+    chunków na tick), siedliska z modelu świata „Poland” albo z siedlisk chunków świata „Default + Polish Forests”
+    (sekcja 28);
   - runda spawnera co `spawn::INTERVAL` ticków wokół graczy (wędrowcy);
   - znikanie wędrowców dalej niż 128 bloków od wszystkich graczy;
   - role i cechy grup (matka, młode, samotny odyniec, ciemna wiewiórka, wiewiórka jedząca szyszki);
@@ -640,8 +642,6 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - kolizja bloków w zapytaniach świata to obrys bloku (pomocniki nie czytają kształtu kolizji);
   - każde zwierzę ma własny `JavaRandom`, nie losowanie poziomu;
   - żaby: zostają żabami wanilii, bo paczka treści nie niesie wariantu żaby moda;
-  - `/polishforests fauna` liczy nasze zwierzęta jako ich ciała wanilii;
-  - dźwięk lasu (R6c-2) dalej sam gra głos sójki;
   - zmiana nazwy dociera do gości LAN tylko wtedy, gdy Horizon wysyła ją z `needs_sync` (niesprawdzone).
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`) i testach
   `pf-horizon-place`.
@@ -712,9 +712,80 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - szron i śnieg w kolumnach naszego lasu wybiera kolumny według kodu przy wierzchu; reszty pilnuje
     `freeze_top_layer` wanilii z temperaturą biomu siedliska (0,7, alder carr 0,67), która nic nie zamraża;
   - bez `BorderFreeze` (ponownego zamrożenia udekorowanych sąsiadów);
-  - siedliska odtworzone w `decorate` dla chunków z poprzedniej sesji czytają wierzchy po dekoracji sąsiadów;
-  - komendy `/polishforests`, siedlisko w F3, fauna moda i dźwięk lasu czytają tylko świat „Poland”; w tym typie
-    świata ich nie ma.
+  - siedliska odtworzone w `decorate` dla chunków z poprzedniej sesji czytają wierzchy po dekoracji sąsiadów.
+- Komendy, fauna i dźwięk lasu w tym typie świata: sekcja 28 (R8b-2).
 - Niesprawdzone bez gry: kolejność `level_shapes` przed wczytaniem paczek świata przy tworzeniu nowego świata (ta
   sama, na której polega paczka „Poland”, sekcja 15) i nadpisanie cech umieszczonych `minecraft:` przez paczkę świata
   w Horizon.
+
+## 28. R8b-2: komendy, fauna i dźwięk lasu w świecie *Default + Polish Forests*
+
+- Bieżący świat (`pipeline.rs`, `commands::World`): `Poland(PolandWorld)` albo `VanillaForests(VanillaForestWorld)`.
+  - Rejestrują go oba buildy (`build`, `build_vanilla_forests`).
+  - Hak generatora czyści go przy każdym nowym overworldzie, więc świat wanilii otwarty po naszym nie czyta starego.
+  - Czytają go komendy, F3, dźwięk lasu i fauna.
+- Komendy (`pf-horizon-place/src/commands/vanilla.rs`, odpowiedniki `hereVanilla`, `findVanilla`, `findBiomeVanilla`,
+  `VanillaTargets`, `PointClimate`, `HabitatInfo.vanilla`, `FaunaSites`):
+  - `here`:
+    - biom poziomu pod graczem (`vanilla_here`);
+    - temperatura punktu (`vanilla_here_climate`): podstawa z klimatu kolumny chunka (temperatura bazowa biomu wanilii
+      sprzed zamiany, z magazynu siedlisk świata), własna biomu siedliska, gdy chunka nie ma w magazynie, albo biomu
+      wanilii; poprawka wysokości wanilii; śnieg poniżej 0,15;
+    - w biomie siedliska linia siedliska kodu kanonicznego (DGW 0, O = 0,45, P = 0,65, tryb naturalny, drzewa reguły).
+  - `find <cel>`: morze, rzeka, plaża po kodzie biomu powierzchni źródła (siatka skali rozgrywki do 150 km);
+    `anthill` z planu mrowisk na kodach powierzchni i mapie drzewostanów tego świata; inne cele `vanilla_no_target`.
+  - `find biome <id>`: biomy siedlisk tego świata po kodzie powierzchni; inne `vanilla_absent` z listą biomów świata.
+  - Inne podkomendy:
+    - `find zone`: `vanilla_no_zones`;
+    - `find stand`: `vanilla_no_stands`;
+    - `elevation` i `highest`: `not_poland` (jak `requireModel` w Javie);
+    - `list` działa w każdym świecie.
+  - Kolejność jak w Brigadierze: najpierw składnia, potem świat.
+  - Y linku teleportu z wysokości bazowej potoku wanilii (`WORLD_SURFACE_WG`, `VanillaForestWorld::set_base_height`).
+  - Biom poziomu podaje pomocnik `command_perform.rs` (zoom biomów wanilii, nazwa i temperatura bazowa z tabeli biomów
+    świata).
+- F3: jak w Javie bez linii. `HabitatInfo.of` w Javie czyta tylko `PolandChunkGenerator`, więc `habitat_line` zwraca
+  `None` także w tym typie świata.
+- Fauna (`fauna/habitat.rs`, `HabitatModel`):
+  - Model siedlisk:
+    - świat „Poland”: biom z planu (kod klasyfikatora), siedliska chunka z modelu;
+    - „Default + Polish Forests”: biom poziomu `polishforests:<siedlisko>` (`fauna_tick.rs` czyta go z chunka przez
+      zoom biomów) i siedliska chunka z magazynu `VanillaForestWorld` (chunk wygenerowany w tej sesji).
+  - `column_weights` pomija kolumny `blocked` jak `FaunaHabitat.columnWeights` (kolumny obce, bez gleby, strome); w
+    świecie „Poland” maski są zerowe, więc nic się tam nie zmienia.
+- Dźwięk lasu: siedlisko pnia z biomu poziomu (`FaunaHabitat.of(level.getBiome(trunk))`), siedlisko powierzchni
+  gracza z biomu na wysokości `MOTION_BLOCKING_NO_LEAVES`. W świecie „Poland” bez zmian.
+- Przejęcie sójki (FA6), w obu typach świata:
+  - `jay_near`: żywa sójka moda z ostatniego ticku fauny w promieniu 48 bloków w poziomie (64 w górę i w dół).
+  - `jay_answers` (`FaunaLive::answer_ambience`, jak `JayMind.answerAmbience`): skrzek wylosowany przez dźwięk lasu
+    dostaje najbliższa sójka, która może skrzeczeć (po czasie odnowienia 200–400 ticków, nie w nocnym odpoczynku).
+    - Skrzeczy w następnym ticku fauny: dźwięk przy oczach, alarm `JAY_BIRD` o promieniu 32, potem 60 ticków czujności.
+    - Odpowiedź `true` także wtedy, gdy któraś sójka skrzeczała w ostatnich 200 tickach albo wszystkie odpoczywają;
+      `false` bez sójki (wtedy dźwięk lasu skrzeczy sam).
+  - Skrzek ucieczki sójki też liczy się do odnowienia (bez losowania).
+  - Kanał: moduł `ambience` woła `fauna::jay_near`, `fauna::answer_ambience` i `fauna::hear` z ziarnem świata;
+    `FaunaLive` pamięta pozycje ciał z ostatniego ticku.
+  - Alarm skrzeku samego dźwięku lasu (`ForestAlarm.Kind.JAY`, promień 32) dociera teraz do zwierząt moda w
+    następnym ticku fauny (wcześniej był tylko dźwięk).
+- Spis `/polishforests fauna`:
+  - mob z nazwą `polishforests:<gatunek>|...` liczy się jako `entity.polishforests.<gatunek>`
+    (`report::animal_snapshot`);
+  - stan: ruch powyżej 1e-4 w poziomie (ucieczka, gdy ucieczka z ostatniego ticku fauny trwa), sójka poza ziemią leci,
+    inaczej akcja z nazwy;
+  - wygląd: młode, sierść, poroże, płeć, odmiana (`body::looks`);
+  - każde zwierzę jest swoją grupą (port nie ma stad);
+  - linia „spawn wyłączony” według `forest_fauna` i `spawn_mobs` z ostatniego ticku;
+  - nazwę, prędkość i wiek pomocnik bierze z `game.mobs` (`NativeMob` nie ma nazwy).
+- Testy (`pf-horizon-place`):
+  - `commands::vanilla`: `find biome`, `vanilla_absent`, cele, strefy, drzewostany, `elevation`, `here` z klimatem
+    punktu;
+  - `fauna::live`: przejęcie skrzeku przez najbliższą sójkę, odnowienie, alarm do sarny, czujność sójki, alarm dźwięku
+    lasu, spawn z zachowanych siedlisk chunków z kolumnami `blocked`;
+  - `fauna::report`: spis ciała moda.
+- Przybliżenia i ograniczenia Horizon:
+  - Horizon nie ma załączników chunków. Klimat kolumny i siedliska chunka są tylko dla chunków wygenerowanych w tej
+    sesji (magazyn do 16384 chunków). W chunku z poprzedniej sesji `here` podaje źródło `own`, a spawn przy generacji
+    go nie dotyczy.
+  - Stan sójki w spisie bez siedzenia na gałęzi i ukrywania żołędzi (port nie ma tych trybów).
+- Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place` i kontroli typów
+  (`stage-check.sh`, `stage-check-client.sh`).

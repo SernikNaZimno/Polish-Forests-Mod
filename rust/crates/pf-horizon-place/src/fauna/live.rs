@@ -1,7 +1,8 @@
-//! The fauna of a "Poland" overworld in a running Horizon world (stage R7-2, docs/rust-horizon/02-adapter.md section
-//! 26): the game side gives a snapshot of the tick (the players, the mod's animals with their bodies, the world
-//! queries of [`FaunaWorld`]) and applies the returned [`Command`]s (spawn a body, rename it, push it, remove it, play a
-//! sound, set a block). Nothing here holds a game type: the native bundle keeps one [`FaunaLive`] for the world.
+//! The fauna of a "Poland" or "Default + Polish Forests" overworld in a running Horizon world (stage R7-2, R8b-2;
+//! docs/rust-horizon/02-adapter.md sections 26 and 28): the game side gives a snapshot of the tick (the players, the
+//! mod's animals with their bodies, the world queries of [`FaunaWorld`]) and applies the returned [`Command`]s (spawn a
+//! body, rename it, push it, remove it, play a sound, set a block). Nothing here holds a game type: the native bundle
+//! keeps one [`FaunaLive`] for the world.
 //!
 //! What runs, by Java entry point:
 //!
@@ -20,7 +21,13 @@
 //!   the start barks (roe deer), snorts (boar) or screeches (jay) and raises the alarm others hear; running players
 //!   raise theirs every 10 ticks;
 //! - the voices: the boar's grunt and the jay's call (vanilla's ambient sound timer with the species' interval);
-//! - `BoarRooting.dig`: a grown boar rooting digs its patch (coarse and rooted dirt) when the rules allow.
+//! - `BoarRooting.dig`: a grown boar rooting digs its patch (coarse and rooted dirt) when the rules allow;
+//! - `ForestAmbience.jayNear` and `JayMind.answerAmbience` (FA6): the forest ambience asks whether a jay lives near a
+//!   player ([`FaunaLive::jay_near`]) and hands its screech to the nearest jay ([`FaunaLive::answer_ambience`]), which
+//!   screeches with its alarm at the next tick; the ambience's own screech raises its alarm here ([`FaunaLive::hear`]).
+//!
+//! The habitats come from a [`HabitatModel`]: the plan of a "Poland" world, the kept chunk habitats and the level's
+//! biomes of a "Default + Polish Forests" world.
 //!
 //! Left to the vanilla body or not done (see section 26): pathfinding of the flight and of the routine (thickets,
 //! rest places, home range), herds and file formation, the squirrel's tree mode, the jay's flight routes and acorn
@@ -29,14 +36,13 @@
 use super::alarm::{self, AnimalAlarm, ForestAlarm, Listener};
 use super::body::{self, Tag, Traits};
 use super::flee::{self, Player};
-use super::habitat::plan_biome;
+use super::habitat::HabitatModel;
 use super::profile::{Activity, Period, Species};
 use super::random::{FaunaRandom, JavaRandom};
 use super::spawn::{self, Role, SpawnedGroup, SpawnerEnv};
 use super::world::{Aabb, Block, BlockKind, FaunaWorld};
 use super::{jay, rhythm, roe_deer, squirrel, wild_boar, Action, SubSeason, Vec3};
 use super::super::season::calendar::SeasonState;
-use super::super::world::PolandWorld;
 use pf_core::habitat::HabitatBiome;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -112,6 +118,16 @@ struct Mind {
     /// Vanilla's `ambientSoundTime`.
     ambient: i32,
     alert: bool,
+    /// The body's position and whether it fled at the last tick (the ambience and the census read them).
+    pos: Vec3,
+    fleeing: bool,
+    /// The jay's screech timers (`JayMind.nextScreech`, `lastScreech`; -1 before the first).
+    next_screech: i64,
+    last_screech: i64,
+    /// The pitch of a screech of the ambience handed to this jay, made at the next tick.
+    answer: Option<f32>,
+    /// The jay watches (alert) after a screech until then (`Goal.WATCH`).
+    watch_until: i64,
 }
 
 /// Ticks of a bout of the reduced daily routine (drawn between these).
@@ -137,6 +153,8 @@ pub struct FaunaLive {
     random: JavaRandom,
     minds: HashMap<u32, Mind>,
     chunks: Vec<[i32; 2]>,
+    /// Alarms raised outside the fauna (the forest ambience's screech), heard at the next tick.
+    heard: Vec<ForestAlarm>,
     /// The config switches (Java's game rules `polishforests:forest_fauna` and `polishforests:boar_rooting`).
     pub forest_fauna: bool,
     pub boar_rooting: bool,
@@ -148,10 +166,11 @@ impl Default for FaunaLive {
     }
 }
 
-/// The world queries with the habitats of a "Poland" world (`FaunaHabitat.of`: the model's biome of the column).
+/// The world queries with the habitats of the model (`FaunaHabitat.of`: a "Poland" world's plan biome of the column,
+/// else the level's biome).
 struct Habitats<'a> {
     w: &'a dyn FaunaWorld,
-    world: &'a PolandWorld,
+    model: &'a dyn HabitatModel,
     cache: RefCell<HashMap<(i32, i32), HabitatBiome>>,
 }
 
@@ -165,12 +184,21 @@ impl FaunaWorld for Habitats<'_> {
     fn canopy_y(&self, x: i32, z: i32) -> i32 {
         self.w.canopy_y(x, z)
     }
-    fn biome(&self, x: i32, _y: i32, z: i32) -> Option<HabitatBiome> {
+    fn biome(&self, x: i32, y: i32, z: i32) -> Option<HabitatBiome> {
         let mut cache = self.cache.borrow_mut();
-        if cache.len() > 4096 {
-            cache.clear();
+        if let Some(&b) = cache.get(&(x, z)) {
+            return Some(b);
         }
-        Some(*cache.entry((x, z)).or_insert_with(|| plan_biome(self.world, x, z)))
+        match self.model.column_biome(x, z) {
+            Some(b) => {
+                if cache.len() > 4096 {
+                    cache.clear();
+                }
+                cache.insert((x, z), b);
+                Some(b)
+            }
+            None => self.w.biome(x, y, z),
+        }
     }
     fn block(&self, x: i32, y: i32, z: i32) -> Block {
         self.w.block(x, y, z)
@@ -240,6 +268,7 @@ impl FaunaLive {
             random: JavaRandom::new(seed ^ 0x5A4E_FA07_11FE_0001),
             minds: HashMap::new(),
             chunks: Vec::new(),
+            heard: Vec::new(),
             forest_fauna: spawn::FOREST_FAUNA.default,
             boar_rooting: spawn::BOAR_ROOTING.default,
         }
@@ -264,14 +293,64 @@ impl FaunaLive {
         self.minds.len()
     }
 
+    /// Whether the animal fled at the last tick (the census's state).
+    pub fn fleeing(&self, id: u32) -> bool {
+        self.minds.get(&id).is_some_and(|m| m.fleeing)
+    }
+
+    /// `ForestAmbience.jayNear`: a jay of the last tick within `radius` blocks (horizontal, 64 up and down) of `at`.
+    pub fn jay_near(&self, at: Vec3, radius: f64) -> bool {
+        self.minds.values().any(|m| m.tag.species == Species::EurasianJay && near(m.pos, at, radius))
+    }
+
+    /// `JayMind.answerAmbience`: the screech the forest ambience drew for a running player at `at` goes to the nearest
+    /// jay of the last tick within `radius` blocks (horizontal) that may screech (its cooldown over, not roosting at the
+    /// world clock `clock`); it screeches with its alarm at the next tick. True when a jay lives there: also when one
+    /// of them screeched in the last [`jay::SCREECH_COOLDOWN`] ticks (it already warned the forest) or all roost. False
+    /// without a jay (the ambience screeches itself).
+    pub fn answer_ambience(&mut self, at: Vec3, radius: f64, now: i64, clock: i64) -> bool {
+        let day_time = rhythm::time_of_day(clock);
+        let mut any = false;
+        let mut best: Option<(u32, f64)> = None;
+        for (&id, m) in &self.minds {
+            if m.tag.species != Species::EurasianJay || !near(m.pos, at, radius) {
+                continue;
+            }
+            any = true;
+            if m.last_screech >= 0 && now - m.last_screech < jay::SCREECH_COOLDOWN {
+                return true;
+            }
+            let d = m.pos.distance_sqr(at);
+            let can = now >= m.next_screech && !rhythm::roosting(m.bout, day_time);
+            if can && best.is_none_or(|(b, bd)| d < bd || d == bd && id < b) {
+                best = Some((id, d));
+            }
+        }
+        if let Some(m) = best.and_then(|(id, _)| self.minds.get_mut(&id)) {
+            m.next_screech = now + jay::SCREECH_COOLDOWN + i64::from(m.random.next_int((jay::SCREECH_COOLDOWN_MAX - jay::SCREECH_COOLDOWN + 1) as i32));
+            m.last_screech = now;
+            m.answer = Some(0.94 + m.random.next_float() * 0.12);
+        }
+        any
+    }
+
+    /// An alarm raised outside the fauna (the screech of the forest ambience, `ForestAlarm.raise`): the animals that
+    /// hear it react at the next tick.
+    pub fn hear(&mut self, alarm: ForestAlarm) {
+        if self.heard.len() < 64 {
+            self.heard.push(alarm);
+        }
+    }
+
     /// One tick of the overworld (`END_LEVEL_TICK`): the commands for the game side.
-    pub fn tick(&mut self, input: &TickInput, w: &dyn FaunaWorld, world: &PolandWorld, ticking: &dyn Fn(i32, i32, i32) -> bool) -> Vec<Command> {
+    pub fn tick(&mut self, input: &TickInput, w: &dyn FaunaWorld, model: &dyn HabitatModel, ticking: &dyn Fn(i32, i32, i32) -> bool) -> Vec<Command> {
         let mut out = Vec::new();
-        if input.seed != world.seed() {
+        if input.seed != model.seed() {
             self.chunks.clear();
+            self.heard.clear();
             return out;
         }
-        let w = Habitats { w, world, cache: RefCell::new(HashMap::new()) };
+        let w = Habitats { w, model, cache: RefCell::new(HashMap::new()) };
         let sub = sub_season(input.clock);
         let now = input.now;
         let spawning = spawn::spawning(self.forest_fauna, input.spawn_mobs);
@@ -282,7 +361,7 @@ impl FaunaLive {
             let Some(tag) = Tag::parse(&b.name) else { continue };
             seen.push(b.id);
             let interval = ambient_interval(tag.species);
-            self.minds.entry(b.id).or_insert_with(|| Mind {
+            let m = self.minds.entry(b.id).or_insert_with(|| Mind {
                 tag,
                 random: JavaRandom::new(input.seed ^ i64::from(b.id).wrapping_mul(0x2545_F491_4F6C_DD1D)),
                 alarm: AnimalAlarm::default(),
@@ -294,7 +373,14 @@ impl FaunaLive {
                 rooting: Default::default(),
                 ambient: -interval,
                 alert: false,
+                pos: b.pos,
+                fleeing: false,
+                next_screech: 0,
+                last_screech: -1,
+                answer: None,
+                watch_until: 0,
             });
+            m.pos = b.pos;
         }
         self.minds.retain(|id, _| seen.contains(id));
 
@@ -316,8 +402,8 @@ impl FaunaLive {
                 if !w.loaded(cx * 16 + 8, cz * 16 + 8) {
                     continue;
                 }
-                let h = world.habitats(cx, cz, input.height.0, input.height.0 + input.height.1);
-                let groups = spawn::spawn_at_generation(&w, &h, world.seed(), sub, true);
+                let Some(h) = model.chunk_habitats(cx, cz, input.height.0, input.height.0 + input.height.1) else { continue };
+                let groups = spawn::spawn_at_generation(&w, &h, model.seed(), sub, true);
                 self.spawn_groups(&groups, &w, sub, &mut out);
             }
         }
@@ -347,7 +433,12 @@ impl FaunaLive {
         for b in &input.bodies {
             let Some(m) = self.minds.get_mut(&b.id) else { continue };
             think(m, b, input, &w, sub, day_time, rules, &mut alarms, &mut out);
+            // A screech of the ambience handed to this jay (`JayMind.screech`).
+            if let Some(pitch) = m.answer.take() {
+                answer(m, b, pitch, now, &mut alarms, &mut out);
+            }
         }
+        alarms.append(&mut self.heard);
         // The alarms raised this tick reach the animals that hear them (`ForestAlarm.raise`).
         if !alarms.is_empty() {
             let listeners: Vec<Listener> = input.bodies.iter().map(|b| Listener { entity_id: b.id as i32, pos: b.pos, alive: true }).collect();
@@ -441,6 +532,7 @@ fn think(
         }
     }
     let fleeing = m.alarm.is_fleeing(now);
+    m.fleeing = fleeing;
 
     // The reduced daily routine: a bout drawn from the schedule of the hour.
     if now >= m.bout_until {
@@ -455,7 +547,7 @@ fn think(
     let feet = b.pos.block();
     let action = if fleeing {
         Action::NONE
-    } else if m.alert {
+    } else if m.alert || now < m.watch_until {
         Action::ALERT
     } else {
         match m.bout {
@@ -525,12 +617,34 @@ fn flight_start(m: &mut Mind, b: &Body, warns: bool, now: i64, alarms: &mut Vec<
             }
         }
         Species::EurasianJay if warns => {
+            // The screech's cooldown for the ambience's handoff, without a draw (the flight's screech is the port's).
+            m.last_screech = now;
+            m.next_screech = m.next_screech.max(now + jay::SCREECH_COOLDOWN);
             let pitch = 0.94 + m.random.next_float() * 0.12;
             out.push(Command::Sound { id: jay::SCREECH_SOUND, at: b.pos, volume: 3.0, pitch });
             let eye = b.pos.add(Vec3::new(0.0, f64::from(Species::EurasianJay.entity().eye_height), 0.0));
             alarms.push(ForestAlarm { source: eye, radius: jay::ALARM_RADIUS, strength: jay::ALARM_STRENGTH, kind: alarm::AlarmKind::JAY_BIRD, cause: Some(id) });
         }
         _ => {}
+    }
+}
+
+/// Whether `p` lies within `radius` blocks (horizontal) of `at` and 64 blocks up or down (`FaunaSpawner.near`).
+fn near(p: Vec3, at: Vec3, radius: f64) -> bool {
+    (p.y - at.y).abs() <= 64.0 && (p.x - at.x).powi(2) + (p.z - at.z).powi(2) <= radius * radius
+}
+
+/// Ticks a jay watches after a screech (`JayMind.WATCH_TICKS`).
+pub const WATCH_TICKS: i64 = 60;
+
+/// `JayMind.screech` of a screech handed by the ambience: the sound at the eyes, the `JAY_BIRD` alarm, then it watches
+/// (unless it flees).
+fn answer(m: &mut Mind, b: &Body, pitch: f32, now: i64, alarms: &mut Vec<ForestAlarm>, out: &mut Vec<Command>) {
+    let eye = b.pos.add(Vec3::new(0.0, f64::from(Species::EurasianJay.entity().eye_height), 0.0));
+    out.push(Command::Sound { id: jay::SCREECH_SOUND, at: eye, volume: 3.0, pitch });
+    alarms.push(ForestAlarm { source: eye, radius: jay::ALARM_RADIUS, strength: jay::ALARM_STRENGTH, kind: alarm::AlarmKind::JAY_BIRD, cause: Some(b.id as i32) });
+    if !m.fleeing {
+        m.watch_until = now + WATCH_TICKS;
     }
 }
 
@@ -555,7 +669,9 @@ fn push_away(b: &Body, species: Species, from: Vec3, out: &mut Vec<Command>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::habitat::plan_biome;
     use super::super::super::settings::PolandSettings;
+    use super::super::super::world::PolandWorld;
     use std::sync::{Arc, OnceLock};
 
     /// Flat grass at y 64 (the ground of the mod's animals), daylight, everything loaded.
@@ -622,7 +738,7 @@ mod tests {
         let w = world();
         let mut live = FaunaLive::new(1);
         let i = input(1, vec![player(7, 3.0, 0.0, false)], vec![deer(42, 0.0, 0.0)]);
-        let out = live.tick(&i, &Flat, &w, &|_, _, _| true);
+        let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
         let push = out.iter().find_map(|c| match c {
             Command::Push { id: 42, velocity } => Some(*velocity),
             _ => None,
@@ -639,16 +755,16 @@ mod tests {
         let w = world();
         let mut live = FaunaLive::new(1);
         let i = input(20, vec![player(7, 60.0, 0.0, false)], vec![deer(42, 0.0, 0.0)]);
-        let out = live.tick(&i, &Flat, &w, &|_, _, _| true);
+        let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
         assert!(!out.iter().any(|c| matches!(c, Command::Push { .. } | Command::Remove { .. })), "{out:?}");
         let i = input(40, vec![player(7, 200.0, 0.0, false)], vec![deer(42, 0.0, 0.0)]);
-        let out = live.tick(&i, &Flat, &w, &|_, _, _| true);
+        let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
         assert!(out.contains(&Command::Remove { id: 42 }), "{out:?}");
         // One of the spawn at generation stays.
         let mut d = deer(43, 0.0, 0.0);
         d.name = d.name.replacen("||", "|g|", 1);
         assert!(Tag::parse(&d.name).unwrap().traits.generation, "{}", d.name);
-        let out = live.tick(&input(60, vec![player(7, 200.0, 0.0, false)], vec![d]), &Flat, &w, &|_, _, _| true);
+        let out = live.tick(&input(60, vec![player(7, 200.0, 0.0, false)], vec![d]), &Flat, &*w, &|_, _, _| true);
         assert!(!out.contains(&Command::Remove { id: 43 }), "{out:?}");
     }
 
@@ -660,10 +776,10 @@ mod tests {
         // A sneaking player: the roe deer's flight distance is its fleeMin, 20 blocks.
         let mut p = player(7, 15.0, 0.0, false);
         p.sneaking = true;
-        let out = live.tick(&input(1, vec![p], bodies.clone()), &Flat, &w, &|_, _, _| true);
+        let out = live.tick(&input(1, vec![p], bodies.clone()), &Flat, &*w, &|_, _, _| true);
         assert!(out.iter().any(|c| matches!(c, Command::Push { id: 1, .. })));
         assert!(!out.iter().any(|c| matches!(c, Command::Push { id: 2, .. })), "deer 2 is beyond the player's reach");
-        let out = live.tick(&input(2, vec![p], bodies), &Flat, &w, &|_, _, _| true);
+        let out = live.tick(&input(2, vec![p], bodies), &Flat, &*w, &|_, _, _| true);
         assert!(out.iter().any(|c| matches!(c, Command::Push { id: 2, .. })), "deer 2 heard the bark: {out:?}");
     }
 
@@ -690,7 +806,7 @@ mod tests {
             live.chunk_generated(c);
         }
         for t in 1..10 {
-            for c in live.tick(&input(t, vec![], vec![]), &Flat, &w, &|_, _, _| true) {
+            for c in live.tick(&input(t, vec![], vec![]), &Flat, &*w, &|_, _, _| true) {
                 if let Command::Spawn { kind, name, baby, .. } = c {
                     let tag = Tag::parse(&name).expect(&name);
                     assert_eq!(kind, body::base_kind(tag.species));
@@ -707,12 +823,124 @@ mod tests {
         for cx in 0..40 {
             live.chunk_generated([cx, 1]);
         }
-        let out = live.tick(&input(11, vec![], vec![]), &Flat, &w, &|_, _, _| true);
+        let out = live.tick(&input(11, vec![], vec![]), &Flat, &*w, &|_, _, _| true);
         assert!(!out.iter().any(|c| matches!(c, Command::Spawn { .. })));
         // Another world's seed: nothing at all.
         let mut i = input(12, vec![player(7, 3.0, 0.0, false)], vec![deer(42, 0.0, 0.0)]);
         i.seed = 1;
-        assert!(live.tick(&i, &Flat, &w, &|_, _, _| true).is_empty());
+        assert!(live.tick(&i, &Flat, &*w, &|_, _, _| true).is_empty());
+    }
+
+    fn jay(id: u32, x: f64, z: f64) -> Body {
+        let traits = Traits::default();
+        let look = body::look(Species::EurasianJay, traits, false, sub_season(0), Action::NONE, false);
+        Body { id, name: Tag { species: Species::EurasianJay, traits, look }.name(), pos: Vec3::new(x, 65.0, z), velocity: Vec3::ZERO, on_ground: true, baby: false }
+    }
+
+    #[test]
+    fn the_nearest_jay_takes_the_screech_of_the_ambience() {
+        let w = world();
+        let mut live = FaunaLive::new(1);
+        let bodies = vec![jay(5, 30.0, 0.0), jay(6, 10.0, 0.0), deer(42, 20.0, 0.0)];
+        live.tick(&input(1, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
+        let player = Vec3::new(0.0, 65.0, 0.0);
+        assert!(live.jay_near(player, ambience_jay_near()));
+        assert!(!live.jay_near(Vec3::new(500.0, 65.0, 0.0), ambience_jay_near()));
+        assert!(!live.answer_ambience(Vec3::new(500.0, 65.0, 0.0), ambience_jay_near(), 1, 6000), "no jay there");
+        assert!(live.answer_ambience(player, ambience_jay_near(), 1, 6000));
+        let out = live.tick(&input(2, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
+        let screeches: Vec<&Command> = out.iter().filter(|c| matches!(c, Command::Sound { id: jay::SCREECH_SOUND, volume, .. } if *volume == 3.0)).collect();
+        assert_eq!(screeches.len(), 1, "{out:?}");
+        let Command::Sound { at, .. } = screeches[0] else { unreachable!() };
+        assert_eq!(at.x, 10.0, "the nearest jay screeches");
+        // It screeched just before: the next screech of the ambience is taken, but nobody screeches.
+        assert!(live.answer_ambience(player, ambience_jay_near(), 3, 6000));
+        let out = live.tick(&input(3, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
+        assert!(!out.iter().any(|c| matches!(c, Command::Sound { id: jay::SCREECH_SOUND, volume, .. } if *volume == 3.0)), "{out:?}");
+        // The deer heard the jay's alarm (10 blocks away) and flees; the jay watches.
+        assert!(out.iter().any(|c| matches!(c, Command::Push { id: 42, .. })), "{out:?}");
+        assert!(out.iter().any(|c| matches!(c, Command::Rename { id: 6, name } if name.ends_with("|ALERT"))), "{out:?}");
+        assert!(live.fleeing(42) && !live.fleeing(5));
+    }
+
+    fn ambience_jay_near() -> f64 {
+        super::super::super::season::ambience::JAY_NEAR
+    }
+
+    #[test]
+    fn the_alarm_of_the_ambience_reaches_the_animals() {
+        let w = world();
+        let mut live = FaunaLive::new(1);
+        let bodies = vec![deer(42, 0.0, 0.0)];
+        live.tick(&input(1, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
+        live.hear(ForestAlarm { source: Vec3::new(6.0, 66.5, 0.0), radius: 32.0, strength: 1.0, kind: alarm::AlarmKind::JAY, cause: None });
+        let mut pushed = false;
+        for t in 2..=3 {
+            let out = live.tick(&input(t, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
+            pushed |= out.iter().any(|c| matches!(c, Command::Push { id: 42, velocity } if velocity.x < 0.0));
+        }
+        assert!(pushed, "the deer flees from the screech");
+    }
+
+    /// The level of a "Default + Polish Forests" world: the flat ground in an oak-hornbeam forest biome.
+    struct Forested;
+
+    impl FaunaWorld for Forested {
+        fn loaded(&self, x: i32, z: i32) -> bool {
+            Flat.loaded(x, z)
+        }
+        fn ground_y(&self, x: i32, z: i32) -> i32 {
+            Flat.ground_y(x, z)
+        }
+        fn canopy_y(&self, x: i32, z: i32) -> i32 {
+            Flat.canopy_y(x, z)
+        }
+        fn biome(&self, _: i32, _: i32, _: i32) -> Option<HabitatBiome> {
+            Some(HabitatBiome::OAK_HORNBEAM_FOREST)
+        }
+        fn block(&self, x: i32, y: i32, z: i32) -> Block {
+            Flat.block(x, y, z)
+        }
+        fn raw_brightness(&self, x: i32, y: i32, z: i32) -> i32 {
+            Flat.raw_brightness(x, y, z)
+        }
+        fn box_has_fluid(&self, b: &Aabb) -> bool {
+            Flat.box_has_fluid(b)
+        }
+        fn box_blocked(&self, b: &Aabb, l: bool) -> bool {
+            Flat.box_blocked(b, l)
+        }
+    }
+
+    #[test]
+    fn a_default_world_spawns_from_its_kept_chunk_habitats() {
+        use super::super::super::vanilla_forests::{self as vf, Column, VanillaChunk, VanillaForestWorld};
+        let code = vf::code(HabitatBiome::OAK_HORNBEAM_FOREST).unwrap();
+        let land = vf::foreign_code(vf::Foreign::Land);
+        let world = VanillaForestWorld::new(12345, 63, Arc::new(move |_, _| code), Box::new(|b, _| b));
+        let column = |code| Column { top: 64, surface: 64, surface_water: false, code, open: None, soil: true, snow_block: false };
+        for cx in 0..40 {
+            let code = if cx < 20 { code } else { land };
+            let h = vf::chunk_habitats(cx, 0, &[column(code); 256], world.copses(), None);
+            world.keep(VanillaChunk { habitats: Arc::new(h), bases: [0.7; 256] });
+        }
+        let spawns = |live: &mut FaunaLive, chunks: std::ops::Range<i32>| {
+            for cx in chunks {
+                live.chunk_generated([cx, 0]);
+            }
+            let mut n = 0;
+            for t in 1..10 {
+                n += live.tick(&input(t, vec![], vec![]), &Forested, &world, &|_, _, _| true).iter().filter(|c| matches!(c, Command::Spawn { .. })).count();
+            }
+            n
+        };
+        assert!(spawns(&mut FaunaLive::new(3), 0..20) > 0, "no animal in 20 forest chunks");
+        // The foreign columns are blocked: no animal on them, and none in a chunk the world did not keep.
+        assert_eq!(spawns(&mut FaunaLive::new(3), 20..40), 0);
+        assert_eq!(spawns(&mut FaunaLive::new(3), 100..120), 0);
+        // The level's biome is the habitat.
+        let h = Habitats { w: &Forested, model: &world, cache: RefCell::new(HashMap::new()) };
+        assert_eq!(h.biome(0, 65, 0), Some(HabitatBiome::OAK_HORNBEAM_FOREST));
     }
 
     #[test]

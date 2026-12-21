@@ -81,6 +81,11 @@ fn build_vanilla_forests(
             settings.height_adjusted(BlockPos::new(x, y, z), sea_level)
         }),
     ));
+    // The height of the generated surface for the coordinates of the command reports (Java `getBaseHeight`), and the
+    // world the running game's features read (R8b-2, 02-adapter.md section 28).
+    let heights = vanilla.clone();
+    world.set_base_height(Box::new(move |x, z| heights.base_height(x, z, HeightmapType::WorldSurfaceWg)));
+    commands::set_world(Some(commands::World::VanillaForests(world.clone())));
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     let decoration = Arc::new(vanilla_forests::VanillaDecoration::new(world.clone(), blocks.clone()));
     let ground = ground_blocks(data);

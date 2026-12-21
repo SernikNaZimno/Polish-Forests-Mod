@@ -25,6 +25,10 @@ pub(super) fn hook(
     let pack_stem: Option<Value> = data.dimensions.get(dimension).and_then(|json| serde_json::from_str(json).ok());
     let preset_stem = place::preset::preset_stem(preset);
     let stem = pack_stem.as_ref().or(saved_stem).or(preset_stem.as_ref());
+    // A new overworld: the running game's features no longer read the old one (our builds register theirs).
+    if dimension == "minecraft:overworld" {
+        commands::set_world(None);
+    }
     match place::preset::gate(dimension, stem) {
         place::preset::Gate::Vanilla => ControlFlow::Continue(()),
         place::preset::Gate::Invalid(message) => ControlFlow::Break(Err(resource(message))),
@@ -86,7 +90,7 @@ fn build(
     let ids = if own { place::biomes::BiomeIds::Own } else { place::biomes::BiomeIds::VanillaStandIn };
     let with_caves = settings.caves;
     let world = Arc::new(place::world::PolandWorld::new(seed, settings));
-    commands::set_world(&world);
+    commands::set_world(Some(commands::World::Poland(world.clone())));
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     // The vanilla cave biomes below the surface (step J2, 02-adapter.md section 20) in worlds with caves.
     let cave_climate = if with_caves {
@@ -343,28 +347,53 @@ impl SeededPipeline for PolandPipeline {
     }
 }
 
-/// The game side of the `/polishforests` commands (R8a-2, 02-adapter.md section 19): the world they read (the last
-/// "Poland" overworld built), the searches running on their own threads and the replies they leave for the server tick.
-/// The helpers of the [[injection]]s `commands`, `command` and `command_replies` (horizon-client) call these.
+/// The game side of the `/polishforests` commands (R8a-2, 02-adapter.md section 19; the world type "Default + Polish
+/// Forests" R8b-2, section 28): the world the running game's features read (the last overworld of ours built), the
+/// searches running on their own threads and the replies they leave for the server tick. The helpers of the
+/// [[injection]]s `commands`, `command` and `command_replies` (horizon-client) call these.
 pub mod commands {
+    use super::place::commands::vanilla::{self as pv, LevelBiome};
     use super::place::commands::{self as pc, Reply};
+    use super::place::fauna::habitat::HabitatModel;
+    use super::place::vanilla_forests::VanillaForestWorld;
     use super::place::world::PolandWorld;
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
 
-    static WORLD: Mutex<Option<Arc<PolandWorld>>> = Mutex::new(None);
+    /// The overworld of ours the running game reads: a "Poland" one or a "Default + Polish Forests" one.
+    #[derive(Clone)]
+    pub enum World {
+        Poland(Arc<PolandWorld>),
+        VanillaForests(Arc<VanillaForestWorld>),
+    }
+
+    impl World {
+        pub fn seed(&self) -> i64 {
+            self.model().seed()
+        }
+
+        /// The habitat model of the fauna.
+        pub fn model(&self) -> &dyn HabitatModel {
+            match self {
+                World::Poland(w) => &**w,
+                World::VanillaForests(w) => &**w,
+            }
+        }
+    }
+
+    static WORLD: Mutex<Option<World>> = Mutex::new(None);
     static REPLIES: Mutex<Vec<(u128, Vec<Reply>)>> = Mutex::new(Vec::new());
     static RUNNING: Mutex<Option<HashMap<u128, Arc<AtomicBool>>>> = Mutex::new(None);
 
-    /// Remembers the world the commands read.
-    pub fn set_world(world: &Arc<PolandWorld>) {
-        *WORLD.lock().expect("the command world") = Some(world.clone());
+    /// Remembers the world the running game reads (`None`: a vanilla overworld).
+    pub fn set_world(world: Option<World>) {
+        *WORLD.lock().unwrap_or_else(|p| p.into_inner()) = world;
     }
 
-    /// The last "Poland" overworld built (the forest ambience reads its habitats too).
-    pub fn world() -> Option<Arc<PolandWorld>> {
-        WORLD.lock().expect("the command world").clone()
+    /// The last overworld of ours built (the forest ambience and the fauna read it too).
+    pub fn world() -> Option<World> {
+        WORLD.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
 
     /// The usages with their operator levels, for `native_register_commands`.
@@ -374,11 +403,25 @@ pub mod commands {
         u
     }
 
-    /// `/polishforests fauna [radius]` (Java `FaunaCommand`, R7): `None` when the line is another command, else the
-    /// census of the living mobs of the level (`mobs`: kind, position) around the player. The mod's own animals are
-    /// not in Horizon's world yet, so the census counts the vanilla animals.
-    pub fn fauna(line: &str, position: [f64; 3], mobs: &[(String, [f64; 3])]) -> Option<Vec<Reply>> {
-        use super::place::fauna::{report, Vec3};
+    /// A living mob of the level for the fauna census: its type, its custom name (the mod's animals are vanilla mobs
+    /// named with their tag), where it is and how it moves.
+    #[derive(Clone, Debug)]
+    pub struct Mob {
+        pub id: u32,
+        pub kind: String,
+        pub name: Option<String>,
+        pub pos: [f64; 3],
+        pub velocity: [f64; 3],
+        pub on_ground: bool,
+        pub baby: bool,
+    }
+
+    /// `/polishforests fauna [radius]` (Java `FaunaCommand`, R7, R8b-2): `None` when the line is another command, else
+    /// the census of the living mobs of the level around the player. A mob that carries one of the mod's animals
+    /// counts as its species with its state and looks (the sub-season of the world clock `clock`), any other as its
+    /// vanilla type.
+    pub fn fauna(line: &str, position: [f64; 3], mobs: &[Mob], clock: i64) -> Option<Vec<Reply>> {
+        use super::place::fauna::{live, report, Vec3};
         let mut words = line.split_whitespace();
         if words.next() != Some("polishforests") || words.next() != Some("fauna") {
             return None;
@@ -387,22 +430,29 @@ pub mod commands {
             Ok(r) => r,
             Err(msg) => return Some(vec![Reply::fail(msg)]),
         };
+        let sub = live::sub_season(clock);
+        let v = |p: [f64; 3]| Vec3 { x: p[0], y: p[1], z: p[2] };
         let snapshots: Vec<report::EntitySnapshot> = mobs
             .iter()
-            .map(|(kind, pos)| {
-                let (ns, path) = kind.split_once(':').unwrap_or(("minecraft", kind.as_str()));
-                report::EntitySnapshot {
-                    type_key: format!("entity.{ns}.{path}"),
-                    category: category(kind),
-                    pos: Vec3 { x: pos[0], y: pos[1], z: pos[2] },
-                    alive: true,
-                    animal: None,
-                }
+            .map(|m| {
+                let ours = m.name.as_deref().and_then(|name| {
+                    let fleeing = super::fauna::fleeing(m.id);
+                    report::animal_snapshot(m.id, name, v(m.pos), v(m.velocity), m.on_ground, m.baby, fleeing, sub)
+                });
+                ours.unwrap_or_else(|| {
+                    let (ns, path) = m.kind.split_once(':').unwrap_or(("minecraft", m.kind.as_str()));
+                    report::EntitySnapshot {
+                        type_key: format!("entity.{ns}.{path}"),
+                        category: category(&m.kind),
+                        pos: v(m.pos),
+                        alive: true,
+                        animal: None,
+                    }
+                })
             })
             .collect();
-        let at = Vec3 { x: position[0], y: position[1], z: position[2] };
-        let census = report::census(&snapshots, at, radius);
-        Some(report::report(&census, radius, true))
+        let census = report::census(&snapshots, v(position), radius);
+        Some(report::report(&census, radius, super::fauna::spawning()))
     }
 
     /// The spawn category of a vanilla mob (`EntityType.getCategory`), for the census.
@@ -425,21 +475,44 @@ pub mod commands {
 
     /// A player's command line (without its slash): `None` when it is not ours, else the immediate replies. A search
     /// runs on its own thread (a new one of the same player stops the old one); its replies wait for [`finished`].
-    pub fn perform(line: &str, player: u128, dimension: &str, position: [f64; 3]) -> Option<Vec<Reply>> {
+    /// `biome` gives the level's biome at a block (the `here` of a "Default + Polish Forests" world).
+    pub fn perform(
+        line: &str,
+        player: u128,
+        dimension: &str,
+        position: [f64; 3],
+        biome: &dyn Fn(i32, i32, i32) -> Option<LevelBiome>,
+    ) -> Option<Vec<Reply>> {
         let word = line.split_whitespace().next()?;
         if word != "polishforests" {
             return None;
         }
-        let world = WORLD.lock().expect("the command world").clone();
-        let Some(world) = world.filter(|_| dimension == "minecraft:overworld") else {
-            return Some(vec![Reply::fail(pc::Msg::key("polishforests.command.not_poland"))]);
-        };
+        // Brigadier parses before the command runs; `list` needs no world.
         let command = match pc::parse(line) {
             Ok(command) => command,
             Err(msg) => return Some(vec![Reply::fail(msg)]),
         };
-        let started = pc::start(&world, &command, position);
-        if let Some(search) = started.search {
+        if command == pc::Command::List {
+            return Some(pc::list());
+        }
+        let world = world().filter(|_| dimension == "minecraft:overworld");
+        type Job = Box<dyn FnOnce(&AtomicBool) -> Vec<Reply> + Send>;
+        let (replies, job): (Vec<Reply>, Option<Job>) = match world {
+            None => return Some(vec![Reply::fail(pc::Msg::key("polishforests.command.not_poland"))]),
+            Some(World::Poland(world)) => {
+                let started = pc::start(&world, &command, position);
+                let job = started.search.map(|search| Box::new(move |stop: &AtomicBool| search.run(&world, stop)) as Job);
+                (started.replies, job)
+            }
+            Some(World::VanillaForests(world)) => {
+                let at = [position[0].floor() as i32, position[1].floor() as i32, position[2].floor() as i32];
+                let level_biome = biome(at[0], at[1], at[2]);
+                let started = pv::start(&world, &command, position, level_biome.as_ref());
+                let job = started.search.map(|search| Box::new(move |stop: &AtomicBool| search.run(&world, stop)) as Job);
+                (started.replies, job)
+            }
+        };
+        if let Some(job) = job {
             let stop = Arc::new(AtomicBool::new(false));
             if let Some(old) = RUNNING.lock().expect("the searches").get_or_insert_with(HashMap::new).insert(player, stop.clone()) {
                 old.store(true, Ordering::Relaxed);
@@ -447,7 +520,7 @@ pub mod commands {
             std::thread::Builder::new()
                 .name("polishforests-search".into())
                 .spawn(move || {
-                    let replies = search.run(&world, &stop);
+                    let replies = job(&stop);
                     if !stop.load(Ordering::Relaxed) {
                         REPLIES.lock().expect("the replies").push((player, replies));
                     }
@@ -460,7 +533,7 @@ pub mod commands {
                 })
                 .ok()?;
         }
-        Some(started.replies)
+        Some(replies)
     }
 
     /// The replies of the searches finished since the last call, by player.
@@ -469,13 +542,14 @@ pub mod commands {
     }
 
     /// The F3 line of the habitat at a block of the overworld (Java `HabitatDebugEntry`, R8a-3): `None` outside a
-    /// "Poland" overworld. Kept for the last block asked, as Java recomputes only when the feet move.
+    /// "Poland" overworld (Java `HabitatInfo.of` reads only a `PolandChunkGenerator`, so a "Default + Polish Forests"
+    /// world shows no line either). Kept for the last block asked, as Java recomputes only when the feet move.
     pub fn habitat_line(dimension: &str, feet: [i32; 3]) -> Option<pc::Msg> {
         static LAST: Mutex<Option<([i32; 3], usize, pc::Msg)>> = Mutex::new(None);
         if dimension != "minecraft:overworld" {
             return None;
         }
-        let world = WORLD.lock().expect("the command world").clone()?;
+        let Some(World::Poland(world)) = world() else { return None };
         let key = Arc::as_ptr(&world) as usize;
         let mut last = LAST.lock().unwrap_or_else(|p| p.into_inner());
         if let Some((at, w, line)) = &*last {
@@ -489,12 +563,16 @@ pub mod commands {
     }
 }
 
-/// The forest ambience of a "Poland" overworld (Java `ForestAmbience`, R6c-2, 02-adapter.md section 25): one listener
-/// per player, ticked from the player's server tick ([[injection]] "ambience"); the voices come from the tall trunks
-/// around the player, by the habitat, the season of the built-in calendar and the part of the day.
+/// The forest ambience of a "Poland" or "Default + Polish Forests" overworld (Java `ForestAmbience`, R6c-2, R8b-2,
+/// 02-adapter.md sections 25 and 28): one listener per player, ticked from the player's server tick ([[injection]]
+/// "ambience"); the voices come from the tall trunks around the player, by the habitat (the plan's in a "Poland"
+/// world, the level's biome in the other), the season of the built-in calendar and the part of the day. Where the
+/// mod's jays live the screech goes to them (FA6, [`super::fauna`]).
 pub mod ambience {
-    use super::commands;
+    use super::commands::{self, World as OurWorld};
     use super::place::customize;
+    use super::place::fauna::alarm::{AlarmKind, ForestAlarm};
+    use super::place::fauna::Vec3;
     use super::place::season::ambience::{self as am, AmbienceWorld, EventOutcome, JayOutcome, Listener, PlayerView};
     use super::place::season::calendar::SeasonState;
     use super::place::world::PolandWorld;
@@ -509,6 +587,8 @@ pub mod ambience {
         fn height_no_leaves(&self, x: i32, z: i32) -> i32;
         /// Whether the block is in `#minecraft:logs`.
         fn is_log(&self, x: i32, y: i32, z: i32) -> bool;
+        /// The name of the level's biome at a block (`level.getBiome(pos)`), `None` without a chunk there.
+        fn biome(&self, x: i32, y: i32, z: i32) -> Option<&str>;
     }
 
     /// A sound to play: the mod's sound event at a point, category ambient.
@@ -550,7 +630,19 @@ pub mod ambience {
 
     struct World<'a> {
         level: &'a dyn Level,
-        world: &'a PolandWorld,
+        world: &'a OurWorld,
+        /// The world clock, for the jays' rest.
+        clock: i64,
+    }
+
+    impl World<'_> {
+        /// The habitat at the surface of column (x, z) (`FaunaHabitat.surface`).
+        fn surface(&self, x: i32, z: i32) -> Option<HabitatBiome> {
+            match self.world {
+                OurWorld::Poland(w) => Some(habitat(w, x, z)),
+                OurWorld::VanillaForests(_) => level_habitat(self.level, x, self.level.height_no_leaves(x, z), z),
+            }
+        }
     }
 
     impl AmbienceWorld for World<'_> {
@@ -563,22 +655,31 @@ pub mod ambience {
         fn is_log(&self, x: i32, y: i32, z: i32) -> bool {
             self.level.is_log(x, y, z)
         }
-        fn habitat(&self, x: i32, _y: i32, z: i32) -> Option<HabitatBiome> {
-            Some(habitat(self.world, x, z))
+        fn habitat(&self, x: i32, y: i32, z: i32) -> Option<HabitatBiome> {
+            match self.world {
+                OurWorld::Poland(w) => Some(habitat(w, x, z)),
+                OurWorld::VanillaForests(_) => level_habitat(self.level, x, y, z),
+            }
         }
-        // No jay of the mod lives in Horizon's world yet (fauna entities, R7-2): the ambience voices the jay itself.
-        fn jay_near(&self, _x: f64, _y: f64, _z: f64) -> bool {
-            false
+        // FA6: the mod's jays of the last fauna tick (super::fauna).
+        fn jay_near(&self, x: f64, y: f64, z: f64) -> bool {
+            super::fauna::jay_near(self.world.seed(), Vec3::new(x, y, z))
         }
-        fn jay_answers(&mut self, _x: f64, _y: f64, _z: f64, _now: i64) -> bool {
-            false
+        fn jay_answers(&mut self, x: f64, y: f64, z: f64, now: i64) -> bool {
+            super::fauna::answer_ambience(self.world.seed(), Vec3::new(x, y, z), now, self.clock)
         }
     }
 
-    /// The habitat biome of a column (`FaunaHabitat.of`): the classifier's habitat code of its sample.
+    /// The habitat biome of a column of a "Poland" world (`FaunaHabitat.of`): the classifier's habitat code of its
+    /// sample.
     fn habitat(world: &PolandWorld, x: i32, z: i32) -> HabitatBiome {
         let s = world.sample(x, z);
         Habitat::biome(world.classifier().classify(&s, x as f64, z as f64))
+    }
+
+    /// The habitat biome of the level's biome at a block (`FaunaHabitat.of(level.getBiome(pos))`).
+    fn level_habitat(level: &dyn Level, x: i32, y: i32, z: i32) -> Option<HabitatBiome> {
+        level.biome(x, y, z).and_then(super::place::commands::vanilla::habitat_of)
     }
 
     /// One server tick of a player in the overworld at game time `now` and world clock `clock`: the sounds to play.
@@ -598,9 +699,11 @@ pub mod ambience {
         }
         let Some(world) = commands::world() else { return Vec::new() };
         let running = SPRINTING.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|s| s.contains(&player));
+        let mut w = World { level, world: &world, clock };
         // The surface habitat only matters to the jay check (every tenth tick, a running player).
-        let surface_habitat =
-            (running && now.rem_euclid(am::JAY_CHECK) == 5).then(|| habitat(&world, feet[0].floor() as i32, feet[2].floor() as i32));
+        let surface_habitat = (running && now.rem_euclid(am::JAY_CHECK) == 5)
+            .then(|| w.surface(feet[0].floor() as i32, feet[2].floor() as i32))
+            .flatten();
         let view = PlayerView { x: feet[0], y: feet[1], z: feet[2], eye_y, running_threat: running, surface_habitat };
         let mut listeners = LISTENERS.lock().unwrap_or_else(|p| p.into_inner());
         let listener = listeners
@@ -608,7 +711,6 @@ pub mod ambience {
             .entry(player)
             .or_insert_with(|| Listener::new(world.seed(), (player >> 64) as i64, player as i64, now, 1));
         let sub = SeasonState::built_in(clock).sub_season;
-        let mut w = World { level, world: &world };
         let out = listener.tick(&mut w, &view, now, clock, sub, 1);
         let mut sounds = Vec::new();
         for e in [out.chorus, out.event].into_iter().flatten() {
@@ -618,18 +720,25 @@ pub mod ambience {
         }
         if let Some(JayOutcome::Screech { x, y, z, volume, pitch }) = out.jay {
             sounds.push(Sound { id: am::ModSound::JAY.id(), at: [x, y, z], volume, pitch });
+            // The screech's alarm (`ForestAlarm.Kind.JAY`) reaches the mod's animals at the next fauna tick.
+            let alarm = ForestAlarm { source: Vec3::new(x, y, z), radius: am::JAY_RADIUS, strength: am::JAY_STRENGTH, kind: AlarmKind::JAY, cause: None };
+            super::fauna::hear(world.seed(), alarm);
         }
         sounds
     }
 }
 
-/// The mod's animals in the "Poland" overworld (R7-2, docs/rust-horizon/02-adapter.md section 26): one
-/// [`FaunaLive`](super::place::fauna::live::FaunaLive) for the world, its config switches and the chunks generated.
-/// The game side (fauna_*.rs helpers) gives the snapshot of each overworld tick and applies the commands.
+/// The mod's animals in a "Poland" or "Default + Polish Forests" overworld (R7-2, R8b-2,
+/// docs/rust-horizon/02-adapter.md sections 26 and 28): one [`FaunaLive`](super::place::fauna::live::FaunaLive) for the world, its config switches and
+/// the chunks generated. The game side (fauna_*.rs helpers) gives the snapshot of each overworld tick and applies the
+/// commands; the forest ambience asks it for the jays (FA6).
 pub mod fauna {
     use super::commands;
+    use super::place::fauna::alarm::ForestAlarm;
     use super::place::fauna::live::{Command, FaunaLive, TickInput};
     use super::place::fauna::world::FaunaWorld;
+    use super::place::fauna::{spawn, Vec3};
+    use super::place::season::ambience::JAY_NEAR;
     use std::sync::Mutex;
 
     /// The habitat biome of the fauna's world queries, for the client helpers (pf-core is horizon-world's crate).
@@ -641,6 +750,8 @@ pub mod fauna {
     static OPTIONS: Mutex<Option<String>> = Mutex::new(None);
     /// The chunks generated since the last tick, with the level's seed.
     static GENERATED: Mutex<Vec<(i64, [i32; 2])>> = Mutex::new(Vec::new());
+    /// Vanilla's `spawn_mobs` of the last tick, for the census.
+    static SPAWN_MOBS: Mutex<bool> = Mutex::new(true);
 
     /// The `forest_fauna` and `boar_rooting` switches of the mod's config (Java's game rules
     /// `polishforests:forest_fauna` and `polishforests:boar_rooting`).
@@ -659,9 +770,50 @@ pub mod fauna {
         }
     }
 
-    /// One tick of the overworld: the commands for the game side (none outside a "Poland" world of the level's seed).
+    /// Runs `f` on the fauna of a world of `seed`, if there is one.
+    fn with_live<T>(seed: i64, f: impl FnOnce(&mut FaunaLive) -> T) -> Option<T> {
+        let mut guard = LIVE.lock().unwrap_or_else(|p| p.into_inner());
+        guard.as_mut().filter(|(s, _)| *s == seed).map(|(_, live)| f(live))
+    }
+
+    /// `ForestAmbience.jayNear`: a jay of the mod within [`JAY_NEAR`] blocks (horizontal) of a point.
+    pub fn jay_near(seed: i64, at: Vec3) -> bool {
+        with_live(seed, |live| live.jay_near(at, JAY_NEAR)).unwrap_or(false)
+    }
+
+    /// `JayMind.answerAmbience(level, at, JAY_NEAR, now)`: the nearest jay takes the screech of the ambience.
+    pub fn answer_ambience(seed: i64, at: Vec3, now: i64, clock: i64) -> bool {
+        with_live(seed, |live| live.answer_ambience(at, JAY_NEAR, now, clock)).unwrap_or(false)
+    }
+
+    /// An alarm of the forest ambience, heard at the next tick.
+    pub fn hear(seed: i64, alarm: ForestAlarm) {
+        with_live(seed, |live| live.hear(alarm));
+    }
+
+    /// Whether an animal of the mod fled at the last tick (the census).
+    pub fn fleeing(id: u32) -> bool {
+        LIVE.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|(_, live)| live.fleeing(id))
+    }
+
+    /// Whether the fauna spawns (`FaunaSpawner.spawning`: the config switch and `spawn_mobs` of the last tick).
+    pub fn spawning() -> bool {
+        let on = match LIVE.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+            Some((_, live)) => live.forest_fauna,
+            None => OPTIONS
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .as_deref()
+                .map_or(spawn::FOREST_FAUNA.default, super::place::customize::forest_fauna),
+        };
+        spawn::spawning(on, *SPAWN_MOBS.lock().unwrap_or_else(|p| p.into_inner()))
+    }
+
+    /// One tick of the overworld: the commands for the game side (none outside an overworld of ours of the level's
+    /// seed).
     pub fn tick(input: &TickInput, w: &dyn FaunaWorld, ticking: &dyn Fn(i32, i32, i32) -> bool) -> Vec<Command> {
         let Some(world) = commands::world() else { return Vec::new() };
+        *SPAWN_MOBS.lock().unwrap_or_else(|p| p.into_inner()) = input.spawn_mobs;
         let mut guard = LIVE.lock().unwrap_or_else(|p| p.into_inner());
         if guard.as_ref().is_none_or(|(seed, _)| *seed != input.seed) {
             let mut live = FaunaLive::new(input.seed);
@@ -676,6 +828,6 @@ pub mod fauna {
                 live.chunk_generated(c);
             }
         }
-        live.tick(input, w, &world, ticking)
+        live.tick(input, w, world.model(), ticking)
     }
 }

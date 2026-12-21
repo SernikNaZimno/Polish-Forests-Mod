@@ -172,6 +172,23 @@ pub fn look(species: Species, traits: Traits, baby: bool, sub: SubSeason, action
     Look { variant, hidden, action }
 }
 
+/// The look keys of the fauna report (`looks()` of the species: `young`, then the coat, the antlers, the sex or the
+/// morph), in the sub-season `sub`.
+pub fn looks(species: Species, traits: Traits, baby: bool, sub: SubSeason) -> Vec<String> {
+    let winter = rhythm::seasonal(species, sub).winter_coat;
+    let mut out: Vec<String> = if baby && species != Species::RoeDeer { vec!["young".to_owned()] } else { Vec::new() };
+    match species {
+        Species::RoeDeer => {
+            let antlers = roe_deer::antlers(sub, traits.male, baby, individual(traits.early_shedder));
+            out.extend(roe_deer::looks(baby, traits.male, winter, antlers));
+        }
+        Species::WildBoar if !baby => out.extend(wild_boar::looks(traits.male, false).into_iter().map(String::from)),
+        Species::RedSquirrel => out.extend(squirrel::looks(traits.dark, winter).into_iter().map(String::from)),
+        Species::WildBoar | Species::EurasianJay => {}
+    }
+    out
+}
+
 /// The animation a client plays for an animal: the species' `animate` from the frame's walk speed (vanilla's
 /// `walkAnimationSpeed`, four times the blocks per tick, at most 1; GeckoLib's `isMoving` is above 0.015), whether it
 /// stands on the ground and its action.
