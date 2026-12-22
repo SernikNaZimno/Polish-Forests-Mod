@@ -641,8 +641,8 @@ pub mod commands {
             .iter()
             .map(|m| {
                 let ours = m.name.as_deref().and_then(|name| {
-                    let fleeing = super::fauna::fleeing(m.id);
-                    report::animal_snapshot(m.id, name, v(m.pos), v(m.velocity), m.on_ground, m.baby, fleeing, sub)
+                    let mind = super::fauna::mind_facts(m.id);
+                    report::animal_snapshot(m.id, name, v(m.pos), v(m.velocity), m.on_ground, m.baby, mind, sub)
                 });
                 ours.unwrap_or_else(|| {
                     let (ns, path) = m.kind.split_once(':').unwrap_or(("minecraft", m.kind.as_str()));
@@ -946,6 +946,7 @@ pub mod fauna {
     use super::commands;
     use super::place::fauna::alarm::ForestAlarm;
     use super::place::fauna::live::{Command, FaunaLive, TickInput};
+    use super::place::fauna::report::MindFacts;
     use super::place::fauna::world::FaunaWorld;
     use super::place::fauna::{spawn, Vec3};
     use super::place::season::ambience::JAY_NEAR;
@@ -1001,9 +1002,10 @@ pub mod fauna {
         with_live(seed, |live| live.hear(alarm));
     }
 
-    /// Whether an animal of the mod fled at the last tick (the census).
-    pub fn fleeing(id: u32) -> bool {
-        LIVE.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|(_, live)| live.fleeing(id))
+    /// What the census reads of the mind of an animal of the mod: whether it fled and walked a path at the last tick,
+    /// and the leader of its group (R7-3a).
+    pub fn mind_facts(id: u32) -> MindFacts {
+        LIVE.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map_or(MindFacts::default(), |(_, live)| live.mind_facts(id))
     }
 
     /// Whether the fauna spawns (`FaunaSpawner.spawning`: the config switch and `spawn_mobs` of the last tick).

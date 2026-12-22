@@ -215,7 +215,8 @@ bindings = [
 
 # The mod's animals (R7-2): roe deer, wild boar, red squirrel and Eurasian jay live in a "Poland" overworld as vanilla
 # bodies (cow, pig, rabbit, parrot) named with their tag; spawned at generation and by the fauna spawner, they flee,
-# bark, snort, grunt, screech and root, and every client draws them with their GeckoLib models.
+# bark, snort, grunt, screech and root, and every client draws them with their GeckoLib models. The roe deer and the
+# wild boar are driven by the mod's own minds along the game's paths (R7-3a): the helper takes their vanilla goals away.
 [[injection]]
 id = "fauna_tick"
 hook = "level_tick_post"

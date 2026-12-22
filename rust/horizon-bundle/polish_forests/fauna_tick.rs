@@ -1,8 +1,9 @@
 // HEAD helper of [[injection]] "fauna_tick" (hook `level_tick_post` v1, horizon-client): one tick of the mod's animals
-// in the overworld (R7-2, R8b-2, docs/rust-horizon/02-adapter.md sections 26 and 28). The snapshot (the players, the
-// animals: vanilla mobs named `polishforests:<species>|...`, polish_forests::place::fauna::body) goes to
-// `polish_forests::fauna::tick`; its commands are applied here: summon a body, rename, push, remove, play a sound, set a
-// block.
+// in the overworld (R7-2, R8b-2, R7-3a; docs/rust-horizon/02-adapter.md sections 26, 28 and 30). The snapshot (the
+// players, the animals: vanilla mobs named `polishforests:<species>|...`, polish_forests::place::fauna::body) goes to
+// `polish_forests::fauna::tick`; its commands are applied here: summon a body, rename, push, remove, walk a path,
+// stop, look, jump, set the age, play a sound, set a block. The bodies of the roe deer and the wild boar are the
+// mod's: their vanilla goals are taken away here and they move only as the commands say.
 fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     use horizon_world::worldgen::generator::polish_forests::{fauna, place::fauna as pf};
     if dimension != "minecraft:overworld" || !game.native_on("polishforests") {
@@ -18,10 +19,18 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
         }
     }
     let players = players(game);
+    for m in game.mobs.iter_mut().filter(|m| !m.removed && m.alive()) {
+        if let Some(species) = m.custom_name.as_deref().and_then(pf::body::species_of)
+            && pf::live::ground(species)
+        {
+            own_body(m, species);
+        }
+    }
+    // A body that died is seen once more, the tick its death begins (`death_time` 1), for its death sound.
     let bodies: Vec<pf::live::Body> = game
         .mobs
         .iter()
-        .filter(|m| !m.removed && m.alive() && pf::body::is_ours(m.custom_name.as_deref()))
+        .filter(|m| !m.removed && (m.alive() || m.death_time == 1) && pf::body::is_ours(m.custom_name.as_deref()))
         .map(|m| pf::live::Body {
             id: m.id,
             name: m.custom_name.clone().unwrap_or_default(),
@@ -29,6 +38,20 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
             velocity: pf::Vec3::new(m.velocity.x, m.velocity.y, m.velocity.z),
             on_ground: m.on_ground,
             baby: m.is_baby(),
+            alive: m.alive(),
+            no_ai: m.no_ai,
+            age: i64::from(m.age),
+            yaw: m.yaw,
+            in_water: m.fluids.in_water,
+            on_fire: m.fire_ticks > 0,
+            path_in_progress: m.ai.nav.is_in_progress(),
+            age_locked: m.extra.age_locked,
+            // `getLastDamageSource` with the body's age at the blow.
+            hurt: m.last_damage.map(|(d, stamp)| pf::live::Hurt {
+                stamp,
+                from: d.from.map(|p| pf::Vec3::new(p[0], p[1], p[2])),
+                panics: d.causes_panic(),
+            }),
         })
         .collect();
     let input = pf::live::TickInput {
@@ -48,6 +71,52 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     };
     if !commands.is_empty() {
         apply(game, dimension, commands);
+    }
+}
+
+/// The vanilla body of a roe deer (a cow) or a wild boar (a pig) made the mod's own, each tick it is not: the vanilla
+/// goals come back whenever the game builds the mob anew (a load from the save), the attributes and the loot table
+/// stay in its save.
+fn own_body(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen::generator::polish_forests::place::fauna::profile::Species) {
+    use horizon_client::mobs::finalize::{self, Attr};
+    use horizon_client::mobs::path::PathType;
+    // The goals of the cow and the pig (mobs/farm.rs): panic, breed, tempt, follow the parent, stroll, look around.
+    // The mind of the mod does all of it (or Java has none of it: no breeding, no following of food); only the
+    // floating in water stays (Java: `FloatToSurfaceOfFluid`). The path of a vanilla goal is dropped once.
+    const VANILLA: [&str; 7] = ["Panic", "Breed", "Tempt", "FollowParent", "Stroll", "LookAtPlayer", "RandomLookAround"];
+    if VANILLA.iter().any(|g| m.ai.goals.has(g)) {
+        m.ai.goals.clear();
+        m.ai.targets.clear();
+        m.ai.goals.add(0, horizon_client::mobs::goals::Float);
+        m.ai.nav.can_float = true;
+        m.ai.pending_path = None;
+        m.ai.panicking = false;
+        m.nav_stop();
+    }
+    // `setPathfindingMalus(PathType.WATER, -1)`: no path leads through water.
+    if m.malus(PathType::Water) != -1.0 {
+        m.set_malus(PathType::Water, -1.0);
+    }
+    // `createAttributes` of the species.
+    let a = species.attributes();
+    if finalize::base_value(m, Attr::MaxHealth) != a.max_health {
+        // A body at full health (a new one) gets the health of the species.
+        let full = m.health >= m.attrs.max_health;
+        finalize::set_base(m, Attr::MaxHealth, a.max_health);
+        if full {
+            m.health = m.attrs.max_health;
+        }
+    }
+    if finalize::base_value(m, Attr::MovementSpeed) != a.movement_speed {
+        finalize::set_base(m, Attr::MovementSpeed, a.movement_speed);
+    }
+    if finalize::base_value(m, Attr::FollowRange) != a.follow_range {
+        finalize::set_base(m, Attr::FollowRange, a.follow_range);
+    }
+    // Java ships no loot table for its animals: nothing drops but experience. The table of the species' own name
+    // (none exists) instead of the cow's leather and beef.
+    if m.extra.death_loot_table.is_none() {
+        m.extra.death_loot_table = Some(format!("polishforests:entities/{}", species.profile().species));
     }
 }
 
@@ -98,8 +167,11 @@ fn apply(
     use horizon_world::worldgen::generator::polish_forests::place::fauna::live::Command;
     let mut sounds = Vec::new();
     let mut blocks = Vec::new();
+    // The commands for the bodies' navigation, applied below in their order.
+    let mut moves = Vec::new();
     for c in commands {
         match c {
+            Command::Walk { .. } | Command::Stop { .. } | Command::Look { .. } | Command::Jump { .. } | Command::SetAge { .. } => moves.push(c),
             Command::Spawn { kind, at, yaw, name, baby } => {
                 // `/summon` with a compound: no finalizeSpawn, a silent body, the tag as its name (not shown:
                 // fauna_name_tags.rs), a young one an `AgeableMob` of age -24000.
@@ -140,6 +212,48 @@ fn apply(
             Command::Sound { id, at, volume, pitch } => sounds.push((id, [at.x, at.y, at.z], volume, pitch)),
             Command::SetBlock { at, block } => blocks.push((at, block)),
         }
+    }
+    if !moves.is_empty() {
+        // The mobs out of the game for the while, so that one world of this tick serves every path search.
+        let mut mobs = std::mem::take(&mut game.mobs);
+        {
+            let w = game.mob_world_base(&[]);
+            let index: std::collections::HashMap<u32, usize> = mobs.iter().enumerate().filter(|(_, m)| !m.removed).map(|(i, m)| (m.id, i)).collect();
+            for c in moves {
+                let (Command::Walk { id, .. } | Command::Stop { id } | Command::Look { id, .. } | Command::Jump { id } | Command::SetAge { id, .. }) = &c else {
+                    continue;
+                };
+                let Some(m) = index.get(id).map(|&i| &mut mobs[i]) else { continue };
+                match c {
+                    Command::Walk { to, speed, reach, .. } => {
+                        // `MoveToWalkTarget`: a path to the place; of several places the first that a path reaches
+                        // (`Path.canReach`), else the first with a path at all. No path: the body keeps what it has.
+                        let mut best: Option<horizon_client::mobs::path::Path> = None;
+                        for p in &to {
+                            let block = [p.x.floor() as i32, p.y.floor() as i32, p.z.floor() as i32];
+                            if let Some(path) = m.create_path_to(&w, block, reach) {
+                                if path.reached {
+                                    best = Some(path);
+                                    break;
+                                }
+                                best.get_or_insert(path);
+                            }
+                        }
+                        if let Some(path) = best {
+                            // The searches for the other places left their own target on the navigation.
+                            m.ai.nav.target_pos = Some(path.target);
+                            m.nav_move_to_path(&w, Some(path), f64::from(speed));
+                        }
+                    }
+                    Command::Stop { .. } => m.nav_stop(),
+                    Command::Look { at, .. } => m.look_at([at.x, at.y, at.z]),
+                    Command::Jump { .. } => m.ai.jump = true,
+                    Command::SetAge { age, .. } => horizon_client::mobs::finalize::set_age(m, age),
+                    _ => {}
+                }
+            }
+        }
+        game.mobs = mobs;
     }
     if sounds.is_empty() && blocks.is_empty() {
         return;

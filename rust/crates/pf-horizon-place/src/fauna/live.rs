@@ -1,8 +1,8 @@
-//! The fauna of a "Poland" or "Default + Polish Forests" overworld in a running Horizon world (stage R7-2, R8b-2;
-//! docs/rust-horizon/02-adapter.md sections 26 and 28): the game side gives a snapshot of the tick (the players, the
-//! mod's animals with their bodies, the world queries of [`FaunaWorld`]) and applies the returned [`Command`]s (spawn a
-//! body, rename it, push it, remove it, play a sound, set a block). Nothing here holds a game type: the native bundle
-//! keeps one [`FaunaLive`] for the world.
+//! The fauna of a "Poland" or "Default + Polish Forests" overworld in a running Horizon world (stages R7-2, R8b-2,
+//! R7-3a; docs/rust-horizon/02-adapter.md sections 26, 28 and 30): the game side gives a snapshot of the tick (the
+//! players, the mod's animals with their bodies, the world queries of [`FaunaWorld`]) and applies the returned
+//! [`Command`]s (spawn a body, rename it, walk it to a place, stop it, turn its head, push it, remove it, play a sound,
+//! set a block). Nothing here holds a game type: the native bundle keeps one [`FaunaLive`] for the world.
 //!
 //! What runs, by Java entry point:
 //!
@@ -13,39 +13,68 @@
 //!   ([`super::spawn::spawner_round`]), wanderers;
 //! - `PolishAnimal.checkDespawn`: a wanderer beyond [`super::spawn::DESPAWN_DISTANCE`] blocks of every player goes;
 //! - the roles and traits of a spawned group (`finalizeSpawn`, `becomeMother`, `becomeSolitary`, ...);
-//! - `DailyRoutine` reduced to its bouts: the action of the bout drawn from the species' schedule at the time of day
-//!   (feeding, resting, moving; the boar roots in its rooting habitats); the vanilla body walks on its own;
-//! - `playerNear`/`watchful`: a player near makes a deer or a boar stand alert;
-//! - `FleeFromPlayers`, `ForestAlarm`: a player within the flight distance, or an alarm heard at the flight intensity,
-//!   starts a flight: the body is pushed away from the threat each tick (Horizon has no path target for a mod), and
-//!   the start barks (roe deer), snorts (boar) or screeches (jay) and raises the alarm others hear; running players
-//!   raise theirs every 10 ticks;
 //! - the voices: the boar's grunt and the jay's call (vanilla's ambient sound timer with the species' interval);
-//! - `BoarRooting.dig`: a grown boar rooting digs its patch (coarse and rooted dirt) when the rules allow;
 //! - `ForestAmbience.jayNear` and `JayMind.answerAmbience` (FA6): the forest ambience asks whether a jay lives near a
 //!   player ([`FaunaLive::jay_near`]) and hands its screech to the nearest jay ([`FaunaLive::answer_ambience`]), which
 //!   screeches with its alarm at the next tick; the ambience's own screech raises its alarm here ([`FaunaLive::hear`]).
 //!
+//! **The ground animals** (roe deer, wild boar; R7-3a) are driven by their own minds, the behaviours of their
+//! SmartBrainLib brain in its order ([`think_ground`]); the body only walks the paths it is given
+//! ([`Command::Walk`], the brain's `WALK_TARGET` and `MoveToWalkTarget`):
+//!
+//! - `LeaveWater`: an animal in water walks to the nearest dry place;
+//! - `Panic`: a hurt animal runs (SmartBrainLib's `Panic`: [`flee::panic_target`]) and counts as fleeing;
+//! - `WarnCharge`: the sow with her young near charges at a player and stops short of him
+//!   ([`wild_boar::WarnCharge`]);
+//! - `FollowHerd`: a boar walks back to its sounder, and follows it in single file while its leader flees
+//!   ([`herd::follow_target`]);
+//! - `FleeFromPlayers`, `ForestAlarm`: a player within the flight distance, or an alarm heard at the flight
+//!   intensity, starts a flight by legs of [`flee::LEG`] blocks ([`flee::leg_targets`]), re-aimed every second; its
+//!   start barks (roe deer) or snorts (boar) and raises the alarm others hear; running players raise theirs every 10
+//!   ticks;
+//! - `Idle` while `watchful` (a player near, a weaker alarm): it stands alert;
+//! - `DailyRoutine`: bouts of feeding, resting and moving ([`routine::DailyRoutine`]) with their walks: a thicket or
+//!   a wallow for a rest, the home range, the leader's bout and place for a member of a group;
+//! - `PolishAnimal.serverTick`: every [`rhythm::SLOW_INTERVAL`] ticks the calendar (a young one out of its season
+//!   grows up) and the groups ([`herd::update_herd`]); the boar's rooting ([`wild_boar::dig`]) and `youngNear`;
+//! - the hurt and death sounds (vanilla's generic ones: the bodies are silent).
+//!
+//! **The squirrel and the jay** behave as in R7-2: the action of a bout drawn from the species' schedule at the time
+//! of day, the flight a push away from the threat each tick, the jay's screech; the vanilla body walks on its own.
+//!
 //! The habitats come from a [`HabitatModel`]: the plan of a "Poland" world, the kept chunk habitats and the level's
 //! biomes of a "Default + Polish Forests" world.
 //!
-//! Left to the vanilla body or not done (see section 26): pathfinding of the flight and of the routine (thickets,
-//! rest places, home range), herds and file formation, the squirrel's tree mode, the jay's flight routes and acorn
-//! caching, the wallows, the warning charge of the sow, the frog spawner.
+//! Not done (see section 30): the squirrel's tree mode, the jay's flight routes and acorn caching, the frog spawner,
+//! the ground animals' stepping off leaves (`stepOffLeaves`).
 
 use super::alarm::{self, AnimalAlarm, ForestAlarm, Listener};
 use super::body::{self, Tag, Traits};
 use super::flee::{self, Player};
 use super::habitat::HabitatModel;
+use super::herd::{self, HerdAnimal};
 use super::profile::{Activity, Period, Species};
 use super::random::{FaunaRandom, JavaRandom};
+use super::report::MindFacts;
+use super::routine::{self, DailyRoutine};
 use super::spawn::{self, Role, SpawnedGroup, SpawnerEnv};
-use super::world::{Aabb, Block, BlockKind, FaunaWorld};
-use super::{jay, rhythm, roe_deer, squirrel, wild_boar, Action, SubSeason, Vec3};
+use super::world::{self, Aabb, Block, BlockKind, FaunaWorld};
+use super::{jay, rhythm, roe_deer, squirrel, wild_boar, Action, AnimalId, SubSeason, Vec3};
 use super::super::season::calendar::SeasonState;
 use pf_core::habitat::HabitatBiome;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+/// The last damage of a body (`LivingEntity.getLastDamageSource`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hurt {
+    /// The body's age (ticks) when it was hurt: another stamp is another blow.
+    pub stamp: i64,
+    /// Where the damage came from (`DamageSource.getSourcePosition`), if it has a place.
+    pub from: Option<Vec3>,
+    /// The damage is one of `#minecraft:panic_causes`.
+    pub panics: bool,
+}
 
 /// A body of the mod's animals as the game sees it this tick.
 #[derive(Clone, Debug, PartialEq)]
@@ -57,6 +86,47 @@ pub struct Body {
     pub velocity: Vec3,
     pub on_ground: bool,
     pub baby: bool,
+    /// False for a body that died this tick: it is listed once, for its death sound, and has no mind any more.
+    pub alive: bool,
+    /// `isNoAi`: the body does not move and its mind does not run.
+    pub no_ai: bool,
+    /// `tickCount`: the ticks the body has lived since it was loaded.
+    pub age: i64,
+    /// The body's yaw (degrees).
+    pub yaw: f32,
+    /// `isInWater`.
+    pub in_water: bool,
+    /// `isOnFire`.
+    pub on_fire: bool,
+    /// `getNavigation().isInProgress()`: it walks a path.
+    pub path_in_progress: bool,
+    /// `isAgeLocked`: a player keeps this young one from growing up.
+    pub age_locked: bool,
+    /// Its last damage, if the game still knows it.
+    pub hurt: Option<Hurt>,
+}
+
+impl Body {
+    /// A living body that stands on the ground at `pos`, nothing else known about it.
+    pub fn at(id: u32, name: String, pos: Vec3) -> Body {
+        Body {
+            id,
+            name,
+            pos,
+            velocity: Vec3::ZERO,
+            on_ground: true,
+            baby: false,
+            alive: true,
+            no_ai: false,
+            age: 0,
+            yaw: 0.0,
+            in_water: false,
+            on_fire: false,
+            path_in_progress: false,
+            age_locked: false,
+            hurt: None,
+        }
+    }
 }
 
 /// What the game side does for the fauna.
@@ -66,11 +136,24 @@ pub enum Command {
     Spawn { kind: &'static str, at: Vec3, yaw: f32, name: String, baby: bool },
     /// Give the mob a new name (its look changed).
     Rename { id: u32, name: String },
-    /// Add to the mob's velocity (blocks per tick).
+    /// Walk by a path (the brain's `WALK_TARGET` taken by `MoveToWalkTarget`): to the first place of `to` that a path
+    /// reaches, else to the first one a path leads towards; `speed` is the speed modifier of the navigation, `reach`
+    /// how close (blocks, Manhattan) is close enough. Without a path the mob keeps what it was doing.
+    Walk { id: u32, to: Vec<Vec3>, speed: f32, reach: i32 },
+    /// Drop the path the mob walks (`getNavigation().stop()`).
+    Stop { id: u32 },
+    /// Turn the head to a point (`getLookControl().setLookAt`); given again each tick while it lasts.
+    Look { id: u32, at: Vec3 },
+    /// Jump at the next tick (`getJumpControl().jump()`). The ground animals never ask for it (the navigation jumps
+    /// up steps on its own); it is here for the minds of the next stages.
+    Jump { id: u32 },
+    /// `AgeableMob.setAge`: 0 makes a young one grow up at once.
+    SetAge { id: u32, age: i32 },
+    /// Add to the mob's velocity (blocks per tick): an impulse, not a way to walk.
     Push { id: u32, velocity: Vec3 },
     /// Take the mob away without a death (a wanderer that despawns).
     Remove { id: u32 },
-    /// Play a sound of the mod's (category neutral) at a point for the players near.
+    /// Play a sound (category neutral) at a point for the players near.
     Sound { id: &'static str, at: Vec3, volume: f32, pitch: f32 },
     /// Set a block (`minecraft:coarse_dirt`, `minecraft:air`) with neighbour updates.
     SetBlock { at: [i32; 3], block: &'static str },
@@ -103,6 +186,95 @@ struct Flight {
     started: i64,
 }
 
+/// Which behaviour set the walk target last (Java: whose `WalkTarget` the memory holds).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Walker {
+    Nobody,
+    LeaveWater,
+    Panic,
+    Charge,
+    Follow,
+    Flee,
+    Routine,
+}
+
+/// `FollowHerd` while it runs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Follow {
+    /// The animal followed (its leader, or the one ahead in the file).
+    target: u32,
+    /// The behaviour's time is up after this game time (SmartBrainLib's default of 60 ticks).
+    until: i64,
+    speed: f32,
+    reach: i32,
+}
+
+/// The mind of a ground animal (roe deer, wild boar) between ticks: the fields of `PolishAnimal` and `WildBoar` that
+/// are not saved, and the state of the behaviours of its brain.
+#[derive(Clone, Debug)]
+struct Ground {
+    /// `PolishAnimal.home`: where it was first seen, or where it left its group.
+    home: Option<Vec3>,
+    /// `PolishAnimal.action()`.
+    action: Action,
+    /// `PolishAnimal.bout()`: the activity of the running bout of the daily routine.
+    bout: Option<Activity>,
+    routine: DailyRoutine,
+    routine_on: bool,
+    /// The routine's time is up after this game time (`runFor(REST_MAX + WALK_TICKS)`).
+    routine_until: i64,
+    /// `Idle` with the action `ALERT` runs until after this game time.
+    idle_until: Option<i64>,
+    /// `Panic` runs while the body's age is below this.
+    panic_until: Option<i64>,
+    /// `LeaveWater` may start again at this game time (its cooldown).
+    leave_water_at: i64,
+    /// The group: the leader's and the mother's mob ids (not saved: a loaded world forms its groups anew).
+    herd_leader: Option<u32>,
+    mother: Option<u32>,
+    herd_size: i32,
+    /// `PolishAnimal.fileAhead`: the animal ahead in the single file of a fleeing sounder.
+    file_ahead: Option<u32>,
+    follow: Option<Follow>,
+    boar: wild_boar::BoarState,
+    /// `WarnCharge` while it runs, and the game time after which its time is up.
+    charge: Option<(wild_boar::WarnCharge, i64)>,
+    /// The stamp of the last damage the mind has seen.
+    seen_hurt: Option<i64>,
+    /// The single place of the last walk sent (`MoveToWalkTarget.lastTargetPos`) and who asked for it.
+    walk_to: Option<Vec3>,
+    walk_by: Walker,
+    /// It walked a path at the last tick (the census's state).
+    walking: bool,
+}
+
+impl Ground {
+    fn new() -> Ground {
+        Ground {
+            home: None,
+            action: Action::NONE,
+            bout: None,
+            routine: DailyRoutine::default(),
+            routine_on: false,
+            routine_until: 0,
+            idle_until: None,
+            panic_until: None,
+            leave_water_at: 0,
+            herd_leader: None,
+            mother: None,
+            herd_size: 1,
+            file_ahead: None,
+            follow: None,
+            boar: wild_boar::BoarState::default(),
+            charge: None,
+            seen_hurt: None,
+            walk_to: None,
+            walk_by: Walker::Nobody,
+            walking: false,
+        }
+    }
+}
+
 /// The mind of one animal between ticks (Java: the fields of `PolishAnimal` that are not saved).
 #[derive(Clone, Debug)]
 struct Mind {
@@ -110,6 +282,7 @@ struct Mind {
     random: JavaRandom,
     alarm: AnimalAlarm,
     flight: Option<Flight>,
+    /// The bout of the reduced routine of the squirrel and the jay.
     bout: Activity,
     bout_until: i64,
     bark: roe_deer::BarkState,
@@ -117,7 +290,6 @@ struct Mind {
     rooting: wild_boar::RootingTimer,
     /// Vanilla's `ambientSoundTime`.
     ambient: i32,
-    alert: bool,
     /// The body's position and whether it fled at the last tick (the ambience and the census read them).
     pos: Vec3,
     fleeing: bool,
@@ -128,9 +300,48 @@ struct Mind {
     answer: Option<f32>,
     /// The jay watches (alert) after a screech until then (`Goal.WATCH`).
     watch_until: i64,
+    /// The state of a roe deer or a wild boar.
+    ground: Ground,
 }
 
-/// Ticks of a bout of the reduced daily routine (drawn between these).
+/// Whether the species is driven by its own mind through the game's navigation (R7-3a): the roe deer and the wild
+/// boar. The squirrel and the jay still walk as their vanilla bodies do.
+pub fn ground(species: Species) -> bool {
+    matches!(species, Species::RoeDeer | Species::WildBoar)
+}
+
+/// Another ground animal as a mind sees it: its body of this tick with the mind's state of the last one (Java reads
+/// the other entity live, in the level's entity order).
+#[derive(Clone, Copy, Debug)]
+struct Peer {
+    species: Species,
+    pos: Vec3,
+    fleeing: bool,
+    bout: Option<Activity>,
+    /// A sow that warns or holds her ground (`WildBoar.motherHolds`).
+    holds: bool,
+}
+
+/// Vanilla's generic hurt and death sounds (`LivingEntity.getHurtSound`, `getDeathSound`: the mod's ground animals
+/// have none of their own).
+pub const HURT_SOUND: &str = "minecraft:entity.generic.hurt";
+pub const DEATH_SOUND: &str = "minecraft:entity.generic.death";
+/// Ticks the game remembers the last damage (`LivingEntity.getLastDamageSource`, the `HURT_BY` memory).
+pub const HURT_MEMORY: i64 = 40;
+/// Ticks a panic marks the animal fleeing (`whenStarting(markFleeing(100))`), and the range its length is drawn
+/// from (SmartBrainLib `Panic`: `nextInt(100, 120)`).
+pub const PANIC_MARK: i64 = 100;
+pub const PANIC_MIN: i64 = 100;
+pub const PANIC_SPREAD: i32 = 20;
+/// Ticks `FollowHerd` runs before it starts anew (SmartBrainLib's default runtime of a behaviour).
+pub const FOLLOW_TICKS: i64 = 60;
+/// Ticks of the alert stand (`Idle.runFor(30 + nextInt(40))`).
+pub const IDLE_MIN: i64 = 30;
+pub const IDLE_SPREAD: i32 = 40;
+/// The eye height of a player (blocks), where a warning sow looks.
+pub const PLAYER_EYE: f64 = 1.62;
+
+/// Ticks of a bout of the reduced daily routine of the squirrel and the jay (drawn between these).
 pub const BOUT_MIN: i64 = 300;
 pub const BOUT_MAX: i64 = 900;
 /// Chunks of the spawn at generation handled per tick.
@@ -256,7 +467,9 @@ pub fn traits_of(species: Species, role: Role, mother: bool, generation: bool, h
         }
         Species::WildBoar => {
             let (male, seniority) = wild_boar::finalize_spawn(r);
-            t.male = wild_boar::apply_role(role, male, seniority, r).0 && !mother;
+            let (male, seniority) = wild_boar::apply_role(role, male, seniority, r);
+            t.male = male && !mother;
+            t.seniority = seniority.clamp(0, 19) as u8;
         }
         Species::RedSquirrel => {
             let (dark, cone) = squirrel::finalize_spawn(r, habitat);
@@ -302,6 +515,12 @@ impl FaunaLive {
     /// Whether the animal fled at the last tick (the census's state).
     pub fn fleeing(&self, id: u32) -> bool {
         self.minds.get(&id).is_some_and(|m| m.fleeing)
+    }
+
+    /// What the census reads of an animal's mind: whether it fled and walked a path at the last tick, and the leader
+    /// of its group. Nothing for a mob without a mind.
+    pub fn mind_facts(&self, id: u32) -> MindFacts {
+        self.minds.get(&id).map_or(MindFacts::default(), |m| MindFacts { fleeing: m.fleeing, walking: m.ground.walking, herd: m.ground.herd_leader })
     }
 
     /// `ForestAmbience.jayNear`: a jay of the last tick within `radius` blocks (horizontal, 64 up and down) of `at`.
@@ -365,26 +584,43 @@ impl FaunaLive {
         let mut seen = Vec::with_capacity(input.bodies.len());
         for b in &input.bodies {
             let Some(tag) = Tag::parse(&b.name) else { continue };
+            let (species, traits) = (tag.species, tag.traits);
+            if !b.alive {
+                // It died this tick: the death sound of a ground animal (its body is silent), and no mind any more.
+                if ground(species) {
+                    let pitch = voice_pitch(&mut self.random, b.baby);
+                    out.push(Command::Sound { id: DEATH_SOUND, at: b.pos, volume: 1.0, pitch });
+                }
+                continue;
+            }
             seen.push(b.id);
-            let interval = ambient_interval(tag.species);
-            let m = self.minds.entry(b.id).or_insert_with(|| Mind {
-                tag,
-                random: JavaRandom::new(input.seed ^ i64::from(b.id).wrapping_mul(0x2545_F491_4F6C_DD1D)),
-                alarm: AnimalAlarm::default(),
-                flight: None,
-                bout: Activity::MOVE,
-                bout_until: 0,
-                bark: Default::default(),
-                snort: Default::default(),
-                rooting: Default::default(),
-                ambient: -interval,
-                alert: false,
-                pos: b.pos,
-                fleeing: false,
-                next_screech: 0,
-                last_screech: -1,
-                answer: None,
-                watch_until: 0,
+            let interval = ambient_interval(species);
+            let m = self.minds.entry(b.id).or_insert_with(|| {
+                let mut ground = Ground::new();
+                // A blow from before the mind was made is not a new one.
+                ground.seen_hurt = b.hurt.map(|h| h.stamp);
+                // The boar's calendar of `finalizeSpawn` (a loaded one learns the sub-season at once here, in Java at
+                // its first calendar tick).
+                ground.boar = wild_boar::BoarState { male: traits.male, seniority: i32::from(traits.seniority), sub_season: Some(sub), ..Default::default() };
+                Mind {
+                    tag,
+                    random: JavaRandom::new(input.seed ^ i64::from(b.id).wrapping_mul(0x2545_F491_4F6C_DD1D)),
+                    alarm: AnimalAlarm::default(),
+                    flight: None,
+                    bout: Activity::MOVE,
+                    bout_until: 0,
+                    bark: Default::default(),
+                    snort: Default::default(),
+                    rooting: Default::default(),
+                    ambient: -interval,
+                    pos: b.pos,
+                    fleeing: false,
+                    next_screech: 0,
+                    last_screech: -1,
+                    answer: None,
+                    watch_until: 0,
+                    ground,
+                }
             });
             m.pos = b.pos;
         }
@@ -429,6 +665,23 @@ impl FaunaLive {
             self.spawn_groups(&groups, &w, sub, &mut out);
         }
 
+        // A body outside the entity ticking range does not tick in the game (its age and its navigation stand still):
+        // the mind of a ground animal waits with it, as the entity of Java does.
+        let waiting: HashSet<u32> = input
+            .bodies
+            .iter()
+            .filter(|b| {
+                let [x, y, z] = b.pos.block();
+                b.no_ai || !ticking(x, y, z)
+            })
+            .map(|b| b.id)
+            .collect();
+
+        // `PolishAnimal.serverTick` of the ground animals: the calendar and the groups, the sow's young.
+        self.slow_tick(Species::RoeDeer, input, &waiting, sub, &mut out);
+        self.slow_tick(Species::WildBoar, input, &waiting, sub, &mut out);
+        self.young_near(input, &waiting);
+
         // The minds.
         let mut alarms: Vec<ForestAlarm> = Vec::new();
         if alarm::player_alarm_due(now) {
@@ -436,27 +689,159 @@ impl FaunaLive {
         }
         let rules = spawn::rooting(self.boar_rooting, input.mob_griefing);
         let day_time = rhythm::time_of_day(input.clock);
+        let peers: HashMap<u32, Peer> = input
+            .bodies
+            .iter()
+            .filter_map(|b| {
+                let m = self.minds.get(&b.id)?;
+                let g = &m.ground;
+                ground(m.tag.species).then(|| {
+                    let holds = g.boar.warning || g.boar.holds_ground(b.baby, now);
+                    (b.id, Peer { species: m.tag.species, pos: b.pos, fleeing: m.alarm.is_fleeing(now), bout: g.bout, holds })
+                })
+            })
+            .collect();
+        let cx = Cx { input, w: &w, sub, day_time, rules, peers: &peers };
+        let mut files: Vec<u32> = Vec::new();
         for b in &input.bodies {
             let Some(m) = self.minds.get_mut(&b.id) else { continue };
-            think(m, b, input, &w, sub, day_time, rules, &mut alarms, &mut out);
+            // An animal without AI stands as it is (`serverTick` and the brain do not run).
+            if b.no_ai {
+                continue;
+            }
+            if ground(m.tag.species) {
+                if !waiting.contains(&b.id) {
+                    think_ground(m, b, &cx, &mut alarms, &mut files, &mut out);
+                }
+            } else {
+                think(m, b, input, &w, sub, day_time, &mut alarms, &mut out);
+            }
             // A screech of the ambience handed to this jay (`JayMind.screech`).
             if let Some(pitch) = m.answer.take() {
                 answer(m, b, pitch, now, &mut alarms, &mut out);
             }
         }
+        // `PolishAnimal.formFile`: the sounders whose leader started a flight line up behind it.
+        for leader in files {
+            self.form_file(leader, &input.bodies);
+        }
         alarms.append(&mut self.heard);
         // The alarms raised this tick reach the animals that hear them (`ForestAlarm.raise`).
         if !alarms.is_empty() {
-            let listeners: Vec<Listener> = input.bodies.iter().map(|b| Listener { entity_id: b.id as i32, pos: b.pos, alive: true }).collect();
+            let listeners: Vec<Listener> = input.bodies.iter().map(|b| Listener { entity_id: b.id as i32, pos: b.pos, alive: b.alive }).collect();
             for a in &alarms {
                 for (i, d) in alarm::hearers(a, &listeners) {
-                    if let Some(m) = self.minds.get_mut(&input.bodies[i].id) {
-                        m.alarm.hear(m.tag.species, false, a, d, now);
+                    let b = &input.bodies[i];
+                    if let Some(m) = self.minds.get_mut(&b.id) {
+                        m.alarm.hear(m.tag.species, b.no_ai, a, d, now);
                     }
                 }
             }
         }
         out
+    }
+
+    /// The animals of a ground species as the group update sees them (`getEntities` of the type, alive).
+    fn herd_animals(&self, species: Species, bodies: &[Body]) -> Vec<HerdAnimal> {
+        let boar = species == Species::WildBoar;
+        bodies
+            .iter()
+            .filter_map(|b| {
+                let m = self.minds.get(&b.id).filter(|m| m.tag.species == species)?;
+                let (t, g) = (m.tag.traits, &m.ground);
+                Some(HerdAnimal {
+                    id: animal_id(b.id),
+                    pos: b.pos,
+                    alive: true,
+                    baby: b.baby,
+                    no_ai: b.no_ai,
+                    herds: !boar || wild_boar::herds(t.male, b.baby),
+                    seniority: if boar { wild_boar::seniority(i32::from(t.seniority), b.baby) } else { 0 },
+                    can_mother: if boar { wild_boar::can_mother(t.male, b.baby) } else { roe_deer::can_mother(t.male, b.baby) },
+                    herd_leader: g.herd_leader.map(animal_id),
+                    mother: g.mother.map(animal_id),
+                    herd_size: g.herd_size,
+                    home: g.home,
+                })
+            })
+            .collect()
+    }
+
+    /// `PolishAnimal.serverTick`'s slow part for the animals of a ground species whose turn it is (every
+    /// [`rhythm::SLOW_INTERVAL`] ticks, spread by mob id): `calendar` (a young one out of its season grows up, the
+    /// boar learns the sub-season) and `updateHerd` ([`herd::update_herd`]; it also changes the others it joins,
+    /// leads or hands over).
+    fn slow_tick(&mut self, species: Species, input: &TickInput, waiting: &HashSet<u32>, sub: SubSeason, out: &mut Vec<Command>) {
+        let mut animals: Option<Vec<HerdAnimal>> = None;
+        for b in &input.bodies {
+            if waiting.contains(&b.id) || !rhythm::calendar_due(input.now, b.id as i32) {
+                continue;
+            }
+            let Some(m) = self.minds.get_mut(&b.id).filter(|m| m.tag.species == species) else { continue };
+            if rhythm::out_of_season_young(species, sub, b.baby, b.age_locked) {
+                out.push(Command::SetAge { id: b.id, age: 0 });
+            }
+            m.ground.boar.sub_season = Some(sub);
+            let list = match &mut animals {
+                Some(list) => list,
+                None => animals.insert(self.herd_animals(species, &input.bodies)),
+            };
+            if let Some(i) = list.iter().position(|a| a.id == animal_id(b.id)) {
+                herd::update_herd(species, list, i, sub);
+            }
+        }
+        for a in animals.into_iter().flatten() {
+            if let Some(m) = self.minds.get_mut(&mob_id(a.id)) {
+                let g = &mut m.ground;
+                g.herd_leader = a.herd_leader.map(mob_id);
+                g.mother = a.mother.map(mob_id);
+                g.herd_size = a.herd_size;
+                g.home = a.home;
+            }
+        }
+    }
+
+    /// `WildBoar.youngNear` (every 20 ticks of a boar's age, spread by mob id): whether one of a grown sow's young is
+    /// within [`wild_boar::YOUNG_NEAR`] blocks.
+    fn young_near(&mut self, input: &TickInput, waiting: &HashSet<u32>) {
+        let mut boars: Option<Vec<wild_boar::BoarNear>> = None;
+        for b in &input.bodies {
+            if waiting.contains(&b.id) || (b.age + i64::from(b.id)) % 20 != 0 {
+                continue;
+            }
+            if self.minds.get(&b.id).is_none_or(|m| m.tag.species != Species::WildBoar) {
+                continue;
+            }
+            let others = match &boars {
+                Some(list) => list,
+                None => boars.insert(
+                    input
+                        .bodies
+                        .iter()
+                        .filter_map(|o| {
+                            let m = self.minds.get(&o.id).filter(|m| m.tag.species == Species::WildBoar)?;
+                            Some(wild_boar::BoarNear { pos: o.pos, baby: o.baby, alive: true, mother: m.ground.mother.map(animal_id) })
+                        })
+                        .collect(),
+                ),
+            };
+            let near = wild_boar::young_near(animal_id(b.id), b.pos, others);
+            if let Some(m) = self.minds.get_mut(&b.id) {
+                m.ground.boar.young_near = !m.tag.traits.male && !b.baby && near;
+            }
+        }
+    }
+
+    /// `PolishAnimal.formFile` of a leader: its group in single file behind it ([`herd::form_file`]).
+    fn form_file(&mut self, leader: u32, bodies: &[Body]) {
+        let Some(species) = self.minds.get(&leader).map(|m| m.tag.species) else { return };
+        let animals = self.herd_animals(species, bodies);
+        let Some(i) = animals.iter().position(|a| a.id == animal_id(leader)) else { return };
+        for (member, ahead) in herd::form_file(species, &animals, i) {
+            if let Some(m) = self.minds.get_mut(&mob_id(member)) {
+                m.ground.file_ahead = Some(mob_id(ahead));
+            }
+        }
     }
 
     fn spawn_groups(&mut self, groups: &[SpawnedGroup], w: &dyn FaunaWorld, sub: SubSeason, out: &mut Vec<Command>) {
@@ -487,7 +872,30 @@ fn voice_pitch(r: &mut dyn FaunaRandom, baby: bool) -> f32 {
     (r.next_float() - r.next_float()) * 0.2 + if baby { 1.5 } else { 1.0 }
 }
 
-/// One tick of an animal's mind.
+/// The voices (vanilla's ambient sound timer): the boar's grunt, the jay's call.
+fn voice(m: &mut Mind, b: &Body, day_time: i64, fleeing: bool, out: &mut Vec<Command>) {
+    let species = m.tag.species;
+    let interval = ambient_interval(species);
+    if interval > 0 && !fleeing {
+        let roll = m.random.next_int(1000);
+        let t = m.ambient;
+        m.ambient += 1;
+        if roll < t {
+            m.ambient = -interval;
+            let pitch = voice_pitch(&mut m.random, b.baby);
+            match species {
+                Species::WildBoar => out.push(Command::Sound { id: wild_boar::GRUNT_SOUND, at: b.pos, volume: 1.0, pitch }),
+                Species::EurasianJay if !rhythm::roosting(m.bout, day_time) => {
+                    out.push(Command::Sound { id: jay::SCREECH_SOUND, at: b.pos, volume: jay::CALL_VOLUME, pitch })
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// One tick of the mind of a squirrel or a jay (R7-2): the flight a push away from the threat, the action of a bout
+/// drawn from the schedule; the vanilla body walks on its own.
 #[allow(clippy::too_many_arguments)]
 fn think(
     m: &mut Mind,
@@ -496,7 +904,6 @@ fn think(
     w: &dyn FaunaWorld,
     sub: SubSeason,
     day_time: i64,
-    rules: bool,
     alarms: &mut Vec<ForestAlarm>,
     out: &mut Vec<Command>,
 ) {
@@ -545,28 +952,351 @@ fn think(
         let r = rhythm::rhythm(species, day_time, Some(sub));
         m.bout = Period::new(r.from_tick, r.feed, r.rest, r.move_).pick(m.random.next_float());
         m.bout_until = now + BOUT_MIN + i64::from(m.random.next_int((BOUT_MAX - BOUT_MIN + 1) as i32));
-        m.rooting.reset();
     }
-    // `watchful`: a deer or a boar stands and watches a player near, or after a weaker alarm.
-    let near = params.alert_beyond > 0.0 && flee::player_near(b.pos, &input.players, &flee_of, params.alert_beyond, fleeing);
-    m.alert = !fleeing && flee::watchful(&m.alarm, now, near) && params.alert_beyond > 0.0;
-    let feet = b.pos.block();
     let action = if fleeing {
         Action::NONE
-    } else if m.alert || now < m.watch_until {
+    } else if now < m.watch_until {
         Action::ALERT
     } else {
         match m.bout {
-            Activity::FEED if species == Species::WildBoar && !b.baby && wild_boar::roots_at(super::world::surface(w, feet[0], feet[2])) => Action::ROOT,
             Activity::FEED => Action::EAT,
             Activity::REST => Action::REST,
             Activity::MOVE => Action::NONE,
         }
     };
 
+    voice(m, b, day_time, fleeing, out);
+
+    // The look: renamed when it changed.
+    m.tag.look = body::look(species, m.tag.traits, b.baby, sub, action, false);
+    let name = m.tag.name();
+    if name != b.name {
+        out.push(Command::Rename { id: b.id, name });
+    }
+}
+
+/// What the mind of a ground animal reads of the tick.
+struct Cx<'a> {
+    input: &'a TickInput,
+    w: &'a dyn FaunaWorld,
+    sub: SubSeason,
+    day_time: i64,
+    /// [`spawn::rooting`] of the level.
+    rules: bool,
+    peers: &'a HashMap<u32, Peer>,
+}
+
+/// A walk a behaviour asks for (`WalkTarget`).
+struct Want {
+    to: Vec<Vec3>,
+    speed: f32,
+    reach: i32,
+    by: Walker,
+}
+
+impl Want {
+    fn one(to: Vec3, speed: f32, reach: i32, by: Walker) -> Option<Want> {
+        Some(Want { to: vec![to], speed, reach, by })
+    }
+}
+
+/// A mob id as the group functions name an animal (Java: its UUID; the order of the ids stands in for the UUIDs').
+fn animal_id(id: u32) -> AnimalId {
+    AnimalId(0, i64::from(id))
+}
+
+fn mob_id(a: AnimalId) -> u32 {
+    a.1 as u32
+}
+
+/// `BlockPos.distSqr` of the blocks of two points.
+fn block_distance_sqr(a: Vec3, b: Vec3) -> i64 {
+    let (a, b) = (a.block(), b.block());
+    (0..3).map(|i| i64::from(a[i] - b[i]).pow(2)).sum()
+}
+
+/// `markFleeing(ticks, warns)` of a ground animal: it counts as fleeing for the ticks, its action is cleared, and a
+/// new flight starts with the species' warning (`onFlightStart`); the leader of a sounder is noted in `files`.
+#[allow(clippy::too_many_arguments)]
+fn mark_fleeing(m: &mut Mind, b: &Body, ticks: i64, warns: bool, now: i64, alarms: &mut Vec<ForestAlarm>, files: &mut Vec<u32>, out: &mut Vec<Command>) {
+    m.ground.action = Action::NONE;
+    if m.alarm.mark_fleeing(ticks, now) && flight_start(m, b, warns, now, alarms, out) {
+        files.push(b.id);
+    }
+}
+
+/// `WildBoar.snort(false)`: the snort of the warning charge, without an alarm.
+fn snort(m: &mut Mind, b: &Body, now: i64, out: &mut Vec<Command>) {
+    if let Some(s) = m.snort.snort(false, now, b.baby, b.pos, b.id as i32, &mut m.random) {
+        out.push(Command::Sound { id: wild_boar::SNORT_SOUND, at: b.pos, volume: s.volume, pitch: s.pitch });
+    }
+}
+
+/// `DailyRoutine.settle`: the action of the bout where the animal stands (`PolishAnimal.settle`); the boar's wallow
+/// may turn the ground under it to mud (`BoarRooting.wallow`).
+fn settle(m: &mut Mind, b: &Body, cx: &Cx, out: &mut Vec<Command>) {
+    let (activity, wallow) = m.ground.routine.settling();
+    let s = routine::settle(m.tag.species, activity, wallow, cx.w, b.pos.block(), &mut m.random, cx.rules);
+    m.ground.action = s.action;
+    if s.reset_rooting {
+        m.rooting.reset();
+    }
+    if let Some(mud) = s.mud {
+        let above = [mud[0], mud[1] + 1, mud[2]];
+        if !cx.w.block(above[0], above[1], above[2]).is_air() {
+            out.push(Command::SetBlock { at: above, block: "minecraft:air" });
+        }
+        out.push(Command::SetBlock { at: mud, block: "minecraft:mud" });
+    }
+}
+
+/// One tick of the mind of a roe deer or a wild boar: the behaviours of its SmartBrainLib brain in their order (the
+/// core ones `LeaveWater`, `Panic`, `WarnCharge`, `FollowHerd`, `FleeFromPlayers`, then the idle ones: `Idle` while
+/// watchful, else `DailyRoutine`), each started when it may and stopped when it must; the walk target the last of
+/// them set goes to the body (`MoveToWalkTarget`). Then the boar's rooting, the voice and the look.
+fn think_ground(m: &mut Mind, b: &Body, cx: &Cx, alarms: &mut Vec<ForestAlarm>, files: &mut Vec<u32>, out: &mut Vec<Command>) {
+    let now = cx.input.now;
+    let w = cx.w;
+    let players = &cx.input.players;
+    let species = m.tag.species;
+    let profile = species.profile();
+    let params = flee::params(species);
+    let boar = species == Species::WildBoar;
+    // `serverTick`: the home is where it was first seen.
+    if m.ground.home.is_none() {
+        m.ground.home = Some(b.pos);
+    }
+
+    // A new blow: the hurt sound (the body is silent).
+    if let Some(h) = b.hurt.filter(|h| m.ground.seen_hurt != Some(h.stamp)) {
+        m.ground.seen_hurt = Some(h.stamp);
+        let pitch = voice_pitch(&mut m.random, b.baby);
+        out.push(Command::Sound { id: HURT_SOUND, at: b.pos, volume: 1.0, pitch });
+    }
+
+    // `leader()`: the leader of its group, alive and loaded.
+    let leader = m.ground.herd_leader.and_then(|l| cx.peers.get(&l).filter(|p| p.species == species).map(|p| (l, *p)));
+    let leader_info = leader.map(|(_, p)| (p.fleeing, b.pos.entity_distance(p.pos)));
+
+    // The walk target of this tick (the last behaviour to set it wins), whether the navigation stops first, and
+    // where the head turns.
+    let mut walk: Option<Want> = None;
+    let mut stop = false;
+    let mut look: Option<Vec3> = None;
+
+    // `LeaveWater`: one tick, then its cooldown.
+    if b.in_water && !m.alarm.is_fleeing(now) && now >= m.ground.leave_water_at {
+        m.ground.leave_water_at = now + 1 + i64::from(world::LEAVE_WATER_COOLDOWN);
+        if let Some(p) = world::leave_water_target(w, b.pos.block()) {
+            walk = Want::one(Vec3::bottom_center(p[0], p[1], p[2]), params.leave_water_speed, 0, Walker::LeaveWater);
+        }
+    }
+
+    // `Panic` (SmartBrainLib): a blow of a kind that makes animals panic, while the game remembers it.
+    if let Some(until) = m.ground.panic_until {
+        if b.age < until {
+            if !b.path_in_progress {
+                if let Some(t) = flee::panic_target(w, b.pos, b.hurt.and_then(|h| h.from), b.on_fire, &mut m.random) {
+                    walk = Want::one(t, params.panic_speed, 1, Walker::Panic);
+                }
+            }
+        } else {
+            m.ground.panic_until = None;
+        }
+    } else if let Some(h) = b.hurt.filter(|h| h.panics && b.age - h.stamp <= HURT_MEMORY) {
+        if let Some(t) = flee::panic_target(w, b.pos, h.from, b.on_fire, &mut m.random) {
+            mark_fleeing(m, b, PANIC_MARK, true, now, alarms, files, out);
+            walk = Want::one(t, params.panic_speed, 0, Walker::Panic);
+            m.ground.panic_until = Some(b.age + PANIC_MIN + i64::from(m.random.next_int(PANIC_SPREAD)));
+        }
+    }
+
+    // `WarnCharge`: the sow that holds her ground.
+    if boar {
+        if let Some((mut charge, until)) = m.ground.charge.take() {
+            let player = charge.target.and_then(|e| players.iter().find(|p| p.entity_id == e));
+            match player {
+                Some(p) if now <= until && charge.keep_running(now, Some(p)) => {
+                    let step = charge.tick(now, b.pos, p);
+                    if step.stand {
+                        walk = None;
+                        stop = true;
+                        m.ground.action = Action::ALERT;
+                        snort(m, b, now, out);
+                    } else if let Some(aim) = step.aim {
+                        walk = Want::one(aim, wild_boar::CHARGE_SPEED, 0, Walker::Charge);
+                    }
+                    if let Some(at) = step.look_at {
+                        look = Some(at.add(Vec3::new(0.0, PLAYER_EYE, 0.0)));
+                    }
+                    m.ground.charge = Some((charge, until));
+                }
+                _ => {
+                    // `stop`: the warning is over; the walk target is cleared.
+                    m.ground.action = charge.stop(&mut m.ground.boar, now, m.ground.action);
+                    walk = None;
+                    stop = true;
+                }
+            }
+        } else if let Some(i) = wild_boar::WarnCharge::start_target(m.ground.boar.holds_ground(b.baby, now), b.pos, players) {
+            let mut charge = wild_boar::WarnCharge::default();
+            m.ground.boar.warning = true;
+            let step = charge.start(now, b.pos, &players[i]);
+            snort(m, b, now, out);
+            if let Some(aim) = step.aim {
+                walk = Want::one(aim, wild_boar::CHARGE_SPEED, 0, Walker::Charge);
+            }
+            m.ground.charge = Some((charge, now + wild_boar::CHARGE_TICKS + wild_boar::STAND_TICKS + 5));
+        }
+    }
+
+    // `FollowHerd` (the boar; not while it warns): back to a leader too far away, or in single file behind the
+    // animal ahead while the leader flees.
+    if boar {
+        let fleeing = m.alarm.is_fleeing(now);
+        let warning = m.ground.boar.warning;
+        let in_file = herd::in_file(leader.map(|(_, p)| p.fleeing));
+        let ahead = m
+            .ground
+            .file_ahead
+            .and_then(|a| cx.peers.get(&a).filter(|p| p.species == species).map(|p| (animal_id(a), b.pos.entity_distance(p.pos))));
+        let follow_leader = leader.map(|(l, p)| herd::FollowLeader { id: animal_id(l), fleeing: p.fleeing });
+        let target = herd::follow_target(animal_id(b.id), b.no_ai, follow_leader, ahead, fleeing).map(mob_id);
+        let (speed, close, start) = herd::follow_params(in_file);
+        let place = |t: u32| cx.peers.get(&t).map(|p| p.pos);
+        let eye = Vec3::new(0.0, f64::from(species.entity().eye_height), 0.0);
+        if let Some(f) = m.ground.follow {
+            match place(f.target) {
+                Some(at) if !warning && now <= f.until && target == Some(f.target) && b.pos.distance_sqr(at) >= f64::from(close * close) => {
+                    if in_file {
+                        mark_fleeing(m, b, herd::FILE_FLEE_MARK, false, now, alarms, files, out);
+                    }
+                    // The walk target follows the animal (`MoveToWalkTarget` takes a new path when it moved on).
+                    if walk.is_none() && b.path_in_progress && m.ground.walk_by == Walker::Follow {
+                        walk = Want::one(at, f.speed, f.reach, Walker::Follow);
+                    }
+                    look = Some(at.add(eye));
+                }
+                _ => {
+                    // `stop`: its own walk target is cleared.
+                    m.ground.follow = None;
+                    if walk.is_none() && m.ground.walk_by == Walker::Follow {
+                        stop = true;
+                    }
+                }
+            }
+        } else if !warning {
+            if let Some((t, at)) = target.and_then(|t| place(t).map(|at| (t, at))) {
+                if b.pos.distance_sqr(at) >= f64::from(start * start) {
+                    let reach = close.ceil() as i32;
+                    m.ground.follow = Some(Follow { target: t, until: now + FOLLOW_TICKS, speed, reach });
+                    walk = Want::one(at, speed, reach, Walker::Follow);
+                    look = Some(at.add(eye));
+                    if in_file {
+                        mark_fleeing(m, b, herd::FILE_FLEE_MARK, false, now, alarms, files, out);
+                    }
+                }
+            }
+        }
+    }
+
+    // `FleeFromPlayers`: from a player within the flight distance, or from the source of an alarm.
+    let boar_state = m.ground.boar;
+    let flee_of = |p: &Player| {
+        let d = flee::flee_distance(profile, p);
+        if boar { boar_state.flee_distance(b.baby, now, d) } else { d }
+    };
+    let mother_holds = boar
+        && b.baby
+        && m.ground.mother.and_then(|mother| cx.peers.get(&mother)).is_some_and(|p| wild_boar::mother_holds(true, p.holds, b.pos.entity_distance(p.pos)));
+    let flees_alone = !boar || wild_boar::flees_alone(boar_state.warning, b.baby, mother_holds, leader_info);
+    // `runAway`: a new leg away from this place, and whether the flight warns.
+    let mut leg: Option<(Vec3, bool)> = None;
+    if let Some(f) = m.flight {
+        let player = f.player.and_then(|e| players.iter().find(|p| p.entity_id == e));
+        let d = player.map_or(0.0, &flee_of);
+        if now - f.started < flee::MAX_TICKS && flee::flee_keep_running(flees_alone, &f.start, now, b.pos, player, d, params.beyond) {
+            let from = player.map_or(f.from, |p| p.pos);
+            m.flight = Some(Flight { from, ..f });
+            if flee::reaim(b.path_in_progress, b.age as i32) {
+                leg = Some((from, f.start.warns));
+            }
+        } else {
+            m.flight = None;
+        }
+    } else {
+        let threat = flee::nearest_threat(b.pos, players, &flee_of);
+        if let Some(start) = flee::flee_start(flees_alone, threat, &m.alarm, now) {
+            let (from, player) = match start.from {
+                flee::FleeFrom::Player(i) => (players[i].pos, Some(players[i].entity_id)),
+                flee::FleeFrom::Alarm(s) => (s, None),
+            };
+            if start.alarm_until.is_some() {
+                m.alarm.clear_alarm();
+            }
+            m.flight = Some(Flight { start, player, from, started: now });
+            leg = Some((from, start.warns));
+        }
+    }
+    if let Some((from, warns)) = leg {
+        let legs = flee::leg_targets(w, b.pos, from, &mut m.random);
+        if !legs.is_empty() {
+            walk = Some(Want { to: legs, speed: params.speed, reach: 0, by: Walker::Flee });
+        }
+        mark_fleeing(m, b, flee::FLEE_MARK, warns, now, alarms, files, out);
+    }
+
+    // The idle behaviours, the first that applies: `Idle` (alert) while watchful, else the daily routine.
+    let fleeing = m.alarm.is_fleeing(now);
+    let near = flee::player_near(b.pos, players, &flee_of, params.alert_beyond, fleeing || boar_state.warning);
+    let watchful = flee::watchful(&m.alarm, now, near);
+    let interrupted = watchful || boar && herd::wants_to_follow(leader_info);
+    if let Some(until) = m.ground.idle_until {
+        if now > until {
+            m.ground.idle_until = None;
+            m.ground.action = Action::NONE;
+        }
+    } else if m.ground.routine_on {
+        let leader_distance = leader_info.map(|(_, d)| d);
+        if now <= m.ground.routine_until && m.ground.routine.should_keep_running(profile, fleeing, interrupted, now, cx.day_time, leader_distance) {
+            // `tick`: arrived at the place of the bout, or stuck on the way (the walk target of the bout's first tick
+            // is gone by now: the body walks its path or has none).
+            if m.ground.routine.tick(now, b.pos, b.path_in_progress, false) {
+                walk = None;
+                stop = true;
+                settle(m, b, cx, out);
+            }
+        } else {
+            m.ground.action = DailyRoutine::stop(m.ground.action);
+            m.ground.bout = None;
+            m.ground.routine_on = false;
+        }
+    } else if watchful {
+        m.ground.idle_until = Some(now + IDLE_MIN + i64::from(m.random.next_int(IDLE_SPREAD)));
+        m.ground.action = Action::ALERT;
+    } else if DailyRoutine::can_start(fleeing, interrupted) {
+        let input = routine::RoutineInput {
+            species,
+            pos: b.pos,
+            home: m.ground.home.unwrap_or(b.pos),
+            game_time: now,
+            time_of_day: cx.day_time,
+            leader: leader.map(|(_, p)| routine::Leader { pos: p.pos, bout: p.bout }),
+        };
+        let start = m.ground.routine.start(&input, w, &mut m.random);
+        m.ground.action = Action::NONE;
+        m.ground.bout = Some(start.activity);
+        m.ground.routine_on = true;
+        m.ground.routine_until = now + i64::from(routine::REST_MAX) + routine::WALK_TICKS;
+        match start.walk {
+            Some(walk_to) => walk = Want::one(walk_to.target, walk_to.speed, 1, Walker::Routine),
+            None => settle(m, b, cx, out),
+        }
+    }
+
     // The boar's rooting (`WildBoar.onServerTick`, `BoarRooting.dig`).
-    if species == Species::WildBoar && m.rooting.tick(action == Action::ROOT && b.on_ground, b.baby, &mut m.random) {
-        if let wild_boar::DigOutcome::Patch(patch) = wild_boar::dig(w, feet, &mut m.random, rules) {
+    if boar && m.rooting.tick(m.ground.action == Action::ROOT, b.baby, &mut m.random) {
+        if let wild_boar::DigOutcome::Patch(patch) = wild_boar::dig(w, b.pos.block(), &mut m.random, cx.rules) {
             for r in patch {
                 if r.clear_above {
                     out.push(Command::SetBlock { at: [r.ground[0], r.ground[1] + 1, r.ground[2]], block: "minecraft:air" });
@@ -577,36 +1307,43 @@ fn think(
         }
     }
 
-    // The voices (vanilla's ambient sound timer).
-    let interval = ambient_interval(species);
-    if interval > 0 && !fleeing {
-        let roll = m.random.next_int(1000);
-        let t = m.ambient;
-        m.ambient += 1;
-        if roll < t {
-            m.ambient = -interval;
-            let pitch = voice_pitch(&mut m.random, b.baby);
-            match species {
-                Species::WildBoar => out.push(Command::Sound { id: wild_boar::GRUNT_SOUND, at: b.pos, volume: 1.0, pitch }),
-                Species::EurasianJay if !rhythm::roosting(m.bout, day_time) => {
-                    out.push(Command::Sound { id: jay::SCREECH_SOUND, at: b.pos, volume: jay::CALL_VOLUME, pitch })
-                }
-                _ => {}
-            }
+    let fleeing = m.alarm.is_fleeing(now);
+    m.fleeing = fleeing;
+    m.ground.walking = b.path_in_progress;
+    voice(m, b, cx.day_time, fleeing, out);
+
+    // The body: stop, walk, look.
+    if stop {
+        out.push(Command::Stop { id: b.id });
+        m.ground.walk_to = None;
+        m.ground.walk_by = Walker::Nobody;
+    }
+    if let Some(want) = walk {
+        let single = if want.to.len() == 1 { Some(want.to[0]) } else { None };
+        // `MoveToWalkTarget.tick`: while it walks, a new target within two blocks of the last one changes nothing.
+        let kept = !stop && b.path_in_progress && single.zip(m.ground.walk_to).is_some_and(|(a, last)| block_distance_sqr(a, last) <= 4);
+        m.ground.walk_by = want.by;
+        if !kept {
+            m.ground.walk_to = single;
+            out.push(Command::Walk { id: b.id, to: want.to, speed: want.speed, reach: want.reach });
         }
     }
+    if let Some(at) = look {
+        out.push(Command::Look { id: b.id, at });
+    }
 
-    // The look: renamed when it changed.
+    // The look: renamed when it changed (the roe deer's rump patch flares while it is alarmed).
     let flared = species == Species::RoeDeer && m.alarm.flared(now);
-    m.tag.look = body::look(species, m.tag.traits, b.baby, sub, action, flared);
+    m.tag.look = body::look(species, m.tag.traits, b.baby, cx.sub, m.ground.action, flared);
     let name = m.tag.name();
     if name != b.name {
         out.push(Command::Rename { id: b.id, name });
     }
 }
 
-/// The start of a flight: the bark, the snort or the screech, and its alarm.
-fn flight_start(m: &mut Mind, b: &Body, warns: bool, now: i64, alarms: &mut Vec<ForestAlarm>, out: &mut Vec<Command>) {
+/// The start of a flight (`onFlightStart`): the bark, the snort or the screech, and its alarm. True when the animal is
+/// a boar that leads its sounder: the sounder then lines up behind it (`formFile`).
+fn flight_start(m: &mut Mind, b: &Body, warns: bool, now: i64, alarms: &mut Vec<ForestAlarm>, out: &mut Vec<Command>) -> bool {
     let id = b.id as i32;
     match m.tag.species {
         Species::RoeDeer => {
@@ -616,11 +1353,13 @@ fn flight_start(m: &mut Mind, b: &Body, warns: bool, now: i64, alarms: &mut Vec<
             }
         }
         Species::WildBoar => {
-            let (snort, _) = wild_boar::on_flight_start(&mut m.snort, warns, b.baby, false, now, b.pos, id, &mut m.random);
+            let leads = m.ground.herd_leader.is_none();
+            let (snort, file) = wild_boar::on_flight_start(&mut m.snort, warns, b.baby, leads, now, b.pos, id, &mut m.random);
             if let Some(s) = snort {
                 out.push(Command::Sound { id: wild_boar::SNORT_SOUND, at: b.pos, volume: s.volume, pitch: s.pitch });
                 alarms.extend(s.alarm);
             }
+            return file;
         }
         Species::EurasianJay if warns => {
             // The screech's cooldown for the ambience's handoff, without a draw (the flight's screech is the port's).
@@ -633,6 +1372,7 @@ fn flight_start(m: &mut Mind, b: &Body, warns: bool, now: i64, alarms: &mut Vec<
         }
         _ => {}
     }
+    false
 }
 
 /// Whether `p` lies within `radius` blocks (horizontal) of `at` and 64 blocks up or down (`FaunaSpawner.near`).
@@ -696,6 +1436,7 @@ mod tests {
     use super::*;
     use super::super::habitat::plan_biome;
     use super::super::super::settings::PolandSettings;
+    use super::super::super::vanilla_forests::{self as vf, VanillaForestWorld};
     use super::super::super::world::PolandWorld;
     use std::sync::{Arc, OnceLock};
 
@@ -735,27 +1476,187 @@ mod tests {
         }
     }
 
+    /// The flat ground of [`Flat`] in a habitat biome of the level, with water in the columns of `water` (the ground
+    /// block and below) and shrubs (two blocks of leaves on the ground) in the columns of `shrubs`.
+    struct Land {
+        biome: HabitatBiome,
+        water: fn(i32, i32) -> bool,
+        shrubs: fn(i32, i32) -> bool,
+    }
+
+    impl Land {
+        fn of(biome: HabitatBiome) -> Land {
+            Land { biome, water: |_, _| false, shrubs: |_, _| false }
+        }
+    }
+
+    impl FaunaWorld for Land {
+        fn loaded(&self, _: i32, _: i32) -> bool {
+            true
+        }
+        fn ground_y(&self, _: i32, _: i32) -> i32 {
+            65
+        }
+        fn canopy_y(&self, x: i32, z: i32) -> i32 {
+            if (self.shrubs)(x, z) { 67 } else { 65 }
+        }
+        fn biome(&self, _: i32, _: i32, _: i32) -> Option<HabitatBiome> {
+            Some(self.biome)
+        }
+        fn block(&self, x: i32, y: i32, z: i32) -> Block {
+            if y <= 64 && y > 60 && (self.water)(x, z) {
+                Block { kind: BlockKind::Other, fluid: world::Fluid::Water, ..Block::AIR }
+            } else if (65..67).contains(&y) && (self.shrubs)(x, z) {
+                Block { kind: BlockKind::Other, leaves: true, collision_top: Some(1.0), replaceable: false, ..Block::AIR }
+            } else {
+                Flat.block(x, y, z)
+            }
+        }
+        fn raw_brightness(&self, _: i32, _: i32, _: i32) -> i32 {
+            15
+        }
+        fn box_has_fluid(&self, _: &Aabb) -> bool {
+            false
+        }
+        fn box_blocked(&self, b: &Aabb, _: bool) -> bool {
+            b.min.y < 65.0
+        }
+    }
+
     fn world() -> Arc<PolandWorld> {
         static W: OnceLock<Arc<PolandWorld>> = OnceLock::new();
         W.get_or_init(|| Arc::new(PolandWorld::new(12345, PolandSettings::PRESET))).clone()
+    }
+
+    /// The model of a "Default + Polish Forests" world: the habitats are the biomes of the level ([`Land`]).
+    fn level_model() -> VanillaForestWorld {
+        let code = vf::code(HabitatBiome::OAK_HORNBEAM_FOREST).unwrap();
+        VanillaForestWorld::new(12345, 63, Arc::new(move |_, _| code), Box::new(|b, _| b))
     }
 
     fn player(id: i32, x: f64, z: f64, sprinting: bool) -> Player {
         Player { entity_id: id, pos: Vec3::new(x, 65.0, z), alive: true, spectator: false, sneaking: false, sprinting, invisible: false, armor_cover: 0.0 }
     }
 
+    fn animal(species: Species, traits: Traits, baby: bool, id: u32, x: f64, z: f64) -> Body {
+        let name = Tag { species, traits, look: body::look(species, traits, baby, sub_season(0), Action::NONE, false) }.name();
+        Body { baby, ..Body::at(id, name, Vec3::new(x, 65.0, z)) }
+    }
+
     fn deer(id: u32, x: f64, z: f64) -> Body {
-        let name = Tag {
-            species: Species::RoeDeer,
-            traits: Traits::default(),
-            look: body::look(Species::RoeDeer, Traits::default(), false, sub_season(0), Action::NONE, false),
-        }
-        .name();
-        Body { id, name, pos: Vec3::new(x, 65.0, z), velocity: Vec3::ZERO, on_ground: true, baby: false }
+        animal(Species::RoeDeer, Traits::default(), false, id, x, z)
+    }
+
+    /// A grown boar: a male, or a sow of a rank.
+    fn boar(id: u32, x: f64, z: f64, male: bool, seniority: u8) -> Body {
+        animal(Species::WildBoar, Traits { male, seniority, ..Default::default() }, false, id, x, z)
     }
 
     fn input(now: i64, players: Vec<Player>, bodies: Vec<Body>) -> TickInput {
         TickInput { now, clock: 6000, seed: 12345, players, bodies, spawn_mobs: true, mob_griefing: true, height: (-64, 384) }
+    }
+
+    /// The first world clock time at a time of day in a sub-season.
+    fn clock_at(sub: SubSeason, day_time: i64) -> i64 {
+        (0..4000).map(|d| d * 24000 + day_time).find(|&c| sub_season(c) == sub).expect("a day of the sub-season")
+    }
+
+    /// The places of a walk of an animal at a speed modifier, if the tick asked for one.
+    fn walk_of(out: &[Command], who: u32, at_speed: f32) -> Option<&Vec<Vec3>> {
+        out.iter().find_map(|c| match c {
+            Command::Walk { id, to, speed, .. } if *id == who && *speed == at_speed => Some(to),
+            _ => None,
+        })
+    }
+
+    fn action_of(b: &Body) -> Action {
+        Tag::parse(&b.name).expect("ours").look.action
+    }
+
+    /// A stand-in for the game side: the bodies, the paths they walk (straight to the place, a tenth of a block a
+    /// tick times the speed modifier) and the game time.
+    struct Sim {
+        live: FaunaLive,
+        bodies: Vec<Body>,
+        paths: HashMap<u32, (Vec3, f32, i32)>,
+        now: i64,
+        clock: i64,
+        /// The blocks set so far.
+        blocks: Vec<([i32; 3], &'static str)>,
+    }
+
+    impl Sim {
+        fn new(clock: i64, bodies: Vec<Body>) -> Sim {
+            Sim { live: FaunaLive::new(1), bodies, paths: HashMap::new(), now: 0, clock, blocks: Vec::new() }
+        }
+
+        fn body(&mut self, id: u32) -> &mut Body {
+            self.bodies.iter_mut().find(|b| b.id == id).expect("the body")
+        }
+
+        fn at(&self, id: u32) -> Vec3 {
+            self.bodies.iter().find(|b| b.id == id).expect("the body").pos
+        }
+
+        /// The leader of the animal's group (itself when it leads).
+        fn herd(&self, id: u32) -> u32 {
+            self.live.mind_facts(id).herd.unwrap_or(id)
+        }
+
+        /// Ticks with the animals held where they stand (the walks of the routine would take them apart): the time
+        /// of a calendar tick of each, for the groups to form.
+        fn gather(&mut self, w: &dyn FaunaWorld, model: &dyn HabitatModel, ticks: usize) {
+            for _ in 0..ticks {
+                let at: Vec<Vec3> = self.bodies.iter().map(|b| b.pos).collect();
+                self.step(w, model, vec![]);
+                self.paths.clear();
+                for (b, at) in self.bodies.iter_mut().zip(at) {
+                    b.pos = at;
+                }
+            }
+        }
+
+        /// One tick: the bodies move along their paths, the minds think, their commands are applied.
+        fn step(&mut self, w: &dyn FaunaWorld, model: &dyn HabitatModel, players: Vec<Player>) -> Vec<Command> {
+            self.now += 1;
+            self.clock += 1;
+            for b in &mut self.bodies {
+                b.age += 1;
+                b.velocity = Vec3::ZERO;
+                if let Some(&(to, speed, reach)) = self.paths.get(&b.id) {
+                    let d = Vec3::new(to.x - b.pos.x, 0.0, to.z - b.pos.z);
+                    let step = 0.1 * f64::from(speed);
+                    if d.length() <= step.max(f64::from(reach)) {
+                        if reach == 0 {
+                            b.pos = Vec3::new(to.x, b.pos.y, to.z);
+                        }
+                        self.paths.remove(&b.id);
+                    } else {
+                        b.velocity = d.normalize().scale(step);
+                        b.pos = b.pos.add(b.velocity);
+                    }
+                }
+                b.path_in_progress = self.paths.contains_key(&b.id);
+            }
+            let input = TickInput { now: self.now, clock: self.clock, seed: 12345, players, bodies: self.bodies.clone(), spawn_mobs: false, mob_griefing: true, height: (-64, 384) };
+            let out = self.live.tick(&input, w, model, &|_, _, _| true);
+            for c in &out {
+                match c {
+                    Command::Walk { id, to, speed, reach } => {
+                        self.paths.insert(*id, (to[0], *speed, *reach));
+                    }
+                    Command::Stop { id } => {
+                        self.paths.remove(id);
+                    }
+                    Command::Rename { id, name } => self.body(*id).name = name.clone(),
+                    Command::SetAge { id, age } => self.body(*id).baby = *age < 0,
+                    Command::Remove { id } => self.bodies.retain(|b| b.id != *id),
+                    Command::SetBlock { at, block } => self.blocks.push((*at, *block)),
+                    _ => {}
+                }
+            }
+            out
+        }
     }
 
     #[test]
@@ -764,15 +1665,18 @@ mod tests {
         let mut live = FaunaLive::new(1);
         let i = input(1, vec![player(7, 3.0, 0.0, false)], vec![deer(42, 0.0, 0.0)]);
         let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
-        let push = out.iter().find_map(|c| match c {
-            Command::Push { id: 42, velocity } => Some(*velocity),
+        // A leg of the flight: places away from the player, at the flight's speed, to be reached exactly.
+        let legs = out.iter().find_map(|c| match c {
+            Command::Walk { id: 42, to, speed, reach: 0 } if *speed == flee::params(Species::RoeDeer).speed => Some(to),
             _ => None,
         });
-        let v = push.expect("a push");
-        assert!(v.x < 0.0 && v.z.abs() < 1e-9, "away from the player: {v:?}");
+        let legs = legs.expect("a walk");
+        assert!(!legs.is_empty() && legs.iter().all(|p| p.x < 1.0), "away from the player: {legs:?}");
+        assert!(!out.iter().any(|c| matches!(c, Command::Push { .. })), "{out:?}");
         assert!(out.iter().any(|c| matches!(c, Command::Sound { id: roe_deer::BARK_SOUND, .. })), "{out:?}");
         // The flared rump patch shows in the name.
         assert!(out.iter().any(|c| matches!(c, Command::Rename { id: 42, name } if name.contains("_flared"))), "{out:?}");
+        assert!(live.fleeing(42));
     }
 
     #[test]
@@ -782,6 +1686,7 @@ mod tests {
         let i = input(20, vec![player(7, 60.0, 0.0, false)], vec![deer(42, 0.0, 0.0)]);
         let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
         assert!(!out.iter().any(|c| matches!(c, Command::Push { .. } | Command::Remove { .. })), "{out:?}");
+        assert!(walk_of(&out, 42, flee::params(Species::RoeDeer).speed).is_none() && !live.fleeing(42), "{out:?}");
         let i = input(40, vec![player(7, 200.0, 0.0, false)], vec![deer(42, 0.0, 0.0)]);
         let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
         assert!(out.contains(&Command::Remove { id: 42 }), "{out:?}");
@@ -797,15 +1702,18 @@ mod tests {
     fn a_bark_makes_the_neighbours_flee_on_the_next_tick() {
         let w = world();
         let mut live = FaunaLive::new(1);
+        let run = flee::params(Species::RoeDeer).speed;
         let bodies = vec![deer(1, 0.0, 0.0), deer(2, -8.0, 0.0)];
         // A sneaking player: the roe deer's flight distance is its fleeMin, 20 blocks.
         let mut p = player(7, 15.0, 0.0, false);
         p.sneaking = true;
         let out = live.tick(&input(1, vec![p], bodies.clone()), &Flat, &*w, &|_, _, _| true);
-        assert!(out.iter().any(|c| matches!(c, Command::Push { id: 1, .. })));
-        assert!(!out.iter().any(|c| matches!(c, Command::Push { id: 2, .. })), "deer 2 is beyond the player's reach");
+        assert!(walk_of(&out, 1, run).is_some());
+        assert!(walk_of(&out, 2, run).is_none(), "deer 2 is beyond the player's reach");
+        // It stands alert instead: the player is within its flight distance plus ten blocks.
+        assert!(out.iter().any(|c| matches!(c, Command::Rename { id: 2, name } if name.ends_with("|ALERT"))), "{out:?}");
         let out = live.tick(&input(2, vec![p], bodies), &Flat, &*w, &|_, _, _| true);
-        assert!(out.iter().any(|c| matches!(c, Command::Push { id: 2, .. })), "deer 2 heard the bark: {out:?}");
+        assert!(walk_of(&out, 2, run).is_some(), "deer 2 heard the bark: {out:?}");
     }
 
     #[test]
@@ -839,6 +1747,9 @@ mod tests {
                     if baby {
                         assert!(matches!(tag.species, Species::RoeDeer | Species::WildBoar), "{name}");
                     }
+                    // Only a boar has a rank; the leader of a sounder is a sow of rank 10 and more.
+                    assert!(tag.traits.seniority == 0 || tag.species == Species::WildBoar, "{name}");
+                    assert!(tag.traits.seniority < 10 || !tag.traits.male, "{name}");
                     found = true;
                 }
             }
@@ -857,9 +1768,7 @@ mod tests {
     }
 
     fn jay(id: u32, x: f64, z: f64) -> Body {
-        let traits = Traits::default();
-        let look = body::look(Species::EurasianJay, traits, false, sub_season(0), Action::NONE, false);
-        Body { id, name: Tag { species: Species::EurasianJay, traits, look }.name(), pos: Vec3::new(x, 65.0, z), velocity: Vec3::ZERO, on_ground: true, baby: false }
+        animal(Species::EurasianJay, Traits::default(), false, id, x, z)
     }
 
     #[test]
@@ -896,6 +1805,12 @@ mod tests {
             speed *= 0.91;
         }
         assert!(speed < JAY_FLIGHT_SPEED + JAY_AIR_PUSH && speed > 0.2, "{speed}");
+        // The jay still flees by pushes (its flight is a later stage), the deer beside it by a path.
+        let w = world();
+        let mut live = FaunaLive::new(1);
+        let out = live.tick(&input(1, vec![player(7, 3.0, 0.0, true)], vec![jay(5, 0.0, 0.0), deer(6, 0.0, 2.0)]), &Flat, &*w, &|_, _, _| true);
+        assert!(out.iter().any(|c| matches!(c, Command::Push { id: 5, .. })), "{out:?}");
+        assert!(!out.iter().any(|c| matches!(c, Command::Push { id: 6, .. } | Command::Walk { id: 5, .. })), "{out:?}");
     }
 
     #[test]
@@ -919,7 +1834,7 @@ mod tests {
         let out = live.tick(&input(3, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
         assert!(!out.iter().any(|c| matches!(c, Command::Sound { id: jay::SCREECH_SOUND, volume, .. } if *volume == 3.0)), "{out:?}");
         // The deer heard the jay's alarm (10 blocks away) and flees; the jay watches.
-        assert!(out.iter().any(|c| matches!(c, Command::Push { id: 42, .. })), "{out:?}");
+        assert!(walk_of(&out, 42, flee::params(Species::RoeDeer).speed).is_some(), "{out:?}");
         assert!(out.iter().any(|c| matches!(c, Command::Rename { id: 6, name } if name.ends_with("|ALERT"))), "{out:?}");
         assert!(live.fleeing(42) && !live.fleeing(5));
     }
@@ -935,12 +1850,12 @@ mod tests {
         let bodies = vec![deer(42, 0.0, 0.0)];
         live.tick(&input(1, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
         live.hear(ForestAlarm { source: Vec3::new(6.0, 66.5, 0.0), radius: 32.0, strength: 1.0, kind: alarm::AlarmKind::JAY, cause: None });
-        let mut pushed = false;
+        let mut fled = false;
         for t in 2..=3 {
             let out = live.tick(&input(t, vec![], bodies.clone()), &Flat, &*w, &|_, _, _| true);
-            pushed |= out.iter().any(|c| matches!(c, Command::Push { id: 42, velocity } if velocity.x < 0.0));
+            fled |= walk_of(&out, 42, flee::params(Species::RoeDeer).speed).is_some_and(|to| to.iter().all(|p| p.x < 1.0));
         }
-        assert!(pushed, "the deer flees from the screech");
+        assert!(fled, "the deer flees from the screech");
     }
 
     /// The level of a "Default + Polish Forests" world: the flat ground in an oak-hornbeam forest biome.
@@ -975,10 +1890,10 @@ mod tests {
 
     #[test]
     fn a_default_world_spawns_from_its_kept_chunk_habitats() {
-        use super::super::super::vanilla_forests::{self as vf, Column, VanillaChunk, VanillaForestWorld};
+        use super::super::super::vanilla_forests::{Column, VanillaChunk};
         let code = vf::code(HabitatBiome::OAK_HORNBEAM_FOREST).unwrap();
         let land = vf::foreign_code(vf::Foreign::Land);
-        let world = VanillaForestWorld::new(12345, 63, Arc::new(move |_, _| code), Box::new(|b, _| b));
+        let world = level_model();
         let column = |code| Column { top: 64, surface: 64, surface_water: false, code, open: None, soil: true, snow_block: false };
         for cx in 0..40 {
             let code = if cx < 20 { code } else { land };
@@ -1009,11 +1924,409 @@ mod tests {
         let mut r = JavaRandom::new(5);
         for _ in 0..50 {
             let mother = traits_of(Species::RoeDeer, Role::Leader, true, false, None, &mut r);
-            assert!(!mother.male);
+            assert!(!mother.male && mother.seniority == 0);
             let kid = traits_of(Species::RoeDeer, Role::Young { mother: 0 }, false, false, None, &mut r);
             assert!(!kid.male);
             assert!(traits_of(Species::WildBoar, Role::Solitary, false, false, None, &mut r).male);
-            assert!(!traits_of(Species::WildBoar, Role::Leader, false, false, None, &mut r).male);
+            let leader = traits_of(Species::WildBoar, Role::Leader, false, false, None, &mut r);
+            assert!(!leader.male && (10..20).contains(&leader.seniority), "{leader:?}");
+            assert!(traits_of(Species::WildBoar, Role::Member, false, false, None, &mut r).seniority < 10);
+        }
+    }
+
+    #[test]
+    fn a_flight_is_a_path_reaimed_every_second_until_the_player_is_far() {
+        let w = world();
+        let mut sim = Sim::new(6000, vec![deer(42, 0.5, 0.5)]);
+        let run = flee::params(Species::RoeDeer).speed;
+        let p = player(7, 3.5, 0.5, false);
+        let mut legs = 0;
+        let mut pushed = false;
+        for _ in 0..80 {
+            let out = sim.step(&Flat, &*w, vec![p]);
+            legs += usize::from(walk_of(&out, 42, run).is_some());
+            pushed |= out.iter().any(|c| matches!(c, Command::Push { .. }));
+        }
+        // The first leg and a new aim every 20 ticks of the body's age (or as soon as a leg is walked out).
+        assert!(legs >= 4, "{legs} legs in 80 ticks");
+        assert!(!pushed, "a ground animal is not pushed");
+        assert!(sim.live.fleeing(42) && sim.live.mind_facts(42).walking);
+        // It runs until the player is beyond its flight distance and 16 blocks more, then calms down.
+        for _ in 0..600 {
+            sim.step(&Flat, &*w, vec![p]);
+        }
+        let d = sim.at(42).distance_sqr(p.pos).sqrt();
+        let flee = f64::from(flee::flee_distance(Species::RoeDeer.profile(), &p));
+        assert!(d > flee + 16.0, "{d} blocks from the player, flight distance {flee}");
+        assert!(!sim.live.fleeing(42));
+    }
+
+    #[test]
+    fn a_blow_makes_it_cry_and_panic_and_death_has_its_sound() {
+        let w = world();
+        let mut live = FaunaLive::new(1);
+        let hurt_sounds = |out: &[Command]| out.iter().filter(|c| matches!(c, Command::Sound { id: HURT_SOUND, .. })).count();
+        let mut d = deer(42, 0.5, 0.5);
+        d.age = 500;
+        live.tick(&input(1, vec![], vec![d.clone()]), &Flat, &*w, &|_, _, _| true);
+        // A blow from the east, of a kind animals panic at.
+        d.age = 501;
+        d.hurt = Some(Hurt { stamp: 501, from: Some(Vec3::new(4.5, 65.0, 0.5)), panics: true });
+        let out = live.tick(&input(2, vec![], vec![d.clone()]), &Flat, &*w, &|_, _, _| true);
+        assert_eq!(hurt_sounds(&out), 1, "{out:?}");
+        let panic = flee::params(Species::RoeDeer).panic_speed;
+        assert!(out.iter().any(|c| matches!(c, Command::Walk { id: 42, speed, reach: 0, .. } if *speed == panic)), "{out:?}");
+        // The panic starts a flight: the bark, the flared rump.
+        assert!(out.iter().any(|c| matches!(c, Command::Sound { id: roe_deer::BARK_SOUND, .. })), "{out:?}");
+        assert!(live.fleeing(42));
+        // The same blow is not cried about again; when the path is walked out, the panic takes the next place (to
+        // within a block of it), for 100 to 120 ticks.
+        d.age = 502;
+        d.path_in_progress = true;
+        let out = live.tick(&input(3, vec![], vec![d.clone()]), &Flat, &*w, &|_, _, _| true);
+        assert_eq!(hurt_sounds(&out), 0, "{out:?}");
+        assert!(!out.iter().any(|c| matches!(c, Command::Walk { .. })), "{out:?}");
+        d.age = 503;
+        d.path_in_progress = false;
+        let out = live.tick(&input(4, vec![], vec![d.clone()]), &Flat, &*w, &|_, _, _| true);
+        assert!(out.iter().any(|c| matches!(c, Command::Walk { id: 42, speed, reach: 1, .. } if *speed == panic)), "{out:?}");
+        d.age = 501 + 121;
+        let out = live.tick(&input(5, vec![], vec![d.clone()]), &Flat, &*w, &|_, _, _| true);
+        assert!(!out.iter().any(|c| matches!(c, Command::Walk { speed, .. } if *speed == panic)), "{out:?}");
+
+        // A blow that is no cause of panic (a fall): the cry alone.
+        let mut e = deer(43, 40.5, 0.5);
+        e.age = 10;
+        live.tick(&input(6, vec![], vec![e.clone()]), &Flat, &*w, &|_, _, _| true);
+        e.hurt = Some(Hurt { stamp: 11, from: None, panics: false });
+        e.age = 11;
+        let out = live.tick(&input(7, vec![], vec![e.clone()]), &Flat, &*w, &|_, _, _| true);
+        assert_eq!(hurt_sounds(&out), 1, "{out:?}");
+        assert!(!live.fleeing(43), "{out:?}");
+
+        // The tick it dies: the death sound, and its mind is gone.
+        e.alive = false;
+        let out = live.tick(&input(8, vec![], vec![e.clone()]), &Flat, &*w, &|_, _, _| true);
+        assert_eq!(out.iter().filter(|c| matches!(c, Command::Sound { id: DEATH_SOUND, .. })).count(), 1, "{out:?}");
+        assert_eq!(live.mind_facts(43), MindFacts::default());
+        // A body the game loads with an old blow does not cry.
+        let mut f = deer(44, 80.5, 0.5);
+        f.age = 30;
+        f.hurt = Some(Hurt { stamp: 5, from: None, panics: false });
+        let out = live.tick(&input(9, vec![], vec![f]), &Flat, &*w, &|_, _, _| true);
+        assert_eq!(hurt_sounds(&out), 0, "{out:?}");
+    }
+
+    #[test]
+    fn the_daily_routine_feeds_rests_and_walks() {
+        let w = world();
+        // Noon of the roe deer: a feeding bout among the rest.
+        let mut sim = Sim::new(5000, vec![deer(42, 0.5, 0.5)]);
+        let (mut eat, mut rest, mut walks, mut pushes) = (0, 0, 0, 0);
+        let mut far: f64 = 0.0;
+        for _ in 0..1900 {
+            let out = sim.step(&Flat, &*w, vec![]);
+            // A walk of the routine: one place, at a walk, to within a block.
+            walks += out.iter().filter(|c| matches!(c, Command::Walk { id: 42, to, speed, reach: 1 } if to.len() == 1 && *speed == 1.0)).count();
+            pushes += out.iter().filter(|c| matches!(c, Command::Push { .. })).count();
+            match action_of(&sim.bodies[0]) {
+                Action::EAT => eat += 1,
+                Action::REST => rest += 1,
+                _ => {}
+            }
+            far = far.max(sim.at(42).horizontal(Vec3::new(0.5, 65.0, 0.5)));
+        }
+        assert!(eat > 100 && rest > 100, "ticks eating {eat}, resting {rest}");
+        assert!(walks >= 1, "no walk of the routine");
+        assert_eq!(pushes, 0);
+        assert!(!sim.live.fleeing(42));
+        // It stays within its home range.
+        assert!(far <= f64::from(Species::RoeDeer.profile().home_range), "{far} blocks from home");
+    }
+
+    #[test]
+    fn a_rest_is_in_a_thicket() {
+        // Shrubs (leaves from the ground up) in every second column of a clump to the north-east.
+        let land = Land { shrubs: |x, z| (6..=12).contains(&x) && (6..=12).contains(&z) && (x + z) % 2 == 0, ..Land::of(HabitatBiome::OAK_HORNBEAM_FOREST) };
+        let model = level_model();
+        // Late morning: the roe deer rests.
+        let (mut rested, mut hidden) = (0, 0);
+        for id in 1..=6 {
+            let mut sim = Sim::new(3000, vec![deer(id, 0.5, 0.5)]);
+            for _ in 0..600 {
+                sim.step(&land, &model, vec![]);
+                if action_of(&sim.bodies[0]) == Action::REST {
+                    break;
+                }
+            }
+            if action_of(&sim.bodies[0]) != Action::REST {
+                continue;
+            }
+            rested += 1;
+            let at = sim.at(id).block();
+            if world::thicket_score(&land, at) >= world::THICKET_MIN_SCORE {
+                // It lies where the shrubs are, between them, not on them.
+                hidden += 1;
+                assert!(!(land.shrubs)(at[0], at[2]), "deer {id} rests in a shrub at {at:?}");
+            }
+            // Else none of its 16 looks around found the thicket: it lies down where it stands.
+        }
+        assert!(rested >= 3 && hidden >= 2, "{rested} of 6 deer rest, {hidden} in the thicket");
+    }
+
+    #[test]
+    fn an_animal_in_water_walks_to_the_shore() {
+        // Water east of x = 0.
+        let land = Land { water: |x, _| x >= 0, ..Land::of(HabitatBiome::OAK_HORNBEAM_FOREST) };
+        let model = level_model();
+        let mut live = FaunaLive::new(1);
+        let mut d = deer(42, 3.5, 0.5);
+        d.in_water = true;
+        d.on_ground = false;
+        let speed = flee::params(Species::RoeDeer).leave_water_speed;
+        let out = live.tick(&input(1, vec![], vec![d.clone()]), &land, &model, &|_, _, _| true);
+        let to = out.iter().find_map(|c| match c {
+            Command::Walk { id: 42, to, speed: s, reach: 0 } if *s == speed => Some(to[0]),
+            _ => None,
+        });
+        assert_eq!(to, Some(Vec3::bottom_center(-1, 65, 0)), "{out:?}");
+        // The search rests 40 ticks.
+        let again = |out: &[Command]| out.iter().any(|c| matches!(c, Command::Walk { speed: s, reach: 0, .. } if *s == speed));
+        for t in 2..=41 {
+            d.age += 1;
+            let out = live.tick(&input(t, vec![], vec![d.clone()]), &land, &model, &|_, _, _| true);
+            assert!(!again(&out), "tick {t}: {out:?}");
+        }
+        let out = live.tick(&input(42, vec![], vec![d.clone()]), &land, &model, &|_, _, _| true);
+        assert!(again(&out), "{out:?}");
+    }
+
+    #[test]
+    fn boars_form_a_sounder_that_follows_its_oldest_sow() {
+        let w = world();
+        // Three sows close together, the oldest in the middle, and a male beside them.
+        let mut sim = Sim::new(clock_at(SubSeason::MID_SUMMER, 12000), vec![boar(1, 0.5, 0.5, false, 3), boar(2, 3.5, 0.5, false, 14), boar(3, 0.5, 3.5, false, 5), boar(4, 3.5, 3.5, true, 0)]);
+        sim.gather(&Flat, &*w, 220);
+        assert_eq!([sim.herd(1), sim.herd(2), sim.herd(3)], [2, 2, 2], "the sows follow the oldest one");
+        assert_eq!(sim.herd(4), 4, "a grown male lives alone");
+        // The census counts the sounder as one group.
+        let snapshot = |sim: &Sim, id: u32| {
+            let b = sim.bodies.iter().find(|b| b.id == id).unwrap();
+            super::super::report::animal_snapshot(id, &b.name, b.pos, b.velocity, true, false, sim.live.mind_facts(id), SubSeason::MID_SUMMER).unwrap().animal.unwrap()
+        };
+        assert_eq!(snapshot(&sim, 1).herd_id, snapshot(&sim, 2).herd_id);
+        assert_ne!(snapshot(&sim, 4).herd_id, snapshot(&sim, 2).herd_id);
+
+        // The leader is 30 blocks away now: the members walk back to her (to within 6 blocks), looking at her; the
+        // male does not care.
+        let leader = sim.at(2);
+        sim.body(2).pos = leader.add(Vec3::new(30.0, 0.0, 0.0));
+        sim.paths.remove(&2);
+        let mut followed = [false; 5];
+        let mut looked = false;
+        for _ in 0..3 {
+            for c in sim.step(&Flat, &*w, vec![]) {
+                match c {
+                    Command::Walk { id, speed, reach: 6, .. } if speed == herd::LEADER_SPEED => followed[id as usize] = true,
+                    Command::Look { id: 1 | 3, .. } => looked = true,
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(followed, [false, true, false, true, false]);
+        assert!(looked);
+        for _ in 0..400 {
+            sim.step(&Flat, &*w, vec![]);
+        }
+        for id in [1, 3] {
+            let d = sim.at(id).distance_sqr(sim.at(2)).sqrt();
+            assert!(d <= f64::from(routine::LEADER_REACH), "sow {id} is {d} blocks from the leader");
+        }
+    }
+
+    #[test]
+    fn a_sounder_flees_in_single_file_behind_its_leader() {
+        let w = world();
+        let mut sim = Sim::new(clock_at(SubSeason::MID_SUMMER, 12000), vec![boar(1, 0.5, 0.5, false, 14), boar(2, -3.5, 0.5, false, 5), boar(3, -3.5, 3.5, false, 3)]);
+        sim.gather(&Flat, &*w, 220);
+        assert_eq!([sim.herd(1), sim.herd(2), sim.herd(3)], [1, 1, 1]);
+        // A sneaking player comes within 12 blocks of the leader only.
+        let leader = sim.at(1);
+        let mut p = player(7, leader.x + 10.0, leader.z, false);
+        p.sneaking = true;
+        let run = flee::params(Species::WildBoar).speed;
+        let out = sim.step(&Flat, &*w, vec![p]);
+        // The leader flees and snorts.
+        assert!(out.iter().any(|c| matches!(c, Command::Walk { id: 1, speed, reach: 0, .. } if *speed == run)), "{out:?}");
+        assert!(out.iter().any(|c| matches!(c, Command::Sound { id: wild_boar::SNORT_SOUND, .. })), "{out:?}");
+        // The members run behind: the higher rank behind the leader, the lower behind that one, each to within two
+        // blocks of the animal ahead; neither takes a flight of its own.
+        let mut ahead = [None; 4];
+        let mut own = false;
+        for _ in 0..30 {
+            for c in sim.step(&Flat, &*w, vec![p]) {
+                match c {
+                    Command::Walk { id: id @ (2 | 3), to, speed, reach: 2 } if speed == herd::FILE_SPEED => {
+                        let nearest = [1u32, 2, 3].into_iter().filter(|&o| o != id).min_by(|&a, &b| to[0].distance_sqr(sim.at(a)).total_cmp(&to[0].distance_sqr(sim.at(b))));
+                        ahead[id as usize].get_or_insert(nearest.unwrap());
+                    }
+                    Command::Walk { id: 2 | 3, reach: 0, .. } => own = true,
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!((ahead[2], ahead[3]), (Some(1), Some(2)), "the file");
+        assert!(!own, "a member fled on its own");
+        assert!(sim.live.fleeing(2) && sim.live.fleeing(3), "the file counts as fleeing");
+    }
+
+    #[test]
+    fn roe_deer_form_groups_too() {
+        let w = world();
+        // Summer: two deer within 8 blocks join, a third 30 blocks away stays alone.
+        let mut sim = Sim::new(clock_at(SubSeason::MID_SUMMER, 6000), vec![deer(1, 0.5, 0.5), deer(2, 4.5, 0.5), deer(3, 30.5, 0.5)]);
+        // A kid beside the second one takes a mother.
+        sim.bodies.push(animal(Species::RoeDeer, Traits::default(), true, 4, 5.5, 1.5));
+        sim.gather(&Flat, &*w, 120);
+        assert_eq!(sim.herd(1), sim.herd(2), "the two near deer are one group");
+        assert_eq!(sim.herd(3), 3);
+        assert_eq!(sim.herd(4), sim.herd(2), "the kid is in the group of its mother");
+    }
+
+    #[test]
+    fn a_boar_wallows_in_the_wet_forest() {
+        // An alder carr with ditches: water in every third column, so all the dry ground lies next to water.
+        let land = Land { water: |x, _| x.rem_euclid(3) == 0, ..Land::of(HabitatBiome::ALDER_CARR) };
+        let model = level_model();
+        // Grown males (each on its own), in the morning: the day's rest begins. Twenty of them: a wallow turns to mud one
+        // time in four.
+        let boars: Vec<Body> = (1..=20).map(|i| boar(i, f64::from(i) * 60.0 + 1.5, 3.5, true, 0)).collect();
+        let mut sim = Sim::new(2000, boars);
+        let mut wallowed = [false; 21];
+        for _ in 0..6000 {
+            sim.step(&land, &model, vec![]);
+            for b in &sim.bodies {
+                if action_of(b) == Action::WALLOW {
+                    wallowed[b.id as usize] = true;
+                }
+            }
+        }
+        assert!(wallowed.iter().filter(|&&w| w).count() >= 2, "{wallowed:?}");
+        // Some of the wallows turned to mud: ground blocks beside the water (a boar that lies down a step short of the
+        // water, or one whose walk to a wallow was cut short and that rests elsewhere later, wallows without mud).
+        let mud: Vec<[i32; 3]> = sim.blocks.iter().filter(|(_, b)| *b == "minecraft:mud").map(|(at, _)| *at).collect();
+        assert!(!mud.is_empty(), "no mud; blocks set: {:?}", sim.blocks);
+        for at in mud {
+            assert_eq!(at[1], 64);
+            assert!(wild_boar::water_next(&land, at).is_some(), "{at:?}");
+        }
+    }
+
+    #[test]
+    fn a_sow_with_young_warns_before_she_flees() {
+        let w = world();
+        // Spring: a sow and her piglet.
+        let piglet = animal(Species::WildBoar, Traits::default(), true, 2, 1.5, 1.5);
+        let mut sim = Sim::new(clock_at(SubSeason::MID_SPRING, 12000), vec![boar(1, 0.5, 0.5, false, 12), piglet]);
+        sim.gather(&Flat, &*w, 220);
+        assert_eq!(sim.herd(2), 1, "the piglet follows its mother");
+        // A walking player at 15 blocks: she lets him come (her flight distance is 10 blocks now, not 21).
+        let sow = sim.at(1);
+        let mut p = player(7, sow.x + 15.0, sow.z, false);
+        for _ in 0..5 {
+            sim.step(&Flat, &*w, vec![p]);
+        }
+        assert!(!sim.live.fleeing(1) && !sim.live.fleeing(2));
+        // At 8 blocks she charges: a snort, a run towards him.
+        let sow = sim.at(1);
+        p.pos = Vec3::new(sow.x + 8.0, 65.0, sow.z);
+        let out = sim.step(&Flat, &*w, vec![p]);
+        let aim = out.iter().find_map(|c| match c {
+            Command::Walk { id: 1, to, speed, reach: 0 } if *speed == wild_boar::CHARGE_SPEED => Some(to[0]),
+            _ => None,
+        });
+        let aim = aim.unwrap_or_else(|| panic!("no charge: {out:?}"));
+        assert!(aim.distance_sqr(p.pos) < sow.distance_sqr(p.pos) && aim.distance_sqr(p.pos) > 4.0, "aim {aim:?}");
+        assert!(out.iter().any(|c| matches!(c, Command::Sound { id: wild_boar::SNORT_SOUND, .. })), "{out:?}");
+        // She stops short of him and stands alert, looking at him; nobody flees meanwhile.
+        let (mut stood, mut looked, mut fled) = (false, false, false);
+        for _ in 0..45 {
+            let out = sim.step(&Flat, &*w, vec![p]);
+            stood |= out.contains(&Command::Stop { id: 1 }) && action_of(&sim.bodies[0]) == Action::ALERT;
+            looked |= out.iter().any(|c| matches!(c, Command::Look { id: 1, .. }));
+            fled |= sim.live.fleeing(1) || sim.live.fleeing(2);
+            if stood && looked {
+                break;
+            }
+        }
+        assert!(stood && looked && !fled, "stood {stood}, looked {looked}, fled {fled}");
+        let d = sim.at(1).distance_sqr(p.pos).sqrt();
+        assert!((2.0..=6.0).contains(&d), "she stands {d} blocks from the player");
+        // Then she flees as usual, the piglet behind her.
+        let run = flee::params(Species::WildBoar).speed;
+        let (mut sow_fled, mut piglet_followed) = (false, false);
+        for _ in 0..60 {
+            let out = sim.step(&Flat, &*w, vec![p]);
+            sow_fled |= out.iter().any(|c| matches!(c, Command::Walk { id: 1, speed, reach: 0, to } if *speed == run && to[0].x < sim.at(1).x + 1.0));
+            piglet_followed |= out.iter().any(|c| matches!(c, Command::Walk { id: 2, speed, reach: 2, .. } if *speed == herd::FILE_SPEED));
+        }
+        assert!(sow_fled && piglet_followed, "sow fled {sow_fled}, piglet followed {piglet_followed}");
+        assert!(sim.live.fleeing(1) && sim.live.fleeing(2));
+    }
+
+    #[test]
+    fn a_young_one_out_of_its_season_grows_up() {
+        let w = world();
+        let fawn = |id, locked| Body { age_locked: locked, ..animal(Species::RoeDeer, Traits::default(), true, id, f64::from(id) * 50.0, 0.5) };
+        let grown = |sim: &Sim, id: u32| !sim.bodies.iter().find(|b| b.id == id).unwrap().baby;
+        // Mid winter: no young roe deer; one whose age is locked stays young.
+        let mut sim = Sim::new(clock_at(SubSeason::MID_WINTER, 6000), vec![fawn(1, false), fawn(2, true)]);
+        let mut orders = 0;
+        for _ in 0..100 {
+            orders += sim.step(&Flat, &*w, vec![]).iter().filter(|c| matches!(c, Command::SetAge { age: 0, .. })).count();
+        }
+        assert_eq!(orders, 1);
+        assert!(grown(&sim, 1) && !grown(&sim, 2));
+        // Mid summer: the fawns stay fawns.
+        let mut sim = Sim::new(clock_at(SubSeason::MID_SUMMER, 6000), vec![fawn(1, false)]);
+        for _ in 0..200 {
+            sim.step(&Flat, &*w, vec![]);
+        }
+        assert!(!grown(&sim, 1));
+    }
+
+    #[test]
+    fn a_ground_animal_outside_the_ticking_range_waits() {
+        let w = world();
+        let mut live = FaunaLive::new(1);
+        // The range ends at x = 100: the deer beyond it does not move in the game, so its mind does nothing; the jay
+        // beside it lives as before (R7-2).
+        let ticking = |x: i32, _: i32, _: i32| x < 100;
+        let bodies = vec![deer(1, 0.5, 0.5), deer(2, 200.5, 0.5), jay(3, 200.5, 4.5)];
+        let mut seen = [false; 4];
+        for t in 1..=300 {
+            for c in live.tick(&input(t, vec![player(7, 203.5, 0.5, true)], bodies.clone()), &Flat, &*w, &ticking) {
+                if let Command::Walk { id, .. } | Command::Rename { id, .. } | Command::Push { id, .. } | Command::SetAge { id, .. } = c {
+                    seen[id as usize] = true;
+                }
+            }
+        }
+        assert_eq!(seen, [false, true, false, true]);
+        assert!(!live.fleeing(2));
+    }
+
+    #[test]
+    fn an_animal_without_ai_is_left_alone() {
+        let w = world();
+        let mut live = FaunaLive::new(1);
+        let mut d = deer(42, 0.5, 0.5);
+        d.no_ai = true;
+        d.hurt = Some(Hurt { stamp: 0, from: None, panics: true });
+        for t in 1..=120 {
+            d.age = t;
+            d.hurt = Some(Hurt { stamp: t, from: None, panics: true });
+            let out = live.tick(&input(t, vec![player(7, 3.5, 0.5, true)], vec![d.clone()]), &Flat, &*w, &|_, _, _| true);
+            assert!(out.is_empty(), "tick {t}: {out:?}");
         }
     }
 }

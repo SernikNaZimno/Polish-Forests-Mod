@@ -89,7 +89,7 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
 - Kolor liści w biomach moda zmienia się w ciągu roku (`/time add` o kilka dni przyspiesza sprawdzenie).
 - W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku konfiguracji je wyłącza.
 
-**E. Fauna (§26)**
+**E. Fauna (§26, §30)**
 
 - Sarny, dziki, wiewiórki i sójki są w lasach i wyglądają jak w modzie Javy (własne modele, nie krowa czy świnia).
 - Uciekają przed graczem przodem do kierunku biegu, mają własne głosy, dzik ryje ziemię.
@@ -97,6 +97,21 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
 - Nie widać tabliczek z nazwą `polishforests:...` nad zwierzętami, także gdy celownik jest na zwierzęciu.
 - Wiadro, pszenica, siodło i nasiona nie działają na zwierzęta moda (nie da się ich doić, rozmnażać ani oswoić).
 - `forest_fauna = false` i `boar_rooting = false` w pliku konfiguracji działają.
+- Sarna i dzik (§30):
+  - nie zachowują się jak krowa i świnia: nie idą za pszenicą ani marchewką, nie patrzą na gracza z bliska;
+  - uciekają biegiem po ścieżce, omijają przeszkody i wodę, zmieniają kierunek co sekundę; zatrzymują się daleko
+    za graczem;
+  - uderzone wydają dźwięk rany i uciekają w panice; zabite wydają dźwięk śmierci i zostawiają tylko doświadczenie
+    (bez skóry, wołowiny i schabu);
+  - dzik ma 10 serc, sarna 5;
+  - w spokoju na zmianę żerują, odpoczywają (leżą, najchętniej w krzakach) i przechodzą kawałek; nie odchodzą
+    daleko od miejsca, w którym były;
+  - po wejściu do wody wychodzą na brzeg;
+  - dziki trzymają się w watasze: gdy przywódczyni odejdzie, reszta idzie za nią; w ucieczce biegną gęsiego;
+  - dzik w lesie wilgotnym (ols, łęg) kładzie się przy wodzie i czasem zostawia błoto;
+  - wiosną locha z warchlakami nie ucieka od razu: podbiega do gracza, staje, prycha, potem ucieka; nie rani;
+  - po wyjściu ze świata i powrocie zwierzęta zachowują się tak samo (nie wracają do zachowań krowy i świni);
+  - `/polishforests fauna` pokazuje watahę jako jedną grupę.
 
 **F. Komendy i F3 (§19, §25)**
 

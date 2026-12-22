@@ -12,7 +12,8 @@
 //!
 //! The traits are letters: `m` a male (the buck, the boar), `d` the squirrel's dark morph, `c` a squirrel that eats
 //! cones, `e` a buck that casts its antlers early, `g` an animal of the spawn at generation (it never despawns; the
-//! others are wanderers of the fauna spawner). The client hides the name tag of such a mob (`fauna_name_tags.rs`).
+//! others are wanderers of the fauna spawner); digits after them are the rank of a wild boar in its sounder (Java's
+//! saved `Seniority`, 0-19; none for 0). The client hides the name tag of such a mob (`fauna_name_tags.rs`).
 
 use super::profile::Species;
 use super::{jay, rhythm, roe_deer, squirrel, wild_boar, Action, SubSeason};
@@ -42,6 +43,8 @@ pub struct Traits {
     pub early_shedder: bool,
     /// From the spawn at generation: never despawns.
     pub generation: bool,
+    /// The rank of a wild boar in its sounder (Java's saved field `Seniority`: 0-9, a leader 10-19); 0 for the others.
+    pub seniority: u8,
 }
 
 impl Traits {
@@ -51,6 +54,9 @@ impl Traits {
             if on {
                 s.push(c);
             }
+        }
+        if self.seniority > 0 {
+            s.push_str(&self.seniority.to_string());
         }
         s
     }
@@ -62,6 +68,7 @@ impl Traits {
             cone: s.contains('c'),
             early_shedder: s.contains('e'),
             generation: s.contains('g'),
+            seniority: s.chars().filter(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0),
         }
     }
 }
@@ -139,6 +146,13 @@ impl Tag {
 /// Whether a mob's name is one of the mod's animals (cheap, for every mob of a frame).
 pub fn is_ours(name: Option<&str>) -> bool {
     name.is_some_and(|n| n.starts_with(PREFIX) && n.contains('|'))
+}
+
+/// The species of a mob's name, `None` for any other name (cheap: the game side asks it for every mob of ours, every
+/// tick).
+pub fn species_of(name: &str) -> Option<Species> {
+    let rest = name.strip_prefix(PREFIX)?;
+    Species::by_id(&rest[..rest.find('|')?])
 }
 
 /// The variant of a species when the name gives none (the renderers' defaults).
@@ -227,6 +241,10 @@ mod tests {
         // A bare name of a species draws its default look.
         let bare = Tag::parse("polishforests:wild_boar|").unwrap();
         assert_eq!((bare.look.variant.as_str(), bare.look.action), ("sow", Action::NONE));
+        // The rank of a sow in her sounder.
+        let sow = Tag { species: Species::WildBoar, traits: Traits { generation: true, seniority: 14, ..Default::default() }, look: bare.look.clone() };
+        assert_eq!(sow.name(), "polishforests:wild_boar|g14|sow||NONE");
+        assert_eq!(Tag::parse(&sow.name()), Some(sow));
     }
 
     #[test]

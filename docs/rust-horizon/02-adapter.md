@@ -591,7 +591,8 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
     - `d`: ciemna wiewiórka;
     - `c`: wiewiórka jedząca szyszki;
     - `e`: kozioł zrzucający poroże wcześnie;
-    - `g`: z generacji, nigdy nie znika.
+    - `g`: z generacji, nigdy nie znika;
+    - liczba: ranga dzika w watasze (Java `Seniority`: 0–9, locha prowadząca 10–19; sekcja 30).
   - Serwer czyta z nazwy, które moby są nasze, i zmienia ją, gdy zmienia się wygląd (sierść, poroże, lustro, akcja).
   - Klient czyta z nazwy, co narysować.
   - Plakietka z nazwą jest ukryta (`fauna_name_tags.rs`, sekcja 29).
@@ -617,8 +618,9 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - runda spawnera co `spawn::INTERVAL` ticków wokół graczy (wędrowcy);
   - znikanie wędrowców dalej niż 128 bloków od wszystkich graczy;
   - role i cechy grup (matka, młode, samotny odyniec, ciemna wiewiórka, wiewiórka jedząca szyszki);
-  - uproszczony rytm doby: akcja odcinka (żer, odpoczynek, ruch, buchtowanie dzika w siedliskach buchtowania)
-    losowana z harmonogramu gatunku o tej godzinie; sarna i dzik stoją czujnie, gdy gracz jest blisko;
+  - sarna i dzik: pełny umysł Javy i ruch po ścieżkach (sekcja 30);
+  - wiewiórka i sójka: uproszczony rytm doby, czyli akcja odcinka (żer, odpoczynek, ruch) losowana z harmonogramu
+    gatunku o tej godzinie;
   - ucieczka przed graczem w odległości ucieczki albo po alarmie o sile ucieczki;
   - szczek sarny, prychnięcie dzika i skrzek sójki na początku ucieczki, z alarmem, który słyszą inne zwierzęta;
   - alarm biegnącego gracza co 10 ticków;
@@ -628,13 +630,13 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
 - Przełączniki `forest_fauna` i `boar_rooting` w `config/polishforests-common.toml` (`customize`, `fauna_config.rs`)
   zastępują reguły gry. Spawn wymaga też `spawn_mobs`, buchtowanie `mob_griefing`.
 - Przybliżenia i braki, z ograniczeń Horizon:
-  - ucieczka to pchanie ciała od zagrożenia co tick (skok, gdy stoi), bo mod nie ma celu ścieżki; ciała same
-    chodzą jak moby wanilii;
-  - nie ma stad i szyku, szukania gęstwiny i miejsc odpoczynku ani areału;
-  - nie ma trybu drzewa wiewiórki, tras lotu i ukrywania żołędzi sójki, babrania się dzika w błocie i szarży lochy;
+  - wiewiórka i sójka: ucieczka to pchanie ciała od zagrożenia co tick (skok, gdy stoi); poza ucieczką ich ciała
+    chodzą same jak królik i papuga wanilii (sarna i dzik już nie, sekcja 30);
+  - nie ma trybu drzewa wiewiórki, tras lotu i ukrywania żołędzi sójki;
   - nie ma płynnego przejścia między animacjami ani obrotu głowy (jak w Javie);
-  - młode rosną jak wanilii (20 minut);
-  - łup i dźwięki ran oraz śmierci są wanilii (krowa, świnia, królik, papuga);
+  - młode rosną jak wanilii (20 minut), jak w Javie;
+  - wiewiórka i sójka: łup wanilii (królik, papuga), bez dźwięku rany i śmierci, bo ciała są ciche (sarna i dzik:
+    sekcja 30);
   - przedmiot w ręce gracza nie dociera do ciała wanilii: nie ma dojenia, siodłania, rozmnażania ani oswajania
     (sekcja 29);
   - kolizja bloków w zapytaniach świata to obrys bloku (pomocniki nie czytają kształtu kolizji);
@@ -845,4 +847,107 @@ ze źródłami Horizon 62e533e. Poniżej to, co znalazły, i co zmieniono. Wszys
 - **Sprawdzone jako poprawne:** zakres wysokości świata, kolejność kształtu poziomu, format paczki danych, strony
   haków, NBT przywołania, synchronizacja zmiany nazwy, półbajty światła, zasięgi dźwięków, cykl życia konfiguracji.
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place`, teście `region_write` i
+  kontroli typów (`stage-check.sh`, `stage-check-client.sh`).
+
+## 30. R7-3a: sarna i dzik chodzą własnym umysłem
+
+Do R7-2 sarna i dzik były krową i świnią wanilii, które mod tylko popychał. Teraz ich ciałem rządzi umysł moda, a ciało
+chodzi po ścieżkach nawigacji Horizon. Wiewiórka i sójka zostają jak w sekcji 26.
+
+- **Ciało jest moda** (`fauna_tick.rs`, `own_body`; co tick, dla każdej sarny i każdego dzika):
+  - Cele wanilii (panika, rozmnażanie, pójście za jedzeniem, za rodzicem, spacer, patrzenie na gracza i dookoła) są
+    zdejmowane, gdy tylko są. Wracają po każdym wczytaniu moba z zapisu, więc sprawdzenie jest co tick.
+  - Zostaje jeden cel: `Float` (Java: `FloatToSurfaceOfFluid`). Ścieżka celu wanilii jest zatrzymana raz.
+  - Kara ścieżki przez wodę to −1 (Java: `setPathfindingMalus(WATER, -1)`).
+  - Atrybuty Javy przez `finalize::set_base`: sarna zdrowie 10, prędkość 0,25, zasięg 40; dzik 20, 0,25, 30.
+    Horizon zapisuje je w NBT moba. Nowe ciało (z pełnym zdrowiem) dostaje zdrowie gatunku.
+  - Łup: `DeathLootTable` = `polishforests:entities/<gatunek>`. Takiej tabeli nie ma, więc wypada tylko
+    doświadczenie. Java też nie ma tabel łupu zwierząt.
+  - Dźwięk rany i śmierci: `minecraft:entity.generic.hurt` i `minecraft:entity.generic.death` grane przez umysł, bo
+    ciało jest ciche. Java nie nadpisuje tych dźwięków.
+  - Rozmnażania nie ma (Java: `isFood` fałsz, bez potomstwa); przedmiot z ręki gracza i tak nie dociera do ciała
+    (sekcja 29).
+- **Komendy i migawka** (`fauna/live.rs`; dla kolejnych etapów to części wspólne):
+  - `Command::Walk { id, to, speed, reach }`: ścieżka do miejsca z mnożnikiem prędkości (Java `WalkTarget`). Kilka
+    miejsc: pierwsze, do którego ścieżka dochodzi, inaczej pierwsze z jakąkolwiek ścieżką. Bez ścieżki ciało
+    zostaje przy tym, co ma.
+  - `Stop`, `Look { at }`, `Jump`, `SetAge { age }`. `Jump` czeka na wiewiórkę, sarna i dzik go nie wysyłają.
+  - `Push` zostaje dla wiewiórki i sójki. Umysł sarny i dzika nie pcha ciała.
+  - `Body` niesie teraz: czy żyje, `NoAI`, wiek ciała w tickach, `yaw`, czy jest w wodzie, czy płonie, czy ścieżka
+    trwa, czy wiek jest zablokowany, ostatni cios (`Hurt`: wiek ciała przy ciosie, skąd, czy wywołuje panikę).
+  - `fauna_tick.rs` stosuje komendy ruchu po kolei: wyjmuje moby z gry (`std::mem::take`), buduje jeden
+    `mob_world_base` na tick i woła `create_path_to`, `nav_move_to_path`, `nav_stop`, `look_at`,
+    `finalize::set_age`.
+- **Umysł** (`think_ground`): zachowania mózgu Javy w jej kolejności; cel marszu ustawiony jako ostatni wygrywa.
+  Umysł zwierzęcia z `NoAI` albo poza zasięgiem tickowania bytów czeka, bo jego ciało też stoi.
+  1. `LeaveWater`: zwierzę w wodzie, które nie ucieka, idzie na najbliższy suchy blok; szuka co 41 ticków.
+  2. `Panic` (SmartBrainLib) po ciosie z `#minecraft:panic_causes` w ostatnich 40 tickach:
+     - cel z `flee::panic_target`: woda w pobliżu, gdy płonie; miejsce od źródła ciosu; inaczej losowe miejsce;
+     - prędkość 2,4 (sarna) i 2,2 (dzik), 100–119 ticków, nowy cel po dojściu;
+     - panika zaczyna ucieczkę (szczek, prychnięcie, alarm).
+  3. `WarnCharge` (dzik): niżej.
+  4. `FollowHerd` (dzik): niżej.
+  5. `FleeFromPlayers`:
+     - start i koniec jak w R7-2 (`flee_start`, `flee_keep_running`, najwyżej 200 ticków, koniec 16 bloków za
+       odległością ucieczki);
+     - cel odcinka z `flee::leg_targets` (Java `legTarget`): do trzech miejsc `LandRandomPos.getPosAway(16, 7)`,
+       inaczej jedno `DefaultRandomPos.getPosAway`;
+     - nowy cel co 20 ticków wieku ciała albo gdy ścieżka się skończyła (`flee::reaim`);
+     - prędkość 2,4 (sarna) i 2,3 (dzik); koniec ucieczki nie zatrzymuje ścieżki (jak w Javie).
+  6. Bezczynność: `Idle` (czujność, akcja `ALERT`, 30–69 ticków), gdy gracz jest blisko albo po alarmie; inaczej
+     `DailyRoutine`.
+- **Rytm doby** (`routine.rs`, wcześniej tylko z testami):
+  - odcinek żeru, odpoczynku albo ruchu z harmonogramu gatunku; członek grupy bierze odcinek przywódcy;
+  - żer na miejscu albo kilka kroków dalej; ruch w areale domowym (dom to miejsce pierwszego ticku umysłu);
+  - odpoczynek przywódcy i samotnika w najlepszej gęstwinie w 16 blokach (`Thicket`), członka przy przywódcy;
+  - po dojściu albo po 300 tickach marszu zwierzę przyjmuje akcję odcinka (`EAT`, `REST`, u dzika `ROOT` i
+    `WALLOW`); marsz z zasięgiem 1.
+- **Stada** (`herd.rs`):
+  - co 100 ticków na zwierzę (`rhythm::calendar_due`) `update_herd`: łączenie grup w zasięgu pory roku, górna
+    wielkość grupy, młode przy matce, oddanie przewodnictwa losze o wyższej randze;
+  - grupy tworzą się od nowa po wczytaniu świata, bo umysły nie są zapisywane;
+  - dzik: członek wraca do przywódcy dalej niż 16 bloków (prędkość 1,1, do 6 bloków) i patrzy na niego;
+  - dzik: gdy przywódca ucieka, wataha biegnie gęsiego (`form_file`: starsze lochy z przodu, młode z tyłu; prędkość
+    2,3, do 2 bloków od poprzednika) i liczy się jako uciekająca;
+  - sarna nie ma `FollowHerd` (jak w Javie): grupa trzyma się przez rytm doby, każda sarna ucieka sama.
+- **Dzik:**
+  - ranga (`Seniority`) jest zapisana w cechach nazwy; dzik sprzed tej zmiany ma rangę 0;
+  - babranie się: w lasach wilgotnych odpoczynek z szansą 0,4 prowadzi do miejsca przy wodzie; akcja `WALLOW`, a z
+    szansą 0,25 blok pod dzikiem zmienia się w `minecraft:mud` (`SetBlock`, roślina nad nim znika);
+  - locha z młodymi w pobliżu, od wczesnej wiosny do wczesnego lata (`holds_ground`), dopuszcza gracza na 10
+    bloków; potem `WarnCharge`: prychnięcie, bieg do gracza z prędkością 2,2, zatrzymanie 2,5–3 bloki przed nim,
+    25 ticków czujnego stania z patrzeniem na gracza, potem zwykła ucieczka; bez obrażeń;
+  - młode nie ucieka, dopóki matka trzyma miejsce albo ostrzega (`mother_holds`);
+  - `youngNear` liczone co 20 ticków wieku ciała; buchtowanie jak w R7-2.
+- **Kalendarz** (co 100 ticków): młode poza sezonem młodych dorasta od razu (`SetAge 0`), chyba że wiek jest
+  zablokowany. Poza tym młode rosną jak wanilii, jak w Javie.
+- **Spis** (`/polishforests fauna`): grupa zwierzęcia to jego przywódca z umysłu (`FaunaLive::mind_facts`); zwierzę,
+  które idzie po ścieżce, liczy się jako w ruchu.
+- **Różnice wobec Javy:**
+  - Ścieżka. Java prowadzi ścieżkę do samego celu i przerywa marsz w zasięgu celu. Tu ścieżka kończy się w zasięgu
+    (`create_path_to(…, reach)`).
+  - Gdy cel jest nieosiągalny, `MoveToWalkTarget` Javy próbuje ścieżki w jego stronę. Tu ciało zostaje bez nowej
+    ścieżki.
+  - `ForestGroundNavigation` (węzły na liściach zamknięte), `stepOffLeaves` i `jumpFromGround` nie są przeniesione:
+    oceniacz ścieżek Horizon nie ma przełącznika dla węzła na liściach. Zwierzę może wejść na niski krzew.
+  - Wygładzanie ścieżki SmartBrainLib: nie ma.
+  - Przywódca i matka to numer moba, nie UUID. Kolejność numerów zastępuje kolejność UUID (kto odchodzi z za dużej
+    grupy, kto prowadzi przy równych grupach).
+  - Losowania. Każdy umysł ma własny `JavaRandom`; `leg_targets` losuje trzy miejsca naraz; kierunek od zagrożenia
+    liczy dokładny `atan2`, nie tablica Javy.
+  - Zachowanie widzi stan innych zwierząt (ucieczka, odcinek, trzymanie miejsca) z poprzedniego ticku.
+  - `walk_value` (wybór lepszego miejsca) nie ściemnia światła nocą; `has_malus` nie zna ognia ani kaktusa obok.
+  - Dzik wczytany ze świata zna porę roku od razu (Java: od pierwszego ticku kalendarza).
+  - Dźwięk rany i śmierci gra umysł w ticku po zdarzeniu, nie ciało w jego chwili.
+- **Założenia o Horizon bez śladu w grze:**
+  - martwe ciało jest widziane dokładnie raz z `death_time == 1` na haku `level_tick_post`;
+  - mob poza zasięgiem tickowania bytów zachowuje ścieżkę nietkniętą;
+  - `Path.reached` znaczy to samo co `Path.canReach()` wanilii;
+  - trzy próby `create_path_to` z rzędu (miejsca jednego odcinka ucieczki) nie psują stanu nawigacji poza
+    `target_pos`, które pomocnik ustawia na cel wybranej ścieżki;
+  - `native_play_sound` z dźwiękiem wanilii dociera do gości LAN;
+  - zdjęcie celów w trakcie ich działania (bez `stop`) nie zostawia stanu poza `panicking` i ścieżką.
+- Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place` (ucieczka ścieżką, panika, rytm
+  doby, gęstwina, wyjście z wody, wataha i jej szyk, grupa saren, babranie, szarża, dorastanie poza sezonem,
+  czekanie poza zasięgiem tickowania) i po
   kontroli typów (`stage-check.sh`, `stage-check-client.sh`).
