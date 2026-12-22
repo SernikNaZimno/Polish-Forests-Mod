@@ -57,9 +57,9 @@ fn builds_the_mod_from_the_repository() {
     // 420 tables of the datagen and one for each of the 30 wall signs.
     assert_eq!(c.loot_tables, 450);
     assert_eq!(built.generated_loot.len(), 30);
-    // Bilberries and the 30 boats; the 4 spawn eggs are left out with their item definitions.
-    assert_eq!(c.item_declarations, 31);
-    assert_eq!(c.item_definitions, count_files(&gen_assets.join("items"), ".json") - 4);
+    // Bilberries, the 30 boats and the 4 spawn eggs (plain items the native mod gives their use).
+    assert_eq!(c.item_declarations, 35);
+    assert_eq!(c.item_definitions, count_files(&gen_assets.join("items"), ".json"));
     // The door, trapdoor, sign, hanging sign and shelf textures and the door, sign, hanging sign, boat and chest boat
     // item textures of each of the 15 wood sets are derived in the Java client.
     assert_eq!(built.findings.derived_missing.len(), 15 * 11);

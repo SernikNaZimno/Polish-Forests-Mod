@@ -137,8 +137,12 @@ pub fn trunk_shapes(entry: &BlockEntry) -> Result<(Value, Value), String> {
     Ok((table(outline), table(collision)))
 }
 
+/// The template of the mod's spawn eggs.
+pub const SPAWN_EGG_TEMPLATE: &str = "minecraft:paper";
+
 /// Declares the items that are not block items: the bilberries as a food, the boats as vanilla's boats (the entity
-/// is the template's oak boat until the native mod), the spawn eggs left out (no entity of the mod yet: R7).
+/// is the template's oak boat until the native mod), the spawn eggs as plain items the native mod gives their use
+/// (the animals are the native mod's, 02-adapter.md section 26; without it an egg does nothing).
 pub fn items(reg: &Registry) -> Vec<ItemDecl> {
     let mut out = Vec::new();
     for item in reg.items.iter().filter(|i| i.block.is_none()) {
@@ -156,10 +160,10 @@ pub fn items(reg: &Registry) -> Vec<ItemDecl> {
             let template = "minecraft:oak_boat".to_string();
             ItemDecl::Declared { id, json: json!({ "template": template }), template }
         } else if id.ends_with("_spawn_egg") {
-            ItemDecl::Skipped {
-                id,
-                reason: "spawn egg of a mod entity: Horizon content mods have no living entity types (only minecraft:snowball copies); fauna is stage R7".into(),
-            }
+            // A content mod has no living entity types, so no real spawn egg: paper is an item without a use of its
+            // own (a vanilla spawn egg template would spawn its vanilla mob), with the egg's stack size of 64.
+            let template = SPAWN_EGG_TEMPLATE.to_string();
+            ItemDecl::Declared { id, json: json!({ "template": template }), template }
         } else {
             ItemDecl::Skipped { id, reason: "no template chosen for this item".into() }
         };
@@ -329,8 +333,8 @@ mod tests {
                 ItemDecl::Skipped { .. } => None,
             })
             .collect();
-        assert_eq!(templates, ["minecraft:apple", "minecraft:oak_boat", "minecraft:oak_chest_boat"]);
-        assert!(matches!(&items[3], ItemDecl::Skipped { id, .. } if id == "roe_deer_spawn_egg"));
+        assert_eq!(templates, ["minecraft:apple", "minecraft:oak_boat", "minecraft:oak_chest_boat", "minecraft:paper"]);
+        assert!(matches!(&items[3], ItemDecl::Declared { id, .. } if id == "roe_deer_spawn_egg"));
     }
 
     #[test]

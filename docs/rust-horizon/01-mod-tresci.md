@@ -96,7 +96,7 @@ pasek animacji desek i łódź ze skrzynią dzieloną z łodzią), cztery pełne
 odtwarza te same obrazy w Rust i porównuje: wszystko równe bit w bit. `tests/wood_parts.rs` przenosi testy z
 `WoodPartTextureTest`.
 
-Liczby z 2026-12-09: 450 bloków (398 z przedmiotem), 31 innych przedmiotów, 450 blockstate'ów, 2197 modeli bloków,
+Liczby z 2026-12-09: 450 bloków (398 z przedmiotem), 35 innych przedmiotów (od 2026-12-22 z 4 jajami spawnu), 450 blockstate'ów, 2197 modeli bloków,
 143 modele przedmiotów, 429 opisów przedmiotów, 247 tekstur (+25 `.mcmeta`), 40 dźwięków (15 zdarzeń), 450 tabel
 łupów, 240 receptur, 240 osiągnięć i 141 tagów. W `.hmod` jest 5089 plików, razem 2,4 MB.
 
@@ -126,8 +126,8 @@ Liczby z 2026-12-09: 450 bloków (398 z przedmiotem), 31 innych przedmiotów, 45
 | `AnthillBlock` (mrowisko) | `snow` (bez topnienia) | 1 | – |
 
 Twardość, dźwięki i kolory mapy różne od szablonu ustawia `properties` zgodnie z `ModBlocks`. Przedmioty: borówki
-na szablonie `apple` z jedzeniem 2/0,4, łodzie na `oak_boat` i `oak_chest_boat`. 4 jaja spawnu pominięto, bo
-Horizon nie ma jeszcze żywych bytów z modów (fauna to R7).
+na szablonie `apple` z jedzeniem 2/0,4, łodzie na `oak_boat` i `oak_chest_boat`. 4 jaja spawnu to zwykłe przedmioty na szablonie `paper`: mod treści nie
+ma typów żywych bytów, więc użycie jaja obsługuje mod natywny (bez niego jajo nic nie robi).
 
 ## Luki: co dołoży mod natywny
 
