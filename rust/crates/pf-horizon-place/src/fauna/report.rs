@@ -81,18 +81,29 @@ pub struct EntitySnapshot {
 }
 
 /// What the mind of an animal adds to its body for the census ([`super::live::FaunaLive::mind_facts`]): whether its
-/// flight runs, whether it walks a path, and the mob id of the leader of its group (`None`: it leads itself).
+/// flight runs, whether it walks a path, the mob id of the leader of its group (`None`: it leads itself), and what
+/// the mind of a jay knows (`None` for a jay without a mind: it then flies when it is off the ground).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct MindFacts {
     pub fleeing: bool,
     pub walking: bool,
     pub herd: Option<u32>,
+    pub jay: Option<JayFacts>,
+}
+
+/// The state of a jay's mind for the census (`EurasianJay.state`): a route flown (`JayFlight.active`), an acorn in
+/// its bill, a perch under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct JayFacts {
+    pub flying: bool,
+    pub carrying: bool,
+    pub perched: bool,
 }
 
 /// The snapshot of a mob that carries one of the mod's animals (its custom name is the animal's tag,
 /// [`super::body`]): the census counts it as `entity.polishforests.<species>` with its state (`PolishAnimal.state()`:
-/// moving when its horizontal speed² is above 1e-4 or it walks a path, fleeing when its flight runs; a jay off the
-/// ground flies; else the state of the tag's action), its looks in the sub-season `sub` and its group (`herdId`: its
+/// moving when its horizontal speed² is above 1e-4 or it walks a path, fleeing when its flight runs; a jay on a route
+/// flies, one with an acorn caches, one on a perch is perched; else the state of the tag's action), its looks in the sub-season `sub` and its group (`herdId`: its
 /// leader's id, or its own). `None` for any other name.
 pub fn animal_snapshot(
     id: u32,
@@ -110,8 +121,9 @@ pub fn animal_snapshot(
     let moving = velocity.x * velocity.x + velocity.z * velocity.z > 1.0e-4 || mind.walking;
     let state = match tag.species {
         Species::EurasianJay => {
-            let flight = if on_ground { super::jay::FlightKind::GROUND } else { super::jay::FlightKind::FLY };
-            super::jay::state(flight, fleeing, false, false, moving, tag.look.action)
+            let facts = mind.jay.unwrap_or(JayFacts { flying: !on_ground, ..Default::default() });
+            let flight = if facts.flying { super::jay::FlightKind::FLY } else { super::jay::FlightKind::GROUND };
+            super::jay::state(flight, fleeing, facts.carrying, facts.perched, moving, tag.look.action)
         }
         _ => State::of(moving, fleeing, tag.look.action),
     };
@@ -331,6 +343,18 @@ mod tests {
         let jay = Tag { species: Species::EurasianJay, traits: Traits::default(), look: body::look(Species::EurasianJay, Traits::default(), false, sub, Action::NONE, false) };
         let flying = animal_snapshot(2, &jay.name(), at, Vec3::ZERO, false, false, calm, sub).unwrap();
         assert_eq!(flying.animal.unwrap().state, State::FLYING);
+        // With its mind: a jay that drops after a flight does not fly, one on a route does (and flees), one on a
+        // perch is perched, one that hides an acorn caches.
+        let of = |on_ground: bool, fleeing: bool, action: Action, facts: JayFacts| {
+            let name = Tag { look: body::look(Species::EurasianJay, Traits::default(), false, sub, action, false), ..jay.clone() }.name();
+            animal_snapshot(2, &name, at, Vec3::ZERO, on_ground, false, MindFacts { fleeing, jay: Some(facts), ..calm }, sub).unwrap().animal.unwrap().state
+        };
+        let none = JayFacts::default();
+        assert_eq!(of(false, false, Action::NONE, none), State::IDLE);
+        assert_eq!(of(false, false, Action::NONE, JayFacts { flying: true, ..none }), State::FLYING);
+        assert_eq!(of(false, true, Action::NONE, JayFacts { flying: true, ..none }), State::FLEEING);
+        assert_eq!(of(true, false, Action::NONE, JayFacts { perched: true, ..none }), State::PERCHED);
+        assert_eq!(of(true, false, Action::EAT, JayFacts { carrying: true, ..none }), State::CACHING);
         let census = census(&[boar], Vec3::new(0.0, 64.0, 0.0), 16);
         assert_eq!((census.total, census.lines[0].is_mod), (1, true));
         assert!(body::looks(Species::RedSquirrel, Traits::default(), true, SubSeason::MID_WINTER).starts_with(&["young".to_owned(), "red_morph".to_owned()]));

@@ -16,7 +16,7 @@
 //! saved `Seniority`, 0-19; none for 0). The client hides the name tag of such a mob (`fauna_name_tags.rs`).
 
 use super::profile::Species;
-use super::{jay, rhythm, roe_deer, squirrel, wild_boar, Action, SubSeason};
+use super::{jay, jay_flight, rhythm, roe_deer, squirrel, wild_boar, Action, SubSeason, Vec3};
 
 /// The prefix of the name of every animal of the mod.
 pub const PREFIX: &str = "polishforests:";
@@ -177,7 +177,8 @@ fn individual(early: bool) -> i64 {
 }
 
 /// The look of an animal in a sub-season (Java `variant()` and `hiddenBones()` of the species; the roe deer's flared
-/// rump patch while alarmed; the squirrel's food while eating).
+/// rump patch while alarmed; the squirrel's food while eating). The jay's is the one without an acorn: its mind shows
+/// the acorn it carries ([`jay::hidden_bones`]).
 pub fn look(species: Species, traits: Traits, baby: bool, sub: SubSeason, action: Action, flared: bool) -> Look {
     let winter = rhythm::seasonal(species, sub).winter_coat;
     let (variant, hidden) = match species {
@@ -211,8 +212,14 @@ pub fn looks(species: Species, traits: Traits, baby: bool, sub: SubSeason) -> Ve
 
 /// The animation a client plays for an animal: the species' `animate` from the frame's walk speed (vanilla's
 /// `walkAnimationSpeed`, four times the blocks per tick, at most 1; GeckoLib's `isMoving` is above 0.015), whether it
-/// stands on the ground and its action.
-pub fn animation(species: Species, walk_speed: f32, on_ground: bool, action: Action) -> &'static str {
+/// stands on the ground, its action and the move of its body in the last tick (`motion`, blocks; only the jay's
+/// matters).
+///
+/// Java synchronizes the kind of the jay's flight (`JayFlight.Kind`); here a client tells it from what it sees: off
+/// the ground the jay flies, and it glides on a descent steeper than [`jay_flight::GLIDE_SLOPE`] faster than six
+/// tenths of its cruise speed, which is the rule of `JayFlight.tick` on the velocity the body moves by. A jay that
+/// drops without a route flaps too (Java plays its ground animation then).
+pub fn animation(species: Species, walk_speed: f32, on_ground: bool, action: Action, motion: Vec3) -> &'static str {
     let speed = f64::from(walk_speed) / 4.0;
     let moving = walk_speed > 0.015;
     match species {
@@ -220,7 +227,13 @@ pub fn animation(species: Species, walk_speed: f32, on_ground: bool, action: Act
         Species::WildBoar => wild_boar::animation(moving, speed, action),
         Species::RedSquirrel => squirrel::animation(squirrel::MotionKind::GROUND, moving, speed, action),
         Species::EurasianJay => {
-            let flight = if on_ground { jay::FlightKind::GROUND } else { jay::FlightKind::FLY };
+            let flight = if on_ground {
+                jay::FlightKind::GROUND
+            } else if jay::glides(motion, jay_flight::GLIDE_SLOPE) && motion.length() > jay::CRUISE_SPEED * 0.6 {
+                jay::FlightKind::GLIDE
+            } else {
+                jay::FlightKind::FLY
+            };
             jay::animation(flight, moving, speed, action)
         }
     }
@@ -283,10 +296,22 @@ mod tests {
 
     #[test]
     fn the_animation_reads_the_walk_speed() {
-        assert_eq!(animation(Species::RoeDeer, 0.0, true, Action::EAT), "misc.eat");
-        assert_eq!(animation(Species::RoeDeer, 0.3, true, Action::EAT), "move.walk");
-        assert_eq!(animation(Species::RoeDeer, 0.9, true, Action::NONE), "move.run");
-        assert_eq!(animation(Species::EurasianJay, 0.0, false, Action::NONE), "move.fly");
-        assert_eq!(animation(Species::WildBoar, 0.0, true, Action::ROOT), "misc.root");
+        let still = Vec3::ZERO;
+        assert_eq!(animation(Species::RoeDeer, 0.0, true, Action::EAT, still), "misc.eat");
+        assert_eq!(animation(Species::RoeDeer, 0.3, true, Action::EAT, still), "move.walk");
+        assert_eq!(animation(Species::RoeDeer, 0.9, true, Action::NONE, still), "move.run");
+        assert_eq!(animation(Species::WildBoar, 0.0, true, Action::ROOT, still), "misc.root");
+        // The jay: off the ground it flies, level or up or slowly; down a slope of one in four at speed it glides.
+        let jay = |on_ground: bool, walk: f32, action: Action, motion: Vec3| animation(Species::EurasianJay, walk, on_ground, action, motion);
+        assert_eq!(jay(false, 0.0, Action::NONE, still), "move.fly");
+        assert_eq!(jay(false, 0.0, Action::NONE, Vec3::new(0.3, 0.0, 0.0)), "move.fly");
+        assert_eq!(jay(false, 0.0, Action::NONE, Vec3::new(0.25, 0.1, 0.0)), "move.fly");
+        assert_eq!(jay(false, 0.0, Action::NONE, Vec3::new(0.25, -0.1, 0.1)), "move.glide");
+        assert_eq!(jay(false, 0.0, Action::NONE, Vec3::new(0.25, -0.05, 0.0)), "move.fly");
+        assert_eq!(jay(false, 0.0, Action::NONE, Vec3::new(0.1, -0.05, 0.0)), "move.fly");
+        // On the ground it hops when it moves, else its action.
+        assert_eq!(jay(true, 0.4, Action::NONE, Vec3::new(0.1, 0.0, 0.0)), "move.hop");
+        assert_eq!(jay(true, 0.0, Action::EAT, still), "misc.eat");
+        assert_eq!(jay(true, 0.0, Action::ALERT, Vec3::new(0.0, -0.3, 0.0)), "misc.alert");
     }
 }

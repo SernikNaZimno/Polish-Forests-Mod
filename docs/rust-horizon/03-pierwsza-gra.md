@@ -89,11 +89,10 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
 - Kolor liści w biomach moda zmienia się w ciągu roku (`/time add` o kilka dni przyspiesza sprawdzenie).
 - W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku konfiguracji je wyłącza.
 
-**E. Fauna (§26, §30, §31)**
+**E. Fauna (§26, §30, §31, §32)**
 
 - Sarny, dziki, wiewiórki i sójki są w lasach i wyglądają jak w modzie Javy (własne modele, nie krowa czy świnia).
 - Uciekają przed graczem przodem do kierunku biegu, mają własne głosy, dzik ryje ziemię.
-- Sójka odlatuje kilka bloków nad ziemią, z prędkością zwykłego ptaka (nie wystrzeliwuje w niebo).
 - Nie widać tabliczek z nazwą `polishforests:...` nad zwierzętami, także gdy celownik jest na zwierzęciu.
 - Wiadro, pszenica, siodło i nasiona nie działają na zwierzęta moda (nie da się ich doić, rozmnażać ani oswoić).
   Inny przedmiot w ręce (np. miecz, blok) użyty przy zwierzęciu działa zwykle, bez dodatkowego machnięcia ręką.
@@ -117,6 +116,29 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
   - wiosną locha z warchlakami nie ucieka od razu: podbiega do gracza, staje, prycha, potem ucieka; nie rani;
   - po wyjściu ze świata i powrocie zwierzęta zachowują się tak samo (nie wracają do zachowań krowy i świni);
   - `/polishforests fauna` pokazuje watahę jako jedną grupę.
+- Sójka (§32):
+  - nie zachowuje się jak papuga: nie lata bez celu, nie siada na ramieniu, nie tańczy przy szafie grającej, nie
+    naśladuje głosów, nie da się jej oswoić nasionami;
+  - jest mała (trafia się ją trudniej niż papugę) i ma 2,5 serca;
+  - w lesie lata pod koronami, prostymi odcinkami od gałęzi do gałęzi albo na ziemię; nie wylatuje ponad korony i
+    nie przelatuje przez liście ani pnie;
+  - w locie macha skrzydłami, a przy opadaniu szybuje; obraca się w stronę lotu; ląduje dokładnie na gałęzi albo
+    na ziemi, bez podskoku i bez zawisania;
+  - przed graczem ucieka lotem na gałąź kilkanaście bloków dalej, po drugiej stronie niż gracz, i stamtąd patrzy
+    czujnie; skradającego się gracza dopuszcza bliżej (6 bloków) niż idącego (11) i biegnącego (16);
+  - na otwartym polu (bez koron) nie odlatuje, tylko stoi czujnie: tak jest też w Javie;
+  - w spokoju na zmianę siedzi na gałęzi, je i przelatuje kawałek; na ziemi żeruje krótkimi skokami z postojami;
+    nocą siedzi na gałęzi; nie oddala się daleko od swojego miejsca;
+  - jesienią (wrzesień–listopad) w lesie z dębami podnosi żołądź z ziemi, leci z nim w dziobie kilkanaście bloków
+    i wciska go w ziemię; żołądź widać w dziobie tylko wtedy;
+  - gdy gracz biegnie w jej polu widzenia (do 24 bloków, bez przeszkody między nimi), skrzeczy głośno, a sarny i
+    dziki w pobliżu uciekają; nie skrzeczy częściej niż co 10–20 sekund ani zza ściany;
+  - uderzona wydaje dźwięk rany i odlatuje; zabita wydaje dźwięk śmierci i nie zostawia piór;
+  - po wejściu do wody wychodzi albo odlatuje;
+  - po wyjściu ze świata i powrocie zachowuje się tak samo (nie wraca do zachowań papugi);
+  - `/polishforests fauna` pokazuje stany sójki: lot, siedzenie na gałęzi, chowanie żołędzia;
+  - do sprawdzenia szczególnie: czy sójka w gęstych koronach z cienkimi gałęziami znajduje trasy (plan liczy cienki
+    pień jako cały blok) i czy lot nie szarpie (ciało przesuwa się o prędkość ustawianą co tick).
 
 **F. Komendy i F3 (§19, §25)**
 

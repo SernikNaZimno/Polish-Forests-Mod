@@ -14,7 +14,8 @@
 //! **Flight geometry.** The cruise band under the canopy ([`cruise_low`], [`cruise_high`]), the canopy ceiling of a
 //! planned leg ([`planned_under`], [`above_share`]), the sweep points ([`sweep_points`]), the steering ([`steer`]),
 //! the perches ([`perch`], [`perches_near`]) and their approach points ([`approach`]) are pure; the flight itself
-//! (`JayFlight`: its route, its legs and the landing) stays in the game ([`JayBody::fly_to`]).
+//! (`JayFlight`: its route, its legs and the landing) is [`super::jay_flight`], which the body's
+//! [`JayBody::fly_to`] starts.
 
 use super::alarm::{AlarmKind, AnimalAlarm, ForestAlarm};
 use super::flee::Player;
@@ -471,7 +472,8 @@ pub const FLEE_MAX: i32 = 22;
 pub const WATCH_TICKS: i64 = 60;
 pub const PERCH_TRIES: i32 = 10;
 
-/// The jay's body: its entity state, its walk on the ground and its flight (`JayFlight`), which the game implements.
+/// The jay's body: its entity state, its walk on the ground and its flight (`JayFlight`: [`super::jay_flight`]), as
+/// the game side gives them to the mind ([`super::live`]).
 pub trait JayBody {
     fn entity_id(&self) -> i32;
     fn pos(&self) -> Vec3;

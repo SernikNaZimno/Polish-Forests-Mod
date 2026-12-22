@@ -1,8 +1,9 @@
 //! The fauna of a "Poland" or "Default + Polish Forests" overworld in a running Horizon world (stages R7-2, R8b-2,
-//! R7-3a; docs/rust-horizon/02-adapter.md sections 26, 28 and 30): the game side gives a snapshot of the tick (the
-//! players, the mod's animals with their bodies, the world queries of [`FaunaWorld`]) and applies the returned
-//! [`Command`]s (spawn a body, rename it, walk it to a place, stop it, turn its head, push it, remove it, play a sound,
-//! set a block). Nothing here holds a game type: the native bundle keeps one [`FaunaLive`] for the world.
+//! R7-3a, R7-3b; docs/rust-horizon/02-adapter.md sections 26, 28, 30 and 32): the game side gives a snapshot of the
+//! tick (the players, the mod's animals with their bodies, the world queries of [`FaunaWorld`]) and applies the
+//! returned [`Command`]s (spawn a body, rename it, walk it to a place, stop it, turn its head, push it, fly it by a
+//! velocity, put it at a place, remove it, play a sound, set a block). Nothing here holds a game type: the native
+//! bundle keeps one [`FaunaLive`] for the world.
 //!
 //! What runs, by Java entry point:
 //!
@@ -16,7 +17,8 @@
 //! - the voices: the boar's grunt and the jay's call (vanilla's ambient sound timer with the species' interval);
 //! - `ForestAmbience.jayNear` and `JayMind.answerAmbience` (FA6): the forest ambience asks whether a jay lives near a
 //!   player ([`FaunaLive::jay_near`]) and hands its screech to the nearest jay ([`FaunaLive::answer_ambience`]), which
-//!   screeches with its alarm at the next tick; the ambience's own screech raises its alarm here ([`FaunaLive::hear`]).
+//!   screeches with its alarm at its next tick ([`jay::JayMind::screech`]); the ambience's own screech raises its
+//!   alarm here ([`FaunaLive::hear`]).
 //!
 //! **The ground animals** (roe deer, wild boar; R7-3a) are driven by their own minds, the behaviours of their
 //! SmartBrainLib brain in its order ([`think_ground`]); the body only walks the paths it is given
@@ -39,23 +41,42 @@
 //!   grows up) and the groups ([`herd::update_herd`]); the boar's rooting ([`wild_boar::dig`]) and `youngNear`;
 //! - the hurt and death sounds (vanilla's generic ones: the bodies are silent).
 //!
-//! **The squirrel and the jay** behave as in R7-2: the action of a bout drawn from the species' schedule at the time
-//! of day, the flight a push away from the threat each tick, the jay's screech; the vanilla body walks on its own.
+//! **The Eurasian jay** (R7-3b) is driven by its own mind too ([`think_jay`]: Java `EurasianJay.onServerTick` with
+//! its `JayFlight` and `JayMind`, and the three behaviours of its brain):
+//!
+//! - `JayFlight.tick`: while a route is flown, each tick the velocity straight at the next waypoint
+//!   ([`JayFlight::tick`]); the body moves by it in its next tick with the game's collisions and nothing else
+//!   ([`Command::Fly`]: no gravity, no drag, as Java's `travel` while a route is active) and turns to it; at the end
+//!   of the route it is put on its landing spot ([`Command::Place`]) and the mind is told (`landed`). A flight that
+//!   makes no progress ends where it is and the body drops;
+//! - `JayMind.tick` every [`jay::THINK`] ticks ([`jay::JayMind`] over the body of [`JayOf`]): the flight from a
+//!   player within its flight distance, from an alarm or from a blow, to a perch or a ground spot on the far side;
+//!   the bouts of its day (a rest on a perch, feeding on a perch or by hops on the ground, moving between perches
+//!   within its home range); in autumn in the forests with oaks an acorn picked from the ground, carried in the bill
+//!   and hidden some blocks away (no block changes, as in Java); the screech with its alarm at a running player it
+//!   sees ([`FaunaWorld::sight_clear`]);
+//! - the hops on the ground are walks of the game's navigation ([`Command::Walk`], the brain's `MoveToWalkTarget`),
+//!   and `LeaveWater` walks it out of water;
+//! - the hurt and death sounds (vanilla's generic ones at the jay's volume), a blow starts a flight (`hurt`).
+//!
+//! **The squirrel** behaves as in R7-2: the action of a bout drawn from the species' schedule at the time of day, the
+//! flight a push away from the threat each tick; the vanilla body walks on its own.
 //!
 //! The habitats come from a [`HabitatModel`]: the plan of a "Poland" world, the kept chunk habitats and the level's
 //! biomes of a "Default + Polish Forests" world.
 //!
-//! Not done (see section 30): the squirrel's tree mode, the jay's flight routes and acorn caching, the frog spawner,
-//! the ground animals' stepping off leaves (`stepOffLeaves`).
+//! Not done (see sections 30 and 32): the squirrel's tree mode, the frog spawner, the ground animals' stepping off
+//! leaves (`stepOffLeaves`).
 
 use super::alarm::{self, AnimalAlarm, ForestAlarm, Listener};
 use super::body::{self, Tag, Traits};
 use super::flee::{self, Player};
 use super::habitat::HabitatModel;
 use super::herd::{self, HerdAnimal};
+use super::jay_flight::{FlightStep, JayFlight};
 use super::profile::{Activity, Period, Species};
 use super::random::{FaunaRandom, JavaRandom};
-use super::report::MindFacts;
+use super::report::{JayFacts, MindFacts};
 use super::routine::{self, DailyRoutine};
 use super::spawn::{self, Role, SpawnedGroup, SpawnerEnv};
 use super::world::{self, Aabb, Block, BlockKind, FaunaWorld};
@@ -151,6 +172,14 @@ pub enum Command {
     SetAge { id: u32, age: i32 },
     /// Add to the mob's velocity (blocks per tick): an impulse, not a way to walk.
     Push { id: u32, velocity: Vec3 },
+    /// Fly by its own motion: the mob's velocity becomes `velocity` (blocks per tick; set, not added), so its next
+    /// tick moves it by exactly that with the game's collisions; whatever the game does to the velocity after the
+    /// move (gravity, drag) is replaced by the next `Fly`. It drops its path, and with `yaw` its body and its head
+    /// turn there (degrees). Given each tick while the flight (or a climb) lasts; without a new one the mob falls as
+    /// the game lets it.
+    Fly { id: u32, velocity: Vec3, yaw: Option<f32> },
+    /// Put the mob at a place (`setPos`) at rest (its velocity zero): the end of a flight or of a climb.
+    Place { id: u32, at: Vec3 },
     /// Take the mob away without a death (a wanderer that despawns).
     Remove { id: u32 },
     /// Play a sound (category neutral) at a point for the players near.
@@ -293,21 +322,70 @@ struct Mind {
     /// The body's position and whether it fled at the last tick (the ambience and the census read them).
     pos: Vec3,
     fleeing: bool,
-    /// The jay's screech timers (`JayMind.nextScreech`, `lastScreech`; -1 before the first).
-    next_screech: i64,
-    last_screech: i64,
-    /// The pitch of a screech of the ambience handed to this jay, made at the next tick.
-    answer: Option<f32>,
-    /// The jay watches (alert) after a screech until then (`Goal.WATCH`).
-    watch_until: i64,
     /// The state of a roe deer or a wild boar.
     ground: Ground,
+    /// The state of a Eurasian jay.
+    jay: Jay,
+}
+
+/// The mind of a Eurasian jay between ticks: its `JayMind` and `JayFlight`, and the fields of `EurasianJay` and
+/// `PolishAnimal` they use. Nothing of it is saved (Java saves nothing of the jay either): a loaded jay starts a new
+/// bout where it is, one saved in the air drops first.
+#[derive(Clone, Debug)]
+struct Jay {
+    mind: jay::JayMind,
+    flight: JayFlight,
+    /// `PolishAnimal.home`: where it was first seen.
+    home: Option<Vec3>,
+    /// `PolishAnimal.action()`.
+    action: Action,
+    /// `EurasianJay.carrying()`: an acorn in its bill.
+    carrying: bool,
+    /// `LeaveWater` may start again at this game time (its cooldown).
+    leave_water_at: i64,
+    /// The stamp of the last damage the mind has seen.
+    seen_hurt: Option<i64>,
+    /// A screech of the forest ambience handed to this jay ([`FaunaLive::answer_ambience`]), made at its next tick.
+    answer: bool,
+    /// The place of the last walk sent (`MoveToWalkTarget.lastTargetPos`).
+    walk_to: Option<Vec3>,
+    /// It walked a path at the last tick (the census's state).
+    walking: bool,
+}
+
+impl Jay {
+    /// The mind of a jay just seen; `seen_hurt` is the stamp of a blow from before (not a new one).
+    fn new(seen_hurt: Option<i64>) -> Jay {
+        Jay {
+            mind: jay::JayMind::default(),
+            flight: JayFlight::default(),
+            home: None,
+            action: Action::NONE,
+            carrying: false,
+            leave_water_at: 0,
+            seen_hurt,
+            answer: false,
+            walk_to: None,
+            walking: false,
+        }
+    }
 }
 
 /// Whether the species is driven by its own mind through the game's navigation (R7-3a): the roe deer and the wild
-/// boar. The squirrel and the jay still walk as their vanilla bodies do.
+/// boar.
 pub fn ground(species: Species) -> bool {
     matches!(species, Species::RoeDeer | Species::WildBoar)
+}
+
+/// Whether the species flies by its own mind (R7-3b): the Eurasian jay, which hops by the game's navigation on the
+/// ground and moves by the velocity of its own flight in the air. The squirrel still walks as its vanilla body does.
+pub fn flies(species: Species) -> bool {
+    species == Species::EurasianJay
+}
+
+/// `LivingEntity.getSoundVolume` of a species: the volume of its hurt, death and ambient sounds.
+pub fn sound_volume(species: Species) -> f32 {
+    if species == Species::EurasianJay { jay::CALL_VOLUME } else { 1.0 }
 }
 
 /// Another ground animal as a mind sees it: its body of this tick with the mind's state of the last one (Java reads
@@ -322,8 +400,8 @@ struct Peer {
     holds: bool,
 }
 
-/// Vanilla's generic hurt and death sounds (`LivingEntity.getHurtSound`, `getDeathSound`: the mod's ground animals
-/// have none of their own).
+/// Vanilla's generic hurt and death sounds (`LivingEntity.getHurtSound`, `getDeathSound`: the mod's animals have
+/// none of their own).
 pub const HURT_SOUND: &str = "minecraft:entity.generic.hurt";
 pub const DEATH_SOUND: &str = "minecraft:entity.generic.death";
 /// Ticks the game remembers the last damage (`LivingEntity.getLastDamageSource`, the `HURT_BY` memory).
@@ -348,22 +426,9 @@ pub const BOUT_MAX: i64 = 900;
 pub const CHUNKS_PER_TICK: usize = 8;
 /// Ticks between two despawn checks.
 pub const DESPAWN_CHECK: i64 = 20;
-/// The push of a fleeing body each tick on the ground (blocks per tick): the friction of the ground (0.546 a tick)
-/// brings it to about twice this speed.
-pub fn flight_push(species: Species) -> f64 {
-    match species {
-        Species::RoeDeer => 0.16,
-        Species::WildBoar => 0.14,
-        Species::RedSquirrel => 0.12,
-        Species::EurasianJay => 0.10,
-    }
-}
-
-/// The speed a fleeing jay holds in the air (blocks per tick), the push that holds it against the air's drag, and how
-/// high above the ground it climbs.
-pub const JAY_FLIGHT_SPEED: f64 = 0.33;
-pub const JAY_AIR_PUSH: f64 = 0.03;
-pub const JAY_FLIGHT_HEIGHT: f64 = 6.0;
+/// The push of a fleeing squirrel each tick on the ground (blocks per tick): the friction of the ground (0.546 a
+/// tick) brings it to about twice this speed.
+pub const FLIGHT_PUSH: f64 = 0.12;
 
 /// The fauna of one world.
 pub struct FaunaLive {
@@ -430,6 +495,9 @@ impl FaunaWorld for Habitats<'_> {
     }
     fn box_blocked(&self, b: &Aabb, through_leaves: bool) -> bool {
         self.w.box_blocked(b, through_leaves)
+    }
+    fn sight_clear(&self, from: Vec3, to: Vec3) -> bool {
+        self.w.sight_clear(from, to)
     }
 }
 
@@ -553,10 +621,18 @@ impl FaunaLive {
         self.minds.get(&id).is_some_and(|m| m.fleeing)
     }
 
-    /// What the census reads of an animal's mind: whether it fled and walked a path at the last tick, and the leader
-    /// of its group. Nothing for a mob without a mind.
+    /// What the census reads of an animal's mind: whether it fled and walked a path at the last tick, the leader of
+    /// its group, and of a jay its flight, its acorn and its perch. Nothing for a mob without a mind.
     pub fn mind_facts(&self, id: u32) -> MindFacts {
-        self.minds.get(&id).map_or(MindFacts::default(), |m| MindFacts { fleeing: m.fleeing, walking: m.ground.walking, herd: m.ground.herd_leader })
+        self.minds.get(&id).map_or(MindFacts::default(), |m| {
+            if flies(m.tag.species) {
+                let flying = m.jay.flight.active();
+                let jay = Some(JayFacts { flying, carrying: m.jay.carrying, perched: m.jay.mind.perched(flying) });
+                MindFacts { fleeing: m.fleeing, walking: m.jay.walking, herd: None, jay }
+            } else {
+                MindFacts { fleeing: m.fleeing, walking: m.ground.walking, herd: m.ground.herd_leader, jay: None }
+            }
+        })
     }
 
     /// `ForestAmbience.jayNear`: a jay of the last tick within `radius` blocks (horizontal, 64 up and down) of `at`.
@@ -566,33 +642,33 @@ impl FaunaLive {
 
     /// `JayMind.answerAmbience`: the screech the forest ambience drew for a running player at `at` goes to the nearest
     /// jay of the last tick within `radius` blocks (horizontal) that may screech (its cooldown over, not roosting at the
-    /// world clock `clock`); it screeches with its alarm at the next tick. True when a jay lives there: also when one
+    /// world clock `clock`); it screeches with its alarm at its next tick. True when a jay lives there: also when one
     /// of them screeched in the last [`jay::SCREECH_COOLDOWN`] ticks (it already warned the forest) or all roost. False
-    /// without a jay (the ambience screeches itself).
+    /// without a jay (the ambience screeches itself). Java looks at the jays in the level's entity order; here in the
+    /// order of their mob ids.
     pub fn answer_ambience(&mut self, at: Vec3, radius: f64, now: i64, clock: i64) -> bool {
         let day_time = rhythm::time_of_day(clock);
-        let mut any = false;
-        let mut best: Option<(u32, f64)> = None;
-        for (&id, m) in &self.minds {
-            if m.tag.species != Species::EurasianJay || !near(m.pos, at, radius) {
-                continue;
-            }
-            any = true;
-            if m.last_screech >= 0 && now - m.last_screech < jay::SCREECH_COOLDOWN {
-                return true;
-            }
-            let d = m.pos.distance_sqr(at);
-            let can = now >= m.next_screech && !rhythm::roosting(m.bout, day_time);
-            if can && best.is_none_or(|(b, bd)| d < bd || d == bd && id < b) {
-                best = Some((id, d));
+        let mut ids: Vec<u32> = self.minds.iter().filter(|(_, m)| flies(m.tag.species)).map(|(&id, _)| id).collect();
+        ids.sort_unstable();
+        let jays: Vec<jay::JayNear> = ids
+            .iter()
+            .map(|id| {
+                let m = &self.minds[id];
+                // A screech handed over and not made yet counts as made.
+                let last_screech = if m.jay.answer { Some(now) } else { m.jay.mind.last_screech };
+                jay::JayNear { pos: m.pos, alive: true, last_screech, can_screech: m.jay.mind.can_screech(now, day_time) }
+            })
+            .collect();
+        match jay::answer_ambience(&jays, at, radius, now) {
+            jay::AmbienceAnswer::NoJay => false,
+            jay::AmbienceAnswer::Silent => true,
+            jay::AmbienceAnswer::Screech(i) => {
+                if let Some(m) = self.minds.get_mut(&ids[i]) {
+                    m.jay.answer = true;
+                }
+                true
             }
         }
-        if let Some(m) = best.and_then(|(id, _)| self.minds.get_mut(&id)) {
-            m.next_screech = now + jay::SCREECH_COOLDOWN + i64::from(m.random.next_int((jay::SCREECH_COOLDOWN_MAX - jay::SCREECH_COOLDOWN + 1) as i32));
-            m.last_screech = now;
-            m.answer = Some(0.94 + m.random.next_float() * 0.12);
-        }
-        any
     }
 
     /// An alarm raised outside the fauna (the screech of the forest ambience, `ForestAlarm.raise`): the animals that
@@ -622,10 +698,11 @@ impl FaunaLive {
             let Some(tag) = Tag::parse(&b.name) else { continue };
             let (species, traits) = (tag.species, tag.traits);
             if !b.alive {
-                // It died this tick: the death sound of a ground animal (its body is silent), and no mind any more.
-                if ground(species) {
+                // It died this tick: the death sound of an animal with its own mind (its body is silent), and no mind
+                // any more.
+                if ground(species) || flies(species) {
                     let pitch = voice_pitch(&mut self.random, b.baby);
-                    out.push(Command::Sound { id: DEATH_SOUND, at: b.pos, volume: 1.0, pitch });
+                    out.push(Command::Sound { id: DEATH_SOUND, at: b.pos, volume: sound_volume(species), pitch });
                 }
                 continue;
             }
@@ -651,11 +728,8 @@ impl FaunaLive {
                     ambient: -interval,
                     pos: b.pos,
                     fleeing: false,
-                    next_screech: 0,
-                    last_screech: -1,
-                    answer: None,
-                    watch_until: 0,
                     ground,
+                    jay: Jay::new(b.hurt.map(|h| h.stamp)),
                 }
             });
             m.pos = b.pos;
@@ -713,7 +787,7 @@ impl FaunaLive {
         }
 
         // A body outside the entity ticking range does not tick in the game (its age and its navigation stand still):
-        // the mind of a ground animal waits with it, as the entity of Java does.
+        // the mind of a ground animal or a jay waits with it, as the entity of Java does.
         let waiting: HashSet<u32> = input
             .bodies
             .iter()
@@ -760,12 +834,12 @@ impl FaunaLive {
                 if !waiting.contains(&b.id) {
                     think_ground(m, b, &cx, &mut alarms, &mut files, &mut out);
                 }
+            } else if flies(m.tag.species) {
+                if !waiting.contains(&b.id) {
+                    think_jay(m, b, &cx, &mut alarms, &mut out);
+                }
             } else {
-                think(m, b, input, &w, sub, day_time, &mut alarms, &mut out);
-            }
-            // A screech of the ambience handed to this jay (`JayMind.screech`).
-            if let Some(pitch) = m.answer.take() {
-                answer(m, b, pitch, now, &mut alarms, &mut out);
+                think(m, b, input, sub, day_time, &mut out);
             }
         }
         // `PolishAnimal.formFile`: the sounders whose leader started a flight line up behind it.
@@ -941,19 +1015,9 @@ fn voice(m: &mut Mind, b: &Body, day_time: i64, fleeing: bool, out: &mut Vec<Com
     }
 }
 
-/// One tick of the mind of a squirrel or a jay (R7-2): the flight a push away from the threat, the action of a bout
-/// drawn from the schedule; the vanilla body walks on its own.
-#[allow(clippy::too_many_arguments)]
-fn think(
-    m: &mut Mind,
-    b: &Body,
-    input: &TickInput,
-    w: &dyn FaunaWorld,
-    sub: SubSeason,
-    day_time: i64,
-    alarms: &mut Vec<ForestAlarm>,
-    out: &mut Vec<Command>,
-) {
+/// One tick of the mind of a squirrel (R7-2): the flight a push away from the threat, the action of a bout drawn from
+/// the schedule; the vanilla body walks on its own.
+fn think(m: &mut Mind, b: &Body, input: &TickInput, sub: SubSeason, day_time: i64, out: &mut Vec<Command>) {
     let now = input.now;
     let species = m.tag.species;
     let profile = species.profile();
@@ -969,7 +1033,7 @@ fn think(
             let from = player.map_or(f.from, |p| p.pos);
             m.flight = Some(Flight { from, ..f });
             m.alarm.mark_fleeing(flee::FLEE_MARK, now);
-            push_away(b, species, from, w, out);
+            push_away(b, from, out);
         } else {
             m.flight = None;
         }
@@ -984,11 +1048,9 @@ fn think(
                 m.alarm.clear_alarm();
             }
             m.flight = Some(Flight { start, player, from, started: now });
-            let first = m.alarm.mark_fleeing(flee::FLEE_MARK, now);
-            if first {
-                flight_start(m, b, start.warns, now, alarms, out);
-            }
-            push_away(b, species, from, w, out);
+            // The squirrel has no warning of its own at the start of a flight (`onFlightStart`).
+            m.alarm.mark_fleeing(flee::FLEE_MARK, now);
+            push_away(b, from, out);
         }
     }
     let fleeing = m.alarm.is_fleeing(now);
@@ -1002,8 +1064,6 @@ fn think(
     }
     let action = if fleeing {
         Action::NONE
-    } else if now < m.watch_until {
-        Action::ALERT
     } else {
         match m.bout {
             Activity::FEED => Action::EAT,
@@ -1022,7 +1082,7 @@ fn think(
     }
 }
 
-/// What the mind of a ground animal reads of the tick.
+/// What the mind of a ground animal or a jay reads of the tick.
 struct Cx<'a> {
     input: &'a TickInput,
     w: &'a dyn FaunaWorld,
@@ -1388,8 +1448,8 @@ fn think_ground(m: &mut Mind, b: &Body, cx: &Cx, alarms: &mut Vec<ForestAlarm>, 
     }
 }
 
-/// The start of a flight (`onFlightStart`): the bark, the snort or the screech, and its alarm. True when the animal is
-/// a boar that leads its sounder: the sounder then lines up behind it (`formFile`).
+/// The start of a flight (`onFlightStart`): the bark or the snort, and its alarm. True when the animal is a boar that
+/// leads its sounder: the sounder then lines up behind it (`formFile`).
 fn flight_start(m: &mut Mind, b: &Body, warns: bool, now: i64, alarms: &mut Vec<ForestAlarm>, out: &mut Vec<Command>) -> bool {
     let id = b.id as i32;
     match m.tag.species {
@@ -1408,16 +1468,8 @@ fn flight_start(m: &mut Mind, b: &Body, warns: bool, now: i64, alarms: &mut Vec<
             }
             return file;
         }
-        Species::EurasianJay if warns => {
-            // The screech's cooldown for the ambience's handoff, without a draw (the flight's screech is the port's).
-            m.last_screech = now;
-            m.next_screech = m.next_screech.max(now + jay::SCREECH_COOLDOWN);
-            let pitch = 0.94 + m.random.next_float() * 0.12;
-            out.push(Command::Sound { id: jay::SCREECH_SOUND, at: b.pos, volume: 3.0, pitch });
-            let eye = b.pos.add(Vec3::new(0.0, f64::from(Species::EurasianJay.entity().eye_height), 0.0));
-            alarms.push(ForestAlarm { source: eye, radius: jay::ALARM_RADIUS, strength: jay::ALARM_STRENGTH, kind: alarm::AlarmKind::JAY_BIRD, cause: Some(id) });
-        }
-        _ => {}
+        // The squirrel and the jay have no warning at the start of a flight.
+        Species::RedSquirrel | Species::EurasianJay => {}
     }
     false
 }
@@ -1427,61 +1479,224 @@ fn near(p: Vec3, at: Vec3, radius: f64) -> bool {
     (p.y - at.y).abs() <= 64.0 && (p.x - at.x).powi(2) + (p.z - at.z).powi(2) <= radius * radius
 }
 
-/// Ticks a jay watches after a screech (`JayMind.WATCH_TICKS`).
-pub const WATCH_TICKS: i64 = 60;
-
-/// `JayMind.screech` of a screech handed by the ambience: the sound at the eyes, the `JAY_BIRD` alarm, then it watches
-/// (unless it flees).
-fn answer(m: &mut Mind, b: &Body, pitch: f32, now: i64, alarms: &mut Vec<ForestAlarm>, out: &mut Vec<Command>) {
-    let eye = b.pos.add(Vec3::new(0.0, f64::from(Species::EurasianJay.entity().eye_height), 0.0));
-    out.push(Command::Sound { id: jay::SCREECH_SOUND, at: eye, volume: 3.0, pitch });
-    alarms.push(ForestAlarm { source: eye, radius: jay::ALARM_RADIUS, strength: jay::ALARM_STRENGTH, kind: alarm::AlarmKind::JAY_BIRD, cause: Some(b.id as i32) });
-    if !m.fleeing {
-        m.watch_until = now + WATCH_TICKS;
-    }
-}
-
-/// The push of a fleeing body away from `from`: along the ground (a hop when it stands stuck), the jay up and away.
-fn push_away(b: &Body, species: Species, from: Vec3, w: &dyn FaunaWorld, out: &mut Vec<Command>) {
+/// The squirrel's push of a flight away from `from` along the ground (a hop when it stands stuck).
+fn push_away(b: &Body, from: Vec3, out: &mut Vec<Command>) {
     let away = Vec3::new(b.pos.x - from.x, 0.0, b.pos.z - from.z).normalize();
     let away = if away == Vec3::ZERO { Vec3::new(1.0, 0.0, 0.0) } else { away };
-    let push = flight_push(species);
-    if species == Species::EurasianJay {
-        // In the air only the drag slows a body (0.91 a tick, the ground's friction is 0.546), so a push every tick
-        // would add up to five times the speed: the small push holds the flight speed, and none is given above it.
-        let horizontal = if b.on_ground {
-            push
-        } else if b.velocity.horizontal_length() < JAY_FLIGHT_SPEED {
-            JAY_AIR_PUSH
-        } else {
-            0.0
-        };
-        // It climbs to a few blocks above the ground, then only holds its height against gravity.
-        let above = b.pos.y - f64::from(w.ground_y(b.pos.x.floor() as i32, b.pos.z.floor() as i32));
-        let up = if above < JAY_FLIGHT_HEIGHT {
-            if b.velocity.y < 0.2 { 0.12 } else { 0.0 }
-        } else if b.velocity.y < 0.0 {
-            0.08
-        } else {
-            0.0
-        };
-        if horizontal > 0.0 || up > 0.0 {
-            out.push(Command::Push { id: b.id, velocity: Vec3::new(away.x * horizontal, up, away.z * horizontal) });
-        }
-        return;
-    }
     if !b.on_ground {
         return;
     }
     // Stuck against a step: a jump (vanilla's jump power 0.42).
-    let up = if b.velocity.horizontal_length() < push * 0.5 && b.velocity.y.abs() < 0.01 { 0.42 } else { 0.0 };
-    out.push(Command::Push { id: b.id, velocity: Vec3::new(away.x * push, up, away.z * push) });
+    let up = if b.velocity.horizontal_length() < FLIGHT_PUSH * 0.5 && b.velocity.y.abs() < 0.01 { 0.42 } else { 0.0 };
+    out.push(Command::Push { id: b.id, velocity: Vec3::new(away.x * FLIGHT_PUSH, up, away.z * FLIGHT_PUSH) });
+}
+
+// ------------------------------------------------------------------ the Eurasian jay
+
+/// The body of a jay as its mind sees it in a tick ([`jay::JayBody`]): the snapshot of the game, the state the mind
+/// keeps between ticks, and what the tick asks of the game's navigation.
+struct JayOf<'a> {
+    b: &'a Body,
+    cx: &'a Cx<'a>,
+    alarm: &'a mut AnimalAlarm,
+    flight: &'a mut JayFlight,
+    action: &'a mut Action,
+    carrying: &'a mut bool,
+    bout: &'a mut Activity,
+    home: Vec3,
+    /// Where the body is after this tick's landing, and its velocity (the snapshot's otherwise).
+    pos: Vec3,
+    velocity: Vec3,
+    /// The walk target set in this tick, and whether the navigation stops first.
+    walk: Option<Want>,
+    stop: bool,
+}
+
+impl JayOf<'_> {
+    fn eye(&self) -> Vec3 {
+        self.pos.add(Vec3::new(0.0, f64::from(Species::EurasianJay.entity().eye_height), 0.0))
+    }
+}
+
+impl jay::JayBody for JayOf<'_> {
+    fn entity_id(&self) -> i32 {
+        self.b.id as i32
+    }
+    fn pos(&self) -> Vec3 {
+        self.pos
+    }
+    fn eye_pos(&self) -> Vec3 {
+        self.eye()
+    }
+    fn home(&self) -> Vec3 {
+        self.home
+    }
+    fn time_of_day(&self) -> i64 {
+        self.cx.day_time
+    }
+    fn sub_season(&self) -> Option<SubSeason> {
+        Some(self.cx.sub)
+    }
+    fn on_ground(&self) -> bool {
+        self.b.on_ground
+    }
+    fn in_water(&self) -> bool {
+        self.b.in_water
+    }
+    fn nearest_threat(&self) -> Option<Vec3> {
+        let players = &self.cx.input.players;
+        let profile = Species::EurasianJay.profile();
+        flee::nearest_threat(self.pos, players, &|p| flee::flee_distance(profile, p)).map(|i| players[i].pos)
+    }
+    fn sees_runner(&self) -> bool {
+        let eye = self.eye();
+        jay::sees_runner(self.pos, &self.cx.input.players, &|p| self.cx.w.sight_clear(eye, p.pos.add(Vec3::new(0.0, PLAYER_EYE, 0.0))))
+    }
+    fn alarm(&mut self) -> &mut AnimalAlarm {
+        self.alarm
+    }
+    fn action(&self) -> Action {
+        *self.action
+    }
+    fn set_action(&mut self, a: Action) {
+        *self.action = a;
+    }
+    fn set_bout(&mut self, a: Activity) {
+        *self.bout = a;
+    }
+    fn carrying(&self) -> bool {
+        *self.carrying
+    }
+    fn set_carrying(&mut self, c: bool) {
+        *self.carrying = c;
+    }
+    fn path_in_progress(&self) -> bool {
+        self.b.path_in_progress
+    }
+    fn stop_navigation(&mut self) {
+        self.stop = true;
+        self.walk = None;
+    }
+    fn set_walk_target(&mut self, target: Vec3, speed: f32, close_enough: i32) {
+        self.walk = Want::one(target, speed, close_enough, Walker::Routine);
+    }
+    fn flight_active(&self) -> bool {
+        self.flight.active()
+    }
+    fn fly_to(&mut self, target: Vec3, landing: jay::Landing, speed: f64, r: &mut dyn FaunaRandom) -> bool {
+        if !self.flight.fly_to(self.cx.w, self.pos, self.velocity, target, landing, speed, self.cx.input.now, r) {
+            return false;
+        }
+        // `flyTo`: `getNavigation().stop()`.
+        self.stop_navigation();
+        true
+    }
+}
+
+/// One tick of the mind of a Eurasian jay (R7-3b; Java `EurasianJay`): a new blow (`hurtServer`), `LeaveWater` of its
+/// brain, then `onServerTick`: the tick of its flight ([`JayFlight::tick`]) and of its mind ([`jay::JayMind::tick`]),
+/// before it a screech the forest ambience handed to it. Then its voice, what the navigation is asked, and its look.
+fn think_jay(m: &mut Mind, b: &Body, cx: &Cx, alarms: &mut Vec<ForestAlarm>, out: &mut Vec<Command>) {
+    let now = cx.input.now;
+    let w = cx.w;
+    let species = m.tag.species;
+    // `serverTick`: the home is where it was first seen.
+    let home = *m.jay.home.get_or_insert(b.pos);
+
+    // A new blow: the hurt sound (the body is silent), and the flight from it (`JayMind.hurt`).
+    if let Some(h) = b.hurt.filter(|h| m.jay.seen_hurt != Some(h.stamp)) {
+        m.jay.seen_hurt = Some(h.stamp);
+        let pitch = voice_pitch(&mut m.random, b.baby);
+        out.push(Command::Sound { id: HURT_SOUND, at: b.pos, volume: sound_volume(species), pitch });
+        m.jay.mind.hurt(h.from, b.pos, now, &mut m.random);
+    }
+
+    // `LeaveWater`: one tick, then its cooldown; a flying jay is not the navigation's.
+    let mut walk: Option<Want> = None;
+    if b.in_water && !m.jay.flight.active() && !m.alarm.is_fleeing(now) && now >= m.jay.leave_water_at {
+        m.jay.leave_water_at = now + 1 + i64::from(world::LEAVE_WATER_COOLDOWN);
+        if let Some(p) = world::leave_water_target(w, b.pos.block()) {
+            walk = Want::one(Vec3::bottom_center(p[0], p[1], p[2]), flee::params(species).leave_water_speed, 0, Walker::LeaveWater);
+        }
+    }
+
+    // `JayFlight.tick`: the velocity of the next move, or the landing.
+    let (mut pos, mut velocity) = (b.pos, b.velocity);
+    let mut landed = None;
+    match m.jay.flight.tick(w, b.pos, b.yaw, now) {
+        // On the ground, or a flight that ended in the air: the body is the game's.
+        FlightStep::Ground | FlightStep::Stalled => {}
+        FlightStep::Fly { velocity: v, yaw } => {
+            out.push(Command::Fly { id: b.id, velocity: v, yaw });
+            velocity = v;
+        }
+        FlightStep::Landed { at, landing } => {
+            match at {
+                Some(at) => {
+                    out.push(Command::Place { id: b.id, at });
+                    pos = at;
+                }
+                None => out.push(Command::Fly { id: b.id, velocity: Vec3::ZERO, yaw: None }),
+            }
+            velocity = Vec3::ZERO;
+            landed = Some(landing);
+        }
+    }
+
+    // The mind over the body of this tick.
+    let answer = std::mem::take(&mut m.jay.answer);
+    let (walk, stop) = {
+        let Mind { random, alarm, bout, jay: state, .. } = &mut *m;
+        let Jay { mind, flight, action, carrying, .. } = state;
+        let mut j = JayOf { b, cx, alarm, flight, action, carrying, bout, home, pos, velocity, walk, stop: false };
+        if let Some(landing) = landed {
+            mind.landed(landing, now, &mut j);
+        }
+        // `answerAmbience`: the screech of the forest ambience; then `tick` with the jay's own screech at a runner.
+        let handed = answer.then(|| mind.screech(now, &mut j, random));
+        let own = mind.tick(now, &mut j, w, random);
+        for s in handed.into_iter().chain(own) {
+            out.push(Command::Sound { id: jay::SCREECH_SOUND, at: s.alarm.source, volume: s.volume, pitch: s.pitch });
+            alarms.push(s.alarm);
+        }
+        (j.walk, j.stop)
+    };
+
+    let fleeing = m.alarm.is_fleeing(now);
+    m.fleeing = fleeing;
+    m.jay.walking = b.path_in_progress;
+    voice(m, b, cx.day_time, fleeing, out);
+
+    // The body: stop, walk.
+    if stop {
+        out.push(Command::Stop { id: b.id });
+        m.jay.walk_to = None;
+    }
+    if let Some(want) = walk {
+        // `MoveToWalkTarget.tick`: while it walks, a new target within two blocks of the last one changes nothing.
+        let to = want.to[0];
+        let kept = !stop && b.path_in_progress && m.jay.walk_to.is_some_and(|last| block_distance_sqr(to, last) <= 4);
+        if !kept {
+            m.jay.walk_to = Some(to);
+            out.push(Command::Walk { id: b.id, to: want.to, speed: want.speed, reach: want.reach });
+        }
+    }
+
+    // The look: renamed when it changed (the action, the acorn in its bill).
+    let mut look = body::look(species, m.tag.traits, b.baby, cx.sub, m.jay.action, false);
+    look.hidden = jay::hidden_bones(m.jay.carrying).to_owned();
+    m.tag.look = look;
+    let name = m.tag.name();
+    if name != b.name {
+        out.push(Command::Rename { id: b.id, name });
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use super::super::habitat::plan_biome;
+    use super::super::jay_flight;
     use super::super::super::settings::PolandSettings;
     use super::super::super::vanilla_forests::{self as vf, VanillaForestWorld};
     use super::super::super::world::PolandWorld;
@@ -1621,11 +1836,16 @@ mod tests {
     }
 
     /// A stand-in for the game side: the bodies, the paths they walk (straight to the place, a tenth of a block a
-    /// tick times the speed modifier) and the game time.
+    /// tick times the speed modifier), the velocities they fly by (no collisions: the routes are planned free) and
+    /// the game time. A body that flew and is not told to fly on drops until something is under it.
     struct Sim {
         live: FaunaLive,
         bodies: Vec<Body>,
         paths: HashMap<u32, (Vec3, f32, i32)>,
+        /// The velocity of the next move of a flying body (`Command::Fly`).
+        flights: HashMap<u32, Vec3>,
+        /// The bodies off the ground.
+        air: HashSet<u32>,
         now: i64,
         clock: i64,
         /// The blocks set so far.
@@ -1634,7 +1854,7 @@ mod tests {
 
     impl Sim {
         fn new(clock: i64, bodies: Vec<Body>) -> Sim {
-            Sim { live: FaunaLive::new(1), bodies, paths: HashMap::new(), now: 0, clock, blocks: Vec::new() }
+            Sim { live: FaunaLive::new(1), bodies, paths: HashMap::new(), flights: HashMap::new(), air: HashSet::new(), now: 0, clock, blocks: Vec::new() }
         }
 
         fn body(&mut self, id: u32) -> &mut Body {
@@ -1670,6 +1890,23 @@ mod tests {
             for b in &mut self.bodies {
                 b.age += 1;
                 b.velocity = Vec3::ZERO;
+                if let Some(v) = self.flights.remove(&b.id) {
+                    b.pos = b.pos.add(v);
+                    b.velocity = v;
+                    b.on_ground = false;
+                    self.air.insert(b.id);
+                } else if self.air.contains(&b.id) {
+                    let under = |at: Vec3| w.box_blocked(&Aabb::at_feet(at.add(Vec3::new(0.0, -0.02, 0.0)), 0.4, 0.3), false);
+                    let mut fell = 0.0;
+                    while fell < 0.5 && !under(b.pos) {
+                        b.pos.y -= 0.01;
+                        fell += 0.01;
+                    }
+                    b.on_ground = under(b.pos);
+                    if b.on_ground {
+                        self.air.remove(&b.id);
+                    }
+                }
                 if let Some(&(to, speed, reach)) = self.paths.get(&b.id) {
                     let d = Vec3::new(to.x - b.pos.x, 0.0, to.z - b.pos.z);
                     let step = 0.1 * f64::from(speed);
@@ -1694,6 +1931,20 @@ mod tests {
                     }
                     Command::Stop { id } => {
                         self.paths.remove(id);
+                    }
+                    Command::Fly { id, velocity, yaw } => {
+                        self.paths.remove(id);
+                        self.flights.insert(*id, *velocity);
+                        if let Some(yaw) = yaw {
+                            self.body(*id).yaw = *yaw;
+                        }
+                    }
+                    Command::Place { id, at } => {
+                        self.flights.remove(id);
+                        self.air.insert(*id);
+                        let b = self.body(*id);
+                        b.pos = *at;
+                        b.velocity = Vec3::ZERO;
                     }
                     Command::Rename { id, name } => self.body(*id).name = name.clone(),
                     Command::SetAge { id, age } => self.body(*id).baby = *age < 0,
@@ -1818,46 +2069,366 @@ mod tests {
         animal(Species::EurasianJay, Traits::default(), false, id, x, z)
     }
 
-    #[test]
-    fn a_fleeing_jay_holds_its_speed_and_its_height() {
-        let from = Vec3::new(-5.0, 65.0, 0.0);
-        let pushes = |b: &Body| {
-            let mut out = Vec::new();
-            push_away(b, Species::EurasianJay, from, &Flat, &mut out);
-            out.iter().map(|c| match c { Command::Push { velocity, .. } => *velocity, c => panic!("{c:?}") }).collect::<Vec<_>>()
-        };
-        // On the ground: the full push and the take-off.
-        let mut b = jay(7, 0.0, 0.0);
-        b.pos.y = 65.0;
-        b.on_ground = true;
-        b.velocity = Vec3::ZERO;
-        assert_eq!(pushes(&b), vec![Vec3::new(flight_push(Species::EurasianJay), 0.12, 0.0)]);
-        // Low in the air and slow: the small push, still climbing.
-        b.on_ground = false;
-        b.pos.y = 67.0;
-        b.velocity = Vec3::new(0.1, 0.0, 0.0);
-        assert_eq!(pushes(&b), vec![Vec3::new(JAY_AIR_PUSH, 0.12, 0.0)]);
-        // At its height and its speed: nothing while it does not sink, then only what holds it up.
-        b.pos.y = 65.0 + JAY_FLIGHT_HEIGHT + 1.0;
-        b.velocity = Vec3::new(JAY_FLIGHT_SPEED + 0.05, 0.0, 0.0);
-        assert!(pushes(&b).is_empty());
-        b.velocity = Vec3::new(JAY_FLIGHT_SPEED + 0.05, -0.05, 0.0);
-        assert_eq!(pushes(&b), vec![Vec3::new(0.0, 0.08, 0.0)]);
-        // The air's drag (0.91 a tick) against the small push settles at the flight speed, not at five times it.
-        let mut speed: f64 = 0.0;
-        for _ in 0..200 {
-            if speed < JAY_FLIGHT_SPEED {
-                speed += JAY_AIR_PUSH;
-            }
-            speed *= 0.91;
+    fn squirrel(id: u32, x: f64, z: f64) -> Body {
+        animal(Species::RedSquirrel, Traits::default(), false, id, x, z)
+    }
+
+    /// A forest on the flat ground of [`Flat`], in the oak-hornbeam biome: a closed canopy of leaves at y 75 to 77,
+    /// and under it a tuft of leaves at y 70 in every third column each way (a perch under the crown).
+    struct Wood;
+
+    impl Wood {
+        fn tuft(x: i32, z: i32) -> bool {
+            x.rem_euclid(3) == 0 && z.rem_euclid(3) == 0
         }
-        assert!(speed < JAY_FLIGHT_SPEED + JAY_AIR_PUSH && speed > 0.2, "{speed}");
-        // The jay still flees by pushes (its flight is a later stage), the deer beside it by a path.
+    }
+
+    impl FaunaWorld for Wood {
+        fn loaded(&self, _: i32, _: i32) -> bool {
+            true
+        }
+        fn ground_y(&self, _: i32, _: i32) -> i32 {
+            65
+        }
+        fn canopy_y(&self, _: i32, _: i32) -> i32 {
+            78
+        }
+        fn biome(&self, _: i32, _: i32, _: i32) -> Option<HabitatBiome> {
+            Some(HabitatBiome::OAK_HORNBEAM_FOREST)
+        }
+        fn block(&self, x: i32, y: i32, z: i32) -> Block {
+            if (75..=77).contains(&y) || y == 70 && Wood::tuft(x, z) {
+                Block { kind: BlockKind::Other, leaves: true, collision_top: Some(1.0), replaceable: false, ..Block::AIR }
+            } else {
+                Flat.block(x, y, z)
+            }
+        }
+        fn raw_brightness(&self, _: i32, _: i32, _: i32) -> i32 {
+            15
+        }
+        fn box_has_fluid(&self, _: &Aabb) -> bool {
+            false
+        }
+        fn box_blocked(&self, b: &Aabb, _: bool) -> bool {
+            let cells = |lo: f64, hi: f64| lo.floor() as i32..=(hi - 1.0e-7).floor() as i32;
+            cells(b.min.x, b.max.x).any(|x| {
+                cells(b.min.y, b.max.y)
+                    .any(|y| cells(b.min.z, b.max.z).any(|z| self.block(x, y, z).collision_top.is_some_and(|top| f64::from(y) + top > b.min.y)))
+            })
+        }
+    }
+
+    /// What stands under a jay's feet in the [`Wood`]: the leaves of a perch, or the ground.
+    fn under(at: Vec3) -> Block {
+        let [x, y, z] = at.add(Vec3::new(0.0, -0.5, 0.0)).block();
+        Wood.block(x, y, z)
+    }
+
+    fn jay_facts(sim: &Sim, id: u32) -> JayFacts {
+        sim.live.mind_facts(id).jay.expect("a jay's mind")
+    }
+
+    fn screeches(out: &[Command]) -> Vec<Vec3> {
+        out.iter()
+            .filter_map(|c| match c {
+                Command::Sound { id: jay::SCREECH_SOUND, at, volume, .. } if *volume == 3.0 => Some(*at),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_jay_flees_through_the_air_under_the_crowns() {
+        let model = level_model();
+        let mut sim = Sim::new(6000, vec![jay(5, 0.5, 0.5)]);
+        // A walking player six blocks east: within the jay's flight distance of 11 blocks.
+        let threat = player(7, 6.5, 0.5, false);
+        let start = sim.at(5);
+        let (mut flown, mut top, mut landed) = (0, 0.0_f64, None);
+        for t in 1..=300 {
+            let out = sim.step(&Wood, &model, vec![threat]);
+            assert!(!out.iter().any(|c| matches!(c, Command::Push { .. } | Command::Walk { .. })), "tick {t}: {out:?}");
+            for c in &out {
+                match c {
+                    Command::Fly { id: 5, velocity, yaw } => {
+                        flown += 1;
+                        top = top.max(velocity.length());
+                        // It turns its body the way it flies.
+                        assert!(yaw.is_some() || velocity.horizontal_length() < 1.0e-3, "tick {t}: {c:?}");
+                        assert!(sim.live.fleeing(5) && jay_facts(&sim, 5).flying, "tick {t}");
+                    }
+                    Command::Place { id: 5, at } => landed = Some(*at),
+                    _ => {}
+                }
+            }
+            if landed.is_some() {
+                break;
+            }
+        }
+        let at = landed.expect("it lands");
+        // The first flight is decided at its first think tick (game time 5), the body moves from the tick after.
+        assert!(flown >= 10, "{flown} ticks of flight");
+        // At the flight's speed, never faster; away from the player, 10 to 22 blocks (to the middle of a block).
+        assert!(top > jay::CRUISE_SPEED && top <= jay::FLEE_SPEED + 1.0e-9, "{top}");
+        let d = at.horizontal(start);
+        assert!(at.x < start.x && (9.0..23.5).contains(&d), "{at:?}");
+        // On the leaves of a perch or on the ground, a little above it; then it watches.
+        let on = under(at);
+        assert!(on.leaves && at.y == 71.0 + jay_flight::LANDING_LIFT || on.kind == BlockKind::GrassBlock && at.y == 65.0 + jay_flight::LANDING_LIFT, "{at:?}");
+        assert!(!jay_facts(&sim, 5).flying && jay_facts(&sim, 5).perched == on.leaves);
+        assert_eq!(action_of(sim.body(5)), Action::ALERT);
+        // It settles on the spot and stays there while it watches.
+        for _ in 0..20 {
+            sim.step(&Wood, &model, vec![threat]);
+        }
+        assert!(sim.body(5).on_ground && sim.at(5).distance_to(at) < 0.05, "{:?}", sim.at(5));
+    }
+
+    #[test]
+    fn a_jay_in_the_open_has_no_way_to_fly_and_watches() {
+        // No crowns to fly under: the jay of Java plans no route there, and stands alert (the deer beside it runs).
         let w = world();
+        let mut sim = Sim::new(6000, vec![jay(5, 0.5, 0.5), deer(6, 0.5, 2.5)]);
+        let mut ran = false;
+        for t in 1..=40 {
+            let out = sim.step(&Flat, &*w, vec![player(7, 3.5, 0.5, false)]);
+            assert!(!out.iter().any(|c| matches!(c, Command::Push { .. } | Command::Fly { .. } | Command::Place { .. } | Command::Walk { id: 5, .. })), "tick {t}: {out:?}");
+            ran |= walk_of(&out, 6, flee::params(Species::RoeDeer).speed).is_some();
+        }
+        assert!(ran);
+        assert_eq!(action_of(sim.body(5)), Action::ALERT);
+        assert!(sim.live.fleeing(5) && !jay_facts(&sim, 5).flying);
+    }
+
+    #[test]
+    fn a_jay_spends_its_day_on_perches_and_on_the_ground() {
+        let model = level_model();
+        // From 6:00: bouts of feeding, moving and a little rest.
+        let mut sim = Sim::new(0, vec![jay(5, 0.5, 0.5)]);
+        let home = sim.at(5);
+        let (mut flights, mut perches, mut grounds, mut hops, mut glides) = (0, 0, 0, 0, 0);
+        let mut seen: HashSet<(bool, Action)> = HashSet::new();
+        let mut was_flying = false;
+        for t in 1..=9000 {
+            let out = sim.step(&Wood, &model, vec![]);
+            let facts = jay_facts(&sim, 5);
+            flights += usize::from(facts.flying && !was_flying);
+            was_flying = facts.flying;
+            for c in &out {
+                match c {
+                    Command::Fly { id: 5, velocity, .. } => {
+                        // Never faster than its cruise, and under the canopy.
+                        assert!(velocity.length() <= jay::CRUISE_SPEED + 1.0e-9, "tick {t}: {c:?}");
+                        glides += usize::from(jay::glides(*velocity, jay_flight::GLIDE_SLOPE));
+                    }
+                    Command::Place { id: 5, at } => {
+                        if under(*at).leaves {
+                            perches += 1;
+                            assert!(facts.perched, "tick {t}");
+                        } else {
+                            grounds += 1;
+                            assert!(!facts.perched, "tick {t}");
+                        }
+                    }
+                    // The hops on the ground: walks of the navigation at its own speed, to the very place.
+                    Command::Walk { id: 5, to, speed, reach } => {
+                        assert!(*speed == 1.0 && *reach == 0 && to.len() == 1 && !facts.flying && !facts.perched, "tick {t}: {c:?}");
+                        hops += 1;
+                    }
+                    Command::Push { .. } | Command::SetBlock { .. } => panic!("tick {t}: {c:?}"),
+                    _ => {}
+                }
+            }
+            let at = sim.at(5);
+            assert!((65.0..77.7).contains(&at.y), "tick {t}: {at:?}");
+            if !facts.flying {
+                seen.insert((facts.perched, action_of(sim.body(5))));
+            }
+            // Out of spring: it carries no acorn.
+            assert!(!facts.carrying && Tag::parse(&sim.body(5).name).unwrap().look.hidden == jay::ACORN, "tick {t}");
+        }
+        assert!(flights >= 6 && perches >= 3 && grounds >= 1 && hops >= 3 && glides >= 1, "{flights} flights, {perches} perches, {grounds} grounds, {hops} hops, {glides} glides");
+        // It feeds on the ground and on a perch, and rests on a perch.
+        for state in [(false, Action::EAT), (true, Action::EAT), (true, Action::REST), (true, Action::NONE)] {
+            assert!(seen.contains(&state), "{state:?} of {seen:?}");
+        }
+        // It keeps to its home range (48 blocks; a flight beyond it turns back).
+        assert!(sim.at(5).horizontal(home) < 48.0 + 24.0, "{:?}", sim.at(5));
+    }
+
+    #[test]
+    fn a_jay_hides_acorns_in_autumn() {
+        let model = level_model();
+        let mut sim = Sim::new(clock_at(SubSeason::MID_AUTUMN, 0), vec![jay(5, 0.5, 0.5)]);
+        let (mut picked, mut carried, mut hiding) = (None, 0, 0);
+        let mut hidden_at = None;
+        for t in 1..=9000 {
+            let out = sim.step(&Wood, &model, vec![]);
+            assert!(!out.iter().any(|c| matches!(c, Command::SetBlock { .. })), "tick {t}: {out:?}");
+            let facts = jay_facts(&sim, 5);
+            // The acorn shows in its bill exactly while it carries one.
+            let shown = Tag::parse(&sim.body(5).name).unwrap().look.hidden.is_empty();
+            assert_eq!(shown, facts.carrying, "tick {t}");
+            if facts.carrying {
+                picked.get_or_insert(sim.at(5));
+                carried += usize::from(facts.flying);
+                hiding += usize::from(!facts.flying && action_of(sim.body(5)) == Action::EAT);
+            } else if picked.is_some() {
+                hidden_at = Some(sim.at(5));
+                break;
+            }
+        }
+        let (picked, hidden_at) = (picked.expect("it picks an acorn"), hidden_at.expect("it hides it"));
+        // Picked from the ground, flown 8 to 24 blocks away, pushed into the ground there for three seconds.
+        assert!(picked.y < 65.1 && hidden_at.y < 65.1, "{picked:?} {hidden_at:?}");
+        assert!((7.0..25.5).contains(&picked.horizontal(hidden_at)), "{picked:?} {hidden_at:?}");
+        assert!(carried >= 10 && (50..=jay::CACHE_TICKS as usize + jay::THINK as usize).contains(&hiding), "{carried} {hiding}");
+        assert_eq!(sim.live.minds[&5].jay.mind.caches, 1);
+        // In winter no acorn is picked.
+        let mut sim = Sim::new(clock_at(SubSeason::MID_WINTER, 0), vec![jay(5, 0.5, 0.5)]);
+        for t in 1..=4000 {
+            sim.step(&Wood, &model, vec![]);
+            assert!(!jay_facts(&sim, 5).carrying, "tick {t}");
+        }
+    }
+
+    #[test]
+    fn a_jay_screeches_at_a_runner_it_sees() {
+        let model = level_model();
+        // A sprinting player 20 blocks east: beyond the flight distance (16), within the jay's sight (24).
+        let runner = player(7, 20.5, 0.5, true);
+        let mut sim = Sim::new(6000, vec![jay(5, 0.5, 0.5), boar(42, -12.5, 0.5, true, 0)]);
+        let mut heard = Vec::new();
+        let mut fled = None;
+        for t in 1..=150 {
+            let out = sim.step(&Flat, &model, vec![runner]);
+            for at in screeches(&out) {
+                heard.push((t, at));
+            }
+            if fled.is_none() && sim.live.fleeing(42) {
+                fled = Some(t);
+            }
+        }
+        // One screech, at its first think tick, from its eyes; the next one only after its cooldown.
+        assert_eq!(heard, vec![(5, Vec3::new(0.5, 65.25, 0.5))]);
+        // The boar 13 blocks behind the jay flees at the next tick: the runner himself is too far from it (33 blocks:
+        // beyond its flight distance, and his own alarm only makes it stand alert there).
+        assert_eq!(fled, Some(6));
+        // The jay watches for three seconds, then goes on with its day.
+        let mut sim = Sim::new(6000, vec![jay(5, 0.5, 0.5)]);
+        for _ in 1..=5 {
+            sim.step(&Flat, &model, vec![runner]);
+        }
+        assert_eq!(action_of(sim.body(5)), Action::ALERT);
+        assert!(!sim.live.fleeing(5));
+        for _ in 0..80 {
+            sim.step(&Flat, &model, vec![runner]);
+        }
+        assert_ne!(action_of(sim.body(5)), Action::ALERT);
+        // Behind a hedge (two blocks of leaves) it does not see the runner: no screech.
+        let hedge = Land { shrubs: |x, _| x == 10, ..Land::of(HabitatBiome::OAK_HORNBEAM_FOREST) };
+        let mut sim = Sim::new(6000, vec![jay(5, 0.5, 0.5)]);
+        for t in 1..=60 {
+            let out = sim.step(&hedge, &model, vec![runner]);
+            assert!(screeches(&out).is_empty(), "tick {t}: {out:?}");
+        }
+        // At night on its roost it keeps quiet.
+        let mut sim = Sim::new(18_000, vec![jay(5, 0.5, 0.5)]);
+        sim.live.tick(&input(1, vec![], sim.bodies.clone()), &Flat, &model, &|_, _, _| true);
+        sim.live.minds.get_mut(&5).unwrap().jay.mind.bout = Activity::REST;
+        for t in 1..=60 {
+            let out = sim.step(&Flat, &model, vec![runner]);
+            assert!(screeches(&out).is_empty() || sim.live.minds[&5].jay.mind.bout != Activity::REST, "tick {t}: {out:?}");
+        }
+    }
+
+    #[test]
+    fn a_blow_makes_a_jay_cry_and_fly_and_its_death_has_its_sound() {
+        let model = level_model();
+        let mut sim = Sim::new(6000, vec![jay(5, 0.5, 0.5)]);
+        sim.step(&Wood, &model, vec![]);
+        // A blow from the east.
+        let age = sim.body(5).age;
+        sim.body(5).hurt = Some(Hurt { stamp: age, from: Some(Vec3::new(3.5, 65.0, 0.5)), panics: true });
+        let start = sim.at(5);
+        let cries = |out: &[Command]| out.iter().filter(|c| matches!(c, Command::Sound { id: HURT_SOUND, volume, .. } if *volume == jay::CALL_VOLUME)).count();
+        let out = sim.step(&Wood, &model, vec![]);
+        assert_eq!(cries(&out), 1, "{out:?}");
+        // It flies away from the blow at its next think ticks, at the flight's speed, and is not cried about again.
+        let mut landed = None;
+        let mut top = 0.0_f64;
+        for t in 0..200 {
+            let out = sim.step(&Wood, &model, vec![]);
+            assert_eq!(cries(&out), 0, "tick {t}: {out:?}");
+            for c in &out {
+                match c {
+                    Command::Fly { id: 5, velocity, .. } => top = top.max(velocity.length()),
+                    Command::Place { id: 5, at } => landed = Some(*at),
+                    _ => {}
+                }
+            }
+            if landed.is_some() {
+                break;
+            }
+        }
+        let at = landed.expect("it flies off and lands");
+        assert!(at.x < start.x && at.horizontal(start) > 9.0 && top > jay::CRUISE_SPEED, "{at:?} at {top}");
+        // Its death: vanilla's sound at the jay's volume, and its mind is gone.
+        sim.body(5).alive = false;
+        let out = sim.step(&Wood, &model, vec![]);
+        assert_eq!(out.iter().filter(|c| matches!(c, Command::Sound { id: DEATH_SOUND, volume, .. } if *volume == jay::CALL_VOLUME)).count(), 1, "{out:?}");
+        assert_eq!(sim.live.animals(), 0);
+    }
+
+    #[test]
+    fn a_jay_in_water_walks_out_of_it() {
+        // Water east of x = 0; no crowns, so it cannot fly out.
+        let land = Land { water: |x, _| x >= 0, ..Land::of(HabitatBiome::OAK_HORNBEAM_FOREST) };
+        let model = level_model();
         let mut live = FaunaLive::new(1);
-        let out = live.tick(&input(1, vec![player(7, 3.0, 0.0, true)], vec![jay(5, 0.0, 0.0), deer(6, 0.0, 2.0)]), &Flat, &*w, &|_, _, _| true);
-        assert!(out.iter().any(|c| matches!(c, Command::Push { id: 5, .. })), "{out:?}");
-        assert!(!out.iter().any(|c| matches!(c, Command::Push { id: 6, .. } | Command::Walk { id: 5, .. })), "{out:?}");
+        let mut j = jay(5, 3.5, 0.5);
+        j.in_water = true;
+        j.on_ground = false;
+        let speed = flee::params(Species::EurasianJay).leave_water_speed;
+        let out = live.tick(&input(1, vec![], vec![j.clone()]), &land, &model, &|_, _, _| true);
+        assert_eq!(walk_of(&out, 5, speed), Some(&vec![Vec3::bottom_center(-1, 65, 0)]), "{out:?}");
+        for t in 2..=41 {
+            j.age += 1;
+            let out = live.tick(&input(t, vec![], vec![j.clone()]), &land, &model, &|_, _, _| true);
+            assert!(walk_of(&out, 5, speed).is_none(), "tick {t}: {out:?}");
+        }
+        let out = live.tick(&input(42, vec![], vec![j.clone()]), &land, &model, &|_, _, _| true);
+        assert!(walk_of(&out, 5, speed).is_some(), "{out:?}");
+    }
+
+    #[test]
+    fn a_flight_that_makes_no_way_ends_and_the_jay_drops() {
+        let model = level_model();
+        let mut sim = Sim::new(6000, vec![jay(5, 0.5, 0.5)]);
+        let threat = player(7, 6.5, 0.5, false);
+        // It takes off; then something the plan did not see holds the body where it is.
+        let mut held = None;
+        for _ in 0..60 {
+            sim.step(&Wood, &model, vec![threat]);
+            if jay_facts(&sim, 5).flying && sim.at(5).distance_to(Vec3::new(0.5, 65.0, 0.5)) > 2.0 {
+                held = Some(sim.at(5));
+                break;
+            }
+        }
+        let held = held.expect("it takes off");
+        let mut stalled = None;
+        for t in 1..=jay_flight::STALL_TICKS + 5 {
+            sim.flights.clear();
+            sim.body(5).pos = held;
+            let out = sim.step(&Wood, &model, vec![]);
+            if !jay_facts(&sim, 5).flying {
+                // The flight is over without a landing: nothing more is asked of the body.
+                assert!(!out.iter().any(|c| matches!(c, Command::Fly { .. } | Command::Place { .. })), "tick {t}: {out:?}");
+                stalled = Some(t);
+                break;
+            }
+        }
+        assert!(stalled.is_some_and(|t| t >= jay_flight::STALL_TICKS), "{stalled:?}");
     }
 
     #[test]
@@ -2384,20 +2955,28 @@ mod tests {
     fn a_ground_animal_outside_the_ticking_range_waits() {
         let w = world();
         let mut live = FaunaLive::new(1);
-        // The range ends at x = 100: the deer beyond it does not move in the game, so its mind does nothing; the jay
-        // beside it lives as before (R7-2).
+        // The range ends at x = 100: the deer and the jay beyond it do not move in the game, so their minds do
+        // nothing; the squirrel beside them lives as before (R7-2), and so does a jay within the range.
         let ticking = |x: i32, _: i32, _: i32| x < 100;
-        let bodies = vec![deer(1, 0.5, 0.5), deer(2, 200.5, 0.5), jay(3, 200.5, 4.5)];
-        let mut seen = [false; 4];
+        let bodies = vec![deer(1, 0.5, 0.5), deer(2, 200.5, 0.5), squirrel(3, 200.5, 4.5), jay(4, 200.5, 2.5), jay(5, 0.5, 4.5)];
+        let mut seen = [false; 6];
         for t in 1..=300 {
             for c in live.tick(&input(t, vec![player(7, 203.5, 0.5, true)], bodies.clone()), &Flat, &*w, &ticking) {
-                if let Command::Walk { id, .. } | Command::Rename { id, .. } | Command::Push { id, .. } | Command::SetAge { id, .. } = c {
-                    seen[id as usize] = true;
+                match c {
+                    Command::Walk { id, .. }
+                    | Command::Stop { id }
+                    | Command::Rename { id, .. }
+                    | Command::Push { id, .. }
+                    | Command::SetAge { id, .. }
+                    | Command::Fly { id, .. }
+                    | Command::Place { id, .. } => seen[id as usize] = true,
+                    Command::Sound { at, .. } => assert!(at.x < 100.0 || at.z == 4.5, "{at:?}"),
+                    _ => {}
                 }
             }
         }
-        assert_eq!(seen, [false, true, false, true]);
-        assert!(!live.fleeing(2));
+        assert_eq!(seen, [false, true, false, true, false, true]);
+        assert!(!live.fleeing(2) && !live.fleeing(4));
     }
 
     #[test]
@@ -2407,10 +2986,14 @@ mod tests {
         let mut d = deer(42, 0.5, 0.5);
         d.no_ai = true;
         d.hurt = Some(Hurt { stamp: 0, from: None, panics: true });
+        let mut j = jay(43, 0.5, 2.5);
+        j.no_ai = true;
         for t in 1..=120 {
             d.age = t;
             d.hurt = Some(Hurt { stamp: t, from: None, panics: true });
-            let out = live.tick(&input(t, vec![player(7, 3.5, 0.5, true)], vec![d.clone()]), &Flat, &*w, &|_, _, _| true);
+            j.age = t;
+            j.hurt = d.hurt;
+            let out = live.tick(&input(t, vec![player(7, 3.5, 0.5, true)], vec![d.clone(), j.clone()]), &Flat, &*w, &|_, _, _| true);
             assert!(out.is_empty(), "tick {t}: {out:?}");
         }
     }

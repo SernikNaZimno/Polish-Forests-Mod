@@ -618,11 +618,13 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - runda spawnera co `spawn::INTERVAL` ticków wokół graczy (wędrowcy);
   - znikanie wędrowców dalej niż 128 bloków od wszystkich graczy;
   - role i cechy grup (matka, młode, samotny odyniec, ciemna wiewiórka, wiewiórka jedząca szyszki);
-  - sarna i dzik: pełny umysł Javy i ruch po ścieżkach (sekcja 30);
-  - wiewiórka i sójka: uproszczony rytm doby, czyli akcja odcinka (żer, odpoczynek, ruch) losowana z harmonogramu
-    gatunku o tej godzinie;
+  - sarna i dzik: pełny umysł Javy i ruch po ścieżkach (sekcja 30); sójka: pełny umysł Javy i własny lot
+    (sekcja 32);
+  - wiewiórka: uproszczony rytm doby, czyli akcja odcinka (żer, odpoczynek, ruch) losowana z harmonogramu gatunku
+    o tej godzinie;
   - ucieczka przed graczem w odległości ucieczki albo po alarmie o sile ucieczki;
-  - szczek sarny, prychnięcie dzika i skrzek sójki na początku ucieczki, z alarmem, który słyszą inne zwierzęta;
+  - szczek sarny i prychnięcie dzika na początku ucieczki, z alarmem, który słyszą inne zwierzęta (skrzek sójki na
+    początku ucieczki zniknął w R7-3b: Java go nie ma, sójka skrzeczy na widok biegnącego gracza, sekcja 32);
   - alarm biegnącego gracza co 10 ticków;
   - pochrząkiwanie dzika i głos sójki według zegara dźwięku otoczenia wanilii;
   - lustro sarny w czasie alarmu;
@@ -630,13 +632,13 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
 - Przełączniki `forest_fauna` i `boar_rooting` w `config/polishforests-common.toml` (`customize`, `fauna_config.rs`)
   zastępują reguły gry. Spawn wymaga też `spawn_mobs`, buchtowanie `mob_griefing`.
 - Przybliżenia i braki, z ograniczeń Horizon:
-  - wiewiórka i sójka: ucieczka to pchanie ciała od zagrożenia co tick (skok, gdy stoi); poza ucieczką ich ciała
-    chodzą same jak królik i papuga wanilii (sarna i dzik już nie, sekcja 30);
-  - nie ma trybu drzewa wiewiórki, tras lotu i ukrywania żołędzi sójki;
+  - wiewiórka: ucieczka to pchanie ciała od zagrożenia co tick (skok, gdy stoi); poza ucieczką jej ciało chodzi
+    samo jak królik wanilii (sarna i dzik już nie, sekcja 30; sójka już nie, sekcja 32);
+  - nie ma trybu drzewa wiewiórki (trasy lotu i ukrywanie żołędzi sójki: sekcja 32);
   - nie ma płynnego przejścia między animacjami ani obrotu głowy (jak w Javie);
   - młode rosną jak wanilii (20 minut), jak w Javie;
-  - wiewiórka i sójka: łup wanilii (królik, papuga), bez dźwięku rany i śmierci, bo ciała są ciche (sarna i dzik:
-    sekcja 30);
+  - wiewiórka: łup wanilii (królik), bez dźwięku rany i śmierci, bo ciało jest ciche (sarna i dzik: sekcja 30;
+    sójka: sekcja 32);
   - przedmiot w ręce gracza nie dociera do ciała wanilii: nie ma dojenia, siodłania, rozmnażania ani oswajania
     (sekcja 29);
   - kolizja bloków w zapytaniach świata to obrys bloku (pomocniki nie czytają kształtu kolizji);
@@ -759,10 +761,12 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - `jay_near`: żywa sójka moda z ostatniego ticku fauny w promieniu 48 bloków w poziomie (64 w górę i w dół).
   - `jay_answers` (`FaunaLive::answer_ambience`, jak `JayMind.answerAmbience`): skrzek wylosowany przez dźwięk lasu
     dostaje najbliższa sójka, która może skrzeczeć (po czasie odnowienia 200–400 ticków, nie w nocnym odpoczynku).
-    - Skrzeczy w następnym ticku fauny: dźwięk przy oczach, alarm `JAY_BIRD` o promieniu 32, potem 60 ticków czujności.
+    - Skrzeczy w następnym ticku fauny: dźwięk przy oczach, alarm `JAY_BIRD` o promieniu 32, potem 60 ticków czujności
+      (od R7-3b robi to `JayMind.screech`, sekcja 32).
     - Odpowiedź `true` także wtedy, gdy któraś sójka skrzeczała w ostatnich 200 tickach albo wszystkie odpoczywają;
       `false` bez sójki (wtedy dźwięk lasu skrzeczy sam).
-  - Skrzek ucieczki sójki też liczy się do odnowienia (bez losowania).
+  - Skrzek ucieczki sójki też liczył się do odnowienia (bez losowania); od R7-3b takiego skrzeku nie ma, a do
+    odnowienia liczy się skrzek na widok biegnącego gracza (sekcja 32).
   - Kanał: moduł `ambience` woła `fauna::jay_near`, `fauna::answer_ambience` i `fauna::hear` z ziarnem świata;
     `FaunaLive` pamięta pozycje ciał z ostatniego ticku.
   - Alarm skrzeku samego dźwięku lasu (`ForestAlarm.Kind.JAY`, promień 32) dociera teraz do zwierząt moda w
@@ -786,7 +790,7 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - Horizon nie ma załączników chunków. Klimat kolumny i siedliska chunka są tylko dla chunków wygenerowanych w tej
     sesji (magazyn do 16384 chunków). W chunku z poprzedniej sesji `here` podaje źródło `own`, a spawn przy generacji
     go nie dotyczy.
-  - Stan sójki w spisie bez siedzenia na gałęzi i ukrywania żołędzi (port nie ma tych trybów).
+  - Stan sójki w spisie był bez siedzenia na gałęzi i ukrywania żołędzi; od R7-3b ma oba (sekcja 32).
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place` i kontroli typów
   (`stage-check.sh`, `stage-check-client.sh`).
 
@@ -852,7 +856,8 @@ ze źródłami Horizon 62e533e. Poniżej to, co znalazły, i co zmieniono. Wszys
 ## 30. R7-3a: sarna i dzik chodzą własnym umysłem
 
 Do R7-2 sarna i dzik były krową i świnią wanilii, które mod tylko popychał. Teraz ich ciałem rządzi umysł moda, a ciało
-chodzi po ścieżkach nawigacji Horizon. Wiewiórka i sójka zostają jak w sekcji 26.
+chodzi po ścieżkach nawigacji Horizon. Wiewiórka zostaje jak w sekcji 26, sójka dostała własny umysł w R7-3b
+(sekcja 32).
 
 - **Ciało jest moda** (`fauna_tick.rs`, `own_body`; co tick, dla każdej sarny i każdego dzika):
   - Cele wanilii (panika, rozmnażanie, pójście za jedzeniem, za rodzicem, spacer, patrzenie na gracza i dookoła) są
@@ -872,7 +877,7 @@ chodzi po ścieżkach nawigacji Horizon. Wiewiórka i sójka zostają jak w sekc
     miejsc: pierwsze, do którego ścieżka dochodzi, inaczej pierwsze z jakąkolwiek ścieżką. Bez ścieżki ciało
     zostaje przy tym, co ma.
   - `Stop`, `Look { at }`, `Jump`, `SetAge { age }`. `Jump` czeka na wiewiórkę, sarna i dzik go nie wysyłają.
-  - `Push` zostaje dla wiewiórki i sójki. Umysł sarny i dzika nie pcha ciała.
+  - `Push` zostaje dla wiewiórki (do R7-3b także dla sójki). Umysł sarny i dzika nie pcha ciała.
   - `Body` niesie teraz: czy żyje, `NoAI`, wiek ciała w tickach, `yaw`, czy jest w wodzie, czy płonie, czy ścieżka
     trwa, czy wiek jest zablokowany, ostatni cios (`Hurt`: wiek ciała przy ciosie, skąd, czy wywołuje panikę).
   - `fauna_tick.rs` stosuje komendy ruchu po kolei: wyjmuje moby z gry (`std::mem::take`), buduje jeden
@@ -1006,3 +1011,128 @@ Ich użycie robi mod natywny:
   nie robi i się nie zużywa). Nie ma jaja na spawnerze, na wodzie, z dozownika ani młodego z jaja użytego na
   dorosłym zwierzęciu. Bez modu natywnego jajo nic nie robi, poza spawnerem, do którego Horizon wpisze nieznany typ.
 - Test: `a_spawn_egg_gives_a_grown_animal_that_stays`.
+
+## 32. R7-3b: sójka lata własnym umysłem
+
+Do R7-3a sójka była papugą wanilii, którą mod w ucieczce pchał w górę i w bok. Teraz jej ciałem rządzi `JayMind`
+Javy, a lot jest lotem Javy (`JayFlight`): trasa z prostych odcinków pod koronami, od miejsca do miejsca. Wiewiórka
+zostaje jak w sekcji 26.
+
+- **Jak ciało leci** (wybór drogi):
+  - Java nie używa nawigacji lotu wanilii. Sójka ma zwykłą nawigację naziemną (skoki po ziemi), a w locie `JayFlight`
+    co tick ustawia prędkość prosto na następny punkt trasy. `travel` Javy w locie robi tylko
+    `move(deltaMovement)`: bez grawitacji, bez oporu.
+  - Port robi to samo: umysł co tick wysyła `Command::Fly { velocity, yaw }`, a pomocnik wpisuje tę prędkość w moba.
+    Nawigacja lotu i sterowanie lotem papugi nie są używane wcale.
+  - Ślad w Horizon (62e533e): hak `level_tick_post` biegnie po tickach mobów. W następnym ticku `ai::tick` woła
+    `travel`, a `travel_in_air` przesuwa ciało o `m.velocity` z kolizjami (`do_move`) i dopiero potem zmienia
+    prędkość (grawitacja, opór 0,91, u papugi `calculate_flapping`). Tę zmienioną prędkość zastępuje następne `Fly`.
+    Ciało przesuwa się więc dokładnie o prędkość sterowania, jak w Javie.
+  - Kolejność jak w Javie: `PolishAnimal.tick` to najpierw tick ciała, potem `flight.tick()` i `mind.tick()`.
+    Prędkość ustawiona po ticku N przesuwa ciało w ticku N+1.
+- **Ciało jest moda** (`fauna_tick.rs`, `own_jay`; co tick, dla każdej sójki):
+  - Cele papugi są zdejmowane, gdy tylko są: `TamePanic`, `LookAtPlayer`, `SitWhenOrdered`, `FollowOwner`,
+    `ParrotWander`, `LandOnOwnersShoulder`, `FollowMobGoal`. Zostaje `Float` (Java: `FloatToSurfaceOfFluid`).
+  - Nawigacja i sterowanie ruchem są przełączane na naziemne (`NavKind::Ground`, `MoveKind::Ground`), grawitacja
+    włączona. Sterowanie lotem papugi wyłączałoby grawitację na czas ścieżki.
+  - Pudło ciała to pudło sójki: 0,4 × 0,3, oczy na 0,25 (papuga: 0,5 × 0,9). Horizon czyta wymiary z typu moba przy
+    każdym użyciu, więc sójka dostaje własną kopię typu papugi ze zmienionymi wymiarami (jedna kopia dla wszystkich
+    sójek). Trasy i miejsca siadania są liczone dla tego pudła.
+  - Atrybuty Javy (`EurasianJay.createAttributes`): zdrowie 5, prędkość 0,22, zasięg 24, prędkość lotu 0,30.
+    Kara ścieżki przez wodę −1. Łup: `polishforests:entities/eurasian_jay` (nie ma takiej tabeli, więc bez piór).
+  - Zachowania papugi, których sójka nie może uruchomić:
+    - siadanie na ramieniu: robi je cel `LandOnOwnersShoulder` (`mobs/tame.rs`), którego już nie ma;
+    - siadanie na rozkaz i chodzenie za właścicielem: wymagają oswojenia, a nasiona i ciastko nie docierają do ciała
+      (`fauna_interact.rs`);
+    - naśladowanie głosów: `parrot::imitate_nearby_mobs` wychodzi od razu dla cichego moba, a ciało jest ciche;
+    - taniec przy szafie grającej: `game/jukebox.rs` ustawia `party_jukebox` papugom w 3 blokach, ale to tylko poza
+      modelu wanilii, którego nie rysujemy.
+  - Ciało przywołane w tym ticku jest przejmowane od razu po przywołaniu (także sarna i dzik), nie dopiero po
+    pierwszym własnym ticku: `native_summon` dopisuje moba do listy gry od razu.
+- **Komendy i migawka** (`fauna/live.rs`; części wspólne dla wiewiórki w R7-3c):
+  - `Command::Fly { id, velocity, yaw }`: prędkość moba staje się `velocity` (ustawiana, nie dodawana), ścieżka
+    jest porzucana, a z `yaw` ciało i głowa obracają się w tę stronę. Wysyłana co tick, dopóki trwa lot. Bez
+    następnej ciało spada tak, jak pozwala gra.
+  - `Command::Place { id, at }`: ciało w miejscu `at`, prędkość zero. Poprzednia pozycja zostaje, więc klient rysuje
+    ostatni krok lotu, a nie skok.
+  - `Push` zostaje tylko dla wiewiórki.
+  - `FaunaWorld::sight_clear(from, to)`: linia wzroku. W grze to `MobWorld::line_of_sight` Horizon (promień po
+    kształtach kolizji, do 128 bloków), w testach próbkowanie co 0,2 bloku.
+  - `MindFacts.jay` (`JayFacts`): czy leci trasą, czy niesie żołądź, czy siedzi na gałęzi; czyta to spis.
+- **Lot** (`fauna/jay_flight.rs`, port `JayFlight`; stałe i losowania Javy w jej kolejności):
+  - Plan: najpierw prosty odcinek. Gdy się nie mieści: punkt odlotu z gałęzi (1,25 bloku w bok, 0,3 w górę),
+    punkt podejścia do celu, a między nimi do 8 losowych punktów na wysokości przelotowej w połowie drogi.
+  - Odcinek się mieści, gdy pudło sójki jest wolne co 0,25 bloku i najwyżej dziesiąta część punktów leży nad
+    sufitem koron. Sójka lata pod koronami: na otwartym polu trasy nie ma.
+  - Lot: prędkość zmienia się najwyżej o 0,05 na tick, do 0,30 (przelot) albo 0,42 (ucieczka); obrót najwyżej 30°
+    na tick; punkt zaliczony z 0,15 bloku.
+  - Lądowanie: ciało stawiane 0,01 bloku nad miejscem, prędkość zero, umysł dostaje `landed`.
+  - Lot bez postępu przez 30 ticków (albo dłuższy niż 400 ticków i bez postępu) kończy się w miejscu; ciało spada.
+- **Umysł** (`think_jay`, `JayMind` co 10 ticków na sójkę):
+  - Ucieczka: gracz w odległości ucieczki (6 bloków skradający się, 11 idący, 16 biegnący), alarm o sile ucieczki
+    albo cios. Leci z prędkością 0,42 na gałąź 10–22 bloki dalej po drugiej stronie niż zagrożenie, inaczej na
+    ziemię tam. Po lądowaniu stoi czujnie 60 ticków. Bez trasy stoi czujnie w miejscu.
+  - Rytm doby (harmonogram sójki): odpoczynek na gałęzi; żer na gałęzi albo na ziemi; ruch, czyli przelot na gałąź
+    8–24 bloki dalej. Poza arealem domowym (48 bloków od miejsca pierwszego ticku) wybiera gałęzie w stronę domu.
+  - Żer na ziemi: skoki po 2–5 bloków. To ścieżki nawigacji Horizon (`Command::Walk`, prędkość 1,0, do samego
+    miejsca), z postojami na jedzenie.
+  - Żołędzie: od września do listopada w lasach z dębem (grąd, las mieszany, bór mieszany, łęg wiązowo-jesionowy)
+    część żerów to chowanie żołędzia. Sójka zlatuje na ziemię, podnosi żołądź (40 ticków), leci z nim w dziobie
+    8–24 bloki i wciska go w ziemię (60 ticków). Bloki się nie zmieniają, jak w Javie; umysł tylko liczy schowki.
+    Żołądź w dziobie to kość `food_acorn` modelu, widoczna, gdy pole ukrytych kości w nazwie jest puste.
+  - Skrzek: sójka, która widzi biegnącego gracza w 24 blokach (linia wzroku od oczu do oczu), skrzeczy (głośność
+    3,0) i podnosi alarm `JAY_BIRD` (promień 32). Potem 200–400 ticków przerwy. Na nocnym odpoczynku milczy.
+    Alarm biegnącego gracza sójki nie płoszy (jak w Javie). Na początku ucieczki sójka już nie skrzeczy: Java nie ma
+    takiego skrzeku, był tylko w porcie R7-2.
+  - Skrzek od dźwięku lasu (sekcja 28) robi teraz `JayMind.screech` wybranej sójki w jej następnym ticku.
+  - W wodzie: `LeaveWater` prowadzi ją ścieżką na brzeg (prędkość 1,4, co 41 ticków), a umysł próbuje odlecieć na
+    gałąź.
+  - Cios: dźwięk rany wanilii z głośnością sójki (1,6) i ucieczka od miejsca ciosu przez 60 ticków. Śmierć: dźwięk
+    śmierci wanilii, też 1,6. Java nie ma własnych dźwięków rany i śmierci sójki.
+  - Sójka z `NoAI` albo poza zasięgiem tickowania bytów czeka, jak sarna i dzik.
+- **Rysowanie** (`fauna_draw.rs`, `body::animation`): w powietrzu `move.fly`; `move.glide`, gdy ciało w ostatnim
+  ticku opadało stromiej niż 1 na 4 i szybciej niż 0,18 bloku na tick. To reguła `JayFlight.tick`, liczona u klienta
+  z ruchu ciała (pozycja minus poprzednia pozycja). Na ziemi `move.hop` w ruchu, inaczej animacja akcji.
+- **Spis** (`/polishforests fauna`): stan sójki z umysłu, jak `EurasianJay.state`: lot i ucieczka w locie tylko
+  na trasie, chowanie żołędzia, siedzenie na gałęzi.
+- **Różnice wobec Javy:**
+  - Kolizje w planie trasy liczą bloki, nie kształty: cienki pień albo gałąź moda zajmuje w planie cały blok
+    (`World::box_blocked`, jak w R7-3a). Sójka omija je szerzej niż w Javie i rzadziej znajduje trasę w gęstych
+    koronach. Sam ruch ciała używa prawdziwych kolizji gry.
+  - Sójka, której lot skończył się w powietrzu (albo wczytana w locie), opada wolniej niż w Javie: ciało papugi
+    hamuje spadanie (`calculate_flapping`, prędkość pionowa × 0,6 co tick). Rysowana jest wtedy w locie, w Javie
+    w animacji naziemnej.
+  - Lot przez blok, po którym można się wspinać (pnącze, drabina), jest wolniejszy: `travel_in_air` Horizon przycina
+    tam prędkość do 0,15 w poziomie i do −0,15 w dół przed ruchem (`climbable_velocity`). `travel` Javy w locie tego
+    nie robi.
+  - Odrzut po ciosie w locie zwykle znika: `Fly` z haka po ticku zastępuje prędkość odrzutu, zanim ciało się o nią
+    przesunie. W Javie ciało przesuwa się o odrzut przez jeden tick.
+  - Cel marszu nie jest pamiętany przez lot. W Javie pamięć `WALK_TARGET` zostaje, a `navigation.stop()` jej nie
+    kasuje; tu `Stop` kończy marsz. `LeaveWater` nie działa w czasie lotu.
+  - Skrzek przejęty od dźwięku lasu pada tick później niż w Javie.
+  - Głos otoczenia sójki (co ok. 1600 ticków, głośność 1,6) milczy w ucieczce i na nocnym odpoczynku. To wybór R7-2;
+    w Javie zegar wanilii gra zawsze.
+  - Pora roku dla żołędzi jest czytana co tick. Java odświeża ją co 100 ticków.
+  - Kolejność sójek przy przejęciu skrzeku to numery mobów, nie kolejność bytów poziomu.
+  - Umysł i lot nie są zapisywane (w Javie też nie): po wczytaniu sójka zaczyna nowy odcinek dnia tam, gdzie jest,
+    a dom to miejsce pierwszego ticku po wczytaniu.
+  - Liczniki diagnostyczne `JayFlight` (liczba lotów, tras bez drogi, utknięć) nie są przeniesione.
+  - Sójka wczytana z zapisu przez jeden tick ma pudło i cele papugi, zanim pomocnik je zdejmie. Gość LAN widzi pudło
+    trafienia papugi (wymiary zmienia tylko gospodarz).
+- **Założenia o Horizon bez śladu do końca:**
+  - `do_move` przesuwa ciało o całą `m.velocity` także wtedy, gdy stoi ono na ziemi (start z ziemi i z gałęzi);
+    sprawdzone w kodzie `travel_in_air`, nie w grze;
+  - nic poza `travel` nie zmienia pozycji lecącego ciała między hakami (pchanie przez inne byty zmienia tylko
+    prędkość, którą następne `Fly` zastępuje);
+  - podmiana `Mob.kind` na kopię typu o innych wymiarach nie psuje zapisu, synchronizacji ani rysowania: typ ma to
+    samo `id` i ten sam gatunek, a kod Horizon nie porównuje typów wskaźnikiem;
+  - po zmianie `nav.kind` i `mov.kind` na naziemne `create_path_to` i sterowanie ruchem działają dla papugi jak dla
+    zwierzęcia naziemnego (wybór oceniacza i sterowania po rodzaju, nie po gatunku);
+  - `Mob.previous` to pozycja z poprzedniego ticku także u gościa LAN (inaczej gość nie zobaczy szybowania);
+  - pozycja lecącego ciała dociera do gości zwykłą synchronizacją ruchu; `Fly` nie ustawia `needs_sync`, `Place`
+    ustawia.
+- Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place` i po kontroli typów
+  (`stage-check.sh`, `stage-check-client.sh`). Testy: `fauna::jay_flight` (plan trasy, odlot, lot z obrotem i
+  lądowaniem, utknięcie) i `fauna::live` (ucieczka lotem na gałąź, brak lotu na otwartym polu, dzień między gałęziami
+  i ziemią, żołędzie jesienią, skrzek na widok biegnącego gracza i jego alarm, cios i śmierć, wyjście z wody,
+  koniec lotu bez postępu, czekanie poza zasięgiem tickowania, `NoAI`, przejęcie skrzeku dźwięku lasu).

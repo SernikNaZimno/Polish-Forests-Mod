@@ -1,6 +1,7 @@
 // HEAD helper of [[injection]] "fauna_draw" (hook `mob_submit` v1, horizon-client): a mod's animal (a vanilla mob named
 // `polishforests:<species>|...`, R7-2) is drawn with the species' GeckoLib model (`PolishAnimalRenderer`): the
-// animation its `animate` picks from the walk speed, the action and the ground, posed and turned into draw steps by
+// animation its `animate` picks from the walk speed, the action and the ground (and of a jay in the air its move of
+// the last tick: a flapping flight or a glide), posed and turned into draw steps by
 // polish_forests::place::fauna::geo, its cubes textured with the variant of its name; the vanilla model is left out.
 fn fauna_draw(
     game: &crate::game::Game<'_>,
@@ -9,7 +10,7 @@ fn fauna_draw(
     drawn: &mut bool,
 ) {
     use crate::game::native_block_entity_draw::CubeFace;
-    use horizon_world::worldgen::generator::polish_forests::place::fauna::{body, geo};
+    use horizon_world::worldgen::generator::polish_forests::place::fauna::{self, body, geo};
     use std::collections::HashMap;
     use std::sync::Mutex;
     /// When each animal's animation began (`ageInTicks`): an alert holds its last frame, a loop starts at its start.
@@ -19,7 +20,13 @@ fn fauna_draw(
     }
     let Some(tag) = mob.custom_name.and_then(body::Tag::parse) else { return };
     let Some(rig) = geo::rig(tag.species) else { return };
-    let name = body::animation(tag.species, mob.walk_speed, mob.on_ground, tag.look.action);
+    // The move of the last tick of a jay in the air (the place it had a tick ago is kept for the frames between).
+    let motion = if !mob.on_ground && tag.species == fauna::profile::Species::EurasianJay {
+        game.mobs.iter().find(|m| m.id == mob.id).map(|m| fauna::Vec3::new(m.position.x - m.previous.x, m.position.y - m.previous.y, m.position.z - m.previous.z))
+    } else {
+        None
+    };
+    let name = body::animation(tag.species, mob.walk_speed, mob.on_ground, tag.look.action, motion.unwrap_or(fauna::Vec3::ZERO));
     let start = {
         let mut started = STARTED.lock().unwrap_or_else(|p| p.into_inner());
         let map = started.get_or_insert_with(HashMap::new);

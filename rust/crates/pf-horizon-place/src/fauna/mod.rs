@@ -26,6 +26,7 @@
 //! | [`wild_boar`] | `WildBoar`, `BoarRooting`, `WarnCharge` |
 //! | [`squirrel`] | `RedSquirrel`, `SquirrelMind`, `TreeGeometry`, `TreeSpace` |
 //! | [`jay`] | `EurasianJay`, `JayMind`, `JayGeometry`, `JaySpace` |
+//! | [`jay_flight`] | `JayFlight` (the planning of a route, the steering, the landing) |
 //! | [`report`] | `command/FaunaCommand` |
 //! | [`geo`] | GeckoLib's model, animation and renderer (`PolishAnimalRenderer`), for Horizon's draw helpers (R7-2) |
 //! | [`body`] | the vanilla mob that carries each species in Horizon and the name that tags it (R7-2) |
@@ -64,9 +65,10 @@
 //! - `WarnCharge` → [`wild_boar::WarnCharge`].
 //! - `SquirrelMind.tick`/`hurt` → [`squirrel::SquirrelMind`] over [`squirrel::SquirrelBody`] (the moves of
 //!   `TreeMotion`: climb, leap, attach, descend, jump down, drop, grab, hop onto a log; the ground walk target).
-//! - `JayMind.tick`/`landed`/`hurt`/`screech` → [`jay::JayMind`] over [`jay::JayBody`] (the routes of `JayFlight`).
+//! - `JayMind.tick`/`landed`/`hurt`/`screech` → [`jay::JayMind`] over [`jay::JayBody`]; `JayFlight.flyTo`/`tick`/`stop`
+//!   → [`jay_flight::JayFlight`] (the game moves the body by the velocity of each tick).
 //! - `ForestGroundNavigation` (no node on leaves), `PolishAnimal.stepOffLeaves`/`jumpFromGround`, `TreeMotion`,
-//!   `JayFlight.flyTo/move` stay in the game ([`world::Block::leaves`] is the test they use).
+//!   `JayFlight.move` stay in the game ([`world::Block::leaves`] is the test they use).
 //!
 //! **Sounds.**
 //! - `RoeDeer.onFlightStart` (bark, `polishforests:entity.roe_deer.bark`) → [`roe_deer::BarkState::on_flight_start`].
@@ -105,6 +107,7 @@ pub mod geo;
 pub mod habitat;
 pub mod herd;
 pub mod jay;
+pub mod jay_flight;
 pub mod live;
 pub mod profile;
 pub mod random;

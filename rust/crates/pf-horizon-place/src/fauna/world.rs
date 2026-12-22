@@ -179,7 +179,28 @@ pub trait FaunaWorld {
     /// Whether a block collides with the box (`!noCollision(box)`; `TreeSpace.collision != null`, which also counts a
     /// fluid and an unloaded chunk); the leaves skipped with `through_leaves`.
     fn box_blocked(&self, b: &Aabb, through_leaves: bool) -> bool;
+    /// `LivingEntity.hasLineOfSight`: no collision shape of a block lies between two eye points (within
+    /// [`SIGHT_RANGE`] blocks). The game answers with its own ray cast; this default samples the segment every
+    /// [`SIGHT_STEP`] blocks against the blocks' collision tops (a block counts over its whole width).
+    fn sight_clear(&self, from: Vec3, to: Vec3) -> bool {
+        let way = to.sub(from);
+        let length = way.length();
+        if length > SIGHT_RANGE {
+            return false;
+        }
+        let n = ((length / SIGHT_STEP).ceil() as i32).max(1);
+        (0..=n).all(|k| {
+            let p = from.add(way.scale(f64::from(k) / f64::from(n)));
+            let [x, y, z] = p.block();
+            !self.block(x, y, z).collision_top.is_some_and(|top| p.y - f64::from(y) < top)
+        })
+    }
 }
+
+/// The longest line of sight (blocks; `LivingEntity.hasLineOfSight`).
+pub const SIGHT_RANGE: f64 = 128.0;
+/// The step (blocks) of the samples of [`FaunaWorld::sight_clear`]'s default.
+pub const SIGHT_STEP: f64 = 0.2;
 
 /// `FaunaHabitat.surface`: the habitat biome at the surface of a column (the top of `MOTION_BLOCKING_NO_LEAVES`).
 pub fn surface(w: &dyn FaunaWorld, x: i32, z: i32) -> Option<HabitatBiome> {

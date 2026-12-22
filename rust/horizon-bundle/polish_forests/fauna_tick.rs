@@ -1,9 +1,10 @@
 // HEAD helper of [[injection]] "fauna_tick" (hook `level_tick_post` v1, horizon-client): one tick of the mod's animals
-// in the overworld (R7-2, R8b-2, R7-3a; docs/rust-horizon/02-adapter.md sections 26, 28 and 30). The snapshot (the
-// players, the animals: vanilla mobs named `polishforests:<species>|...`, polish_forests::place::fauna::body) goes to
-// `polish_forests::fauna::tick`; its commands are applied here: summon a body, rename, push, remove, walk a path,
-// stop, look, jump, set the age, play a sound, set a block. The bodies of the roe deer and the wild boar are the
-// mod's: their vanilla goals are taken away here and they move only as the commands say.
+// in the overworld (R7-2, R8b-2, R7-3a, R7-3b; docs/rust-horizon/02-adapter.md sections 26, 28, 30 and 32). The
+// snapshot (the players, the animals: vanilla mobs named `polishforests:<species>|...`,
+// polish_forests::place::fauna::body) goes to `polish_forests::fauna::tick`; its commands are applied here: summon a
+// body, rename, push, fly by a velocity, put at a place, remove, walk a path, stop, look, jump, set the age, play a
+// sound, set a block. The bodies of the roe deer, the wild boar and the Eurasian jay are the mod's: their vanilla
+// goals are taken away here and they move only as the commands say.
 fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     use horizon_world::worldgen::generator::polish_forests::{fauna, place::fauna as pf};
     if dimension != "minecraft:overworld" || !game.native_on("polishforests") {
@@ -19,13 +20,7 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
         }
     }
     let players = players(game);
-    for m in game.mobs.iter_mut().filter(|m| !m.removed && m.alive()) {
-        if let Some(species) = m.custom_name.as_deref().and_then(pf::body::species_of)
-            && pf::live::ground(species)
-        {
-            own_body(m, species);
-        }
-    }
+    own_bodies(game);
     // A body that died is seen once more, the tick its death begins (`death_time` 1), for its death sound.
     let bodies: Vec<pf::live::Body> = game
         .mobs
@@ -70,7 +65,25 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
         fauna::tick(&input, &w, &|x, _y, z| ticking(x, z))
     };
     if !commands.is_empty() {
+        let spawned = commands.iter().any(|c| matches!(c, pf::live::Command::Spawn { .. }));
         apply(game, dimension, commands);
+        // A body summoned in this tick is the mod's before its first tick, where the game has it by now.
+        if spawned {
+            own_bodies(game);
+        }
+    }
+}
+
+/// Every living body of a species with its own mind is made the mod's (each tick: see [`own_body`]).
+fn own_bodies(game: &mut crate::game::Game<'_>) {
+    use horizon_world::worldgen::generator::polish_forests::place::fauna as pf;
+    for m in game.mobs.iter_mut().filter(|m| !m.removed && m.alive()) {
+        let Some(species) = m.custom_name.as_deref().and_then(pf::body::species_of) else { continue };
+        if pf::live::ground(species) {
+            own_body(m, species);
+        } else if pf::live::flies(species) {
+            own_jay(m, species);
+        }
     }
 }
 
@@ -78,13 +91,77 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
 /// goals come back whenever the game builds the mob anew (a load from the save), the attributes and the loot table
 /// stay in its save.
 fn own_body(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen::generator::polish_forests::place::fauna::profile::Species) {
-    use horizon_client::mobs::finalize::{self, Attr};
-    use horizon_client::mobs::path::PathType;
     // The goals of the cow and the pig (mobs/farm.rs): panic, breed, tempt, follow the parent, stroll, look around.
     // The mind of the mod does all of it (or Java has none of it: no breeding, no following of food); only the
     // floating in water stays (Java: `FloatToSurfaceOfFluid`). The path of a vanilla goal is dropped once.
     const VANILLA: [&str; 7] = ["Panic", "Breed", "Tempt", "FollowParent", "Stroll", "LookAtPlayer", "RandomLookAround"];
-    if VANILLA.iter().any(|g| m.ai.goals.has(g)) {
+    drop_goals(m, &VANILLA);
+    own_traits(m, species);
+}
+
+/// The vanilla body of a Eurasian jay (a parrot) made the mod's own, each tick it is not (see [`own_body`]): no goal
+/// of the parrot is left, it walks and steers as a ground animal (Java's jay has the default navigation and move
+/// control: its flight is the mod's own motion, `Command::Fly`), and its box is the jay's.
+fn own_jay(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen::generator::polish_forests::place::fauna::profile::Species) {
+    use horizon_client::mobs::control::{MoveKind, Operation};
+    use horizon_client::mobs::finalize::{self, Attr};
+    use horizon_client::mobs::nav::NavKind;
+    use std::sync::{Arc, Mutex};
+    // The goals of the parrot (mobs/tame.rs `register_parrot`): panic, look at a player, sit when told, follow its
+    // owner, wander by flight, land on its owner's shoulder, follow other mobs (to imitate them). The jay of Java
+    // has none of it (not tameable; `fauna_interact.rs` keeps the taming seeds away); the floating in water stays
+    // (Java: `FloatToSurfaceOfFluid`). Without `LandOnOwnersShoulder` it never rides a shoulder, and it is no one's
+    // to sit; the parrot's dance at a jukebox only poses the vanilla model, which is not drawn, and it imitates no
+    // mob because the body is silent.
+    const VANILLA: [&str; 7] = ["TamePanic", "LookAtPlayer", "SitWhenOrdered", "FollowOwner", "ParrotWander", "LandOnOwnersShoulder", "FollowMobGoal"];
+    drop_goals(m, &VANILLA);
+    // The parrot's flying navigation and move control (which would also switch its gravity off while it flies a
+    // path): the hops of the jay are paths on the ground.
+    if m.ai.nav.kind != NavKind::Ground {
+        m.nav_stop();
+        m.ai.nav.kind = NavKind::Ground;
+    }
+    if m.ai.mov.kind != MoveKind::Ground {
+        m.ai.mov.kind = MoveKind::Ground;
+        m.ai.mov.operation = Operation::Wait;
+        m.no_gravity = false;
+    }
+    // The jay's box (0.4 x 0.3, the eyes at 0.25) instead of the parrot's (0.5 x 0.9): the perches and the routes
+    // are planned for it. The game reads the box from the mob's type each time, so the body gets its own copy of the
+    // type with the jay's size; one copy serves every jay.
+    let e = species.entity();
+    let (width, height, eye) = (f64::from(e.width), f64::from(e.height), f64::from(e.eye_height));
+    if m.kind.width != width || m.kind.height != height || m.kind.eye_height != eye {
+        type Kind = Arc<horizon_client::mobs::MobType>;
+        static SIZED: Mutex<Option<(Kind, Kind)>> = Mutex::new(None);
+        let mut sized = SIZED.lock().unwrap_or_else(|p| p.into_inner());
+        let jay = match sized.as_ref().filter(|(from, _)| Arc::ptr_eq(from, &m.kind)) {
+            Some((_, jay)) => jay.clone(),
+            None => {
+                let mut kind = (*m.kind).clone();
+                kind.width = width;
+                kind.height = height;
+                kind.eye_height = eye;
+                let jay = Arc::new(kind);
+                *sized = Some((m.kind.clone(), jay.clone()));
+                jay
+            }
+        };
+        m.kind = jay;
+    }
+    own_traits(m, species);
+    // `Attributes.FLYING_SPEED` of `EurasianJay.createAttributes` (nothing reads it: the flight has its own speeds).
+    if let Some(speed) = species.attributes().flying_speed
+        && finalize::base_value(m, Attr::FlyingSpeed) != speed
+    {
+        finalize::set_base(m, Attr::FlyingSpeed, speed);
+    }
+}
+
+/// Takes the vanilla goals away from a body that has one of `vanilla`: the game gives them back whenever it builds
+/// the mob anew. Only the floating in water stays; the path of a vanilla goal is dropped once.
+fn drop_goals(m: &mut horizon_client::mobs::Mob, vanilla: &[&str]) {
+    if vanilla.iter().any(|g| m.ai.goals.has(g)) {
         m.ai.goals.clear();
         m.ai.targets.clear();
         m.ai.goals.add(0, horizon_client::mobs::goals::Float);
@@ -93,6 +170,12 @@ fn own_body(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen:
         m.ai.panicking = false;
         m.nav_stop();
     }
+}
+
+/// What every body of the mod's own gets of its species: no path through water, the attributes, no vanilla loot.
+fn own_traits(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen::generator::polish_forests::place::fauna::profile::Species) {
+    use horizon_client::mobs::finalize::{self, Attr};
+    use horizon_client::mobs::path::PathType;
     // `setPathfindingMalus(PathType.WATER, -1)`: no path leads through water.
     if m.malus(PathType::Water) != -1.0 {
         m.set_malus(PathType::Water, -1.0);
@@ -114,7 +197,7 @@ fn own_body(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen:
         finalize::set_base(m, Attr::FollowRange, a.follow_range);
     }
     // Java ships no loot table for its animals: nothing drops but experience. The table of the species' own name
-    // (none exists) instead of the cow's leather and beef.
+    // (none exists) instead of the cow's leather and beef (or the parrot's feathers).
     if m.extra.death_loot_table.is_none() {
         m.extra.death_loot_table = Some(format!("polishforests:entities/{}", species.profile().species));
     }
@@ -205,6 +288,34 @@ fn apply(
                     }
                 }
                 game.native_push_mob(dimension, id, [velocity.x, velocity.y, velocity.z]);
+            }
+            Command::Fly { id, velocity, yaw } => {
+                // The velocity of the body's next move (`setDeltaMovement`): the game's tick moves the body by it
+                // with collisions, and only then lets gravity and drag change it; the next `Fly` replaces that.
+                // No path beside the flight; the body, and the head with it, turned the way it flies.
+                let finite = velocity.x.is_finite() && velocity.y.is_finite() && velocity.z.is_finite();
+                if let Some(m) = game.mobs.iter_mut().find(|m| m.id == id && !m.removed).filter(|_| finite) {
+                    m.velocity = horizon_core::geometry::Vec3::new(velocity.x, velocity.y, velocity.z);
+                    m.fall_distance = 0.0;
+                    m.ai.nav.stop();
+                    if let Some(yaw) = yaw {
+                        m.yaw = yaw;
+                        m.body_yaw = yaw;
+                        m.head_yaw = yaw;
+                    }
+                }
+            }
+            Command::Place { id, at } => {
+                // `setPos` and `setDeltaMovement(ZERO)`: the end of a flight. Not a teleport for the eyes: the place
+                // of the last tick is kept, so a client draws the last step of the flight.
+                let finite = at.x.is_finite() && at.y.is_finite() && at.z.is_finite();
+                if let Some(m) = game.mobs.iter_mut().find(|m| m.id == id && !m.removed).filter(|_| finite) {
+                    m.position = horizon_core::geometry::Vec3::new(at.x, at.y, at.z);
+                    m.velocity = horizon_core::geometry::Vec3::new(0.0, 0.0, 0.0);
+                    m.fall_distance = 0.0;
+                    m.ai.nav.stop();
+                    m.needs_sync = true;
+                }
             }
             Command::Remove { id } => {
                 game.native_remove_mob(dimension, id);
@@ -433,6 +544,16 @@ impl horizon_world::worldgen::generator::polish_forests::place::fauna::world::Fa
             }
             block.has_fluid() || block.collision_top.is_some_and(|top| f64::from(y) + top > b.min.y)
         })
+    }
+
+    // `LivingEntity.hasLineOfSight`: the game's own ray against the blocks' collision shapes, eye to eye.
+    fn sight_clear(
+        &self,
+        from: horizon_world::worldgen::generator::polish_forests::place::fauna::Vec3,
+        to: horizon_world::worldgen::generator::polish_forests::place::fauna::Vec3,
+    ) -> bool {
+        use horizon_core::geometry::Vec3;
+        self.game.mob_world_base(&[]).line_of_sight(Vec3::new(from.x, from.y, from.z), Vec3::new(to.x, to.y, to.z))
     }
 }
 
