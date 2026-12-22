@@ -137,6 +137,7 @@ fn build(
     }
     let ids = if own { place::biomes::BiomeIds::Own } else { place::biomes::BiomeIds::VanillaStandIn };
     let with_caves = settings.caves;
+    let present_day = settings.agriculture;
     let world = shared.unwrap_or_else(|| Arc::new(place::world::PolandWorld::new(seed, settings)));
     // The world's own build is the one the running game reads; a repeated build (`hook`) leaves it alone.
     if primary {
@@ -154,7 +155,7 @@ fn build(
     let mapper = Arc::new(biome_mapper::PolandBiomes::new(world.clone(), ids, cave_climate));
     let decoration = Arc::new(feature::ChunkDecoration::new(world.clone(), blocks.clone()));
     let decoder = Arc::new(feature::PolandFeatures::new(decoration.clone()));
-    let vanilla = Pipeline::new_with_extensions(
+    let mut vanilla = Pipeline::new_with_extensions(
         data.clone(),
         seed,
         XoroshiroRandom::new(seed),
@@ -165,6 +166,22 @@ fn build(
         Some(mapper),
         Some(decoder),
     )?;
+    // Java `PolandChunkGenerator.structureBiomes`: in the present-day mode a village does not start in a forest. The
+    // start biomes of the villages lose the forests here, so generation, `/locate` and `/place` read one rule.
+    if present_day
+        && own
+        && let Some(structures) = vanilla.structures.as_mut()
+    {
+        let forests: BTreeSet<BiomeId> = place::biomes::forests().iter().filter_map(|b| data.biome_id(b)).collect();
+        for def in structures.registry.structures.iter_mut().filter(|def| place::biomes::is_village(&def.name)) {
+            def.biomes.retain(|b| !forests.contains(b));
+        }
+    }
+    // The biomes the source can give (Java `possibleBiomes`): ours, and the cave biomes in a world with caves.
+    let mut possible: BTreeSet<BiomeId> = place::biomes::possible(ids).iter().filter_map(|b| data.biome_id(b)).collect();
+    if with_caves {
+        possible.extend(place::cave_biomes::KEYS.iter().filter_map(|b| data.biome_id(b)));
+    }
     let level = SeededPipeline::level(&vanilla);
     // The vanilla caves (step J1, 02-adapter.md section 17) when the world's settings have them.
     let caves = if with_caves {
@@ -187,7 +204,7 @@ fn build(
     };
     let terrain = terrain::PolandTerrain::new(world, blocks, data, ids, level).map_err(resource)?;
     Ok(OverworldGenerator {
-        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own, caves, sulfur }),
+        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own, caves, sulfur, possible }),
         noise_clamped,
     })
 }
@@ -204,6 +221,8 @@ struct PolandPipeline {
     caves: Option<caves::PolandCaves>,
     /// The rock bands of the sulfur caves (step J2), with the cave biomes.
     sulfur: Option<caves::SulfurBands>,
+    /// The biomes the world's source can give (Java `possibleBiomes`), for the structures that cannot start here.
+    possible: BTreeSet<BiomeId>,
 }
 
 impl PolandPipeline {
@@ -389,7 +408,24 @@ impl SeededPipeline for PolandPipeline {
         radius: i32,
         skip: &dyn Fn(&str, ChunkPos) -> bool,
     ) -> Option<(String, [i32; 3])> {
-        self.vanilla.structures.as_ref()?.locate(&mut PolandQueries::new(self, worker), names, from, radius, skip)
+        // Java `findNearestMapStructure`: without the structures that cannot start in this world (a taiga village in
+        // the present-day mode, the ancient city without caves), whose search would scan every cell of the radius.
+        let structures = self.vanilla.structures.as_ref()?;
+        let kept: Vec<String> = names
+            .iter()
+            .filter(|name| {
+                let bare = |n: &str| n.strip_prefix("minecraft:").map(str::to_string).unwrap_or_else(|| n.to_string());
+                match structures.registry.structures.iter().find(|def| bare(&def.name) == bare(name)) {
+                    Some(def) => place::biomes::can_start(&def.biomes, &self.possible),
+                    None => true,
+                }
+            })
+            .cloned()
+            .collect();
+        if kept.is_empty() {
+            return None;
+        }
+        structures.locate(&mut PolandQueries::new(self, worker), &kept, from, radius, skip)
     }
     fn set_old_world(&self, world: Arc<dyn super::super::blending::OldWorld>) {
         SeededPipeline::set_old_world(&self.vanilla, world)

@@ -62,7 +62,16 @@ hook = "frame"
 hook_version = 1
 kind = "HEAD"
 helper = "polish_forests/register_preset.rs"
-bindings = [{ name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" }]
+bindings = [{ name = "game", ty = "&crate::game::Game<'_>", value = "&*self" }]
+
+# The same on a dedicated server, which has no frame: before it resolves `level-type` for a new world
+# (`level-type=polishforests:poland` in server.properties). Revision-pinned like "shape".
+[[injection]]
+id = "preset_dedicated"
+target = "horizon_client::game::dedicated::Game<'_>::write_world_gen"
+kind = "HEAD"
+helper = "polish_forests/register_preset.rs"
+bindings = [{ name = "game", ty = "&crate::game::Game<'_>", value = "self" }]
 
 # A saved world of one of our world types is that world type again on Re-Create (the pinned `of_generator` stops at the
 # vanilla `settings` name our stem keeps). Revision-pinned like "shape".

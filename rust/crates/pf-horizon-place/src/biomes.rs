@@ -71,6 +71,32 @@ pub fn possible(ids: BiomeIds) -> Vec<String> {
     out
 }
 
+/// The structures of the vanilla tag `#minecraft:village` (26.3).
+pub const VILLAGES: [&str; 5] = [
+    "minecraft:village_plains",
+    "minecraft:village_desert",
+    "minecraft:village_savanna",
+    "minecraft:village_snowy",
+    "minecraft:village_taiga",
+];
+
+/// Whether a structure is a village (`structure.is(StructureTags.VILLAGE)`).
+pub fn is_village(structure: &str) -> bool {
+    VILLAGES.iter().any(|v| *v == structure || v.strip_prefix("minecraft:") == Some(structure))
+}
+
+/// The mod's biome tag `polishforests:forests` (datagen `ModBiomeTagProvider`: the forest habitats): in the
+/// present-day mode a village does not start in one of them (Java `PolandChunkGenerator.structureBiomes`).
+pub fn forests() -> Vec<String> {
+    HabitatBiome::ALL.iter().copied().filter(|b| b.is_forest()).map(own_id).collect()
+}
+
+/// Java `PolandChunkGenerator.canStart`: whether a structure whose start biomes are `biomes` (after the village rule)
+/// can start anywhere in a world whose biome source gives `possible`.
+pub fn can_start<T: Ord>(biomes: &std::collections::BTreeSet<T>, possible: &std::collections::BTreeSet<T>) -> bool {
+    !biomes.is_disjoint(possible)
+}
+
 /// The habitat biome sampled for a quart column: the Java biome source classifies the column through its centre
 /// (block `quart * 4 + 2`), at the top of the world, for every quart of the column.
 pub fn quart_center(quart: i32) -> i32 {
@@ -99,6 +125,37 @@ mod tests {
         for &b in HabitatBiome::ALL {
             assert!(dir.join(format!("{}.json", b.id())).is_file(), "no generated biome for {}", own_id(b));
         }
+    }
+
+    #[test]
+    fn the_forests_are_the_generated_tag() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../src/main/generated/data/polishforests/tags/worldgen/biome/forests.json");
+        let tag: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let mut tagged: Vec<String> = tag["values"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+        let mut ours = forests();
+        tagged.sort();
+        ours.sort();
+        assert_eq!(ours, tagged);
+        assert!(is_village("minecraft:village_taiga") && !is_village("minecraft:pillager_outpost"));
+    }
+
+    #[test]
+    fn a_taiga_village_cannot_start_in_present_day_poland() {
+        use std::collections::BTreeSet;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../src/main/generated/data/minecraft/tags/worldgen/biome/has_structure");
+        let biomes = |name: &str| -> BTreeSet<String> {
+            let tag: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap();
+            tag["values"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect()
+        };
+        let possible: BTreeSet<String> = possible(BiomeIds::Own).into_iter().collect();
+        let forests = forests();
+        let narrowed = |name: &str| -> BTreeSet<String> { biomes(name).into_iter().filter(|b| !forests.contains(b)).collect() };
+        // Natural mode: both villages can start. Present day: every biome of the taiga village is a forest.
+        assert!(can_start(&biomes("village_taiga.json"), &possible));
+        assert!(!can_start(&narrowed("village_taiga.json"), &possible));
+        assert!(can_start(&narrowed("village_plains.json"), &possible));
     }
 
     #[test]

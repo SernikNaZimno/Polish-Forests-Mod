@@ -121,15 +121,14 @@ mogą zapisać (cztery kierunki, obie połowy, z wodą i bez, forma jednoblokowa
 3. **Dalekie próbkowanie i LOD.** Próbka bez półki brzegowej, mikroreliefu i rozmycia gleb, więc daleki teren
    różni się w szczegółach od chunków. Woda w LOD to tylko lustro.
 4. **Struktury.** Rozwiązane: dopasowanie terenu w sekcji 21, wysokości startów z naszego terenu w sekcji 29.
-5. **Jaskinie.** Brak wycinaczy, jaskiń szumowych i akwiferów. Ustawienie `caves` jest czytane, ale nie działa (R5d).
+5. **Jaskinie.** Rozwiązane w sekcjach 17 i 20.
 6. **Wydajność.** Plan chunka liczy próbkę modelu i klasyfikację dla 256 kolumn. `BlockKey` alokuje się przy
    każdym bloku obiektu, ale stany są w pamięci podręcznej. Biomy kwartów mają pamięć podręczną. Pomiar dopiero w
    grze.
 7. **`arbitrary_precision`** (rozwiązane w R5b). `pf-core` czyta dane moda przez `pf_core::json` na `RawValue`
    (cecha `raw_value`, którą Horizon i tak włącza): liczby zachowują tekst i floaty liczy `str::parse::<f32>` jak
    `Float.parseFloat`. Złote testy `pf-core` są bit w bit jak przedtem.
-8. **Serwer dedykowany.** Rejestracja presetu jest w kliencie. Serwer czyta pień z `level.dat`, a ścieżka
-   `server.properties` dla presetu nie jest sprawdzona.
+8. **Serwer dedykowany.** Rozwiązane w sekcji 29 (rejestracja typów świata przed odczytem `level-type`), bez gry.
 9. **Zapis bez modu.** Pień ma `settings: minecraft:overworld`, więc świat otwarty bez pakietu dostanie teren
    wanilii na nowych chunkach. Bez ostrzeżenia, ale też bez awarii.
 10. **Etykieta presetu** to klucz tłumaczenia (`generator.polishforests.poland`), który musi być w plikach języków
@@ -473,10 +472,9 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - głazy Tatr: 4 i nie nad jaskinią;
   - mieszanie gleb: 1.
 - **Pominięte:**
-  - filtr `polishforests:cave_opening`: dane moda go nie używają;
-  - reguła Javy „w trybie *present day* bez wiosek w lasach” i wyszukiwanie `/locate` bez struktur niemożliwych w tym
-    świecie: Horizon nie daje hooka na predykat biomu startu. Wioski idą za tagami `has_structure` z paczki świata.
-    Starożytne miasto bez jaskiń i tak nie powstaje (brak biomu deep dark).
+  - filtr `polishforests:cave_opening`: dane moda go nie używają.
+- Reguła Javy „w trybie *present day* bez wiosek w lasach” i `/locate` bez struktur niemożliwych w tym świecie:
+  zrobione w sekcji 29.
 - **Niesprawdzone bez gry:** wygląd wiosek na zboczach, czy referencje Horizon obejmują wszystkie elementy w zasięgu brody.
 - `pack.py`: zmienna `PF_PACK_SKIP` pomija w kontroli wskazane moduły (praca w toku).
 
@@ -812,6 +810,15 @@ ze źródłami Horizon 62e533e. Poniżej to, co znalazły, i co zmieniono. Wszys
     - przybliżenie: bez jaskiń kolumny (Java obniża wierzch nad otwartą jaskinią).
   - **Re-Create.** `WorldPreset::of_generator` kończył na `settings: "minecraft:overworld"` i dawał *Default*.
     Wstrzyknięcie `preset_of` (`preset_of_generator.rs`) pyta najpierw nasze rozpoznawanie.
+  - **Wioski w trybie współczesnym** (Java `structureBiomes`, `canStart`, `findNearestMapStructure`):
+    - przy `agriculture` wioski (`#minecraft:village`) tracą z biomów startu lasy moda (`polishforests:forests`), więc
+      generacja, `/locate` i `/place` czytają jedną regułę;
+    - `/locate` pomija struktury, które w tym świecie nie mogą powstać (wioska tajgowa w trybie współczesnym,
+      starożytne miasto bez jaskiń), zamiast przeszukiwać cały promień;
+    - testy: lista lasów równa tagowi z datagenu, wioska tajgowa nie ma biomu startu.
+  - **Serwer dedykowany.** Serwer nie ma klatek, a `level-type` czyta przed pierwszym tickiem. Wstrzyknięcie
+    `preset_dedicated` rejestruje typy świata w `dedicated::write_world_gen`, więc
+    `level-type=polishforests:poland` w `server.properties` działa.
 - **Bloki, pory roku, komendy.**
   - **Poziom uprawnień.** Horizon sprawdza poziom dla korzenia komendy (najniższy z jej użyć). `commands::perform` i
     `commands::fauna` sprawdzają teraz poziom każdej podkomendy same.

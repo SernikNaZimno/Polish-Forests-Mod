@@ -189,14 +189,14 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | zrobione (R5c-2, paczka danych świata), niesprawdzone w grze |
 | 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2), głazy narzutowe (R5c-3b); cechy jaskiń z jaskiniami (R5d-2) |
 | 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | zrobione (R5d-2a, R5d-2b), niesprawdzone w grze |
-| 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3), bez reguły wiosek *present day*; niesprawdzone w grze |
+| 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3; wysokości startów i reguła wiosek *present day* w 02-adapter.md sekcja 29); niesprawdzone w grze |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | zrobione jako plik konfiguracji (R5d-4): Horizon nie ma edytora typu świata moda |
 | 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | zrobione (R6a-1, R6a-2): wzrost, siekiera, liście, borówki; pień bez ramion do sąsiadów; niesprawdzone w grze |
 | 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | kalendarz, owoce i kolor liści biomów (R6b-1, R6b-2); bez koloru na gatunek, faz liści i opadania liści (Horizon); niesprawdzone w grze |
 | 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | zrobione (R6c-1, R6c-2), reguła jako przełącznik w pliku konfiguracji; niesprawdzone w grze |
 | 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | logika (R7-1); w świecie (R7-2): ciała wanilii z modelami GeckoLib, spawn przy generacji i spawner, ucieczka, alarmy, głosy, buchtowanie, reguły jako przełączniki w pliku konfiguracji; bez stad, trybu drzewa wiewiórki, tras sójki, kąpieli w błocie i żaby moda; niesprawdzone w grze |
-| 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | zrobione (R8a-1–R8a-3); `fauna` liczy zwierzęta wanilii, dopóki fauna moda nie żyje w świecie (R7-2) |
-| 15 | Typ świata *Default + Polish Forests* | zrobione (R8b, 02-adapter.md sekcja 27), sprawdzone kontrolą typów i testami, nie w grze; bez komend, F3, fauny i dźwięku lasu w tym typie świata |
+| 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | zrobione (R8a-1–R8a-3); `fauna` liczy zwierzęta moda jako ich gatunki (R8b-2) |
+| 15 | Typ świata *Default + Polish Forests* | zrobione (R8b, R8b-2; 02-adapter.md sekcje 27 i 28) z komendami, fauną i dźwiękiem lasu; sprawdzone kontrolą typów i testami, nie w grze; bez linii F3 (jak w Javie) |
 
 ## 7. Dziennik
 
