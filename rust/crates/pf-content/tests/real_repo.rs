@@ -21,6 +21,45 @@ fn vanilla_jar() -> Option<PathBuf> {
     jar.is_file().then_some(jar)
 }
 
+/// The constants of a Java enum file: the lines `\tNAME(` of its body.
+fn enum_constants(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix('\t'))
+        .filter_map(|line| line.split_once('(').map(|(name, _)| name))
+        .filter(|name| !name.is_empty() && name.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
+        .collect()
+}
+
+/// The map colours of the wood are Java's: the tables of `mapping` against `TreeTrunk.java`, `StrippedTrunk.java` and
+/// `WoodSet.java`, row by row and in the enums' order.
+#[test]
+fn the_wood_map_colors_are_javas() {
+    use pf_content::mapping::{TRUNK_BARE, TRUNK_BARK, WOOD_SET_TRUNKS};
+    let java = |name: &str| std::fs::read_to_string(repo().join("src/main/java/pl/polishforests/block").join(name)).unwrap();
+    let color_after = |text: &str, start: &str| -> String {
+        let at = text.find(start).unwrap_or_else(|| panic!("missing {start}"));
+        let rest = &text[at + start.len()..];
+        let rest = &rest[rest.find("MapColor.").expect("a map colour") + "MapColor.".len()..];
+        rest.chars().take_while(|c| c.is_ascii_uppercase() || *c == '_').collect()
+    };
+    let trunks = java("TreeTrunk.java");
+    assert_eq!(enum_constants(&trunks), TRUNK_BARK.iter().map(|(name, _, _)| *name).collect::<Vec<_>>());
+    for (name, id, color) in TRUNK_BARK {
+        assert_eq!(color_after(&trunks, &format!("\t{name}(\"{id}\", ")), *color, "{name}");
+    }
+    let stripped = java("StrippedTrunk.java");
+    assert_eq!(enum_constants(&stripped), TRUNK_BARE.iter().map(|(name, _)| *name).collect::<Vec<_>>());
+    for (name, color) in TRUNK_BARE {
+        assert_eq!(color_after(&stripped, &format!("\t{name}(TreeTrunk.{name}, ")), *color, "{name}");
+    }
+    let sets = java("WoodSet.java");
+    assert_eq!(enum_constants(&sets), WOOD_SET_TRUNKS.iter().map(|(_, name)| *name).collect::<Vec<_>>());
+    for (prefix, name) in WOOD_SET_TRUNKS {
+        let row = format!("\t{name}(\"{prefix}\", TreeTrunk.{name}, StrippedTrunk.{name}, ");
+        assert!(sets.contains(&row), "{row}");
+    }
+}
+
 fn count_files(dir: &Path, suffix: &str) -> usize {
     pf_content::files::walk(dir).unwrap().iter().filter(|p| p.ends_with(suffix)).count()
 }

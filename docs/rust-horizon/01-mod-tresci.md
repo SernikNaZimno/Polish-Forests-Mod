@@ -134,15 +134,20 @@ ma typów żywych bytów, więc użycie jaja obsługuje mod natywny (bez niego j
 1. **Tekstury pochodne.** Rozwiązane lokalnie przez D-RH4 (sekcja wyżej): z `--vanilla-jar`/`--vanilla-assets`
    brakuje już tylko 30 tekstur bytów łodzi, bo łodzie z moda są dębowymi łodziami szablonu. Własne typy łodzi da
    dopiero mod natywny. Bez flagi 165 tekstur modeli zostaje brakujących, jak wcześniej.
-2. Pory roku: fazy liści, krzywe koloru gatunków, opadanie liści, fazy runa (R6). Na razie liście barwi kolor
-   listowia biomu z szablonu.
-3. Wzrost sadzonek w drzewa planera (losowe ticki są wyłączone, ale mączka kostna wciąż wyhoduje dąb z wanilii),
-   dojrzewanie i zbiór borówek, okorowywanie siekierą i przerzedzanie pni, ramiona pni do sąsiadów, leżące nabiegi
-   (tu przybliżone pudełkiem pnia), podpora chmielu, cząstki mrówek.
-4. Generacja świata (R5), fauna i jaja spawnu (R7), reguły dźwięków otoczenia (dźwięki są w modzie, ale nic ich nie
-   odtwarza).
-5. Kolory mapy drewna według gatunku (na razie dębowe). Tło edytora znaków jest dębowe tylko w budowie bez
-   tekstur pochodnych.
+2. Pory roku. Mod natywny robi fazy runa, zrzucanie i odrastanie liści oraz sezonowy kolor listowia biomu
+   (`02-adapter.md`, sekcje o R6). Zostaje granica Horizon: kolor liści osobno dla gatunku i cząstki opadających
+   liści (silnik nie ma haków na barwę bloku ani cząstki z modu treści).
+3. Zachowania bloków. Mod natywny robi wzrost sadzonek w drzewa planera (także po mączce kostnej), dojrzewanie i
+   zbiór borówek, okorowywanie i przerzedzanie pni siekierą. Zostają granice kształtu bloku w modzie treści: ramiona
+   pni do sąsiadów, leżące nabiegi (tu przybliżone pudełkiem pnia), podpora chmielu, a także cząstki mrówek.
+4. Generacja świata (R5), fauna (R7) i reguły dźwięków otoczenia są w modzie natywnym. Bez niego mod treści daje
+   same bloki i przedmioty, a jaja spawnu nic nie robią.
+5. Kolory mapy drewna są według gatunku (od 2026-12-22): pień i nabieg mają kolor kory, pień okorowany kolor
+   gołego drewna, w zestawie drewna blok „drewno" ma kolor kory, a kłoda, deski i wyroby kolor gołego drewna
+   (tabele `mapping::TRUNK_BARK`, `TRUNK_BARE`, `WOOD_SET_TRUNKS`, test `the_wood_map_colors_are_javas` porównuje
+   je z `TreeTrunk.java`, `StrippedTrunk.java` i `WoodSet.java`). Granica: kłoda w Javie ma dwa kolory (goły przekrój
+   na stojącej, kora na leżącej), a blok modu treści jeden, więc bierze kolor stojącej.
+   Tło edytora znaków jest dębowe tylko w budowie bez tekstur pochodnych.
    Palność, kompost i paliwo zależą od tego, czy Horizon kopiuje wiersze szablonu (niesprawdzone).
 
 Pominięte wejścia (szczegóły w raporcie): `worldgen` i tagi biomów (R5), `sereneseasons` (obca przestrzeń nazw),

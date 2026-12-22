@@ -293,6 +293,154 @@ pub fn template(kind: Kind) -> &'static Template {
 /// The Tatra rocks with their map colours (MapColor ids: STONE 11, COLOR_GRAY 21, TERRACOTTA_WHITE 36, QUARTZ 14).
 const ROCKS: &[(&str, u8)] = &[("tatra_granite", 11), ("gneiss", 21), ("limestone", 36), ("dolomite", 14)];
 
+/// Vanilla 26.3 `MapColor` ids of the names the mod's wood uses.
+pub fn map_color_id(name: &str) -> Option<u8> {
+    Some(match name {
+        "SAND" => 2,
+        "STONE" => 11,
+        "WOOD" => 13,
+        "QUARTZ" => 14,
+        "COLOR_ORANGE" => 15,
+        "COLOR_GRAY" => 21,
+        "COLOR_LIGHT_GRAY" => 22,
+        "COLOR_BROWN" => 26,
+        "PODZOL" => 34,
+        "TERRACOTTA_WHITE" => 36,
+        "TERRACOTTA_ORANGE" => 37,
+        "TERRACOTTA_PINK" => 42,
+        "TERRACOTTA_GRAY" => 43,
+        "TERRACOTTA_LIGHT_GRAY" => 44,
+        "TERRACOTTA_BROWN" => 48,
+        "TERRACOTTA_BLACK" => 51,
+        _ => return None,
+    })
+}
+
+/// The thin trunks (Java `TreeTrunk`): enum name, block id, the map colour of the bark.
+pub const TRUNK_BARK: &[(&str, &str, &str)] = &[
+    ("SCOTS_PINE", "scots_pine_trunk", "COLOR_BROWN"),
+    ("SCOTS_PINE_UPPER", "scots_pine_upper_trunk", "COLOR_ORANGE"),
+    ("SPRUCE", "spruce_trunk", "PODZOL"),
+    ("BIRCH", "birch_trunk", "QUARTZ"),
+    ("OAK", "oak_trunk", "PODZOL"),
+    ("HORNBEAM", "hornbeam_trunk", "STONE"),
+    ("LINDEN", "linden_trunk", "COLOR_GRAY"),
+    ("BEECH", "beech_trunk", "COLOR_LIGHT_GRAY"),
+    ("ASH", "ash_trunk", "COLOR_GRAY"),
+    ("NORWAY_MAPLE", "norway_maple_trunk", "COLOR_GRAY"),
+    ("SCOTS_PINE_TRANSITION", "scots_pine_transition_trunk", "COLOR_BROWN"),
+    ("SCOTS_PINE_TRANSITION_UPPER", "scots_pine_transition_upper_trunk", "COLOR_ORANGE"),
+    ("BLACK_ALDER", "black_alder_trunk", "TERRACOTTA_BLACK"),
+    ("ELM", "elm_trunk", "TERRACOTTA_GRAY"),
+    ("FIR", "fir_trunk", "STONE"),
+    ("SYCAMORE_MAPLE", "sycamore_maple_trunk", "TERRACOTTA_LIGHT_GRAY"),
+    ("WHITE_WILLOW", "white_willow_trunk", "TERRACOTTA_BROWN"),
+    ("POPLAR", "poplar_trunk", "TERRACOTTA_LIGHT_GRAY"),
+    ("GRAY_ALDER", "gray_alder_trunk", "COLOR_LIGHT_GRAY"),
+    ("ROWAN", "rowan_trunk", "TERRACOTTA_LIGHT_GRAY"),
+    ("STONE_PINE", "stone_pine_trunk", "COLOR_GRAY"),
+    ("LARCH", "larch_trunk", "TERRACOTTA_BROWN"),
+];
+
+/// The stripped thin trunks (Java `StrippedTrunk`): the enum name of the trunk, the map colour of the bare wood.
+pub const TRUNK_BARE: &[(&str, &str)] = &[
+    ("SCOTS_PINE", "WOOD"),
+    ("SPRUCE", "PODZOL"),
+    ("BIRCH", "SAND"),
+    ("OAK", "WOOD"),
+    ("HORNBEAM", "QUARTZ"),
+    ("LINDEN", "SAND"),
+    ("BEECH", "TERRACOTTA_WHITE"),
+    ("ASH", "SAND"),
+    ("NORWAY_MAPLE", "SAND"),
+    ("BLACK_ALDER", "TERRACOTTA_ORANGE"),
+    ("ELM", "WOOD"),
+    ("FIR", "TERRACOTTA_WHITE"),
+    ("SYCAMORE_MAPLE", "SAND"),
+    ("WHITE_WILLOW", "TERRACOTTA_WHITE"),
+    ("POPLAR", "SAND"),
+    ("GRAY_ALDER", "TERRACOTTA_ORANGE"),
+    ("ROWAN", "TERRACOTTA_PINK"),
+    ("STONE_PINE", "TERRACOTTA_WHITE"),
+    ("LARCH", "TERRACOTTA_ORANGE"),
+];
+
+/// The wood sets (Java `WoodSet`): id prefix and the enum name of its trunk and stripped trunk.
+pub const WOOD_SET_TRUNKS: &[(&str, &str)] = &[
+    ("scots_pine", "SCOTS_PINE"),
+    ("hornbeam", "HORNBEAM"),
+    ("linden", "LINDEN"),
+    ("beech", "BEECH"),
+    ("ash", "ASH"),
+    ("norway_maple", "NORWAY_MAPLE"),
+    ("black_alder", "BLACK_ALDER"),
+    ("elm", "ELM"),
+    ("fir", "FIR"),
+    ("sycamore_maple", "SYCAMORE_MAPLE"),
+    ("white_willow", "WHITE_WILLOW"),
+    ("gray_alder", "GRAY_ALDER"),
+    ("rowan", "ROWAN"),
+    ("stone_pine", "STONE_PINE"),
+    ("larch", "LARCH"),
+];
+
+fn bark(trunk: &str) -> Option<u8> {
+    TRUNK_BARK.iter().find(|(name, _, _)| *name == trunk).and_then(|(_, _, color)| map_color_id(color))
+}
+
+fn bare(trunk: &str) -> Option<u8> {
+    TRUNK_BARE.iter().find(|(name, _)| *name == trunk).and_then(|(_, color)| map_color_id(color))
+}
+
+/// The map colour of a block of the mod's wood (Java `ModBlocks`): a trunk and a root flare take the bark of the
+/// trunk, a stripped trunk its bare wood; in a wood set the wood block takes the bark and the log, the stripped
+/// pillars, the planks and their products the bare wood. None for the rest (a button keeps the template's none).
+///
+/// A Java log has two colours, the bare wood on a standing log and the bark on a lying one; a content block has one,
+/// and takes the standing log's (what a map sees from above). The Scots pine's pillars were registered before the
+/// wood sets with vanilla's oak colours: its wood block is podzol and not the brown of its trunk.
+pub fn wood_map_color(kind: Kind, id: &str) -> Option<u8> {
+    match kind {
+        Kind::Trunk => TRUNK_BARK.iter().find(|(_, block, _)| *block == id).and_then(|(_, _, color)| map_color_id(color)),
+        Kind::RootFlare => {
+            let trunk = id.strip_suffix("_root_flare").map(|species| format!("{species}_trunk"))?;
+            TRUNK_BARK.iter().find(|(_, block, _)| *block == trunk).and_then(|(_, _, color)| map_color_id(color))
+        }
+        Kind::StrippedTrunk => {
+            let trunk = id.strip_prefix("stripped_")?;
+            TRUNK_BARK.iter().find(|(_, block, _)| *block == trunk).and_then(|(name, _, _)| bare(name))
+        }
+        Kind::Button => None,
+        Kind::Log
+        | Kind::Wood
+        | Kind::StrippedLog
+        | Kind::StrippedWood
+        | Kind::Planks
+        | Kind::Stairs
+        | Kind::Slab
+        | Kind::Fence
+        | Kind::FenceGate
+        | Kind::PressurePlate
+        | Kind::Door
+        | Kind::Trapdoor
+        | Kind::Sign
+        | Kind::WallSign
+        | Kind::HangingSign
+        | Kind::WallHangingSign
+        | Kind::Shelf => {
+            let path = id.strip_prefix("stripped_").unwrap_or(id);
+            let (prefix, trunk) =
+                WOOD_SET_TRUNKS.iter().find(|(prefix, _)| path.strip_prefix(prefix).is_some_and(|rest| rest.starts_with('_')))?;
+            match kind {
+                Kind::Wood if *prefix == "scots_pine" => map_color_id("PODZOL"),
+                Kind::Wood => bark(trunk),
+                _ => bare(trunk),
+            }
+        }
+        _ => None,
+    }
+}
+
 /// Classifies a block of the mod by its path. `ground` is [`crate::registry::parse_ground_plants`]'s result.
 pub fn classify(id: &str, ground: &BTreeMap<String, GroundKind>) -> Option<Kind> {
     if let Some(kind) = ground.get(id) {
@@ -368,6 +516,9 @@ pub fn property_overrides(kind: Kind, id: &str) -> serde_json::Map<String, serde
     let mut set = |k: &str, v: serde_json::Value| {
         p.insert(k.to_string(), v);
     };
+    if let Some(color) = wood_map_color(kind, id) {
+        set("map_color", json!(color));
+    }
     match kind {
         // A trunk is a vanilla log's strength and sound (ModBlocks.trunkProperties: 2.0, SoundType.WOOD) on the mangrove
         // roots' waterlogged, non-occluding class.
@@ -501,7 +652,31 @@ mod tests {
         assert_eq!(property_overrides(Kind::Rock, "limestone")["map_color"], 36);
         assert_eq!(property_overrides(Kind::Sapling, "oak_sapling")["random_ticks"], true);
         assert_eq!(property_overrides(Kind::BerryShrub, "bilberry")["random_ticks"], true);
-        assert!(property_overrides(Kind::Planks, "ash_planks").is_empty());
+        assert_eq!(trunk["map_color"], 34);
+        assert_eq!(property_overrides(Kind::StrippedTrunk, "stripped_birch_trunk")["map_color"], 2);
+        assert_eq!(property_overrides(Kind::RootFlare, "black_alder_root_flare")["map_color"], 51);
+        assert_eq!(property_overrides(Kind::Trunk, "scots_pine_transition_upper_trunk")["map_color"], 15);
+        // A wood set: the bark on the wood block, the bare wood on the rest; no colour on a button.
+        assert_eq!(property_overrides(Kind::Wood, "ash_wood")["map_color"], 21);
+        for (kind, id) in [
+            (Kind::Log, "ash_log"),
+            (Kind::StrippedLog, "stripped_ash_log"),
+            (Kind::StrippedWood, "stripped_ash_wood"),
+            (Kind::Planks, "ash_planks"),
+            (Kind::FenceGate, "ash_fence_gate"),
+            (Kind::WallHangingSign, "ash_wall_hanging_sign"),
+        ] {
+            assert_eq!(property_overrides(kind, id)["map_color"], 2, "{id}");
+        }
+        assert!(property_overrides(Kind::Button, "ash_button").is_empty());
+        // The prefix is the whole set name: the stone pine is not the Scots pine, whose wood block is podzol.
+        assert_eq!(property_overrides(Kind::Planks, "stone_pine_planks")["map_color"], 36);
+        assert_eq!(property_overrides(Kind::Planks, "scots_pine_planks")["map_color"], 13);
+        assert_eq!(property_overrides(Kind::Wood, "scots_pine_wood")["map_color"], 34);
+        // Every colour name of the tables has an id.
+        assert!(TRUNK_BARK.iter().all(|(_, _, c)| map_color_id(c).is_some()));
+        assert!(TRUNK_BARE.iter().all(|(_, c)| map_color_id(c).is_some()));
+        assert!(WOOD_SET_TRUNKS.iter().all(|(_, t)| bark(t).is_some() && bare(t).is_some()));
         let anthill = property_overrides(Kind::Anthill, "anthill");
         assert_eq!(anthill["requires_tool"], false);
         assert_eq!(anthill["random_ticks"], false);
