@@ -24,23 +24,69 @@ pub(super) fn hook(
     // world was created with our preset and saved no stem).
     let pack_stem: Option<Value> = data.dimensions.get(dimension).and_then(|json| serde_json::from_str(json).ok());
     let preset_stem = place::preset::preset_stem(preset);
-    let stem = pack_stem.as_ref().or(saved_stem).or(preset_stem.as_ref());
+    let own_stem = pack_stem.as_ref().or(saved_stem).or(preset_stem.as_ref());
+    let overworld = dimension == "minecraft:overworld";
+    // Horizon's far-decoration threads build the overworld's generator again from the first one's data and seed, with
+    // a bundled preset id and no saved stem (`for_dimension`): they get the stem of the world's own build (and its
+    // model), or their chunks would be a vanilla overworld drawn around ours.
+    let again = if overworld && own_stem.is_none() { built::again(data, seed) } else { None };
+    let primary = again.is_none();
+    let (stem, shared) = match &again {
+        Some((stem, world)) => (Some(stem), world.clone()),
+        None => (own_stem, None),
+    };
     // A new overworld: the running game's features no longer read the old one (our builds register theirs).
-    if dimension == "minecraft:overworld" {
+    if overworld && primary {
         commands::set_world(None);
+        built::forget();
     }
     match place::preset::gate(dimension, stem) {
         place::preset::Gate::Vanilla => ControlFlow::Continue(()),
         place::preset::Gate::Invalid(message) => ControlFlow::Break(Err(resource(message))),
         place::preset::Gate::Poland(settings) => {
             let stem = stem.cloned().unwrap_or(Value::Null);
-            ControlFlow::Break(build(data, seed, with_structures, &stem, settings))
+            ControlFlow::Break(build(data, seed, with_structures, &stem, settings, primary, shared))
         }
         // R8b (vanilla_pipeline.rs, 02-adapter.md section 27).
         place::preset::Gate::VanillaForests => {
             let stem = stem.cloned().unwrap_or(Value::Null);
-            ControlFlow::Break(build_vanilla_forests(data, seed, with_structures, &stem))
+            ControlFlow::Break(build_vanilla_forests(data, seed, with_structures, &stem, primary))
         }
+    }
+}
+
+/// The overworld of ours the game built from the world's own stem, for the builds Horizon repeats without one (the
+/// far-decoration threads, `hook`).
+mod built {
+    use super::place::world::PolandWorld;
+    use super::{Arc, GeneratorData, Value};
+    use std::sync::{Mutex, Weak};
+
+    struct Built {
+        data: Weak<GeneratorData>,
+        seed: i64,
+        stem: Value,
+        /// The model of a "Poland" world, shared by its repeated builds (it is the same for the same seed and settings).
+        world: Option<Arc<PolandWorld>>,
+    }
+
+    static BUILT: Mutex<Option<Built>> = Mutex::new(None);
+
+    pub(super) fn remember(data: &Arc<GeneratorData>, seed: i64, stem: &Value, world: Option<Arc<PolandWorld>>) {
+        *BUILT.lock().unwrap_or_else(|p| p.into_inner()) =
+            Some(Built { data: Arc::downgrade(data), seed, stem: stem.clone(), world });
+    }
+
+    pub(super) fn forget() {
+        *BUILT.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    }
+
+    /// The stem and model of the remembered build when `data` and `seed` are its own.
+    pub(super) fn again(data: &Arc<GeneratorData>, seed: i64) -> Option<(Value, Option<Arc<PolandWorld>>)> {
+        let built = BUILT.lock().unwrap_or_else(|p| p.into_inner());
+        let b = built.as_ref()?;
+        let same = b.seed == seed && b.data.upgrade().is_some_and(|d| Arc::ptr_eq(&d, data));
+        same.then(|| (b.stem.clone(), b.world.clone()))
     }
 }
 
@@ -52,6 +98,8 @@ fn build(
     with_structures: bool,
     stem: &Value,
     settings: place::settings::PolandSettings,
+    primary: bool,
+    shared: Option<Arc<place::world::PolandWorld>>,
 ) -> Result<OverworldGenerator, GeneratorError> {
     // The scale's build range (the Java dimension type), not the stem's vanilla type: the client's level shape takes the
     // same one (the [[injection]] "shape"). The vanilla noise settings fit inside it and stay as they are.
@@ -89,8 +137,12 @@ fn build(
     }
     let ids = if own { place::biomes::BiomeIds::Own } else { place::biomes::BiomeIds::VanillaStandIn };
     let with_caves = settings.caves;
-    let world = Arc::new(place::world::PolandWorld::new(seed, settings));
-    commands::set_world(Some(commands::World::Poland(world.clone())));
+    let world = shared.unwrap_or_else(|| Arc::new(place::world::PolandWorld::new(seed, settings)));
+    // The world's own build is the one the running game reads; a repeated build (`hook`) leaves it alone.
+    if primary {
+        commands::set_world(Some(commands::World::Poland(world.clone())));
+        built::remember(data, seed, stem, Some(world.clone()));
+    }
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     // The vanilla cave biomes below the surface (step J2, 02-adapter.md section 20) in worlds with caves.
     let cave_climate = if with_caves {
@@ -189,7 +241,7 @@ impl SeededPipeline for PolandPipeline {
         chunk.set_generation_stage(PreLightChunkStage::Biomes);
         let (references, own_starts) = match &self.vanilla.structures {
             Some(structures) => {
-                let mut queries = StructureQueries { pipeline: &self.vanilla, worker, valid: BTreeSet::new() };
+                let mut queries = PolandQueries::new(self, worker);
                 (structures.references(&mut queries, pos), structures.starts_at(&mut queries, pos))
             }
             None => (Vec::new(), super::super::generator_structures::Starts::default()),
@@ -283,8 +335,13 @@ impl SeededPipeline for PolandPipeline {
         }
         Ok(self.terrain.lod_grid(x, z, width, side))
     }
+    // The structure queries below repeat the vanilla pipeline's with our heights ([`PolandQueries`]): a start made
+    // here is kept by the structure state, so it must be the one `generate` would make.
     fn structure_starts(&self, worker: &mut WorkerState, pos: ChunkPos) -> Vec<Arc<super::super::structure::start::StructureStart>> {
-        SeededPipeline::structure_starts(&self.vanilla, worker, pos)
+        match &self.vanilla.structures {
+            Some(structures) => structures.starts_at(&mut PolandQueries::new(self, worker), pos).to_vec(),
+            None => Vec::new(),
+        }
     }
     fn structure_start(
         &self,
@@ -292,7 +349,10 @@ impl SeededPipeline for PolandPipeline {
         structure: &str,
         chunk: ChunkPos,
     ) -> Option<Arc<super::super::structure::start::StructureStart>> {
-        SeededPipeline::structure_start(&self.vanilla, worker, structure, chunk)
+        self.vanilla
+            .placement_structures()?
+            .structure_start(&mut PolandQueries::new(self, worker), structure, chunk)
+            .map(Arc::new)
     }
     fn unsupported_features(&self) -> Vec<(String, String)> {
         SeededPipeline::unsupported_features(&self.vanilla)
@@ -304,13 +364,14 @@ impl SeededPipeline for PolandPipeline {
         structure: &str,
         pieces: &[serde_json::Value],
     ) -> Result<(), String> {
-        SeededPipeline::use_saved_start(&self.vanilla, worker, chunk, structure, pieces)
+        let structures = self.vanilla.structures.as_ref().ok_or("structures were not loaded")?;
+        structures.use_saved_start(&mut PolandQueries::new(self, worker), chunk, structure, pieces)
     }
     fn forget_structure_starts(&self) {
         SeededPipeline::forget_structure_starts(&self.vanilla)
     }
     fn ring_positions(&self, worker: &mut WorkerState, set: &str) -> Option<Vec<ChunkPos>> {
-        SeededPipeline::ring_positions(&self.vanilla, worker, set)
+        self.vanilla.structures.as_ref()?.ring_positions(&mut PolandQueries::new(self, worker), set)
     }
     /// The first dry column on a spiral around the origin (the vanilla spawn finder searches the multi-noise
     /// climate, which our terrain does not follow).
@@ -328,7 +389,7 @@ impl SeededPipeline for PolandPipeline {
         radius: i32,
         skip: &dyn Fn(&str, ChunkPos) -> bool,
     ) -> Option<(String, [i32; 3])> {
-        SeededPipeline::locate(&self.vanilla, worker, names, from, radius, skip)
+        self.vanilla.structures.as_ref()?.locate(&mut PolandQueries::new(self, worker), names, from, radius, skip)
     }
     fn set_old_world(&self, world: Arc<dyn super::super::blending::OldWorld>) {
         SeededPipeline::set_old_world(&self.vanilla, world)
@@ -344,6 +405,109 @@ impl SeededPipeline for PolandPipeline {
     }
     fn jigsaw_pieces(&self, worker: &mut WorkerState, query: &JigsawQuery<'_>) -> Option<JigsawPieces> {
         SeededPipeline::jigsaw_pieces(&self.vanilla, worker, query)
+    }
+}
+
+/// The structure queries of a "Poland" world (02-adapter.md section 29): the biomes and the rest from the vanilla
+/// pipeline's own queries, the heights and the base columns from our terrain (Java
+/// `PolandChunkGenerator.getBaseHeight` and `getBaseColumn`, without the caves of the column), so a structure stands on
+/// our ground and not on the vanilla noise terrain the world never builds. Not cached in the worker's heights: the
+/// vanilla queries keep theirs there (`jigsaw_pieces`).
+struct PolandQueries<'a> {
+    inner: StructureQueries<'a, XoroshiroRandom>,
+    terrain: &'a terrain::PolandTerrain,
+}
+
+impl<'a> PolandQueries<'a> {
+    fn new(pipeline: &'a PolandPipeline, worker: &'a mut WorkerState) -> Self {
+        PolandQueries {
+            inner: StructureQueries { pipeline: &pipeline.vanilla, worker, valid: BTreeSet::new() },
+            terrain: &pipeline.terrain,
+        }
+    }
+
+    /// The top opaque block Y of a column for a heightmap kind: the ground, or the water above it for the kinds that
+    /// count a fluid.
+    fn opaque_top(&self, x: i32, z: i32, kind: HeightmapType) -> i32 {
+        let (top, water) = self.terrain.column_tops(x, z);
+        match kind {
+            HeightmapType::OceanFloorWg | HeightmapType::OceanFloor => top,
+            _ => water.map_or(top, |w| w.max(top)),
+        }
+    }
+}
+
+impl super::super::structure::jigsaw::JigsawContext for PolandQueries<'_> {
+    fn min_y(&self) -> i32 {
+        self.inner.min_y()
+    }
+    fn max_y(&self) -> i32 {
+        self.inner.max_y()
+    }
+    fn base_height(&mut self, x: i32, z: i32, kind: HeightmapType) -> i32 {
+        self.opaque_top(x, z, kind) + 1
+    }
+    fn column_has_valid_biome(&mut self, x: i32, z: i32, min_y: i32, max_y: i32) -> bool {
+        self.inner.column_has_valid_biome(x, z, min_y, max_y)
+    }
+}
+
+impl super::super::structure::start::StartContext for PolandQueries<'_> {
+    fn is_old_chunk(&self, chunk: ChunkPos) -> bool {
+        self.inner.is_old_chunk(chunk)
+    }
+    fn saved_starts(&self, chunk: ChunkPos) -> Vec<super::super::blending::SavedStart> {
+        self.inner.saved_starts(chunk)
+    }
+    fn seed(&self) -> i64 {
+        self.inner.seed()
+    }
+    fn sea_level(&self) -> i32 {
+        self.inner.sea_level()
+    }
+    fn generator_min_y(&self) -> i32 {
+        self.inner.generator_min_y()
+    }
+    fn base_column(&mut self, x: i32, z: i32, kind: HeightmapType) -> Vec<bool> {
+        let (min_y, height) = self.terrain.level();
+        let top = self.opaque_top(x, z, kind);
+        (0..height).map(|i| min_y + i <= top).collect()
+    }
+    fn base_columns(&mut self, x: i32, z: i32, kinds: &[HeightmapType]) -> Vec<Vec<bool>> {
+        kinds.iter().map(|&kind| self.base_column(x, z, kind)).collect()
+    }
+    fn noise_column(&mut self, x: i32, z: i32) -> super::super::structure::start::NoiseColumn {
+        use super::super::structure::start::{NoiseBlock, NoiseColumn};
+        let (min_y, height) = self.terrain.level();
+        let (top, water) = self.terrain.column_tops(x, z);
+        let blocks = (0..height)
+            .map(|i| {
+                let y = min_y + i;
+                if y <= top {
+                    NoiseBlock::Solid
+                } else if water.is_some_and(|w| y <= w) {
+                    NoiseBlock::Water
+                } else {
+                    NoiseBlock::Air
+                }
+            })
+            .collect();
+        NoiseColumn { min: min_y, blocks }
+    }
+    fn cold_enough_to_snow(&mut self, biome: BiomeId, pos: [i32; 3]) -> bool {
+        self.inner.cold_enough_to_snow(biome, pos)
+    }
+    fn generation(&self) -> WorldGenerationContext {
+        self.inner.generation()
+    }
+    fn noise_biome(&mut self, quart: [i32; 3]) -> BiomeId {
+        self.inner.noise_biome(quart)
+    }
+    fn noise_biomes(&mut self, quarts: &[[i32; 3]]) -> Vec<BiomeId> {
+        self.inner.noise_biomes(quarts)
+    }
+    fn set_valid_biomes(&mut self, biomes: Option<&BTreeSet<BiomeId>>) {
+        self.inner.set_valid_biomes(biomes)
     }
 }
 
@@ -420,10 +584,15 @@ pub mod commands {
     /// the census of the living mobs of the level around the player. A mob that carries one of the mod's animals
     /// counts as its species with its state and looks (the sub-season of the world clock `clock`), any other as its
     /// vanilla type.
-    pub fn fauna(line: &str, position: [f64; 3], mobs: &[Mob], clock: i64) -> Option<Vec<Reply>> {
+    pub fn fauna(line: &str, permission: u8, position: [f64; 3], mobs: &[Mob], clock: i64) -> Option<Vec<Reply>> {
         use super::place::fauna::{live, report, Vec3};
         let mut words = line.split_whitespace();
         if words.next() != Some("polishforests") || words.next() != Some("fauna") {
+            return None;
+        }
+        // Horizon checks one level per root command (the lowest of its usages, 0 for `list` and `here`), so the
+        // level of this node is checked here; a refused line is left to the game (an unknown command).
+        if permission < pc::LEVEL_GAMEMASTERS {
             return None;
         }
         let radius = match report::parse_radius(line) {
@@ -478,6 +647,7 @@ pub mod commands {
     /// `biome` gives the level's biome at a block (the `here` of a "Default + Polish Forests" world).
     pub fn perform(
         line: &str,
+        permission: u8,
         player: u128,
         dimension: &str,
         position: [f64; 3],
@@ -492,6 +662,10 @@ pub mod commands {
             Ok(command) => command,
             Err(msg) => return Some(vec![Reply::fail(msg)]),
         };
+        // The level of the node (see `fauna`): a line the player may not run is an unknown command to them.
+        if permission < pc::level(&command) {
+            return None;
+        }
         if command == pc::Command::List {
             return Some(pc::list());
         }

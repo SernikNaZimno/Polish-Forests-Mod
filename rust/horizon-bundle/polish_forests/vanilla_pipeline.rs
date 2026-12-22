@@ -12,6 +12,7 @@ fn build_vanilla_forests(
     seed: i64,
     with_structures: bool,
     stem: &Value,
+    primary: bool,
 ) -> Result<OverworldGenerator, GeneratorError> {
     use place::vanilla_forests as vf;
     let quantized = data.presets.get("minecraft:overworld").ok_or_else(|| resource("missing the overworld multi-noise table"))?;
@@ -85,7 +86,11 @@ fn build_vanilla_forests(
     // world the running game's features read (R8b-2, 02-adapter.md section 28).
     let heights = vanilla.clone();
     world.set_base_height(Box::new(move |x, z| heights.base_height(x, z, HeightmapType::WorldSurfaceWg)));
-    commands::set_world(Some(commands::World::VanillaForests(world.clone())));
+    // The world's own build is the one the running game reads; a repeated build (`hook`) keeps its own chunk store.
+    if primary {
+        commands::set_world(Some(commands::World::VanillaForests(world.clone())));
+        built::remember(data, seed, stem, None);
+    }
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     let decoration = Arc::new(vanilla_forests::VanillaDecoration::new(world.clone(), blocks.clone()));
     let ground = ground_blocks(data);

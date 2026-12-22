@@ -4,7 +4,12 @@ fn season_tick(game: &mut crate::game::Game<'_>) {
     use horizon_world::worldgen::generator::polish_forests::place::season::calendar::SeasonState;
     use std::sync::atomic::{AtomicI64, Ordering};
     static SHOWN: AtomicI64 = AtomicI64::new(i64::MIN);
-    if !game.native_window() || game.player.is_none() {
+    // The hook runs in every `Game` of the process (the window's and the integrated server's): only the window
+    // draws, and only it may touch the step shown.
+    if !game.native_window() {
+        return;
+    }
+    if game.player.is_none() {
         SHOWN.store(i64::MIN, Ordering::Relaxed);
         return;
     }

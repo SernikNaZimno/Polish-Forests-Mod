@@ -64,6 +64,16 @@ kind = "HEAD"
 helper = "polish_forests/register_preset.rs"
 bindings = [{ name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" }]
 
+# A saved world of one of our world types is that world type again on Re-Create (the pinned `of_generator` stops at the
+# vanilla `settings` name our stem keeps). Revision-pinned like "shape".
+[[injection]]
+id = "preset_of"
+target = "horizon_client::save::WorldPreset::of_generator"
+kind = "HEAD"
+cancellable = true
+helper = "polish_forests/preset_of_generator.rs"
+bindings = [{ name = "generator", ty = "&horizon_world::nbt::Tag", value = "generator" }]
+
 # The `/polishforests` commands (R8a-2): registered into every player's command tree, run on the server, the replies of
 # their searches sent at the server tick.
 [[injection]]
@@ -234,16 +244,31 @@ bindings = [
     { name = "drawn", ty = "&mut bool", value = "&mut *drawn" },
 ]
 
+# Not the `render_name_tag` hook, which the game asks only when a trait mod is loaded. Revision-pinned like "shape".
 [[injection]]
-id = "fauna_name_tag"
-hook = "render_name_tag"
-hook_version = 1
+id = "fauna_name_tags"
+target = "horizon_client::game::names::Game<'_>::name_tags"
 kind = "HEAD"
-helper = "polish_forests/fauna_name_tag.rs"
+cancellable = true
+helper = "polish_forests/fauna_name_tags.rs"
 bindings = [
     { name = "game", ty = "&crate::game::Game<'_>", value = "self" },
-    { name = "entity_id", ty = "u32", value = "entity_id" },
-    { name = "visible", ty = "&mut bool", value = "&mut *visible" },
+    { name = "camera", ty = "glam::DVec3", value = "camera" },
+    { name = "alpha", ty = "f64", value = "alpha" },
+]
+
+# The item in a player's hand does not reach the vanilla body of a mod's animal (no milking, breeding or taming).
+[[injection]]
+id = "fauna_interact"
+hook = "interact_entity"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_interact.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "entity", ty = "i32", value = "entity" },
+    { name = "stack", ty = "Option<&horizon_client::items::ItemStack>", value = "stack" },
+    { name = "claimed", ty = "&mut bool", value = "&mut *claimed" },
 ]
 
 [[injection]]

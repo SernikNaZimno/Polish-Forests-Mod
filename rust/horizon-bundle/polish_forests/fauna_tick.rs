@@ -8,6 +8,15 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     if dimension != "minecraft:overworld" || !game.native_on("polishforests") {
         return;
     }
+    // The hook also comes while the world is frozen (`/tick freeze`): the minds wait for the game time to move, or
+    // the pushes of a fleeing body would pile up on a mob that stands still.
+    {
+        use std::sync::atomic::{AtomicI64, Ordering};
+        static LAST: AtomicI64 = AtomicI64::new(i64::MIN);
+        if LAST.swap(game.world.game_time, Ordering::Relaxed) == game.world.game_time {
+            return;
+        }
+    }
     let players = players(game);
     let bodies: Vec<pf::live::Body> = game
         .mobs
@@ -42,11 +51,14 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     }
 }
 
-/// The players of the level as the flight reads them: the local player, then the LAN guests here.
+/// The players of the level as the flight reads them: the guests of the server's hub here (the owner of a
+/// single-player world is one of them), or the local player of a game without a hub.
 fn players(game: &crate::game::Game<'_>) -> Vec<horizon_world::worldgen::generator::polish_forests::place::fauna::flee::Player> {
     use horizon_world::worldgen::generator::polish_forests::place::fauna::{flee::Player, Vec3};
     let mut out = Vec::new();
-    if let (Some(v), Some(p)) = (game.player_view(), game.player.as_ref()) {
+    if game.lan.is_none()
+        && let (Some(v), Some(p)) = (game.player_view(), game.player.as_ref())
+    {
         out.push(Player {
             entity_id: -1,
             pos: Vec3::new(v.position.x, v.position.y, v.position.z),
@@ -67,8 +79,9 @@ fn players(game: &crate::game::Game<'_>) -> Vec<horizon_world::worldgen::generat
                 spectator: g.spectator(),
                 sneaking: g.sneaking,
                 sprinting: g.sprinting,
-                invisible: false,
-                armor_cover: 0.0,
+                invisible: g.effects.get("invisibility").is_some(),
+                // `LivingEntity.getArmorCoverPercentage`: the share of the four armour slots that hold something.
+                armor_cover: g.armor.iter().filter(|s| s.is_some()).count() as f32 / 4.0,
             });
         }
     }
@@ -89,7 +102,7 @@ fn apply(
         match c {
             Command::Spawn { kind, at, yaw, name, baby } => {
                 // `/summon` with a compound: no finalizeSpawn, a silent body, the tag as its name (not shown:
-                // fauna_name_tag.rs), a young one an `AgeableMob` of age -24000.
+                // fauna_name_tags.rs), a young one an `AgeableMob` of age -24000.
                 let mut nbt = Compound::new();
                 nbt.insert("CustomName".into(), Tag::String(name.as_str().into()));
                 nbt.insert("Silent".into(), Tag::Byte(1));
@@ -108,6 +121,17 @@ fn apply(
                 }
             }
             Command::Push { id, velocity } => {
+                // The body turns where it is pushed (the game takes the body's yaw from the mob's own, not from its
+                // motion) and drops the path its vanilla mind walks, or it would slide sideways against the push.
+                if velocity.x != 0.0 || velocity.z != 0.0 {
+                    if let Some(m) = game.mobs.iter_mut().find(|m| m.id == id && !m.removed) {
+                        let yaw = (-velocity.x).atan2(velocity.z).to_degrees() as f32;
+                        m.yaw = yaw;
+                        m.body_yaw = yaw;
+                        m.head_yaw = yaw;
+                        m.ai.nav.stop();
+                    }
+                }
                 game.native_push_mob(dimension, id, [velocity.x, velocity.y, velocity.z]);
             }
             Command::Remove { id } => {

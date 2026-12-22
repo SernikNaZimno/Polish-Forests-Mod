@@ -5,6 +5,10 @@ fn berries(game: &mut crate::game::Game<'_>, pos: [i32; 3], canceled: &mut bool)
     if *canceled || game.spectator() {
         return;
     }
+    // `isSecondaryUseActive` with something in either hand keeps blocks from reacting (the item is used instead).
+    if game.native_sneaking() && (game.stack_in(game.selected).is_some() || game.offhand.is_some()) {
+        return;
+    }
     let picked = game.with_level(|_, level, ticks| {
         let mut l = super::polish_forests_live::Live { level, ticks };
         let picked = live::pick_berries(&mut l, pos);
@@ -15,7 +19,9 @@ fn berries(game: &mut crate::game::Game<'_>, pos: [i32; 3], canceled: &mut bool)
         picked
     });
     if let Some((count, _)) = picked {
+        // The click ends here (the block's own use and the item's are skipped); the hand swings as for Java's SUCCESS.
         *canceled = true;
+        game.swing_arm();
         let item = horizon_client::items::ItemStack {
             item: std::sync::Arc::from("polishforests:bilberries"),
             count: count.max(1) as u32,

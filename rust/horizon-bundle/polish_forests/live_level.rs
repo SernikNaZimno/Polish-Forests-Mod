@@ -69,9 +69,21 @@ impl LiveLevel for Live<'_, '_> {
         self.level.native_schedule_block_tick(&mut *self.ticks, pos, block, delay)
     }
 
+    // `Block.dropResources` then `Level.removeBlock(pos, false)`, as the game's own leaf decay: no break particles,
+    // no break sound and no `block_destroy` game event (`Level.destroyBlock` would send them for every leaf).
     fn destroy(&mut self, [x, y, z]: [i32; 3]) -> bool {
+        use horizon_world::level::{LevelAccess, LevelEvent};
+        let world = &*self.level.world;
+        if !(world.shape.min_y..world.shape.max_y()).contains(&y) || !world.loaded(x, z) {
+            return false;
+        }
+        let state = world.block(x, y, z);
+        let pos = BlockPos::new(x, y, z);
+        if self.level.game_rules().block_drops {
+            self.level.emit(LevelEvent::DropResources { pos, state });
+        }
         let b = self.level.behaviours;
-        b.destroy_block(&mut *self.level, &mut *self.ticks, BlockPos::new(x, y, z), true)
+        b.remove_block(&mut *self.level, &mut *self.ticks, pos, false)
     }
 }
 

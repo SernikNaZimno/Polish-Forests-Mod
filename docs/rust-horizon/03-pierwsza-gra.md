@@ -7,9 +7,9 @@ Grę, launcher, logowanie i zgodę na kod natywny obsługuje wyłącznie użytko
 
 Pierwsza budowa natywna według pomiarów Horizon (docs/native-mods.md, „Cache and disk”): narzędzia Rust launchera
 ok. 1,7 GB, `native/target/` ok. 2 GB, do tego źródła Horizon, skrzynki crates.io, zainstalowana gra i jej zasoby.
-Zalecane: **co najmniej 20 GB wolnego na C:** przed pierwszą budową (dziś 7 GB). Nasze własne pliki budowy w
-`rust/target` i `rust/.horizon-target` (ok. 3 GB) można w razie potrzeby usunąć, odtworzą się przy następnej
-kompilacji.
+Zalecane: **co najmniej 20 GB wolnego** na dysku, na którym launcher trzyma swoje pliki, przed pierwszą budową.
+Nasze własne pliki budowy w `rust/target` i `rust/.horizon-target` (ok. 7 GB, na D:) można w razie potrzeby usunąć,
+odtworzą się przy następnej kompilacji.
 
 ## 2. Wersja Horizon: ważne
 
@@ -55,8 +55,60 @@ najpewniej coś poprawi.
 
 ## 5. Co sprawdzić w grze
 
-- Tworzenie świata: typ „Polish Forests” w wyborze typu świata.
-- Teren i gleby, drzewostany różnych siedlisk, runo, martwe drewno, mrowiska.
+Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wystarczy „działa” albo opis, co widać
+(zrzut ekranu, linia z logu). Opis każdej funkcji i znane różnice wobec Javy: `02-adapter.md` (numer sekcji w nawiasie).
+
+**A. Start i tworzenie świata**
+
+- Gra startuje z modem treści i modem natywnym, w logu nie ma błędów `Polish Forests: ...`.
+- W wyborze typu świata są trzy typy: *Poland*, *Poland (Gameplay Scale)* i *Default + Polish Forests* (§13, §27).
+- Plik `config/polishforests-common.toml` powstaje przy pierwszym starcie. Zmiana opcji przed utworzeniem świata
+  zmienia nowy świat, a istniejącego nie rusza (§22).
+
+**B. Świat *Poland (Gameplay Scale)*: teren**
+
+- Teren, gleby, rzeki i jeziora, wybrzeże. Tatry sięgają powyżej Y 319 i mają wodospady (§13).
+- Drzewostany różnych siedlisk, runo, martwe drewno, korzenie, mrowiska, głazy narzutowe (§10, §16).
+- Śnieg i lód na wierzchu w górach (§14). F3 pokazuje biomy `polishforests:...` (§15).
+- Jaskinie, rudy i biomy jaskiniowe, gdy `caves` jest włączone (§17, §20).
+- Struktury wanilii (wioski, kopalnie): czy nie wiszą i nie są zasypane (§21, §29).
+- Daleki teren (poza zasięgiem chunków) wygląda jak Polska, nie jak świat wanilii, a komendy i fauna działają także
+  po dłuższym locie (§29).
+- Po *Re-Create* świata typ świata to nadal *Poland* (§29).
 - Bloki moda mają tekstury (z `--vanilla-jar` także drzwi, klapy, znaki, półki).
-- Struktury (wioski): czy nie wiszą lub nie są zasypane (znane ryzyko, `02-adapter.md` §7).
-- Nie ma jeszcze: pór roku, dźwięków otoczenia, fauny, jaskiń i rud z naszego generatora, wyższego świata.
+
+**C. Bloki w grze (§25)**
+
+- Sadzonka moda rośnie w drzewo moda: sama po czasie i po mączce kostnej.
+- Liście odcięte od pnia szybko opadają.
+- Krzew borówki dojrzewa i daje jagody po kliknięciu prawym przyciskiem.
+- Siekiera na pniu: zwykłe kliknięcie okorowuje, ze skradaniem ścienia pień.
+
+**D. Pory roku i dźwięk lasu (§25)**
+
+- Kolor liści w biomach moda zmienia się w ciągu roku (`/time add` o kilka dni przyspiesza sprawdzenie).
+- W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku konfiguracji je wyłącza.
+
+**E. Fauna (§26)**
+
+- Sarny, dziki, wiewiórki i sójki są w lasach i wyglądają jak w modzie Javy (własne modele, nie krowa czy świnia).
+- Uciekają przed graczem przodem do kierunku biegu, mają własne głosy, dzik ryje ziemię.
+- Sójka odlatuje kilka bloków nad ziemią, z prędkością zwykłego ptaka (nie wystrzeliwuje w niebo).
+- Nie widać tabliczek z nazwą `polishforests:...` nad zwierzętami, także gdy celownik jest na zwierzęciu.
+- Wiadro, pszenica, siodło i nasiona nie działają na zwierzęta moda (nie da się ich doić, rozmnażać ani oswoić).
+- `forest_fauna = false` i `boar_rooting = false` w pliku konfiguracji działają.
+
+**F. Komendy i F3 (§19, §25)**
+
+- `/polishforests here`, `/polishforests list`, `/polishforests find <cel>`, `find biome`, `find zone`, `find stand`,
+  `elevation`, `highest`, `fauna`.
+- Z otwartym F3 w lewym dolnym rogu jest linia siedliska.
+
+**G. Świat *Default + Polish Forests* (§27, §28)**
+
+- Teren wanilii, a w miejscu lasów wanilii siedliska i drzewostany moda.
+- `/polishforests here` i `find` działają, fauna i dźwięk lasu też. Linii siedliska w F3 tu nie ma (jak w Javie).
+
+**H. Świat *Poland* (skala 1:1)**
+
+- Tworzy się i ładuje (zakres budowy do Y 2031). To najcięższy test pamięci i wydajności, na koniec.

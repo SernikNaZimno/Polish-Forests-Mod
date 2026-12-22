@@ -135,6 +135,17 @@ impl PolandTerrain {
         Ok(())
     }
 
+    /// The top block Y of a column's ground and of the water standing above it (`None` on dry ground), from the model
+    /// sample alone (Java `topY` and `waterTopY`, as `PolandChunkGenerator.getBaseHeight` reads them).
+    pub fn column_tops(&self, x: i32, z: i32) -> (i32, Option<i32>) {
+        let max_y = self.max_y();
+        let b = self.world.surface_builder();
+        let s = self.world.sample(x, z);
+        let top = b.top_y(&s, self.min_y, max_y);
+        let water = b.water_top_y(&s, max_y);
+        (top, (water > top).then_some(water))
+    }
+
     /// A far-terrain column from the model sample alone (no bank shelf, micro-relief or neighbours): the top of the
     /// ground with the top block of its dry soil, and the water above it.
     pub fn surface_sample(&self, x: i32, z: i32, spans: Option<&mut Vec<(i32, i32, BlockStateId)>>) -> SurfaceSample {
@@ -148,13 +159,15 @@ impl PolandTerrain {
         let top_material = if wet { Material::GRAVEL } else { b.soil_top(code, x, z) };
         let state = self.blocks.material(top_material);
         if let Some(spans) = spans {
+            // From the top down, as the vanilla sampler gives them (the client turns them over): the water, the top
+            // block, the rock.
             let rock = Material::tatra_rock(s.terrain.rock).unwrap_or(Material::STONE);
-            if top > self.min_y {
-                spans.push((self.min_y, top, self.blocks.material(rock)));
-            }
-            spans.push((top, top + 1, state));
             if wet {
                 spans.push((top + 1, water + 1, self.blocks.water()));
+            }
+            spans.push((top, top + 1, state));
+            if top > self.min_y {
+                spans.push((self.min_y, top, self.blocks.material(rock)));
             }
         }
         SurfaceSample {

@@ -120,8 +120,7 @@ mogą zapisać (cztery kierunki, obie połowy, z wodą i bez, forma jednoblokowa
    nie z README horizon-mixins, którego nie ma w źródłach. Trzeba je sprawdzić przed pierwszą budową (R5e).
 3. **Dalekie próbkowanie i LOD.** Próbka bez półki brzegowej, mikroreliefu i rozmycia gleb, więc daleki teren
    różni się w szczegółach od chunków. Woda w LOD to tylko lustro.
-4. **Struktury.** Starty i wysokości struktur liczy potok wanilii, który zna swój teren szumu, a nie nasz. Wioski i
-   inne struktury mogą wisieć lub tonąć, a dopasowania terenu (beardifier) nie ma.
+4. **Struktury.** Rozwiązane: dopasowanie terenu w sekcji 21, wysokości startów z naszego terenu w sekcji 29.
 5. **Jaskinie.** Brak wycinaczy, jaskiń szumowych i akwiferów. Ustawienie `caves` jest czytane, ale nie działa (R5d).
 6. **Wydajność.** Plan chunka liczy próbkę modelu i klasyfikację dla 256 kolumn. `BlockKey` alokuje się przy
    każdym bloku obiektu, ale stany są w pamięci podręcznej. Biomy kwartów mają pamięć podręczną. Pomiar dopiero w
@@ -597,7 +596,7 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
     - `g`: z generacji, nigdy nie znika.
   - Serwer czyta z nazwy, które moby są nasze, i zmienia ją, gdy zmienia się wygląd (sierść, poroże, lustro, akcja).
   - Klient czyta z nazwy, co narysować.
-  - Plakietka z nazwą jest ukryta (`fauna_name_tag.rs`).
+  - Plakietka z nazwą jest ukryta (`fauna_name_tags.rs`, sekcja 29).
   - Nazwa nadana plakietką gracza zamienia zwierzę z powrotem w moba wanilii.
 - Model (`fauna/geo.rs`, czysty i w paczce):
   - parser geo i animacji GeckoLib, osadzonych przez `include_str!`;
@@ -636,13 +635,14 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - nie ma stad i szyku, szukania gęstwiny i miejsc odpoczynku ani areału;
   - nie ma trybu drzewa wiewiórki, tras lotu i ukrywania żołędzi sójki, babrania się dzika w błocie i szarży lochy;
   - nie ma płynnego przejścia między animacjami ani obrotu głowy (jak w Javie);
-  - młode rosną jak wanilii (20 minut); krowę można wydoić, świnię osiodłać;
-  - łup, rozmnażanie i dźwięki ran oraz śmierci są wanilii (krowa, świnia, królik, papuga);
-  - niewidzialność i zbroja graczy LAN nie zmniejszają odległości ucieczki (Horizon nie podaje ich gościom);
+  - młode rosną jak wanilii (20 minut);
+  - łup i dźwięki ran oraz śmierci są wanilii (krowa, świnia, królik, papuga);
+  - przedmiot w ręce gracza nie dociera do ciała wanilii: nie ma dojenia, siodłania, rozmnażania ani oswajania
+    (sekcja 29);
   - kolizja bloków w zapytaniach świata to obrys bloku (pomocniki nie czytają kształtu kolizji);
   - każde zwierzę ma własny `JavaRandom`, nie losowanie poziomu;
   - żaby: zostają żabami wanilii, bo paczka treści nie niesie wariantu żaby moda;
-  - zmiana nazwy dociera do gości LAN tylko wtedy, gdy Horizon wysyła ją z `needs_sync` (niesprawdzone).
+  - zmiana nazwy dociera do gości LAN przez `needs_sync` (sprawdzone w źródłach Horizon, nie w grze).
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`) i testach
   `pf-horizon-place`.
 
@@ -789,3 +789,53 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - Stan sójki w spisie bez siedzenia na gałęzi i ukrywania żołędzi (port nie ma tych trybów).
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place` i kontroli typów
   (`stage-check.sh`, `stage-check-client.sh`).
+
+## 29. Przegląd kleju gry ze źródłami Horizon (2026-12-22)
+
+Trzy przeglądy kodu po stronie gry (generacja; bloki, pory roku i komendy; fauna i dźwięk lasu) porównały pomocniki
+ze źródłami Horizon 62e533e. Poniżej to, co znalazły, i co zmieniono. Wszystko bez gry.
+
+- **Generacja.**
+  - **Dekoracja nie zapisywała bloków.** `TerrainRegion` sam odrzuca każdy zapis. `feature::in_region` owija teraz
+    region w `TerrainFeatureAccess`, jak dekoracja Horizon. Test `tests/region_write.rs` zapisuje blok w chunku
+    środkowym i w sąsiednim.
+  - **Daleki teren był terenem wanilii.** Wątki dalekiej dekoracji (`vanillagen/lod.rs`) budują generator drugi raz,
+    bez zapisanego `stem`. Hak brał wtedy potok wanilii i wyłączał świat komend, fauny i dźwięku lasu.
+    - `pipeline.rs`, moduł `built`: pamięta dane, ziarno, `stem` i świat ostatniej budowy z pliku świata.
+    - Budowa bez `stem` dla tych samych danych i ziarna bierze zapamiętany `stem` i ten sam `PolandWorld`.
+    - Tylko budowa pierwotna rejestruje świat komend i go wyłącza.
+  - **Kolejność odcinków** dalekiej próbki (`surface_sample`): od góry (woda, wierzch, skała).
+  - **Wysokości struktur.** Starty, referencje, `/locate`, `/place` i zapisane starty pytają teraz `PolandQueries`:
+    - `base_height`, `base_column`, `base_columns` i `noise_column` odpowiadają z naszego terenu
+      (`PolandTerrain::column_tops`, Java `getBaseHeight` i `getBaseColumn`);
+    - biomy i reszta idą do zapytań potoku wanilii;
+    - przybliżenie: bez jaskiń kolumny (Java obniża wierzch nad otwartą jaskinią).
+  - **Re-Create.** `WorldPreset::of_generator` kończył na `settings: "minecraft:overworld"` i dawał *Default*.
+    Wstrzyknięcie `preset_of` (`preset_of_generator.rs`) pyta najpierw nasze rozpoznawanie.
+- **Bloki, pory roku, komendy.**
+  - **Poziom uprawnień.** Horizon sprawdza poziom dla korzenia komendy (najniższy z jej użyć). `commands::perform` i
+    `commands::fauna` sprawdzają teraz poziom każdej podkomendy same.
+  - **Opadanie liści** bez efektów łamania: `LevelEvent::DropResources` i ciche usunięcie, jak rozpad liści Horizon.
+  - **Mączka kostna** na roślinie moda, która jej nie przyjmuje, daje odmowę zamiast przejść do zachowania wanilii
+    (wcześniej powielała zioła).
+  - **Pory roku:** odświeżenie kolorów tylko w grze z oknem, nie co tick serwera.
+  - **Jagody:** kucanie z przedmiotem w ręce nie zbiera; zbiór macha ręką.
+  - **Sadzonka:** flagi zapisu jak w Javie (usunięcie 818, drzewo 19, etap 4, powrót 260) przez
+    `ObjectWorld::write_flags`.
+  - Zostaje: odrzucone użycie siekiery macha ręką (hak nie ma na to wyniku).
+- **Fauna.**
+  - **Plakietka.** Hak `render_name_tag` działa tylko z załadowanym modem cech (`[api]`), więc nazwa-znacznik była
+    widoczna pod celownikiem. Wstrzyknięcie `fauna_name_tags` (cancellable HEAD na `names::Game::name_tags`) woła ciało
+    raz samo i usuwa plakietki naszych nazw.
+  - **Lot sójki.** Pchnięcie co tick sumowało się w powietrzu (opór 0,91) do pięciokrotnej prędkości, a wznoszenie nie
+    miało końca. Teraz: w powietrzu pchnięcie 0,03 do prędkości 0,33; wznoszenie do 6 bloków nad gruntem, wyżej tylko
+    podtrzymanie wysokości.
+  - **Zwrot ciała.** Pchnięte ciało dostaje kierunek pchnięcia (`yaw`, tułów, głowa) i traci ścieżkę wanilii.
+  - **Niewidzialność i zbroja** gracza zmniejszają odległość ucieczki (`effects` i `armor` gościa huba).
+  - **Ciało wanilii.** Wstrzyknięcie `fauna_interact` (hak `interact_entity`) przejmuje kliknięcie z przedmiotem w
+    ręce na naszym zwierzęciu. Przepuszcza pustą rękę, smycz i plakietkę.
+  - **`/tick freeze`:** tick fauny czeka, aż czas gry ruszy.
+- **Sprawdzone jako poprawne:** zakres wysokości świata, kolejność kształtu poziomu, format paczki danych, strony
+  haków, NBT przywołania, synchronizacja zmiany nazwy, półbajty światła, zasięgi dźwięków, cykl życia konfiguracji.
+- Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place`, teście `region_write` i
+  kontroli typów (`stage-check.sh`, `stage-check-client.sh`).

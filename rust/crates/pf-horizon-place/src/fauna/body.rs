@@ -12,7 +12,7 @@
 //!
 //! The traits are letters: `m` a male (the buck, the boar), `d` the squirrel's dark morph, `c` a squirrel that eats
 //! cones, `e` a buck that casts its antlers early, `g` an animal of the spawn at generation (it never despawns; the
-//! others are wanderers of the fauna spawner). The client hides the name tag of such a mob (`native_render_name_tag`).
+//! others are wanderers of the fauna spawner). The client hides the name tag of such a mob (`fauna_name_tags.rs`).
 
 use super::profile::Species;
 use super::{jay, rhythm, roe_deer, squirrel, wild_boar, Action, SubSeason};

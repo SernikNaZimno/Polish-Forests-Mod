@@ -36,6 +36,8 @@ pub const REMOVE_FLAGS: i32 = 818;
 pub const RESET_FLAGS: i32 = 260;
 /// The flags the tree features write with (`ProceduralTreeFeature.FLAGS`).
 pub const TREE_FLAGS: i32 = 19;
+/// `Block.UPDATE_ALL`: the flags of every other write of a running world.
+pub const UPDATE_ALL: i32 = 3;
 /// `ModTrees.DWARF_PINE_SAPLING`: the creeping shrub's size factor of each sapling size.
 pub const DWARF_PINE_SIZES: [f32; 3] = [0.5, 0.8, 1.2];
 /// `CreepingShrubFeature.REACH`: how far a column's ground is searched up and down from the base.
@@ -365,15 +367,33 @@ pub fn grow<W: ObjectWorld>(
     random: &mut WorldgenRandom,
     drawn: SaplingSize,
 ) -> Result<Option<SaplingSize>, W::Error> {
+    let grown = grow_flagged(w, pos, state, species, random, drawn);
+    w.write_flags(UPDATE_ALL);
+    grown
+}
+
+/// [`grow`] with the flags of each write; the caller puts [`UPDATE_ALL`] back.
+fn grow_flagged<W: ObjectWorld>(
+    w: &mut W,
+    pos: [i32; 3],
+    state: &BlockKey,
+    species: Species,
+    random: &mut WorldgenRandom,
+    drawn: SaplingSize,
+) -> Result<Option<SaplingSize>, W::Error> {
     let mut s = SaplingSize::choose(drawn, |z| has_room(w, pos, species, z))?;
     while let Some(size) = s {
         let Some(tree) = sapling_tree(species, size) else {
             return Ok(None);
         };
+        w.write_flags(REMOVE_FLAGS);
         w.set(pos, &BlockKey::of("minecraft:air"))?;
+        // The tree's blocks know their shapes (`KNOWN_SHAPE`): no neighbour of a new leaf recomputes its distance.
+        w.write_flags(TREE_FLAGS);
         if place(w, &tree, pos, random)? {
             return Ok(Some(size));
         }
+        w.write_flags(RESET_FLAGS);
         w.set(pos, state)?;
         if matches!(tree, SaplingTree::Procedural { .. }) {
             return Ok(None);
@@ -407,7 +427,10 @@ pub fn advance<W: ObjectWorld>(w: &mut W, pos: [i32; 3], random: &mut WorldgenRa
         return Ok(Advance::NotASapling);
     };
     if int_property(&state, "stage").unwrap_or(0) == 0 {
-        w.set(pos, &state.with("stage", 1))?;
+        w.write_flags(STAGE_FLAGS);
+        let staged = w.set(pos, &state.with("stage", 1));
+        w.write_flags(UPDATE_ALL);
+        staged?;
         return Ok(Advance::Staged);
     }
     let drawn = SaplingSize::draw(random);

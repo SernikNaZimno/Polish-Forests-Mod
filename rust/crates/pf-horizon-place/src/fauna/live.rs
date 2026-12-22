@@ -148,6 +148,12 @@ pub fn flight_push(species: Species) -> f64 {
     }
 }
 
+/// The speed a fleeing jay holds in the air (blocks per tick), the push that holds it against the air's drag, and how
+/// high above the ground it climbs.
+pub const JAY_FLIGHT_SPEED: f64 = 0.33;
+pub const JAY_AIR_PUSH: f64 = 0.03;
+pub const JAY_FLIGHT_HEIGHT: f64 = 6.0;
+
 /// The fauna of one world.
 pub struct FaunaLive {
     random: JavaRandom,
@@ -509,7 +515,7 @@ fn think(
             let from = player.map_or(f.from, |p| p.pos);
             m.flight = Some(Flight { from, ..f });
             m.alarm.mark_fleeing(flee::FLEE_MARK, now);
-            push_away(b, species, from, out);
+            push_away(b, species, from, w, out);
         } else {
             m.flight = None;
         }
@@ -528,7 +534,7 @@ fn think(
             if first {
                 flight_start(m, b, start.warns, now, alarms, out);
             }
-            push_away(b, species, from, out);
+            push_away(b, species, from, w, out);
         }
     }
     let fleeing = m.alarm.is_fleeing(now);
@@ -649,13 +655,32 @@ fn answer(m: &mut Mind, b: &Body, pitch: f32, now: i64, alarms: &mut Vec<ForestA
 }
 
 /// The push of a fleeing body away from `from`: along the ground (a hop when it stands stuck), the jay up and away.
-fn push_away(b: &Body, species: Species, from: Vec3, out: &mut Vec<Command>) {
+fn push_away(b: &Body, species: Species, from: Vec3, w: &dyn FaunaWorld, out: &mut Vec<Command>) {
     let away = Vec3::new(b.pos.x - from.x, 0.0, b.pos.z - from.z).normalize();
     let away = if away == Vec3::ZERO { Vec3::new(1.0, 0.0, 0.0) } else { away };
     let push = flight_push(species);
     if species == Species::EurasianJay {
-        let up = if b.velocity.y < 0.2 { 0.12 } else { 0.0 };
-        out.push(Command::Push { id: b.id, velocity: Vec3::new(away.x * push, up, away.z * push) });
+        // In the air only the drag slows a body (0.91 a tick, the ground's friction is 0.546), so a push every tick
+        // would add up to five times the speed: the small push holds the flight speed, and none is given above it.
+        let horizontal = if b.on_ground {
+            push
+        } else if b.velocity.horizontal_length() < JAY_FLIGHT_SPEED {
+            JAY_AIR_PUSH
+        } else {
+            0.0
+        };
+        // It climbs to a few blocks above the ground, then only holds its height against gravity.
+        let above = b.pos.y - f64::from(w.ground_y(b.pos.x.floor() as i32, b.pos.z.floor() as i32));
+        let up = if above < JAY_FLIGHT_HEIGHT {
+            if b.velocity.y < 0.2 { 0.12 } else { 0.0 }
+        } else if b.velocity.y < 0.0 {
+            0.08
+        } else {
+            0.0
+        };
+        if horizontal > 0.0 || up > 0.0 {
+            out.push(Command::Push { id: b.id, velocity: Vec3::new(away.x * horizontal, up, away.z * horizontal) });
+        }
         return;
     }
     if !b.on_ground {
@@ -835,6 +860,42 @@ mod tests {
         let traits = Traits::default();
         let look = body::look(Species::EurasianJay, traits, false, sub_season(0), Action::NONE, false);
         Body { id, name: Tag { species: Species::EurasianJay, traits, look }.name(), pos: Vec3::new(x, 65.0, z), velocity: Vec3::ZERO, on_ground: true, baby: false }
+    }
+
+    #[test]
+    fn a_fleeing_jay_holds_its_speed_and_its_height() {
+        let from = Vec3::new(-5.0, 65.0, 0.0);
+        let pushes = |b: &Body| {
+            let mut out = Vec::new();
+            push_away(b, Species::EurasianJay, from, &Flat, &mut out);
+            out.iter().map(|c| match c { Command::Push { velocity, .. } => *velocity, c => panic!("{c:?}") }).collect::<Vec<_>>()
+        };
+        // On the ground: the full push and the take-off.
+        let mut b = jay(7, 0.0, 0.0);
+        b.pos.y = 65.0;
+        b.on_ground = true;
+        b.velocity = Vec3::ZERO;
+        assert_eq!(pushes(&b), vec![Vec3::new(flight_push(Species::EurasianJay), 0.12, 0.0)]);
+        // Low in the air and slow: the small push, still climbing.
+        b.on_ground = false;
+        b.pos.y = 67.0;
+        b.velocity = Vec3::new(0.1, 0.0, 0.0);
+        assert_eq!(pushes(&b), vec![Vec3::new(JAY_AIR_PUSH, 0.12, 0.0)]);
+        // At its height and its speed: nothing while it does not sink, then only what holds it up.
+        b.pos.y = 65.0 + JAY_FLIGHT_HEIGHT + 1.0;
+        b.velocity = Vec3::new(JAY_FLIGHT_SPEED + 0.05, 0.0, 0.0);
+        assert!(pushes(&b).is_empty());
+        b.velocity = Vec3::new(JAY_FLIGHT_SPEED + 0.05, -0.05, 0.0);
+        assert_eq!(pushes(&b), vec![Vec3::new(0.0, 0.08, 0.0)]);
+        // The air's drag (0.91 a tick) against the small push settles at the flight speed, not at five times it.
+        let mut speed: f64 = 0.0;
+        for _ in 0..200 {
+            if speed < JAY_FLIGHT_SPEED {
+                speed += JAY_AIR_PUSH;
+            }
+            speed *= 0.91;
+        }
+        assert!(speed < JAY_FLIGHT_SPEED + JAY_AIR_PUSH && speed > 0.2, "{speed}");
     }
 
     #[test]

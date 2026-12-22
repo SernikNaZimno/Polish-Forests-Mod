@@ -6,7 +6,7 @@
 use super::blocks::BlockStates;
 use super::hw::worldgen::DecodeError;
 use super::hw::worldgen::anchor::WorldGenerationContext;
-use super::hw::worldgen::feature_region::TerrainRegion;
+use super::hw::worldgen::feature_region::{TerrainFeatureAccess, TerrainRegion};
 use super::hw::worldgen::terrain::{TerrainBlockStates, TerrainChunk};
 use horizon_core::biome::{BiomeZoom, obfuscate_seed};
 use horizon_core::position::{BlockPos, ChunkPos};
@@ -85,7 +85,15 @@ pub fn in_region<'r, B: TerrainBlockStates>(
         Err(e) => return (Vec::new(), Err(e.to_string())),
     };
     let origin = [center.x.wrapping_mul(16), generation.min_y, center.z.wrapping_mul(16)];
-    let result = decorate(&mut region, origin).map_err(|e| format!("{e:?}"));
+    // The region alone answers the placement queries but refuses every write (`PlacementContext`'s default); the
+    // writes go through `TerrainFeatureAccess`, as Horizon's own decoration: a generation-chunk write with its
+    // heightmaps, no neighbour updates.
+    let result = {
+        let mut access = TerrainFeatureAccess::new(&mut region, |r: &mut TerrainRegion<'r, B>, pos, state, _flags| {
+            r.set_block_worldgen(pos, state).map(|_| true)
+        });
+        decorate(&mut access, origin).map_err(|e| format!("{e:?}"))
+    };
     (region.into_chunks(), result)
 }
 

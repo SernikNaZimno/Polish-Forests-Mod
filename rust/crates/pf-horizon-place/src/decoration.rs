@@ -55,6 +55,9 @@ pub trait ObjectWorld {
     /// Whether the block at a position is in a block tag (`minecraft:dirt`, see [`tags`]).
     fn is(&mut self, pos: [i32; 3], tag: &str) -> Result<bool, Self::Error>;
     fn set(&mut self, pos: [i32; 3], block: &BlockKey) -> Result<(), Self::Error>;
+    /// The update flags of the writes that follow (Java `setBlock(pos, state, flags)`), for a world that runs: a
+    /// generation region has no updates, so the default ignores them.
+    fn write_flags(&mut self, _flags: i32) {}
     /// The quart (biome cell) whose biome the block at `pos` has (Java `BiomeManager.getBiome`'s zoom). The default,
     /// for tests, takes the quart that holds the block; the adapter uses the vanilla zoom with the world's seed.
     fn biome_quart(&self, pos: [i32; 3]) -> [i32; 3] {

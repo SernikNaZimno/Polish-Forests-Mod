@@ -28,13 +28,13 @@ fn command(
                 }
             })
             .collect();
-        pf::fauna(command, player.position, &mobs, game.world.day_time)
+        pf::fauna(command, player.permission, player.position, &mobs, game.world.day_time)
     };
     let replies = fauna.or_else(|| {
         let biome = |x: i32, y: i32, z: i32| {
             level_biome(game, x, y, z).map(|b| LevelBiome { name: b.name.clone(), temperature: b.temperature })
         };
-        pf::perform(command, player.uuid, &player.dimension, player.position, &biome)
+        pf::perform(command, player.permission, player.uuid, &player.dimension, player.position, &biome)
     });
     let Some(replies) = replies else {
         return;

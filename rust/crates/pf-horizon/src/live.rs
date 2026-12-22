@@ -67,16 +67,18 @@ fn states(registry: &'static BlockRegistry) -> Option<Arc<BlockStates>> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unloaded;
 
-/// [`ObjectWorld`] over a live level: writes with [`UPDATE_ALL`].
+/// [`ObjectWorld`] over a live level: writes with [`UPDATE_ALL`] unless the behaviour names other flags
+/// (`write_flags`: the sapling's stage, its removal and the tree it grows).
 pub struct LiveWorld<'a, L: LiveLevel + ?Sized> {
     level: &'a mut L,
     blocks: Arc<BlockStates>,
+    flags: i32,
 }
 
 impl<'a, L: LiveLevel + ?Sized> LiveWorld<'a, L> {
     pub fn new(level: &'a mut L) -> Option<Self> {
         let blocks = states(level.registry())?;
-        Some(LiveWorld { level, blocks })
+        Some(LiveWorld { level, blocks, flags: UPDATE_ALL })
     }
 
     fn key(&self, id: BlockStateId) -> Result<Arc<BlockKey>, Unloaded> {
@@ -130,8 +132,12 @@ impl<L: LiveLevel + ?Sized> ObjectWorld for LiveWorld<'_, L> {
 
     fn set(&mut self, pos: [i32; 3], block: &BlockKey) -> Result<(), Unloaded> {
         let id = self.blocks.resolve(block).map_err(|_| Unloaded)?;
-        self.level.set_state(pos, id, UPDATE_ALL);
+        self.level.set_state(pos, id, self.flags);
         Ok(())
+    }
+
+    fn write_flags(&mut self, flags: i32) {
+        self.flags = flags;
     }
 }
 
@@ -214,8 +220,16 @@ pub fn scheduled_tick<L: LiveLevel + ?Sized>(level: &mut L, pos: [i32; 3], state
 pub fn bonemeal_target<L: LiveLevel + ?Sized>(level: &mut L, pos: [i32; 3], state: BlockStateId) -> Option<bool> {
     let client = level.client();
     let day_time = level.day_time();
-    let mut w = LiveWorld::new(level)?;
-    let key = w.key(state).ok()?;
+    // In Java only the saplings, the bilberry and the flower beds (`SeasonalPlantBlock`) take bone meal. Every other
+    // block of the mod refuses it here, or its template would act (the bush of the herbs spreads to a neighbour).
+    let refused = {
+        let s = level.registry().state(state)?;
+        let ours = s.name.starts_with("polishforests:");
+        let flower_bed = s.properties.contains_key("flower_amount");
+        (ours && !flower_bed).then_some(false)
+    };
+    let Some(mut w) = LiveWorld::new(level) else { return refused };
+    let Ok(key) = w.key(state) else { return refused };
     if let Some(species) = sapling::sapling_species(&key.name) {
         return Some(sapling::bonemeal_target(&mut w, pos, species, !client).unwrap_or(false));
     }
@@ -223,7 +237,7 @@ pub fn bonemeal_target<L: LiveLevel + ?Sized>(level: &mut L, pos: [i32; 3], stat
         let sub = SeasonState::built_in(day_time).sub_season;
         return Some(season::fruit::berry_bonemeal_valid(sub, bool_property(&key, season::fruit::BERRIES)));
     }
-    None
+    refused
 }
 
 /// `native_is_bonemeal_success`: `None` for blocks not the mod's growing ones.
