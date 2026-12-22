@@ -51,6 +51,9 @@ pub struct PolandWorld {
     habitats: Mutex<HashMap<(i32, i32), Arc<ChunkHabitats>>>,
     /// The final habitats of generated chunks (with the structure mask and the opened columns) and their order.
     finals: Mutex<(HashMap<(i32, i32), Arc<ChunkHabitats>>, VecDeque<(i32, i32)>)>,
+    /// The same of the chunks the far terrain generated (Horizon's level-of-detail builds share the world): kept
+    /// apart, or the many far chunks would push the near ones out before their decoration and the fauna read them.
+    far_finals: Mutex<(HashMap<(i32, i32), Arc<ChunkHabitats>>, VecDeque<(i32, i32)>)>,
 }
 
 impl PolandWorld {
@@ -69,6 +72,7 @@ impl PolandWorld {
             forest: OnceLock::new(),
             habitats: Mutex::new(HashMap::new()),
             finals: Mutex::new((HashMap::new(), VecDeque::new())),
+            far_finals: Mutex::new((HashMap::new(), VecDeque::new())),
         }
     }
 
@@ -149,6 +153,9 @@ impl PolandWorld {
         if let Some(h) = self.finals.lock().unwrap_or_else(|p| p.into_inner()).0.get(&(chunk_x, chunk_z)) {
             return h.clone();
         }
+        if let Some(h) = self.far_finals.lock().unwrap_or_else(|p| p.into_inner()).0.get(&(chunk_x, chunk_z)) {
+            return h.clone();
+        }
         if let Some(h) = self.habitats.lock().unwrap_or_else(|p| p.into_inner()).get(&(chunk_x, chunk_z)) {
             return h.clone();
         }
@@ -157,8 +164,15 @@ impl PolandWorld {
     }
 
     /// Keeps the final habitats of a generated chunk (Java: attached in `fill`): `plan` after the structure beard, the
-    /// vegetation mask of the pieces (none without pieces) and the columns the caves opened.
-    pub fn keep_final_habitats(&self, plan: &ChunkPlan, structures: Option<[u8; 256]>, cave_opened: [u64; 4]) -> Arc<ChunkHabitats> {
+    /// vegetation mask of the pieces (none without pieces) and the columns the caves opened. `far`: a chunk of the far
+    /// terrain (its own store, the same values).
+    pub fn keep_final_habitats(
+        &self,
+        plan: &ChunkPlan,
+        structures: Option<[u8; 256]>,
+        cave_opened: [u64; 4],
+        far: bool,
+    ) -> Arc<ChunkHabitats> {
         let center = self.sample(plan.min_x() + 8, plan.min_z() + 8);
         let mut h = ChunkHabitats::of(plan, &center);
         if let Some(mask) = structures {
@@ -167,7 +181,8 @@ impl PolandWorld {
         h.cave_opened = cave_opened;
         let h = Arc::new(h);
         let key = (plan.chunk_x, plan.chunk_z);
-        let mut finals = self.finals.lock().unwrap_or_else(|p| p.into_inner());
+        let store = if far { &self.far_finals } else { &self.finals };
+        let mut finals = store.lock().unwrap_or_else(|p| p.into_inner());
         let (map, order) = &mut *finals;
         if map.insert(key, h.clone()).is_none() {
             order.push_back(key);

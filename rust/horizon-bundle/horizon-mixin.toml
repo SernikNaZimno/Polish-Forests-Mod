@@ -73,6 +73,36 @@ kind = "HEAD"
 helper = "polish_forests/register_preset.rs"
 bindings = [{ name = "game", ty = "&crate::game::Game<'_>", value = "self" }]
 
+# The spawn eggs of the mod's animals (plain items of the content mod): used on a block in an overworld of ours, the
+# animal comes at the next fauna tick. Always claimed, or the game's spawn egg code would look for an entity type of
+# the egg's name.
+[[injection]]
+id = "fauna_egg"
+hook = "use_item_on"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_egg.rs"
+bindings = [
+    { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+    { name = "stack", ty = "&horizon_client::items::ItemStack", value = "stack" },
+    { name = "pos", ty = "[i32; 3]", value = "pos" },
+    { name = "face", ty = "[i32; 3]", value = "face" },
+    { name = "claimed", ty = "&mut bool", value = "claimed" },
+]
+
+# The world of ours the running game reads is forgotten when its overworld closes (the generator hook never sees a
+# superflat or debug world opened next).
+[[injection]]
+id = "world_close"
+hook = "level_unload"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/world_close.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "dimension", ty = "&str", value = "dimension" },
+]
+
 # A saved world of one of our world types is that world type again on Re-Create (the pinned `of_generator` stops at the
 # vanilla `settings` name our stem keeps). Revision-pinned like "shape".
 [[injection]]

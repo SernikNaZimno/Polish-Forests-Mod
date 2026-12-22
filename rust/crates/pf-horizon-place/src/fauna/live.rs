@@ -372,6 +372,8 @@ pub struct FaunaLive {
     chunks: Vec<[i32; 2]>,
     /// Alarms raised outside the fauna (the forest ambience's screech), heard at the next tick.
     heard: Vec<ForestAlarm>,
+    /// The animals of the spawn eggs used since the last tick: the species and the feet position.
+    eggs: Vec<(Species, Vec3)>,
     /// The config switches (Java's game rules `polishforests:forest_fauna` and `polishforests:boar_rooting`).
     pub forest_fauna: bool,
     pub boar_rooting: bool,
@@ -481,6 +483,31 @@ pub fn traits_of(species: Species, role: Role, mother: bool, generation: bool, h
     t
 }
 
+/// The traits of an animal out of a spawn egg: the draws of Java's `finalizeSpawn` without the role of a group. It
+/// stays like the animals of the spawn at generation (only the wanderers of the fauna spawner despawn), which the tag
+/// writes with the same letter.
+pub fn egg_traits(species: Species, habitat: Option<HabitatBiome>, r: &mut dyn FaunaRandom) -> Traits {
+    let mut t = Traits { generation: true, ..Default::default() };
+    match species {
+        Species::RoeDeer => {
+            t.male = roe_deer::finalize_spawn(r);
+            t.early_shedder = r.next_boolean();
+        }
+        Species::WildBoar => {
+            let (male, seniority) = wild_boar::finalize_spawn(r);
+            t.male = male;
+            t.seniority = seniority.clamp(0, 19) as u8;
+        }
+        Species::RedSquirrel => {
+            let (dark, cone) = squirrel::finalize_spawn(r, habitat);
+            t.dark = dark;
+            t.cone = cone;
+        }
+        Species::EurasianJay => {}
+    }
+    t
+}
+
 impl FaunaLive {
     pub fn new(seed: i64) -> FaunaLive {
         FaunaLive {
@@ -488,6 +515,7 @@ impl FaunaLive {
             minds: HashMap::new(),
             chunks: Vec::new(),
             heard: Vec::new(),
+            eggs: Vec::new(),
             forest_fauna: spawn::FOREST_FAUNA.default,
             boar_rooting: spawn::BOAR_ROOTING.default,
         }
@@ -497,6 +525,14 @@ impl FaunaLive {
     pub fn set_options(&mut self, text: &str) {
         self.forest_fauna = super::super::customize::forest_fauna(text);
         self.boar_rooting = super::super::customize::boar_rooting(text);
+    }
+
+    /// A spawn egg of the mod was used: its animal comes at the next tick, whatever the fauna switch and vanilla's
+    /// `spawn_mobs` say (they rule the natural spawns only).
+    pub fn egg(&mut self, species: Species, at: Vec3) {
+        if self.eggs.len() < 256 {
+            self.eggs.push((species, at));
+        }
     }
 
     /// A chunk of the overworld was just generated (`native_chunk_load` with `new`): its groups come at a later tick,
@@ -663,6 +699,17 @@ impl FaunaLive {
             };
             let groups = spawn::spawner_round(&w, &env, &players, sub, &mut self.random);
             self.spawn_groups(&groups, &w, sub, &mut out);
+        }
+
+        // The animals of the spawn eggs: grown, turned at random (`EntityType.spawn`), with the draws of
+        // `finalizeSpawn` alone.
+        for (species, at) in std::mem::take(&mut self.eggs) {
+            let habitat = super::world::surface(&w, at.x.floor() as i32, at.z.floor() as i32);
+            let traits = egg_traits(species, habitat, &mut self.random);
+            let yaw = self.random.next_float() * 360.0 - 180.0;
+            let look = body::look(species, traits, false, sub, Action::NONE, false);
+            let name = Tag { species, traits, look }.name();
+            out.push(Command::Spawn { kind: body::base_kind(species), at, yaw, name, baby: false });
         }
 
         // A body outside the entity ticking range does not tick in the game (its age and its navigation stand still):
@@ -1917,6 +1964,44 @@ mod tests {
         // The level's biome is the habitat.
         let h = Habitats { w: &Forested, model: &world, cache: RefCell::new(HashMap::new()) };
         assert_eq!(h.biome(0, 65, 0), Some(HabitatBiome::OAK_HORNBEAM_FOREST));
+    }
+
+    #[test]
+    fn a_spawn_egg_gives_a_grown_animal_that_stays() {
+        let w = world();
+        let mut live = FaunaLive::new(w.seed());
+        live.set_options("forest_fauna = false");
+        for (item, species) in [
+            ("polishforests:roe_deer_spawn_egg", Species::RoeDeer),
+            ("polishforests:wild_boar_spawn_egg", Species::WildBoar),
+            ("polishforests:red_squirrel_spawn_egg", Species::RedSquirrel),
+            ("polishforests:eurasian_jay_spawn_egg", Species::EurasianJay),
+        ] {
+            assert_eq!(body::egg_species(item), Some(species));
+            live.egg(species, Vec3::new(8.5, 65.0, 8.5));
+        }
+        assert_eq!(body::egg_species("minecraft:cow_spawn_egg"), None);
+        assert_eq!(body::egg_species("polishforests:roe_deer"), None);
+        // The switch of the natural spawns does not stop an egg.
+        let out = live.tick(&input(1, vec![], vec![]), &Flat, &*w, &|_, _, _| true);
+        let spawned: Vec<_> = out
+            .iter()
+            .filter_map(|c| match c {
+                Command::Spawn { kind, at, yaw, name, baby } => Some((*kind, *at, *yaw, Tag::parse(name).expect(name), *baby)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(spawned.len(), 4);
+        for (kind, at, yaw, tag, baby) in &spawned {
+            assert_eq!(*kind, body::base_kind(tag.species));
+            assert_eq!(*at, Vec3::new(8.5, 65.0, 8.5));
+            assert!((-180.0..180.0).contains(yaw), "{yaw}");
+            assert!(tag.traits.generation && !baby);
+            assert!(tag.traits.seniority < 10, "{:?}", tag.traits);
+        }
+        // Once: the next tick spawns nothing more.
+        let out = live.tick(&input(2, vec![], vec![]), &Flat, &*w, &|_, _, _| true);
+        assert!(!out.iter().any(|c| matches!(c, Command::Spawn { .. })));
     }
 
     #[test]

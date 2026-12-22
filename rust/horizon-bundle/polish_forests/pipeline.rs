@@ -31,8 +31,11 @@ pub(super) fn hook(
     // model), or their chunks would be a vanilla overworld drawn around ours.
     let again = if overworld && own_stem.is_none() { built::again(data, seed) } else { None };
     let primary = again.is_none();
+    // Horizon builds them with structures whatever the world chose (`for_dimension`); ours follow the world, so the
+    // far chunks show what the near ones hold and both builds compute the same habitats.
+    let with_structures = again.as_ref().map_or(with_structures, |a| a.2);
     let (stem, shared) = match &again {
-        Some((stem, world)) => (Some(stem), world.clone()),
+        Some((stem, world, _)) => (Some(stem), world.clone()),
         None => (own_stem, None),
     };
     // A new overworld: the running game's features no longer read the old one (our builds register theirs).
@@ -68,25 +71,41 @@ mod built {
         stem: Value,
         /// The model of a "Poland" world, shared by its repeated builds (it is the same for the same seed and settings).
         world: Option<Arc<PolandWorld>>,
+        /// Whether the world generates structures.
+        with_structures: bool,
     }
 
     static BUILT: Mutex<Option<Built>> = Mutex::new(None);
 
-    pub(super) fn remember(data: &Arc<GeneratorData>, seed: i64, stem: &Value, world: Option<Arc<PolandWorld>>) {
+    pub(super) fn remember(
+        data: &Arc<GeneratorData>,
+        seed: i64,
+        stem: &Value,
+        world: Option<Arc<PolandWorld>>,
+        with_structures: bool,
+    ) {
         *BUILT.lock().unwrap_or_else(|p| p.into_inner()) =
-            Some(Built { data: Arc::downgrade(data), seed, stem: stem.clone(), world });
+            Some(Built { data: Arc::downgrade(data), seed, stem: stem.clone(), world, with_structures });
     }
 
     pub(super) fn forget() {
         *BUILT.lock().unwrap_or_else(|p| p.into_inner()) = None;
     }
 
-    /// The stem and model of the remembered build when `data` and `seed` are its own.
-    pub(super) fn again(data: &Arc<GeneratorData>, seed: i64) -> Option<(Value, Option<Arc<PolandWorld>>)> {
+    /// Forgets the remembered build when it is the world's with this seed.
+    pub(super) fn forget_seed(seed: i64) {
+        let mut built = BUILT.lock().unwrap_or_else(|p| p.into_inner());
+        if built.as_ref().is_some_and(|b| b.seed == seed) {
+            *built = None;
+        }
+    }
+
+    /// The stem, model and structures choice of the remembered build when `data` and `seed` are its own.
+    pub(super) fn again(data: &Arc<GeneratorData>, seed: i64) -> Option<(Value, Option<Arc<PolandWorld>>, bool)> {
         let built = BUILT.lock().unwrap_or_else(|p| p.into_inner());
         let b = built.as_ref()?;
         let same = b.seed == seed && b.data.upgrade().is_some_and(|d| Arc::ptr_eq(&d, data));
-        same.then(|| (b.stem.clone(), b.world.clone()))
+        same.then(|| (b.stem.clone(), b.world.clone(), b.with_structures))
     }
 }
 
@@ -142,7 +161,7 @@ fn build(
     // The world's own build is the one the running game reads; a repeated build (`hook`) leaves it alone.
     if primary {
         commands::set_world(Some(commands::World::Poland(world.clone())));
-        built::remember(data, seed, stem, Some(world.clone()));
+        built::remember(data, seed, stem, Some(world.clone()), with_structures);
     }
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     // The vanilla cave biomes below the surface (step J2, 02-adapter.md section 20) in worlds with caves.
@@ -204,7 +223,17 @@ fn build(
     };
     let terrain = terrain::PolandTerrain::new(world, blocks, data, ids, level).map_err(resource)?;
     Ok(OverworldGenerator {
-        pipeline: Arc::new(PolandPipeline { vanilla, terrain, decoration, seed, own_biomes: own, caves, sulfur, possible }),
+        pipeline: Arc::new(PolandPipeline {
+            vanilla,
+            terrain,
+            decoration,
+            seed,
+            own_biomes: own,
+            caves,
+            sulfur,
+            possible,
+            primary,
+        }),
         noise_clamped,
     })
 }
@@ -223,6 +252,8 @@ struct PolandPipeline {
     sulfur: Option<caves::SulfurBands>,
     /// The biomes the world's source can give (Java `possibleBiomes`), for the structures that cannot start here.
     possible: BTreeSet<BiomeId>,
+    /// The world's own build (the running game's chunks), not one Horizon repeats for the far terrain.
+    primary: bool,
 }
 
 impl PolandPipeline {
@@ -287,7 +318,7 @@ impl SeededPipeline for PolandPipeline {
         self.terrain.fill(&plan, carving.as_ref(), sulfur.as_ref(), &mut chunk).map_err(stage("polishforests"))?;
         // The habitats the decoration reads: the plan after the beard, the mask and the columns the caves opened.
         let opened = carving.as_ref().map_or([0; 4], |c| c.opened(&plan.surface));
-        self.terrain.world().keep_final_habitats(&plan, mask, opened);
+        self.terrain.world().keep_final_habitats(&plan, mask, opened, !self.primary);
         Ok(ProtoChunk {
             terrain: chunk,
             biomes: (*biomes).clone(),
@@ -439,8 +470,36 @@ impl SeededPipeline for PolandPipeline {
     fn noise_biomes(&self, worker: &mut WorkerState, quarts: &[[i32; 3]]) -> Vec<Option<String>> {
         SeededPipeline::noise_biomes(&self.vanilla, worker, quarts)
     }
+    /// `/place jigsaw`: the vanilla pipeline's assembly (`Pipeline::jigsaw_pieces` of the pinned revision: no heightmap
+    /// projection, 128 blocks, no aliases, no padding, waterlogging; the random of the position's chunk) over our
+    /// heights, so a piece that matches the terrain stands on our ground.
     fn jigsaw_pieces(&self, worker: &mut WorkerState, query: &JigsawQuery<'_>) -> Option<JigsawPieces> {
-        SeededPipeline::jigsaw_pieces(&self.vanilla, worker, query)
+        use super::super::structure::jigsaw;
+        let structures = self.vanilla.placement_structures()?;
+        let mut random = horizon_core::random::WorldgenRandom::new(LegacyRandom::new(0));
+        random.set_large_feature_seed(self.seed, query.position[0] >> 4, query.position[2] >> 4);
+        let aliases = BTreeMap::new();
+        let config = jigsaw::JigsawConfig {
+            start_pool: query.pool,
+            start_jigsaw: Some(query.target),
+            max_depth: query.max_depth,
+            use_expansion_hack: false,
+            project_to: None,
+            max_distance: [128, 128],
+            aliases: &aliases,
+            padding: [0, 0],
+            waterlogging: true,
+        };
+        let (_, pieces) = jigsaw::assemble(
+            &config,
+            &mut PolandQueries::new(self, worker),
+            &structures.registry.pools,
+            &structures.resources,
+            &structures.bindings,
+            &mut random,
+            query.position,
+        )?;
+        Some(JigsawPieces { pieces, resources: structures.resources.clone() })
     }
 }
 
@@ -591,6 +650,17 @@ pub mod commands {
         *WORLD.lock().unwrap_or_else(|p| p.into_inner()) = world;
     }
 
+    /// The overworld of the world with this seed closed (the [[injection]] "world_close"): the running game no longer
+    /// reads it, and the far terrain no longer repeats its build. A world of another seed built meanwhile stays.
+    pub fn close_world(seed: i64) {
+        let mut world = WORLD.lock().unwrap_or_else(|p| p.into_inner());
+        if world.as_ref().is_some_and(|w| w.seed() == seed) {
+            *world = None;
+        }
+        drop(world);
+        super::built::forget_seed(seed);
+    }
+
     /// The last overworld of ours built (the forest ambience and the fauna read it too).
     pub fn world() -> Option<World> {
         WORLD.lock().unwrap_or_else(|p| p.into_inner()).clone()
@@ -689,13 +759,15 @@ pub mod commands {
         position: [f64; 3],
         biome: &dyn Fn(i32, i32, i32) -> Option<LevelBiome>,
     ) -> Option<Vec<Reply>> {
-        let word = line.split_whitespace().next()?;
-        if word != "polishforests" {
+        let mut words = line.split_whitespace();
+        if words.next()? != "polishforests" {
             return None;
         }
-        // Brigadier parses before the command runs; `list` needs no world.
+        // Brigadier parses before the command runs; `list` needs no world. The parser's errors of a node are only
+        // for the players who may run it: below the game masters' level only `list` and `here` exist.
         let command = match pc::parse(line) {
             Ok(command) => command,
+            Err(_) if permission < pc::LEVEL_GAMEMASTERS && !matches!(words.next(), Some("list" | "here")) => return None,
             Err(msg) => return Some(vec![Reply::fail(msg)]),
         };
         // The level of the node (see `fauna`): a line the player may not run is an unknown command to them.
@@ -963,6 +1035,28 @@ pub mod fauna {
     static GENERATED: Mutex<Vec<(i64, [i32; 2])>> = Mutex::new(Vec::new());
     /// Vanilla's `spawn_mobs` of the last tick, for the census.
     static SPAWN_MOBS: Mutex<bool> = Mutex::new(true);
+    /// The spawn eggs of the mod used since the last tick: the level's seed, the species, the feet position.
+    static EGGS: Mutex<Vec<(i64, super::place::fauna::profile::Species, [f64; 3])>> = Mutex::new(Vec::new());
+
+    /// Whether the item is a spawn egg of one of the mod's animals.
+    pub fn is_egg(item: &str) -> bool {
+        super::place::fauna::body::egg_species(item).is_some()
+    }
+
+    /// A spawn egg of the mod used in a level of `seed` (the [[injection]] "fauna_egg"): its animal comes at the next
+    /// tick. False where no animal can come: outside the overworld of a world of ours (only there the minds run; the
+    /// body alone would be a silent cow, pig, rabbit or parrot).
+    pub fn egg(item: &str, seed: i64, dimension: &str, at: [f64; 3]) -> bool {
+        let Some(species) = super::place::fauna::body::egg_species(item) else { return false };
+        if dimension != "minecraft:overworld" || !commands::world().is_some_and(|world| world.seed() == seed) {
+            return false;
+        }
+        let mut eggs = EGGS.lock().unwrap_or_else(|p| p.into_inner());
+        if eggs.len() < 256 {
+            eggs.push((seed, species, at));
+        }
+        true
+    }
 
     /// The `forest_fauna` and `boar_rooting` switches of the mod's config (Java's game rules
     /// `polishforests:forest_fauna` and `polishforests:boar_rooting`).
@@ -1024,7 +1118,7 @@ pub mod fauna {
     /// One tick of the overworld: the commands for the game side (none outside an overworld of ours of the level's
     /// seed).
     pub fn tick(input: &TickInput, w: &dyn FaunaWorld, ticking: &dyn Fn(i32, i32, i32) -> bool) -> Vec<Command> {
-        let Some(world) = commands::world() else { return Vec::new() };
+        let Some(world) = commands::world().filter(|world| world.seed() == input.seed) else { return Vec::new() };
         *SPAWN_MOBS.lock().unwrap_or_else(|p| p.into_inner()) = input.spawn_mobs;
         let mut guard = LIVE.lock().unwrap_or_else(|p| p.into_inner());
         if guard.as_ref().is_none_or(|(seed, _)| *seed != input.seed) {
@@ -1038,6 +1132,11 @@ pub mod fauna {
         for (seed, c) in GENERATED.lock().unwrap_or_else(|p| p.into_inner()).drain(..) {
             if seed == input.seed {
                 live.chunk_generated(c);
+            }
+        }
+        for (seed, species, at) in EGGS.lock().unwrap_or_else(|p| p.into_inner()).drain(..) {
+            if seed == input.seed {
+                live.egg(species, Vec3::new(at[0], at[1], at[2]));
             }
         }
         live.tick(input, w, world.model(), ticking)

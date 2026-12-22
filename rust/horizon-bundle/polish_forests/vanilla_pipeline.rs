@@ -89,7 +89,7 @@ fn build_vanilla_forests(
     // The world's own build is the one the running game reads; a repeated build (`hook`) keeps its own chunk store.
     if primary {
         commands::set_world(Some(commands::World::VanillaForests(world.clone())));
-        built::remember(data, seed, stem, None);
+        built::remember(data, seed, stem, None, with_structures);
     }
     let blocks = Arc::new(blocks::BlockStates::new(data.registry()).map_err(resource)?);
     let decoration = Arc::new(vanilla_forests::VanillaDecoration::new(world.clone(), blocks.clone()));

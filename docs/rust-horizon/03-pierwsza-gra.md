@@ -89,13 +89,18 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
 - Kolor liści w biomach moda zmienia się w ciągu roku (`/time add` o kilka dni przyspiesza sprawdzenie).
 - W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku konfiguracji je wyłącza.
 
-**E. Fauna (§26, §30)**
+**E. Fauna (§26, §30, §31)**
 
 - Sarny, dziki, wiewiórki i sójki są w lasach i wyglądają jak w modzie Javy (własne modele, nie krowa czy świnia).
 - Uciekają przed graczem przodem do kierunku biegu, mają własne głosy, dzik ryje ziemię.
 - Sójka odlatuje kilka bloków nad ziemią, z prędkością zwykłego ptaka (nie wystrzeliwuje w niebo).
 - Nie widać tabliczek z nazwą `polishforests:...` nad zwierzętami, także gdy celownik jest na zwierzęciu.
 - Wiadro, pszenica, siodło i nasiona nie działają na zwierzęta moda (nie da się ich doić, rozmnażać ani oswoić).
+  Inny przedmiot w ręce (np. miecz, blok) użyty przy zwierzęciu działa zwykle, bez dodatkowego machnięcia ręką.
+- Jaja spawnu moda (zakładka *Polish Forests*): użyte na bloku w świecie moda przywołują dorosłe zwierzę, poza
+  trybem kreatywnym jajo się zużywa (§31).
+- Po wyjściu ze świata moda i wejściu do świata płaskiego nie ma tam zwierząt moda, dźwięku lasu ani odpowiedzi
+  `/polishforests here` (§31).
 - `forest_fauna = false` i `boar_rooting = false` w pliku konfiguracji działają.
 - Sarna i dzik (§30):
   - nie zachowują się jak krowa i świnia: nie idą za pszenicą ani marchewką, nie patrzą na gracza z bliska;
@@ -123,6 +128,11 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
 
 - Teren wanilii, a w miejscu lasów wanilii siedliska i drzewostany moda.
 - `/polishforests here` i `find` działają, fauna i dźwięk lasu też. Linii siedliska w F3 tu nie ma (jak w Javie).
+
+- Ze struktur wyłączonych przy tworzeniu świata: w dali nie widać wsi, a las blisko nie ma pustych prostokątów
+  (§31).
+- `/place jigsaw minecraft:village/plains/town_centers minecraft:bottom 5` stawia elementy na ziemi, nie pod nią
+  ani w powietrzu (§31).
 
 **H. Świat *Poland* (skala 1:1)**
 

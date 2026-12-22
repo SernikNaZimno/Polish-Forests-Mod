@@ -33,6 +33,12 @@ pub fn base_kind(species: Species) -> &'static str {
     }
 }
 
+/// The species of a spawn egg of the mod (the item `polishforests:<species>_spawn_egg`).
+pub fn egg_species(item: &str) -> Option<Species> {
+    let species = item.strip_prefix(PREFIX)?.strip_suffix("_spawn_egg")?;
+    Species::ALL.into_iter().find(|s| s.id() == species)
+}
+
 /// The lasting traits of an animal (Java: its saved fields `Buck`, `Male`, `Dark`, `Cone`, the UUID draw of its
 /// antlers, `Wanderer`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

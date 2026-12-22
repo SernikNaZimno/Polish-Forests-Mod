@@ -951,3 +951,58 @@ chodzi po ścieżkach nawigacji Horizon. Wiewiórka i sójka zostają jak w sekc
   doby, gęstwina, wyjście z wody, wataha i jej szyk, grupa saren, babranie, szarża, dorastanie poza sezonem,
   czekanie poza zasięgiem tickowania) i po
   kontroli typów (`stage-check.sh`, `stage-check-client.sh`).
+
+## 31. Drugi przegląd kleju gry i jaja spawnu (2026-12-22)
+
+Kolejny przegląd (commity `cb024ccd` i `32a0fca4` ze źródłami Horizon 62e533e) znalazł siedem rzeczy. Sześć
+poprawiono, jedna zostaje jako granica. Wszystko bez gry.
+
+- **Stan moda przechodził do następnego świata.** Hak generatora widzi tylko overworld budowany przez
+  `for_world_with_settings`. Świat płaski i debug go omijają, więc po wyjściu ze świata „Poland" i wejściu do
+  płaskiego fauna, dźwięk lasu, linia F3 i komendy czytały dalej stary świat.
+  - Nowy pomocnik `world_close.rs` (hak `level_unload`, strona serwera) woła `commands::close_world(seed)`, gdy
+    zamyka się overworld: zapomina świat i zapamiętaną budowę (`built::forget_seed`), jeśli mają to ziarno.
+  - Haka `server_about_to_start` nie użyto: generator buduje się równolegle z nim (`integrated_open` czeka na
+    `join_world_rest`), więc czyszczenie tam mogłoby skasować świeżo zbudowany świat.
+  - `fauna::tick` dodatkowo porównuje ziarno świata z ziarnem poziomu.
+- **Serwer dedykowany tworzył świat z ustawień domyślnych.** `write_world_gen` działa przed wczytaniem konfiguracji
+  Common (`native_configs_server_start`). `register_preset.rs` czyta teraz `config/polishforests-common.toml` sam,
+  gdy gra jeszcze go nie wczytała (`preset::new_world_options_known`, `Game::native_config_dir`). Brak pliku to
+  ustawienia domyślne, błędny plik to błąd tworzenia świata, jak w oknie.
+- **Daleki teren psuł siedliska bliskich chunków.**
+  - Wątki dalekiego terenu budują generator zawsze ze strukturami. W świecie bez struktur nadpisywały końcowe
+    siedliska chunku maską wsi, której nie ma. Powtórna budowa bierze teraz wybór świata (`built` pamięta
+    `with_structures`), więc daleki teren pokazuje to samo co bliski.
+  - Końcowe siedliska dalekich chunków mają własny magazyn (`PolandWorld::far_finals`, `keep_final_habitats(…,
+    far)`), żeby tysiące dalekich chunków nie wypychały bliskich przed ich dekoracją i przed odczytem fauny.
+- **`/place jigsaw` stawiał elementy na wysokości wanilii.** `PolandPipeline::jigsaw_pieces` powtarza teraz ciało
+  `Pipeline::jigsaw_pieces` z `PolandQueries` (wysokości naszego terenu), jak wcześniej `structure_start`.
+- **Kliknięcie zwierzęcia machało ręką przy każdym przedmiocie.** Przejęcie kliknięcia kończy stronę serwera, ale okno
+  i tak używa przedmiotu (`UseItem` po `Interact`). `fauna_interact.rs` przejmuje teraz tylko przedmioty, na które
+  reaguje ciało wanilii: jego pokarm (`kind.food`), wiadro, siodło, złoty mniszek, ciastko, nasiona papugi i jajo
+  spawnu ciała. Reszta przechodzi bez machnięcia, jak `PASS` w Javie.
+- **Błąd składni komendy przed sprawdzeniem uprawnień.** Gracz bez uprawnień dostaje teraz „nieznaną komendę" także
+  dla błędnie wpisanej komendy operatora. Błędy `list` i `here` widzi każdy.
+- **Granica: Re-Create nie kopiuje ustawień świata.** Horizon bierze z zapisanego świata tylko typ świata, a nowy
+  świat tworzy z typu i bieżącej konfiguracji (`WorldOptions::of_world`, `custom_presets::generate`). Świat odtworzony
+  ma więc to samo ziarno, ale skalę i opcje z pliku konfiguracji, nie ze starego świata. Java kopiuje ustawienia.
+  Obejście: ustawić w `config/polishforests-common.toml` opcje starego świata przed Re-Create.
+- **Sprawdzone i bez zmian:** zapytania o wysokość (`PolandQueries`, `column_tops`), reguła wsi i `locate`,
+  rozpoznawanie powtórnej budowy, ukrywanie tabliczek, kolejność rejestracji typów świata, strażnik czasu gry w
+  `fauna_tick`, flagi zapisu sadzonek, zapis dekoracji przez `TerrainFeatureAccess`.
+
+**Jaja spawnu.** Mod treści deklaruje cztery jaja jako zwykłe przedmioty (szablon `paper`, `01-mod-tresci.md`).
+Ich użycie robi mod natywny:
+
+- Pomocnik `fauna_egg.rs` (hak `use_item_on`). Miejsce jak w `SpawnEggItem.useOn`: kliknięty blok, gdy nie ma kształtu
+  kolizji, inaczej blok przy klikniętej ścianie. `fauna::egg` odkłada prośbę, a `FaunaLive::tick` w następnym ticku
+  przywołuje ciało z etykietą gatunku (`egg_traits`: losowania `finalizeSpawn` bez roli w grupie; obrót losowy).
+- Zwierzę z jaja jest dorosłe i nie znika (litera `g` w cechach, jak zwierzęta z generacji; znikają tylko wędrowcy
+  spawnera fauny). Przełącznik `forest_fauna` i reguła `spawn_mobs` go nie blokują.
+- Jajo zużywa się poza trybem kreatywnym i liczy się do statystyki użycia.
+- Kliknięcie jest przejmowane zawsze. Horizon traktuje każdy przedmiot `..._spawn_egg` jak jajo i szukałby typu bytu
+  o nazwie jaja, a na spawnerze wpisałby tę nazwę do niego.
+- Granice: jajo działa tylko w overworldzie świata moda (tylko tam działają umysły zwierząt; gdzie indziej jajo nic
+  nie robi i się nie zużywa). Nie ma jaja na spawnerze, na wodzie, z dozownika ani młodego z jaja użytego na
+  dorosłym zwierzęciu. Bez modu natywnego jajo nic nie robi, poza spawnerem, do którego Horizon wpisze nieznany typ.
+- Test: `a_spawn_egg_gives_a_grown_animal_that_stays`.

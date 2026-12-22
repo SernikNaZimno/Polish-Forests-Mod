@@ -40,6 +40,14 @@ pub fn set_new_world_options(text: &str) {
     *NEW_WORLD_OPTIONS.write().unwrap_or_else(|p| p.into_inner()) = Some(text.to_owned());
 }
 
+/// The options config in the game's `config/` folder (`NativeConfig::new("polishforests", Common, ..)`).
+pub const OPTIONS_FILE: &str = "polishforests-common.toml";
+
+/// Whether the game has read the options config in this process.
+pub fn new_world_options_known() -> bool {
+    NEW_WORLD_OPTIONS.read().unwrap_or_else(|p| p.into_inner()).is_some()
+}
+
 /// The settings of a new world of a world type: its preset with the options of the config over it.
 pub fn new_world_settings(base: PolandSettings) -> Result<PolandSettings, String> {
     match &*NEW_WORLD_OPTIONS.read().unwrap_or_else(|p| p.into_inner()) {
