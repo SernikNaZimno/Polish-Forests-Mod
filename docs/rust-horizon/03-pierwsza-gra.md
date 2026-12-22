@@ -98,6 +98,10 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
   Inny przedmiot w ręce (np. miecz, blok) użyty przy zwierzęciu działa zwykle, bez dodatkowego machnięcia ręką.
 - Jaja spawnu moda (zakładka *Polish Forests*): użyte na bloku w świecie moda przywołują dorosłe zwierzę, poza
   trybem kreatywnym jajo się zużywa (§31).
+- Wyjście do menu i ponowne wejście do tego samego świata bez zamykania gry: zwierzęta zostają tym, czym były
+  (dzik nie staje się sarną, samica samcem) (§33).
+- Znacznik z nazwą nie działa na zwierzęta moda; złoty mniszek użyty na młodym zatrzymuje je w wieku młodym (§33).
+- Piorun nie zamienia dzika w zombie piglina (§33).
 - Po wyjściu ze świata moda i wejściu do świata płaskiego nie ma tam zwierząt moda, dźwięku lasu ani odpowiedzi
   `/polishforests here` (§31).
 - `forest_fauna = false` i `boar_rooting = false` w pliku konfiguracji działają.

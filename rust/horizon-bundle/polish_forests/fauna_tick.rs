@@ -97,6 +97,11 @@ fn own_body(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen:
     const VANILLA: [&str; 7] = ["Panic", "Breed", "Tempt", "FollowParent", "Stroll", "LookAtPlayer", "RandomLookAround"];
     drop_goals(m, &VANILLA);
     own_traits(m, species);
+    // A dispenser saddles a grown pig whatever a player's hand may do (fauna_interact.rs): no saddle stays on a wild
+    // boar, or an empty hand would mount it.
+    if m.extra.saddled {
+        m.set_saddle(None);
+    }
 }
 
 /// The vanilla body of a Eurasian jay (a parrot) made the mod's own, each tick it is not (see [`own_body`]): no goal

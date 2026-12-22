@@ -273,6 +273,9 @@ struct Ground {
     /// The single place of the last walk sent (`MoveToWalkTarget.lastTargetPos`) and who asked for it.
     walk_to: Option<Vec3>,
     walk_by: Walker,
+    /// The tick of the last `Walk` sent, and the tick until which none is sent after one that found no path.
+    walk_sent: Option<i64>,
+    no_path_until: i64,
     /// It walked a path at the last tick (the census's state).
     walking: bool,
 }
@@ -299,6 +302,8 @@ impl Ground {
             seen_hurt: None,
             walk_to: None,
             walk_by: Walker::Nobody,
+            walk_sent: None,
+            no_path_until: 0,
             walking: false,
         }
     }
@@ -429,6 +434,9 @@ pub const DESPAWN_CHECK: i64 = 20;
 /// The push of a fleeing squirrel each tick on the ground (blocks per tick): the friction of the ground (0.546 a
 /// tick) brings it to about twice this speed.
 pub const FLIGHT_PUSH: f64 = 0.12;
+
+/// Ticks without a new `Walk` after one that found no path.
+pub const NO_PATH_HOLD: i64 = 10;
 
 /// The fauna of one world.
 pub struct FaunaLive {
@@ -693,7 +701,7 @@ impl FaunaLive {
         let spawning = spawn::spawning(self.forest_fauna, input.spawn_mobs);
 
         // The minds of the bodies of this tick (a body new to the map, after a load, gets a fresh mind).
-        let mut seen = Vec::with_capacity(input.bodies.len());
+        let mut seen = HashSet::with_capacity(input.bodies.len());
         for b in &input.bodies {
             let Some(tag) = Tag::parse(&b.name) else { continue };
             let (species, traits) = (tag.species, tag.traits);
@@ -706,7 +714,12 @@ impl FaunaLive {
                 }
                 continue;
             }
-            seen.push(b.id);
+            seen.insert(b.id);
+            // A mind is one animal's: a mob id that carries another animal now gets a fresh mind (the game counts
+            // its ids anew in every world it opens), or the old mind would give the body its own name.
+            if self.minds.get(&b.id).is_some_and(|m| m.tag.species != species || m.tag.traits != traits) {
+                self.minds.remove(&b.id);
+            }
             let interval = ambient_interval(species);
             let m = self.minds.entry(b.id).or_insert_with(|| {
                 let mut ground = Ground::new();
@@ -1425,13 +1438,20 @@ fn think_ground(m: &mut Mind, b: &Body, cx: &Cx, alarms: &mut Vec<ForestAlarm>, 
         m.ground.walk_to = None;
         m.ground.walk_by = Walker::Nobody;
     }
-    if let Some(want) = walk {
+    // A walk sent in the last tick that left no path in progress found none (a penned animal, the edge of the loaded
+    // chunks): the next one waits, or a cornered animal would have the game search three paths in every tick. Java's
+    // `FleeFromPlayers` does search in every tick there; the wait is ours, for the cost.
+    if m.ground.walk_sent == Some(now - 1) && !b.path_in_progress {
+        m.ground.no_path_until = now + NO_PATH_HOLD;
+    }
+    if let Some(want) = walk.filter(|_| now >= m.ground.no_path_until) {
         let single = if want.to.len() == 1 { Some(want.to[0]) } else { None };
         // `MoveToWalkTarget.tick`: while it walks, a new target within two blocks of the last one changes nothing.
         let kept = !stop && b.path_in_progress && single.zip(m.ground.walk_to).is_some_and(|(a, last)| block_distance_sqr(a, last) <= 4);
         m.ground.walk_by = want.by;
         if !kept {
             m.ground.walk_to = single;
+            m.ground.walk_sent = Some(now);
             out.push(Command::Walk { id: b.id, to: want.to, speed: want.speed, reach: want.reach });
         }
     }
@@ -2615,6 +2635,42 @@ mod tests {
         let flee = f64::from(flee::flee_distance(Species::RoeDeer.profile(), &p));
         assert!(d > flee + 16.0, "{d} blocks from the player, flight distance {flee}");
         assert!(!sim.live.fleeing(42));
+    }
+
+    #[test]
+    fn a_mind_is_not_kept_for_another_animal_under_its_id() {
+        let w = world();
+        let mut live = FaunaLive::new(w.seed());
+        let mut i = input(1, vec![], vec![deer(5, 0.5, 0.5)]);
+        i.seed = w.seed();
+        live.tick(&i, &Flat, &*w, &|_, _, _| true);
+        // The game counts its ids anew in a world opened again: id 5 is a boar now. It keeps its name.
+        for t in 2..40 {
+            let mut i = input(t, vec![], vec![boar(5, 0.5, 0.5, true, 3)]);
+            i.seed = w.seed();
+            let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
+            assert!(!out.iter().any(|c| matches!(c, Command::Rename { name, .. } if !name.starts_with("polishforests:wild_boar|m3|"))), "{out:?}");
+        }
+    }
+
+    #[test]
+    fn a_walk_that_finds_no_path_is_not_asked_again_at_once() {
+        let w = world();
+        let mut live = FaunaLive::new(w.seed());
+        let run = flee::params(Species::RoeDeer).speed;
+        let mut walks = Vec::new();
+        // A penned deer beside a player: no walk ever becomes a path.
+        for t in 1..=40 {
+            let body = Body { age: t, ..deer(42, 0.5, 0.5) };
+            let mut i = input(t, vec![player(7, 3.5, 0.5, false)], vec![body]);
+            i.seed = w.seed();
+            let out = live.tick(&i, &Flat, &*w, &|_, _, _| true);
+            if walk_of(&out, 42, run).is_some() {
+                walks.push(t);
+            }
+        }
+        assert!(walks.len() >= 2, "{walks:?}");
+        assert!(walks.windows(2).all(|p| p[1] - p[0] > NO_PATH_HOLD), "{walks:?}");
     }
 
     #[test]

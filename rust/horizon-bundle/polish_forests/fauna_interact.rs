@@ -4,8 +4,10 @@
 // no food, no offspring, plain `Animal.mobInteract`).
 // A claim swings the arm and ends the server's side of the click, but the window goes on to use the item
 // (`game/remote.rs`, `UseItem` after `Interact`), so only the items the body would take are claimed: every other item
-// passes without a swing, as Java's `PASS`. Left to the game too: an empty hand (a leash comes off), the lead and the
-// name tag (both work on the Java animals).
+// passes without a swing, as Java's `PASS`. Left to the game too: an empty hand (a leash comes off), the lead, and the
+// golden dandelion that keeps a young one young (Java reads `isAgeLocked` too; the mind gets it in its snapshot).
+// The name tag is taken, unlike Java: the mob's name is the animal's tag here (which mob is ours, what a client
+// draws), and a name over it would leave a silent cow that stands still.
 fn fauna_interact(
     game: &crate::game::Game<'_>,
     entity: i32,
@@ -13,12 +15,12 @@ fn fauna_interact(
     claimed: &mut bool,
 ) {
     use horizon_world::worldgen::generator::polish_forests::place::fauna::body;
-    // Beside the body's own foods: the cow's bucket, the pig's saddle, the baby's age lock, the parrot's taming seeds
-    // and its poison.
+    // Beside the body's own foods: the cow's bucket, the pig's saddle, the parrot's taming seeds and its poison, and
+    // the name tag.
     const TAKEN: [&str; 10] = [
         "minecraft:bucket",
         "minecraft:saddle",
-        "minecraft:golden_dandelion",
+        "minecraft:name_tag",
         "minecraft:cookie",
         "minecraft:wheat_seeds",
         "minecraft:melon_seeds",

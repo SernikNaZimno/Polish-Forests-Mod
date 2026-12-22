@@ -298,6 +298,20 @@ bindings = [
     { name = "alpha", ty = "f64", value = "alpha" },
 ]
 
+# The vanilla body of a mod's animal does not convert (lightning would turn the wild boar's pig into a zombified
+# piglin).
+[[injection]]
+id = "fauna_keep"
+hook = "living_conversion_pre"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/fauna_keep.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "entity", ty = "u32", value = "entity" },
+    { name = "cancel", ty = "&mut bool", value = "&mut *cancel" },
+]
+
 # The item in a player's hand does not reach the vanilla body of a mod's animal (no milking, breeding or taming).
 [[injection]]
 id = "fauna_interact"

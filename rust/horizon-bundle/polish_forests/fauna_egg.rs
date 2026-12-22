@@ -19,6 +19,11 @@ fn fauna_egg(
     if *claimed || !fauna::is_egg(item) {
         return;
     }
+    // `ItemStack.useOn`: in adventure mode only on a block the item may be placed on. Left unclaimed there, the
+    // game's own spawn egg code makes the same test and ends the use.
+    if !game.may_build() && !game.can_place_on_in_adventure(pos) {
+        return;
+    }
     *claimed = true;
     let p = if game.collision_empty(pos) { pos } else { [pos[0] + face[0], pos[1] + face[1], pos[2] + face[2]] };
     let at = [f64::from(p[0]) + 0.5, f64::from(p[1]), f64::from(p[2]) + 0.5];

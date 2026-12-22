@@ -1136,3 +1136,35 @@ zostaje jak w sekcji 26.
   lądowaniem, utknięcie) i `fauna::live` (ucieczka lotem na gałąź, brak lotu na otwartym polu, dzień między gałęziami
   i ziemią, żołędzie jesienią, skrzek na widok biegnącego gracza i jego alarm, cios i śmierć, wyjście z wody,
   koniec lotu bez postępu, czekanie poza zasięgiem tickowania, `NoAI`, przejęcie skrzeku dźwięku lasu).
+
+## 33. Przegląd fauny ze źródłami Horizon (2026-12-22)
+
+Przegląd commitów `5d8d73a6` (sarna i dzik) i `27109fb9` (poprawki, jaja) ze źródłami Horizon 62e533e. Wszystko bez
+gry.
+
+- **Potwierdzone w źródłach:** krowa i świnia, którym zostawiono tylko cel `Float`, idą po ścieżce zadanej przez
+  `nav_move_to_path`. `server_ai_step` wykonuje `nav_tick` oraz sterowanie ruchem, wzrokiem i skokiem niezależnie od
+  listy celów. Ścieżka ustawiona na haku `level_tick_post` jest chodzona od następnego ticku.
+- **Umysły przechodziły do ponownie otwartego świata (poważne).** Horizon liczy numery mobów od zera w każdym
+  otwartym świecie. Umysł zapamiętany pod numerem z poprzedniej sesji trafiał na inne ciało i nadawał mu swoją
+  nazwę: dzik stawał się sarną, zwierzęta zamieniały się cechami, a nazwa szła do zapisu.
+  - `fauna::forget` kasuje umysły, chunki czekające na zwierzęta i jaja przy zamknięciu świata (`close_world`) i
+    przy budowie nowego.
+  - `FaunaLive::tick` daje świeży umysł, gdy gatunek albo cechy ciała pod danym numerem są inne niż w umyśle.
+  - Test: `a_mind_is_not_kept_for_another_animal_under_its_id`.
+- **Znacznik z nazwą niszczył zwierzę.** Nazwa moba jest tu etykietą zwierzęcia, więc nazwanie sarny zostawiało
+  niemą, nieruchomą krowę. `fauna_interact.rs` przejmuje teraz znacznik. Granica wobec Javy: zwierząt moda nie da się
+  nazwać.
+- **Złoty mniszek** nie jest już przejmowany: zatrzymuje młode w wieku młodym, jak w Javie (umysł czyta
+  `age_locked`).
+- **Jaja moda w trybie przygodowym** nie działają, jak jaja wanilii (`may_build`, `can_place_on_in_adventure`).
+- **Zwierzę w zagrodzie szukało ścieżki w każdym ticku.** Gdy `Walk` nie dał ścieżki, następny czeka 10 ticków
+  (`NO_PATH_HOLD`). Java szuka tam co tick; przerwa jest nasza, dla kosztu. Test:
+  `a_walk_that_finds_no_path_is_not_asked_again_at_once`.
+- **Ciało świni reagowało jak świnia.**
+  - Piorun zamieniał dzika w zombie piglina. Pomocnik `fauna_keep.rs` (hak `living_conversion_pre`) odwołuje
+    zamianę ciał moda.
+  - Dozownik siodłał dzika, po czym pusta ręka pozwalała go dosiąść. `own_body` zdejmuje siodło (siodło przepada).
+- **Drobne:** `minds.retain` używa zbioru zamiast listy.
+- **Zostaje do sprawdzenia w grze:** jajo użyte na płocie stawia zwierzę na wysokości bloku, nie na jego czubku;
+  wiewiórka poza zasięgiem tickowania bytów nadal dostaje pchnięcia (etap R7-3c zastąpi je własnym umysłem).

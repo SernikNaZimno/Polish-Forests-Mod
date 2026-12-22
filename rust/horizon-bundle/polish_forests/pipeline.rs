@@ -42,6 +42,7 @@ pub(super) fn hook(
     if overworld && primary {
         commands::set_world(None);
         built::forget();
+        fauna::forget();
     }
     match place::preset::gate(dimension, stem) {
         place::preset::Gate::Vanilla => ControlFlow::Continue(()),
@@ -659,6 +660,7 @@ pub mod commands {
         }
         drop(world);
         super::built::forget_seed(seed);
+        super::fauna::forget();
     }
 
     /// The last overworld of ours built (the forest ambience and the fauna read it too).
@@ -1037,6 +1039,15 @@ pub mod fauna {
     static SPAWN_MOBS: Mutex<bool> = Mutex::new(true);
     /// The spawn eggs of the mod used since the last tick: the level's seed, the species, the feet position.
     static EGGS: Mutex<Vec<(i64, super::place::fauna::profile::Species, [f64; 3])>> = Mutex::new(Vec::new());
+
+    /// A world closed or a new one is built: the minds, the chunks waiting for their animals and the eggs are the old
+    /// world's. The game counts its mob ids anew in every world it opens, so a mind kept across would meet another
+    /// body under its id.
+    pub fn forget() {
+        *LIVE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        GENERATED.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        EGGS.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
 
     /// Whether the item is a spawn egg of one of the mod's animals.
     pub fn is_egg(item: &str) -> bool {
