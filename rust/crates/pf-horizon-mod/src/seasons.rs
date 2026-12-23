@@ -8,24 +8,33 @@
 //! season changes (36 a year) and when a world opens, and [`biome_colors`] then marks the step in the dry foliage
 //! colour of the mod's biomes (`colors::dry_foliage_marked`: a change nobody sees).
 //!
-//! What the game's API does not give, and so is not here: a model by position and season. A leafless crown keeps
-//! its leaves model in the winter colour of its curve (Java shows bare twigs), the rowan shows no fruit clusters,
-//! the herbs keep one model all year, and the lily of the valley keeps vanilla's.
+//! The bare twigs of a leafless crown (Java `ClientSeasonModels`, which swaps the model): whether a leaf block is
+//! leafless follows from its species, its phase and its dry leaves, so from its state. The mod hides those states
+//! from the mesher (`block_render_visibility`, asked again when the colour step changes) and adds the twig cube of
+//! each such block to its section's mesh (`add_section_geometry`; the cube is `place::season::twigs`).
+//!
+//! What the game's API does not give, and so is not here: a model by position and season. The rowan shows no fruit
+//! clusters, the herbs keep one model all year (their phases are drawn per position), the lily of the valley keeps
+//! vanilla's, and vanilla's leaves keep their leaves.
 
 use crate::pf_core::habitat::Species;
-use crate::place::blocks_behavior::leaves::leaves_id;
+use crate::parts;
+use crate::place::blocks_behavior::leaves::{leaves_id, leaves_species};
 use crate::place::season::calendar::{self, SeasonState, SubSeason};
 use crate::place::season::colors;
 use crate::place::season::foliage;
 use crate::place::season::ground::{GroundPlant, Kind};
+use crate::place::season::twigs;
 use crate::place::trees::has_leaves;
 use crate::running;
 use mod_api::{
-    BiomeColorResolver, BiomeColorsEvent, BlockAndTintGetter, BlockMetadata, BlockState, BlockTintSource, ClientHost, ColorResolver,
-    RegisterBlockTintSourcesEvent, RegisterColorResolversEvent, ResolverBiome, TintLayer, VanillaTint,
+    AddSectionGeometryEvent, BiomeColorResolver, BiomeColorsEvent, BlockAndTintGetter, BlockKey, BlockMetadata,
+    BlockRenderVisibilityEvent, BlockState, BlockTintSource, ClientHost, ColorResolver, LightLayer, RegisterBlockTintSourcesEvent,
+    RegisterColorResolversEvent, ResolverBiome, SectionGeometry, SectionGeometryContext, SectionQuad, TintLayer, VanillaTint,
 };
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 /// No colour step is shown (no world is open in the window).
 const NONE: i64 = i64::MIN;
@@ -70,11 +79,12 @@ pub fn biome_colors(event: &mut BiomeColorsEvent<'_>) {
     event.colors.dry_foliage = colors::dry_foliage_marked(event.colors.dry_foliage, step, TURN.load(Ordering::Relaxed));
 }
 
-/// The window's tick: asks the game to take the biome colours again when the colour step changed.
+/// The window's tick: when the colour step changed, asks the game to take the biome colours again and to ask
+/// again which leaf states are hidden.
 ///
 /// In game: `client_tick_post` also runs on the title screen (no local player there); `refresh_biome_colors` asks
 /// `biome_colors` for the mod's biomes and, as their dry foliage differs, meshes every loaded section again, which
-/// asks the block tint sources again.
+/// asks the block tint sources and the twigs again.
 pub fn client_tick(host: &mut dyn ClientHost) {
     let Some(day_time) = day_time(host) else {
         SHOWN.store(NONE, Ordering::Relaxed);
@@ -88,6 +98,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
             TURN.fetch_xor(true, Ordering::Relaxed);
         }
         host.refresh_biome_colors();
+        host.refresh_render_visibility();
     }
 }
 
@@ -218,4 +229,127 @@ pub fn register_tints(event: &mut RegisterBlockTintSourcesEvent<'_>) {
         };
         event.sources.register(layers, vec![format!("polishforests:{}", plant.id())]);
     }
+}
+
+// ------------------------------------------------------------------------------------------------- the bare twigs
+
+/// The twigs a hidden leaf state is drawn as.
+struct Bare {
+    species: Species,
+    /// The block atlas sprite of the twigs.
+    sprite: String,
+}
+
+/// What the mesher has been told about the leaf blocks.
+#[derive(Default)]
+struct Leaves {
+    /// The species of each block asked about, `None` for a block without twigs (every block that is no leaf block
+    /// of a broadleaf species).
+    blocks: HashMap<BlockKey, Option<Species>>,
+    /// The leaf states hidden at the step shown.
+    bare: HashMap<BlockState, Bare>,
+}
+
+static LEAVES: RwLock<Option<Leaves>> = RwLock::new(None);
+
+/// The species whose twigs a block shows when it is leafless.
+fn twig_species(host: &dyn ClientHost, state: BlockState) -> Option<Species> {
+    let known = LEAVES.read().ok().and_then(|leaves| leaves.as_ref()?.blocks.get(&state.block()).copied());
+    if let Some(species) = known {
+        return species;
+    }
+    let name = parts::name_of(state, |state| host.block_state_string(state));
+    let species = name.and_then(|name| leaves_species(&name.name)).filter(|species| twigs::has_twigs(*species));
+    if let Ok(mut leaves) = LEAVES.write() {
+        leaves.get_or_insert_with(Leaves::default).blocks.insert(state.block(), species);
+    }
+    species
+}
+
+/// `block_render_visibility` of a block of the mod: a leaf state in its leafless window is hidden, and kept for
+/// the twigs drawn in its place.
+///
+/// In game: the game asks for every state of the mod's blocks when a world is joined and at each
+/// `refresh_render_visibility`; a hidden leaf block lets its neighbours draw their faces towards it.
+pub fn render_visibility(host: &dyn ClientHost, event: &mut BlockRenderVisibilityEvent) {
+    let Some(species) = twig_species(host, event.state) else {
+        return;
+    };
+    let Some(name) = parts::name_of(event.state, |state| host.block_state_string(state)) else {
+        return;
+    };
+    let phase = name.property("phase").and_then(|phase| phase.parse().ok()).unwrap_or(0);
+    let marcescent = name.property("marcescent") == Some("true");
+    let bare = foliage::leafless(species, curve_step(), phase, marcescent);
+    let was = LEAVES.read().is_ok_and(|leaves| leaves.as_ref().is_some_and(|leaves| leaves.bare.contains_key(&event.state)));
+    if bare != was {
+        if let Ok(mut leaves) = LEAVES.write() {
+            let leaves = leaves.get_or_insert_with(Leaves::default);
+            match twigs::sprite(species).filter(|_| bare) {
+                Some(sprite) => leaves.bare.insert(event.state, Bare { species, sprite }),
+                None => leaves.bare.remove(&event.state),
+            };
+        }
+    }
+    if bare {
+        event.hidden = true;
+    }
+}
+
+/// The twig cubes of the hidden leaf blocks of a section, as Java's `template_twigs` draws them: unshaded, cut
+/// out, in the twig colour of the species over the raw foliage colour, each face lit by the block it looks at.
+struct Twigs;
+
+impl SectionGeometry for Twigs {
+    fn add(&self, origin: [i32; 3], context: &mut dyn SectionGeometryContext) {
+        let Ok(leaves) = LEAVES.read() else {
+            return;
+        };
+        let Some(bare) = leaves.as_ref().map(|leaves| &leaves.bare).filter(|bare| !bare.is_empty()) else {
+            return;
+        };
+        // Most blocks of a section repeat the state before them.
+        let mut last: Option<(BlockState, Option<&Bare>)> = None;
+        for y in 0..16 {
+            for z in 0..16 {
+                for x in 0..16 {
+                    let pos = [origin[0] + x, origin[1] + y, origin[2] + z];
+                    let level = context.level();
+                    let state = level.block_state(pos);
+                    let found = match last {
+                        Some((before, found)) if before == state => found,
+                        _ => {
+                            let found = bare.get(&state);
+                            last = Some((state, found));
+                            found
+                        }
+                    };
+                    let Some(twig) = found else {
+                        continue;
+                    };
+                    let color = colors::twig_tint(twig.species, Some(raw_foliage(level, pos))).unwrap_or(WHITE);
+                    let faces = twigs::cube([x, y, z], twigs::turn(pos));
+                    let lights = faces.map(|face| {
+                        let at = [pos[0] + face.toward[0], pos[1] + face.toward[1], pos[2] + face.toward[2]];
+                        [LightLayer::Sky, LightLayer::Block].map(|layer| level.brightness(layer, at).clamp(0, 15) as u8)
+                    });
+                    for (face, light) in faces.iter().zip(lights) {
+                        let quad = SectionQuad { positions: face.corners, uvs: face.uvs, color, light, translucent: false };
+                        // Refused (a budget, a sprite the atlas lacks): the game draws none of the mod's quads here.
+                        if !context.add(&twig.sprite, quad) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `add_section_geometry`: the twigs of the leafless crowns.
+///
+/// In game: the block atlas holds the twig textures (`textures/block/<species>_twigs.png`, which no block model
+/// of the packed mod names); a face of a section quad is lit as a block face with that light is.
+pub fn register_twigs(event: &mut AddSectionGeometryEvent<'_>) {
+    event.renderers.register(Arc::new(Twigs));
 }

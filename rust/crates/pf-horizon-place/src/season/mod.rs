@@ -25,6 +25,7 @@ pub mod foliage;
 pub mod fruit;
 pub mod ground;
 pub mod leaves;
+pub mod twigs;
 pub mod random;
 
 pub use ambience::{ForestKind, ForestVoice, Phase};

@@ -20,7 +20,7 @@ use crate::place::live::{self, AxeDone, LiveLevel};
 use crate::place::season::fruit;
 use crate::running;
 use mod_api::{
-    BlockClick, BlockKey, BlockPart, BlockPos, BlockState, BlockUpdateFlags, EquipmentSlot, Flow, Hand, HostSide, Identifier,
+    BlockClick, BlockKey, BlockPart, BlockPos, BlockRenderVisibilityEvent, BlockState, BlockUpdateFlags, ClientHost, EquipmentSlot, Flow, Hand, HostSide, Identifier,
     InteractionResult, IsBonemealSuccessEvent, IsValidBonemealTargetEvent, ItemStack, LevelHost, LevelRandomHost, LevelRef,
     LevelSide, LevelWriteHost, LightLayer, PerformBonemealEvent, PlayerRef, RandomTickEvent, Registrar, RightClickBlockEvent,
     ServerHost, SoundSource, TickBlockEvent, TriState, UseItemOnEvent, UseWithoutItemEvent,
@@ -441,6 +441,10 @@ fn taken(handled: bool) -> Flow {
 
 #[mod_api::horizon_part]
 impl BlockPart for Behaviour {
+    fn block_render_visibility(&self, host: &dyn ClientHost, event: &mut BlockRenderVisibilityEvent) {
+        crate::seasons::render_visibility(host, event);
+    }
+
     fn random_tick(&self, level: &mut dyn LevelWriteHost, event: &mut RandomTickEvent) -> Flow {
         let Some(name) = name_of(event.state, |state| level.state_string(state)) else {
             return Flow::Continue;
