@@ -33,6 +33,7 @@ pub mod plant_blocks;
 pub mod preset;
 pub mod pull;
 pub mod random;
+pub mod regions;
 pub mod season;
 pub mod settings;
 pub mod shrubs;
