@@ -112,6 +112,14 @@ fn run(args: &[String]) -> Result<(), String> {
             built.native_files
         );
     }
+    if let Some(w) = built.worldgen.as_ref().filter(|w| !w.structure_tags.is_empty()) {
+        let empty: Vec<&str> = w.structure_tags.iter().filter(|t| t.1 == 0).map(|t| t.0.as_str()).collect();
+        println!(
+            "pf-content: {} surface structure tags keep only open biomes; without a biome left: {}",
+            w.structure_tags.len(),
+            if empty.is_empty() { "none".to_owned() } else { empty.join(", ") }
+        );
+    }
     println!("pf-content: folder {}", built.mod_dir.display());
     if let Some(h) = &built.hmod {
         println!("pf-content: wrote {}", h.display());

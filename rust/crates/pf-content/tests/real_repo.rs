@@ -274,6 +274,13 @@ fn builds_the_native_mod_folder() {
     }
     let tag: serde_json::Value = serde_json::from_str(&text("data/minecraft/tags/worldgen/world_preset/normal.json")).unwrap();
     assert_eq!(tag["values"].as_array().unwrap().len(), 2);
+    // The structures that stand on the surface start only in the open biomes (no way to clear trees under them).
+    let village: serde_json::Value = serde_json::from_str(&text("data/minecraft/tags/worldgen/biome/has_structure/village_plains.json")).unwrap();
+    let village: Vec<&str> = village["values"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(village, ["polishforests:hay_meadow", "polishforests:arable_land", "polishforests:heath"]);
+    let shafts: serde_json::Value = serde_json::from_str(&text("data/minecraft/tags/worldgen/biome/has_structure/trial_chambers.json")).unwrap();
+    assert_eq!(shafts["values"].as_array().unwrap().len(), 38, "an underground structure keeps every biome");
+    assert!(w.structure_tags.iter().any(|(tag, left, out)| tag == "village_taiga" && *left == 0 && *out == 7), "{:?}", w.structure_tags);
     // Only vanilla-typed placed features ship: the game refuses a level whose data it cannot decode.
     assert_eq!(count_files(&dir.join("data/polishforests/worldgen/placed_feature"), ".json"), 1);
     assert!(!dir.join("data/polishforests/worldgen/feature").exists());

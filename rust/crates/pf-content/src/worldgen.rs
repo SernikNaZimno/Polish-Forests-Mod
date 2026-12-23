@@ -9,6 +9,12 @@
 //! feature types have no decoder in Horizon: the generator plans those objects itself (`pf_horizon_place::pull`).
 //! `minecraft:freeze_top_layer` goes too, the generator freezes the top layer with the Poland climate. The kept
 //! features stay in their steps and order, so their place in the decoration seeds is Java's.
+//!
+//! The structure tags lose the tree-covered biomes for the structures that stand on the surface
+//! ([`stands_on_the_surface`], [`tree_covered`]). Horizon places structure pieces after the generator wrote its
+//! chunk, trees included, and gives the generator no way to know the pieces: a village in a forest would lay its
+//! streets on the crowns (the Java mod clears the vegetation under structures). Those structures keep the open
+//! biomes; the underground ones (mineshafts, trial chambers) keep every biome.
 
 use crate::files::{self, ModFiles, Source};
 use pf_horizon_place::mod_preset;
@@ -26,6 +32,38 @@ const BIOMES: &str = "polishforests/worldgen/biome";
 /// The biome tags of the Java datagen: (folder under `data/`, kept as it is).
 const BIOME_TAGS: &[&str] = &["minecraft/tags/worldgen/biome", "polishforests/tags/worldgen/biome"];
 
+/// The folder of the structure tags under a biome tag folder.
+const HAS_STRUCTURE: &str = "has_structure/";
+/// The structures that do not read the surface: their biome tags stay whole.
+const UNDERGROUND_STRUCTURES: &[&str] = &["mineshaft", "trial_chambers", "ocean_ruin_cold"];
+/// The biomes with a tree or tall shrub cover that are not named `*_forest`.
+const WOODED_BIOMES: &[&str] = &["bog_woodland", "alder_carr", "dwarf_pine_scrub", "willow_scrub"];
+
+/// Whether the structures of a `has_structure` tag (its file name without `.json`) stand on the surface.
+pub fn stands_on_the_surface(structure_tag: &str) -> bool {
+    !UNDERGROUND_STRUCTURES.contains(&structure_tag)
+}
+
+/// Whether a biome of the mod (`polishforests:<path>`) is covered by trees or tall shrubs.
+pub fn tree_covered(biome: &str) -> bool {
+    biome.strip_prefix("polishforests:").is_some_and(|path| path.ends_with("_forest") || WOODED_BIOMES.contains(&path))
+}
+
+/// A surface structure's biome tag without the tree-covered biomes; the biomes taken out are returned too.
+pub fn open_biomes_only(text: &str) -> Result<(Value, Vec<String>), String> {
+    let mut v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let values = v.get_mut("values").and_then(Value::as_array_mut).ok_or("no values list")?;
+    let mut dropped = Vec::new();
+    values.retain(|entry| match entry.as_str() {
+        Some(id) if tree_covered(id) => {
+            dropped.push(id.to_owned());
+            false
+        }
+        _ => true,
+    });
+    Ok((v, dropped))
+}
+
 /// What [`add`] wrote.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Worldgen {
@@ -36,6 +74,8 @@ pub struct Worldgen {
     pub kept_features: BTreeSet<String>,
     /// The placed features taken out of the biomes.
     pub dropped_features: BTreeSet<String>,
+    /// The surface structure tags that lost tree-covered biomes: (tag, biomes left, biomes taken out).
+    pub structure_tags: Vec<(String, usize, usize)>,
 }
 
 /// Whether a placed feature of a biome stays.
@@ -98,8 +138,20 @@ pub fn add(repo: &Path, files: &mut ModFiles) -> Result<Worldgen, String> {
     for dir in BIOME_TAGS {
         let base = generated.join(dir);
         for rel in files::walk(&base)? {
-            files.insert(format!("data/{dir}/{rel}"), Source::Copy(base.join(&rel)))?;
             out.biome_tags += 1;
+            let structure = rel.strip_prefix(HAS_STRUCTURE).and_then(|name| name.strip_suffix(".json"));
+            if let Some(structure) = structure.filter(|s| stands_on_the_surface(s)) {
+                let path = base.join(&rel);
+                let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                let (json, dropped) = open_biomes_only(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+                if !dropped.is_empty() {
+                    let left = json["values"].as_array().map_or(0, Vec::len);
+                    out.structure_tags.push((structure.to_owned(), left, dropped.len()));
+                    files.insert(format!("data/{dir}/{rel}"), Source::Bytes(json_bytes(&json)))?;
+                    continue;
+                }
+            }
+            files.insert(format!("data/{dir}/{rel}"), Source::Copy(base.join(&rel)))?;
         }
     }
     Ok(out)
@@ -137,5 +189,19 @@ mod tests {
         assert!(report.dropped_features.contains("minecraft:freeze_top_layer"));
         assert!(report.dropped_features.contains("polishforests:tree_stand"));
         assert_eq!(report.kept_features.len(), 4);
+    }
+
+    #[test]
+    fn surface_structures_keep_only_the_open_biomes() {
+        let text = r##"{"values": ["polishforests:hay_meadow", "polishforests:oak_hornbeam_forest", "polishforests:heath",
+            "polishforests:alder_carr", "polishforests:dwarf_pine_scrub", "#minecraft:is_ocean"]}"##;
+        let (v, dropped) = open_biomes_only(text).unwrap();
+        let left: Vec<&str> = v["values"].as_array().unwrap().iter().map(|e| e.as_str().unwrap()).collect();
+        assert_eq!(left, ["polishforests:hay_meadow", "polishforests:heath", "#minecraft:is_ocean"]);
+        assert_eq!(dropped.len(), 3);
+        assert!(stands_on_the_surface("village_plains") && stands_on_the_surface("trail_ruins"));
+        assert!(!stands_on_the_surface("mineshaft") && !stands_on_the_surface("trial_chambers"));
+        assert!(tree_covered("polishforests:montane_spruce_forest") && tree_covered("polishforests:bog_woodland"));
+        assert!(!tree_covered("polishforests:arable_land") && !tree_covered("minecraft:forest"));
     }
 }

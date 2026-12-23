@@ -52,6 +52,8 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 | Daleki teren (LOD) w świecie „Poland” | generator moda nie dostaje próbnika dalekiego terenu | droga natywna: własny próbnik w `make_streaming`; albo prośba do Horizon |
 | Jaskinie szumowe wanilii pod lądem, biomy jaskiniowe, pasma siarki | wypełnianie terenu jest nasze, API nie daje gęstości wanilii | własny port gęstości jaskiń w `pf-core` |
 | Grunt wyrównany pod strukturami (`StructureGround`) | generator nie zna kawałków struktur przy wypełnianiu | brak drogi publicznej |
+| Struktury naziemne w biomach leśnych (wioski tajgowe, dwór leśny, obozy, ruiny szlaku, posterunek w lesie) | gra stawia struktury po zapisaniu drzew i czyta wysokość razem z koronami, więc ulice wioski leżałyby na drzewach; generator nie może oczyścić miejsca | tagi `has_structure` w pakiecie zostawiają tym strukturom tylko biomy otwarte (łąka, pole, wrzosowisko, wydmy…); powrót, gdy API da etap po strukturach |
+| Skrzynia bonusowa w świecie „Poland” | gra pomija ją, gdy mod sam wskazał punkt startu | brak (albo rezygnacja z własnego punktu startu) |
 | Zwierzęta wanilii przy generacji chunka | Horizon nie stawia ich na terenie generatora moda | hak `chunk_load` z `new` |
 | Typ świata moda na serwerze dedykowanym z `level-type` | serwer zna tylko typy wbudowane | paczka danych z `dimension/overworld.json` |
 

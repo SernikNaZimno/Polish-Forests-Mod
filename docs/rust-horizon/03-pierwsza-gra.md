@@ -93,8 +93,10 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 - Śnieg i lód na wierzchu w górach (§14). F3 pokazuje biomy `polishforests:...` (§15).
 - Rudy, geody i lochy pod ziemią są (stawia je gra z list biomów). Jaskiń szumowych pod lądem w tej wersji nie
   ma: to znana strata (`04-nightly-nowy-model.md` §3).
-- Struktury wanilii (wioski, kopalnie): czy stoją na ziemi. Grunt pod nimi nie jest już wyrównywany, a drzewa
-  mogą rosnąć w obrysie wioski: opisz, jak to wygląda.
+- Struktury wanilii: wioski są tylko w biomach otwartych (łąka, pole, wrzosowisko), bo w lesie gra stawiałaby je
+  na koronach drzew. Sprawdź, czy wioska stoi na ziemi. Grunt pod nią nie jest wyrównywany: opisz, jak to wygląda.
+  Kopalnie i komnaty prób pod ziemią są wszędzie.
+- Zwierząt wanilii (krowy, owce) w świeżo wygenerowanym terenie nie ma od razu; pojawiają się z czasem.
 - Daleki teren (poza zasięgiem chunków): w tej wersji generator moda nie daje dalekiego terenu, więc horyzont
   może być pusty albo inny niż blisko. Opisz, co widać.
 - Granice chunków: czy korony drzew przechodzą przez granicę bez ucięcia i czy nie ma pustych pasów.
