@@ -78,6 +78,15 @@ pub fn material_table() -> Vec<BlockKey> {
     Material::ALL.iter().map(|&m| material(m)).collect()
 }
 
+/// The names of the mod's own blocks (`polishforests:<path>`), from the registry snapshot the content mod is built from.
+pub fn own_names() -> Vec<&'static str> {
+    super::data::REGISTRY_SNAPSHOT
+        .lines()
+        .filter_map(|l| l.strip_prefix("block "))
+        .filter_map(|rest| rest.split_whitespace().next())
+        .collect()
+}
+
 /// The air of the surface plan; runs of it are not written.
 pub fn is_air(m: Material) -> bool {
     m == Material::AIR

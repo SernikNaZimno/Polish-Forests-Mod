@@ -1,0 +1,25 @@
+# The Polish Forests mod for Horizon (stage R9, docs/rust-horizon/04-nightly-nowy-model.md): the hooks, the world
+# generator, the blocks and the fauna on Horizon's mod API.
+#
+# This manifest is for checking the code in the repository: the API comes from the Horizon checkout in
+# `rust/.horizon` and the pure crates by path. The package the launcher builds is put together by `pack.py`, with the
+# manifest and the layout Horizon's native mods must have. Not a member of the workspace (it needs `rust/.horizon`):
+#   cargo check --manifest-path crates/pf-horizon-mod/Cargo.toml --target-dir .horizon-target/modcheck
+[package]
+name = "polishforests"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Polish Forests for Horizon: world generator, blocks and fauna on the mod API"
+
+[lib]
+path = "src/lib.rs"
+
+# Its own workspace root: Horizon's crates take their settings from Horizon's workspace, not from ours.
+[workspace]
+
+[dependencies]
+horizon-mod-api = { path = "../../.horizon/crates/horizon-mod-api" }
+pf-core = { path = "../pf-core" }
+pf-horizon-place = { path = "../pf-horizon-place" }

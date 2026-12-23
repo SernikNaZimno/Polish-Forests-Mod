@@ -1,6 +1,8 @@
 //! The mod's generated data the decoration needs, embedded at compile time (the game has no access to the
 //! repository; `pf-horizon/pack.py` inlines these files into the native bundle's module).
 
+/// The frozen snapshot of the mod's registry (`RegistrySnapshotTest`): every block of the mod with its properties.
+pub const REGISTRY_SNAPSHOT: &str = include_str!("../../../../src/test/resources/registry_snapshot.txt");
 /// `worldgen/feature/tree_stand.json`: the tree palette.
 pub const TREE_STAND: &str = include_str!("../../../../src/main/generated/data/polishforests/worldgen/feature/tree_stand.json");
 /// `worldgen/feature/deadwood.json`: a column layer palette.
