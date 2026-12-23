@@ -55,7 +55,7 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 | Struktury naziemne w biomach leśnych (wioski tajgowe, dwór leśny, obozy, ruiny szlaku, posterunek w lesie) | gra stawia struktury po zapisaniu drzew i czyta wysokość razem z koronami, więc ulice wioski leżałyby na drzewach; generator nie może oczyścić miejsca | tagi `has_structure` w pakiecie zostawiają tym strukturom tylko biomy otwarte (łąka, pole, wrzosowisko, wydmy…); powrót, gdy API da etap po strukturach |
 | Skrzynia bonusowa w świecie „Poland” | gra pomija ją, gdy mod sam wskazał punkt startu | brak (albo rezygnacja z własnego punktu startu) |
 | Zwierzęta wanilii przy generacji chunka | Horizon nie stawia ich na terenie generatora moda | hak `chunk_load` z `new` |
-| Osobny typ świata „Default + Polish Forests”, kępy drzew moda na równinach wanilii, fauna i komendy w takim świecie | region biomów dotyczy wszystkich nowych światów wanilii, a mod sadzi tylko we własnych biomach (§8) | prośba do Horizon o listę cech biomu zależną od typu świata |
+| Osobny typ świata „Default + Polish Forests”, kępy drzew moda na równinach wanilii, zwierzęta przy generacji w chunkach wczytanych z zapisu | region biomów dotyczy wszystkich nowych światów wanilii, a mod sadzi tylko we własnych biomach (§8) | prośba do Horizon o listę cech biomu zależną od typu świata |
 | Typ świata moda na serwerze dedykowanym z `level-type` | serwer zna tylko typy wbudowane | paczka danych z `dimension/overworld.json` |
 
 ## 4. Układ kodu
@@ -167,14 +167,29 @@ bo gra nie umie postawić cech moda, więc chunk przychodzi z generatora jako go
    coś postawiono albo wykopano po terenie (kawałek struktury, drzewo wanilii z sąsiedniego biomu, jezioro, wylot
    jaskini).
 
+**Fauna i komendy** (`fauna.rs`, `commands.rs`, `region_search.rs`, czysta część w
+`pf-horizon-place/src/commands/region.rs`). Świat jest „światem regionu”, gdy nie jest światem „Poland” i mod
+zobaczył w nim biom siedliska: przy sortowaniu chunków albo w próbie co 100 taktów (wyszukiwanie biomu gry w
+promieniu 2048 bloków od gracza; w świecie bez regionu gra odmawia od razu). Do tego czasu fauna jest wyłączona.
+
+- Fauna: zwierzęta przy generacji przychodzą razem z lasem, po posadzeniu chunka. Chunk wczytany z zapisu ich
+  nie dostaje (jak w starej warstwie). Spawner, umysły, głosy, łupy, jajka i żaby czytają biom poziomu.
+- `here`: biom pod graczem, klimat punktu, a w biomie moda linia siedliska.
+- `find biome <siedlisko>` i `find sea|river|beach`: przez wyszukiwanie biomów gry, rozłożone na takty (do 4 ms
+  na takt, limit 60 s). Morze, rzeka i plaża to stała lista biomów wanilii.
+- `find anthill`: z planu mrowisk, na wątku z własną kopią lasu; takt doczytuje ziemię po 1024 kolumny. Przy
+  braku lasu w pobliżu pełny promień 2000 bloków może nie zmieścić się w 60 s.
+- `find zone`, `find stand`, `elevation`, `highest`: stałe odmowy, jak w Javie. `list` działa wszędzie.
+
 **Znane różnice i braki:**
 
 - las pojawia się chwilę po chunku, nie razem z nim (gracz może zobaczyć gołą trawę, zanim wyrosną drzewa);
 - równiny w obszarze moda to zwykłe `minecraft:plains` bez kęp drzew moda. Gra nie mówi, czy równina leży w
   obszarze moda, więc mod nie rusza żadnego biomu wanilii;
-- fauna moda, komendy `/polishforests` i linia siedliska w F3 działają nadal tylko w świecie „Poland”. Dźwięk
-  lasu, kolory pór roku i zachowanie bloków moda (opadanie liści, owoce) zależą od biomu i bloku, nie od typu
-  świata, więc działają też w biomach regionu;
+- linii siedliska w F3 nie ma (jak w Javie w typie „Default + Polish Forests”). Dźwięk lasu, kolory pór roku
+  i zachowanie bloków moda (opadanie liści, owoce) zależą od biomu i bloku, więc działają też w biomach regionu;
+- teksty komend (`vanilla_here`, `vanilla_absent`, `vanilla_no_target`) nazywają świat „Default + Polish Forests”,
+  bo pochodzą z plików językowych Javy;
 - chunk posadzony w późniejszej grze widzi pnie sąsiadów jako kolumny bez gleby, więc układ drzew przy tej
   granicy może się lekko różnić od sadzenia w jednej grze;
 - temperatura z wysokością (szron i śnieg) jest policzona według wzoru wanilii, bez porównania z grą;
@@ -216,7 +231,7 @@ wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na cz
 | R9-2 generator „Poland”, typy świata, punkt startu | zrobione; przegląd względem źródeł Horizon bez błędu blokującego; struktury naziemne tylko w biomach otwartych |
 | R9-3 bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja, opcje nowego świata | zrobione |
 | R9-4 fauna | zrobione (tabela w §9) |
-| R9-5 lasy moda w światach wanilii | zrobione regionem biomów (decyzja użytkownika, §8); fauna i komendy tam nie działają |
+| R9-5 lasy moda w światach wanilii | zrobione regionem biomów (decyzja użytkownika, §8), z fauną i komendami w biomach regionu |
 | R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |
 
 Wszystko sprawdzone kontrolą typów względem API `11cd443` i testami czystych modułów. Nic nie było uruchomione

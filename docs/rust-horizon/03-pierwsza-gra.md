@@ -262,8 +262,13 @@ wanilii. Lasy wanilii zostają w pozostałych obszarach.
 - Stary świat sprzed moda otwiera się bez zmian. Region dostaje dopiero po *Edit World* → *Use Installed Biome
   Regions*, i tylko w nowych chunkach.
 - W biomie moda słychać dźwięk lasu, a kolory trawy i liści zmieniają się z porami roku jak w świecie *Poland*.
-- Znane braki: fauna moda, `/polishforests` i linia siedliska w F3 w takim świecie nie działają; równiny nie mają
-  kęp drzew moda.
+- W lesie moda są zwierzęta moda (sarna, dzik, wiewiórka, sójka, żaba trawna). Przychodzą razem z drzewami, po
+  posadzeniu chunka; w biomach wanilii ich nie ma.
+- `/polishforests here` w lesie moda pokazuje biom, klimat i linię siedliska; w biomie wanilii tylko biom i klimat.
+- `/polishforests find biome oak_hornbeam_forest`, `find river` i `find anthill` odpowiadają w ciągu minuty
+  linkiem do teleportu; `find zone` i `elevation` odmawiają.
+- Znane braki: linii siedliska w F3 nie ma (jak w Javie); równiny nie mają kęp drzew moda; teksty komend nazywają
+  ten świat „Default + Polish Forests”.
 
 **H. Świat *Poland* (skala 1:1)**
 
