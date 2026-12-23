@@ -106,15 +106,26 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 
 **C. Bloki w grze (§25)**
 
-- Sadzonka moda rośnie w drzewo moda: sama po czasie i po mączce kostnej.
-- Liście odcięte od pnia szybko opadają.
-- Krzew borówki dojrzewa i daje jagody po kliknięciu prawym przyciskiem.
-- Siekiera na pniu: zwykłe kliknięcie okorowuje, ze skradaniem ścienia pień.
+- Sadzonka moda rośnie w drzewo moda: sama po czasie i po mączce kostnej. Jeśli wyrasta drzewo wanilii albo
+  nic, to znaczy, że gra nie oddaje ticku bloku modowi: napisz, co wyrosło.
+- Liście odcięte od pnia szybko opadają i zostawiają to, co liście (sadzonka, patyk), bez dźwięku łamania.
+- Krzew borówki dojrzewa i daje jagody po kliknięciu pustą ręką prawym przyciskiem.
+- Siekiera na pniu: zwykłe kliknięcie okorowuje, ze skradaniem ścienia pień; siekiera się zużywa, ręka macha.
+  Z tarczą w drugiej ręce zwykłe kliknięcie podnosi tarczę zamiast okorowywać.
+  W trybie przygodowym siekiera na pniach moda nie działa (znana różnica wobec Javy).
 
 **D. Pory roku i dźwięk lasu (§25)**
 
 - Kolor liści w biomach moda zmienia się w ciągu roku (`/time add` o kilka dni przyspiesza sprawdzenie).
-- W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku konfiguracji je wyłącza.
+- W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku
+  `config/polishforests-common.toml` (w folderze instancji) je wyłącza.
+- Zmiana koloru liści przebudowuje widoczny teren (36 razy w roku gry): czy widać wtedy przycięcie obrazu.
+
+**D2. Komendy i F3 (§27)**
+
+- `/polishforests here`, `list`, `elevation`, `highest`, `find biome <biom>`, `find <cel>` odpowiadają w świecie
+  *Poland*. Wyszukiwanie (`find`, `highest`) liczy się w tle i odpowiada po chwili.
+- F3 ma linię siedliska moda (tylko w grze jednoosobowej i u gospodarza LAN; na zdalnym serwerze jej nie ma).
 
 **E. Fauna (§26, §30, §31, §32, §34, §35)**
 
