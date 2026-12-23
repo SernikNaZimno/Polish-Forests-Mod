@@ -5,7 +5,7 @@
 //!
 //! The biomes are the Java datagen's with their feature lists cut to what Horizon's vanilla feature stage can place:
 //! the vanilla placed features (ores, geodes, dungeons) and the mod's placed features made of vanilla types only
-//! ([`KEPT_OWN_FEATURES`]). A level whose biomes list a feature the game cannot place does not open, and the mod's own
+//! ([`KEPT_OWN_FEATURES`]; those of the caves once their gate is taken off, [`CAVE_FEATURES`]). A level whose biomes list a feature the game cannot place does not open, and the mod's own
 //! feature types have no decoder in Horizon: the generator plans those objects itself (`pf_horizon_place::pull`).
 //! `minecraft:freeze_top_layer` goes too, the generator freezes the top layer with the Poland climate. The kept
 //! features stay in their steps and order, so their place in the decoration seeds is Java's.
@@ -28,6 +28,14 @@ use std::path::Path;
 
 /// The mod's own placed features the biomes keep: vanilla feature types and placement modifiers only.
 pub const KEPT_OWN_FEATURES: &[&str] = &["polishforests:deep_lava_lake"];
+/// The mod's placed features of the caves the biomes keep: vanilla's glow lichen and springs behind the gate
+/// `polishforests:caves` (Java: only in a world with caves). The gate is a placement modifier of the mod's own, so
+/// the packed copies go without it ([`ungated`]); in a world without caves they find next to no place anyway (the
+/// lichen needs air under the ground, a spring a rock wall with one open side).
+pub const CAVE_FEATURES: &[&str] =
+    &["polishforests:cave/glow_lichen", "polishforests:cave/spring_water", "polishforests:cave/spring_lava"];
+/// The placement modifier of the Java mod that lets a feature through only in a world with caves.
+pub const CAVES_GATE: &str = "polishforests:caves";
 /// The vanilla placed feature the generator replaces.
 pub const FREEZE: &str = "minecraft:freeze_top_layer";
 /// The configured carvers of vanilla's land biomes, in their order.
@@ -120,7 +128,34 @@ pub struct Worldgen {
 
 /// Whether a placed feature of a biome stays.
 pub fn keeps(feature: &str) -> bool {
-    (feature.starts_with("minecraft:") && feature != FREEZE) || KEPT_OWN_FEATURES.contains(&feature)
+    (feature.starts_with("minecraft:") && feature != FREEZE) || KEPT_OWN_FEATURES.contains(&feature) || CAVE_FEATURES.contains(&feature)
+}
+
+/// A placed feature of the caves without its gate ([`CAVES_GATE`]). What is left must be vanilla's: the game
+/// refuses a level whose data it cannot decode.
+pub fn ungated(text: &str) -> Result<Value, String> {
+    let mut v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let placement = v.get_mut("placement").and_then(Value::as_array_mut).ok_or("no placement list")?;
+    let before = placement.len();
+    placement.retain(|modifier| modifier["type"] != CAVES_GATE);
+    if placement.len() + 1 != before {
+        return Err(format!("{} gates of the caves, not one", before - placement.len()));
+    }
+    fn own_type(v: &Value) -> Option<&str> {
+        match v {
+            Value::Object(o) => o.iter().find_map(|(k, v)| match v.as_str() {
+                Some(id) if k == "type" && !id.starts_with("minecraft:") => Some(id),
+                _ => own_type(v),
+            }),
+            Value::Array(a) => a.iter().find_map(own_type),
+            _ => None,
+        }
+    }
+    match own_type(&v) {
+        Some(id) => Err(format!("the type {id} is not vanilla's")),
+        None if !v["feature"].as_str().is_some_and(|id| id.starts_with("minecraft:")) => Err("the feature is not vanilla's".to_owned()),
+        None => Ok(v),
+    }
 }
 
 /// A biome of the Java datagen with its features cut to the kept ones; the ids kept and dropped go into `report`.
@@ -189,6 +224,14 @@ pub fn add(repo: &Path, files: &mut ModFiles) -> Result<Worldgen, String> {
         }
         files.insert(format!("data/{rel}"), Source::Copy(path))?;
     }
+    for id in CAVE_FEATURES {
+        let (_, name) = id.split_once(':').expect("an id with a namespace");
+        let rel = format!("polishforests/worldgen/placed_feature/{name}.json");
+        let path = generated.join(&rel);
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let json = ungated(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        files.insert(format!("data/{rel}"), Source::Bytes(json_bytes(&json)))?;
+    }
     for dir in BIOME_TAGS {
         let base = generated.join(dir);
         for rel in files::walk(&base)? {
@@ -250,6 +293,27 @@ mod tests {
         assert!(report.dropped_features.contains("minecraft:freeze_top_layer"));
         assert!(report.dropped_features.contains("polishforests:tree_stand"));
         assert_eq!(report.kept_features.len(), 4);
+    }
+
+    #[test]
+    fn a_feature_of_the_caves_loses_its_gate_and_nothing_else() {
+        let text = r#"{"feature": "minecraft:glow_lichen", "placement": [
+            {"type": "polishforests:caves"},
+            {"type": "minecraft:count", "count": {"type": "minecraft:uniform", "max_inclusive": 157, "min_inclusive": 104}},
+            {"type": "minecraft:in_square"},
+            {"type": "minecraft:biome"}
+        ]}"#;
+        let v = ungated(text).unwrap();
+        let types: Vec<&str> = v["placement"].as_array().unwrap().iter().map(|m| m["type"].as_str().unwrap()).collect();
+        assert_eq!(types, ["minecraft:count", "minecraft:in_square", "minecraft:biome"]);
+        assert_eq!(v["feature"], "minecraft:glow_lichen");
+        assert!(CAVE_FEATURES.iter().all(|id| keeps(id)));
+        assert!(!keeps("polishforests:cave/underwater_magma"));
+        // No gate, a type of the mod's own left, or a feature of the mod's own: not a file to pack.
+        assert!(ungated(r#"{"feature": "minecraft:glow_lichen", "placement": [{"type": "minecraft:biome"}]}"#).is_err());
+        let own = text.replace("minecraft:in_square", "polishforests:habitat");
+        assert!(ungated(&own).unwrap_err().contains("polishforests:habitat"));
+        assert!(ungated(&text.replace("minecraft:glow_lichen", "polishforests:lichen")).is_err());
     }
 
     #[test]

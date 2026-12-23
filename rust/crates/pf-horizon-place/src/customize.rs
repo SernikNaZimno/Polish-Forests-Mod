@@ -24,7 +24,7 @@ managed_forest_share = 0.85
 # Loose cover over the rock: "thin" or "realistic" (tens of meters of sediment in the lowlands).
 loose_cover = "thin"
 
-# Vanilla caves, cave biomes and aquifers under the land (no effect on Horizon's mod API yet: no caves there).
+# Caves under the land: tunnels and chambers of the mod's own, dry, with lava at the bottom of the world.
 caves = true
 
 # The Tatra mountains in the south.

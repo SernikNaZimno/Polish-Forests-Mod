@@ -72,7 +72,7 @@ impl ChunkHabitats {
             oceanicity: center.region.oceanicity as f32,
             mountain_influence: center.region.mountain_influence as f32,
             structures: [structure_ground::NO_PIECES; 256],
-            cave_opened: [0; 4],
+            cave_opened: plan.caves.as_ref().map_or([0; 4], |caves| caves.opened(&plan.surface)),
             blocked: [0; 4],
             open_trees: [0; 4],
         }

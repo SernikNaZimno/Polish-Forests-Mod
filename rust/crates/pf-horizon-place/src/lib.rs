@@ -15,6 +15,7 @@ pub mod blocks;
 pub mod blocks_behavior;
 pub mod cave_biomes;
 pub mod caves;
+pub mod own_caves;
 pub mod columns;
 pub mod commands;
 pub mod customize;

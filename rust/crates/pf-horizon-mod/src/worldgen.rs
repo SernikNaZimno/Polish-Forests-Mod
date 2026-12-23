@@ -2,13 +2,15 @@
 //! type for each scale (`place::mod_preset` writes the world presets that name them).
 //!
 //! Horizon hands a generator one chunk to write and runs vanilla's stages around it. The generator writes the
-//! terrain of the surface plan and, over it, the objects of the chunk and of its eight neighbours that fall in it
-//! (`place::pull`). Vanilla then places its structures and the vanilla features of our biomes (ores, geodes); both
-//! read the level's noise settings, whose router is [`Terrain`], the same ground.
+//! terrain of the surface plan, carves the mod's own caves in it (`place::own_caves`) and writes, over it, the
+//! objects of the chunk and of its eight neighbours that fall in it (`place::pull`). Vanilla then places its
+//! structures and the vanilla features of our biomes (ores, geodes); both read the level's noise settings, whose
+//! router is [`Terrain`], the same ground without the caves.
 
 use crate::blocks::Palette;
 use crate::pf_core::habitat::HabitatBiome;
 use crate::place::biomes::{self, BiomeIds};
+use crate::place::blocks::{self as names, BlockKey as Name};
 use crate::place::mod_preset::{self, DENSITY_TYPE, VALUE_DENSITY, VALUE_SURFACE};
 use crate::place::settings::Scale;
 use crate::worlds;
@@ -56,6 +58,15 @@ impl ChunkGenerator for Poland {
                 }
             }
         }
+        if let Some(caves) = pull.caves(pos.x, pos.z) {
+            let air = palette.state(chunk, &Name::of("minecraft:air"));
+            for (i, y, material) in caves.changes() {
+                let state = if names::is_air(material) { air } else { palette.material(chunk, material) };
+                if let Some(state) = state {
+                    chunk.set_block([min_x + (i as i32 >> 4), y, min_z + (i as i32 & 15)], state);
+                }
+            }
+        }
         match pull.chunk_objects(pos.x, pos.z) {
             Ok(objects) => {
                 for (at, name) in &objects {
@@ -73,7 +84,8 @@ impl ChunkGenerator for Poland {
     }
 
     fn vanilla_stages(&self) -> VanillaStages {
-        // The surface and the caves are the mod's own (no material rule, no carvers); vanilla places its structures
+        // The surface and the caves are the mod's own (no material rule, no carvers: `build_terrain` carves the
+        // caves of `place::own_caves`); vanilla places its structures
         // and the vanilla features our biomes list.
         VanillaStages { surface: false, carvers: false, structures: true, features: true }
     }

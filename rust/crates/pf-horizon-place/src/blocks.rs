@@ -87,13 +87,14 @@ pub fn own_names() -> Vec<&'static str> {
         .collect()
 }
 
-/// The surface materials the terrain of any chunk may hold. The cave materials are left out: the caves are not
-/// generated on Horizon's mod API (docs/rust-horizon/04-nightly-nowy-model.md, section 3).
+/// The materials the terrain of any chunk may hold: the surface plan's and those of the mod's own caves (lava, the
+/// sandstone of a ceiling). The materials of the vanilla cave biomes are left out: Horizon's mod API has no such
+/// biomes under a mod's terrain (docs/rust-horizon/04-nightly-nowy-model.md, section 3).
 pub fn terrain_materials() -> impl Iterator<Item = Material> {
     Material::ALL
         .iter()
         .copied()
-        .filter(|m| !matches!(m, Material::AIR | Material::LAVA | Material::SANDSTONE | Material::SULFUR | Material::CINNABAR))
+        .filter(|m| !matches!(m, Material::AIR | Material::SULFUR | Material::CINNABAR))
 }
 
 /// The blocks the native mod asks the game for when it registers: air, the terrain materials and the mod's own

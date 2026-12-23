@@ -299,7 +299,18 @@ fn builds_the_native_mod_folder() {
     assert_eq!(shafts["values"].as_array().unwrap().len(), 38, "an underground structure keeps every biome");
     assert!(w.structure_tags.iter().any(|(tag, left, out)| tag == "village_taiga" && *left == 0 && *out == 7), "{:?}", w.structure_tags);
     // Only vanilla-typed placed features ship: the game refuses a level whose data it cannot decode.
-    assert_eq!(count_files(&dir.join("data/polishforests/worldgen/placed_feature"), ".json"), 1);
+    assert_eq!(count_files(&dir.join("data/polishforests/worldgen/placed_feature"), ".json"), 4);
+    // The features of the caves go without the gate of the Java mod, which Horizon could not decode.
+    for id in pf_content::worldgen::CAVE_FEATURES {
+        let name = id.strip_prefix("polishforests:").unwrap();
+        let packed = text(&format!("data/polishforests/worldgen/placed_feature/{name}.json"));
+        assert!(!packed.contains("polishforests:"), "{name}: {packed}");
+        let v: serde_json::Value = serde_json::from_str(&packed).unwrap();
+        assert!(v["placement"].as_array().unwrap().len() >= 4, "{name}: the other modifiers stay");
+    }
+    let beech: serde_json::Value = serde_json::from_str(&text("data/polishforests/worldgen/biome/lowland_beech_forest.json")).unwrap();
+    let listed = |id: &str| beech["features"].as_array().unwrap().iter().flat_map(|s| s.as_array().unwrap()).any(|f| f == id);
+    assert!(pf_content::worldgen::CAVE_FEATURES.iter().all(|id| listed(id)), "the biomes keep the features of the caves");
     assert!(!dir.join("data/polishforests/worldgen/feature").exists());
     assert!(!dir.join("data/polishforests/worldgen/configured_feature").exists());
     // The biomes name only features that are vanilla's or shipped.

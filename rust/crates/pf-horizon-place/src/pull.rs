@@ -12,6 +12,7 @@
 //! one region), so where two of them meet the more solid block wins ([`rank`]).
 
 use super::blocks::{self, BlockKey, shape};
+use super::caves::CaveCarving;
 use super::columns::{Run, column_runs};
 use super::decoration::{ChunkObjects, DecorationStats, ObjectWorld, Probe, map_tag, tags};
 use super::world::{ChunkPlan, PolandWorld};
@@ -107,6 +108,18 @@ impl Pull {
         (0..256).map(|i| column_runs(&plan.surface, &bounds, i, self.min_y, self.max_y)).collect()
     }
 
+    /// The caves of a chunk in a world that carves its own ([`PolandWorld::with_own_caves`]): the blocks they change
+    /// in the terrain ([`CaveCarving::changes`]), written after it and before the objects. The caves that open the
+    /// ground come with the plan; the others, which nothing planted on the chunk can see, are carved here.
+    pub fn caves(&self, chunk_x: i32, chunk_z: i32) -> Option<Arc<CaveCarving>> {
+        let caves = self.world.own_caves()?;
+        let plan = self.plan(chunk_x, chunk_z);
+        Some(match &plan.caves {
+            Some(carving) => carving.clone(),
+            None => Arc::new(caves.carve(&self.world, &plan, self.min_y, self.max_y)),
+        })
+    }
+
     /// The decoration of a chunk, planned on the terrain of the model alone (kept).
     pub fn decoration(&self, chunk_x: i32, chunk_z: i32) -> Result<Arc<Decorated>, String> {
         if let Some(d) = self.decorations.lock().unwrap_or_else(|p| p.into_inner()).get(&(chunk_x, chunk_z)) {
@@ -176,7 +189,12 @@ impl Pull {
         if y > plan.surface.top(i).max(plan.surface.water_top(i)) {
             return &self.air;
         }
-        self.material(plan.surface.material(i, y))
+        // The caves that open the ground of the chunk: an object must not stand over an opening.
+        match plan.caves.as_ref().and_then(|caves| caves.get(i, y)) {
+            Some(Material::AIR) => &self.air,
+            Some(changed) => self.material(changed),
+            None => self.material(plan.surface.material(i, y)),
+        }
     }
 }
 
@@ -391,5 +409,51 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_caves_come_with_the_terrain_and_nothing_stands_over_an_opening() {
+        assert!(pull(20260523).caves(0, 0).is_none(), "a world without caves of its own");
+        let world = Arc::new(PolandWorld::new(20260523, PolandSettings::PRESET_GAMEPLAY).with_own_caves());
+        let p = Pull::new(world.clone(), MIN_Y, MAX_Y);
+        let caves = world.own_caves().expect("the preset asks for caves");
+        let (mut openings, mut covered) = (0, 0);
+        for [cx, cz] in super::super::world::square_spiral(40) {
+            let entrance = (0..256).any(|i| caves.open((cx << 4) + (i >> 4), (cz << 4) + (i & 15), 0.0) > 0.0);
+            if !entrance && covered >= 2 {
+                continue;
+            }
+            let plan = p.plan(cx, cz);
+            let carving = p.caves(cx, cz).expect("caves");
+            let Some(of_plan) = &plan.caves else {
+                // Caves under cover: the terrain's alone.
+                covered += 1;
+                assert_eq!(carving.opened(&plan.surface), [0; 4]);
+                continue;
+            };
+            assert!(Arc::ptr_eq(&carving, of_plan));
+            openings += 1;
+            let objects = p.chunk_objects(cx, cz).expect("objects");
+            let opened = carving.opened(&plan.surface);
+            for i in (0..256).filter(|i| opened[i >> 6] >> (i & 63) & 1 != 0) {
+                let (x, z, top) = (plan.min_x() + (i as i32 >> 4), plan.min_z() + (i as i32 & 15), plan.surface.top(i));
+                assert!(shape::air(p.base(&plan, [x, top, z])), "the plan's block stays in the opening at {x} {top} {z}");
+                assert!(!shape::air(p.base(&plan, [x, carving.solid_top(i), z])));
+                // A crown may hang over the opening; nothing stands on the block the caves took.
+                if let Some(k) = objects.get(&[x, top + 1, z]) {
+                    assert!(rank(k) == 0 || rank(k) == 2, "{k} over the opening at {x} {top} {z}");
+                }
+                // And nothing fills the opening again (the soil of the forest floor, a root).
+                for y in carving.solid_top(i) + 1..=top {
+                    if let Some(k) = objects.get(&[x, y, z]) {
+                        assert!(rank(k) <= 2, "{k} in the opening at {x} {y} {z}");
+                    }
+                }
+            }
+            if openings >= 8 {
+                break;
+            }
+        }
+        assert!(openings >= 4 && covered >= 2, "{openings} chunks with openings, {covered} without");
     }
 }

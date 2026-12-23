@@ -2,6 +2,8 @@
 //! classifier and the surface builder, and the chunk plan the generator fills blocks from.
 
 use super::biomes;
+use super::caves::CaveCarving;
+use super::own_caves::OwnCaves;
 use super::settings::PolandSettings;
 use pf_core::habitat::{Habitat, HabitatBiome, HabitatClassifier};
 use pf_core::landscape::{ColumnSample, LandscapeModel};
@@ -27,6 +29,9 @@ pub struct ChunkPlan {
     pub surface: ChunkSurface,
     /// The model samples of the 256 columns (index x · 16 + z), for the caves.
     pub samples: Vec<ColumnSample>,
+    /// The caves of the chunk where they open its ground (the mod's own caves, [`PolandWorld::with_own_caves`]):
+    /// what is planted on the chunk must see the openings. None in every other chunk, whose caves stay under cover.
+    pub caves: Option<Arc<CaveCarving>>,
 }
 
 impl ChunkPlan {
@@ -47,6 +52,8 @@ pub struct PolandWorld {
     classifier: Arc<HabitatClassifier>,
     surface: SurfaceBuilder,
     quarts: QuartBiomes,
+    /// The mod's own caves, in a world that carves them.
+    own_caves: Option<OwnCaves>,
     forest: OnceLock<Result<Forest, String>>,
     habitats: Mutex<HashMap<(i32, i32), Arc<ChunkHabitats>>>,
     /// The final habitats of generated chunks (with the structure mask and the opened columns) and their order.
@@ -69,11 +76,24 @@ impl PolandWorld {
             classifier,
             surface,
             quarts: QuartBiomes::new(1 << 16),
+            own_caves: None,
             forest: OnceLock::new(),
             habitats: Mutex::new(HashMap::new()),
             finals: Mutex::new((HashMap::new(), VecDeque::new())),
             far_finals: Mutex::new((HashMap::new(), VecDeque::new())),
         }
+    }
+
+    /// The same world with the mod's own caves under it ([`OwnCaves`]), where its settings ask for caves: the plans
+    /// of its chunks then carry the caves that open the ground. Horizon Nightly's worlds; Java's caves are vanilla's.
+    pub fn with_own_caves(mut self) -> Self {
+        self.own_caves = self.settings.caves.then(|| OwnCaves::new(self.seed));
+        self
+    }
+
+    /// The mod's own caves of the world, if it carves them.
+    pub fn own_caves(&self) -> Option<&OwnCaves> {
+        self.own_caves.as_ref()
     }
 
     pub fn seed(&self) -> i64 {
@@ -138,7 +158,10 @@ impl PolandWorld {
         }
         let outside = |x: i32, z: i32| self.sample(x, z);
         let surface = self.surface.build(&columns, &codes, min_x, min_z, min_y, max_y, DEEP_ROCK_Y, &outside);
-        let plan = ChunkPlan { chunk_x, chunk_z, codes, surface, samples: columns };
+        let mut plan = ChunkPlan { chunk_x, chunk_z, codes, surface, samples: columns, caves: None };
+        if let Some(caves) = &self.own_caves {
+            plan.caves = caves.opening(self, &plan, min_y, max_y).map(Arc::new);
+        }
         self.keep_habitats(&plan);
         plan
     }

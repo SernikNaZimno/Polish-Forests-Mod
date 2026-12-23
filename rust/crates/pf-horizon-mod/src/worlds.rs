@@ -73,7 +73,7 @@ fn entry(worlds: &mut Vec<Entry>, seed: i64, scale: Scale) -> &mut Entry {
     if worlds.len() >= KEPT {
         worlds.remove(0);
     }
-    worlds.push(Entry { seed, scale, world: Arc::new(PolandWorld::new(seed, settings(scale))), pulls: Vec::new() });
+    worlds.push(Entry { seed, scale, world: Arc::new(PolandWorld::new(seed, settings(scale)).with_own_caves()), pulls: Vec::new() });
     worlds.last_mut().expect("just pushed")
 }
 
