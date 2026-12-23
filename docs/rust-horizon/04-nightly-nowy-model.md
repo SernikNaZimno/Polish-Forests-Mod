@@ -113,3 +113,26 @@ Nic z tego nie było uruchomione w grze. Budowę natywną i zgodę na kod natywn
 Zachowanie sadzonek, liści, borówek i siekiery jest w czystym module `pf-horizon-place/src/live.rs` nad cechą
 `LiveLevel`, która mówi nazwami bloków i właściwościami (bez identyfikatorów stanu gry), i jest testowane na
 poziomie trzymanym w mapie. Po stronie gry części bloków (`BlockPart`) tylko podają mu poziom z haka.
+
+## 8. Typ świata „Default + Polish Forests” (R9-5): otwarte
+
+W porcie na `62e533e` ten typ świata podmieniał lasy wanilii na drzewostany moda wewnątrz generatora gry. Na
+publicznym API `11cd443` nie ma na to gotowej drogi:
+
+- generator wanilii (`minecraft:noise`) nie daje modowi miejsca, w którym można pominąć drzewa wanilii tylko w
+  jednym typie świata. Modyfikatory biomów (`declare_biome_modifier`, usuwanie cech) działają na wszystkie światy
+  naraz, także na zwykłe światy wanilii;
+- własne źródło biomów (`BiomeSource`) nie ma dostępu do klimatu wanilii, więc nie odtworzy jej układu biomów;
+- regiony biomów (`declare_biome_region`) dokładają biomy moda między biomy wanilii, też we wszystkich światach.
+
+Możliwe drogi, każda wymaga decyzji albo osobnej pracy:
+
+1. **Modyfikator biomów na wszystkie światy:** w lasach wanilii znikają drzewa wanilii, a mod sadzi swoje przy
+   ładowaniu nowego chunka (hak `chunk_load`). Proste, ale zmienia każdy świat wanilii w tej instancji, nie tylko
+   wybrany typ.
+2. **Regiony biomów:** biomy siedlisk moda pojawiają się między biomami wanilii jako osobne krainy. To inny
+   efekt niż w Javie (lasy wanilii zostają obok).
+3. **Droga natywna** (łatanie funkcji gry) albo prośba do autorów Horizon o hak na listę cech biomu zależną od
+   typu świata.
+
+Do czasu decyzji typ „Default + Polish Forests” nie jest w pakiecie: lista typów świata ma dwa wpisy „Poland”.
