@@ -56,7 +56,7 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 | Skrzynia bonusowa w świecie „Poland” | gra pomija ją, gdy mod sam wskazał punkt startu | brak (albo rezygnacja z własnego punktu startu) |
 | Osobny typ świata „Default + Polish Forests”, kępy drzew moda na równinach wanilii, zwierzęta przy generacji w chunkach wczytanych z zapisu | region biomów dotyczy wszystkich nowych światów wanilii, a mod sadzi tylko we własnych biomach (§8) | prośba do Horizon o listę cech biomu zależną od typu świata |
 | Typ świata moda na serwerze dedykowanym z `level-type` | serwer zna tylko typy wbudowane; SDK tej wersji ma serwer tylko dla Linuksa x86-64 | świat utworzony w grze jednoosobowej i skopiowany na serwer, albo paczka danych z `dimension/overworld.json` |
-| Gołe gałązki bezlistnych koron, grona jarzębiny, sezonowe modele runa | API nie ma modelu zależnego od miejsca i pory roku | brak drogi publicznej (§7) |
+| Grona jarzębiny, sezonowe modele runa, gałązki i opadanie liści na liściach wanilii | API nie ma modelu zależnego od miejsca i pory roku, a bloków wanilii mod nie przejmuje | brak drogi publicznej (§7) |
 
 ## 4. Układ kodu
 
@@ -135,8 +135,22 @@ Gra przebudowuje siatki sekcji tylko wtedy, gdy zmienił się kolor biomu. Przy 
 mod prosi o ponowne pobranie kolorów biomów i oznacza krok w najniższych bitach koloru suchych liści swoich biomów
 (różnica do 7/255 na kanał, niewidoczna). To wymusza przebudowę, a przebudowa pyta źródła barw od nowa.
 
-Czego nie ma, bo API nie daje modelu zależnego od miejsca i pory roku: gołych gałązek bezlistnej korony (liście
-zostają i biorą zimową barwę swojej krzywej), gron jarzębiny, sezonowych modeli runa i liści konwalii.
+**Gołe gałązki.** To, czy blok liści jest bezlistny, wynika z gatunku, fazy drzewa i suchych liści, czyli z samego
+stanu bloku. Mod ukrywa takie stany przed budową siatki (`block_render_visibility`, pytane od nowa przy zmianie
+kroku barw) i dorysowuje w siatce sekcji sześcian gałązek gatunku (`add_section_geometry`): tekstura
+`<gatunek>_twigs`, barwa gałązek gatunku, bez cieniowania, światło z sąsiedniego bloku, obrót tekstury losowany
+z pozycji (`pf-horizon-place/src/season/twigs.rs`). Java podmienia model; wynik jest ten sam, tylko obrót przy
+danym bloku jest inny. Suche liście młodych dębów, grabów i buków zostają.
+
+**Opadanie liści** (`pf-horizon-mod/src/leaf_fall.rs`). Blok moda nie ma w Horizon taktu animacji (szablon go nie
+przekazuje), więc liście moda same z siebie nie opadają wcale. Mod co takt okna losuje bloki wokół gracza tak, jak
+gra robi to dla swoich bloków (667 w zasięgu 16 i 667 w zasięgu 32), i dla liścia moda dodaje cząsteczkę liścia
+z szansą Javy (`LeafFall.chance`: nic w lecie, coraz więcej jesienią, rzadki suchy liść zimą, rzadka igła)
+w barwie, którą blok właśnie ma. Bez kropli wody z liści w deszczu.
+
+Czego nie ma, bo API nie daje modelu zależnego od miejsca i pory roku: gron jarzębiny, sezonowych modeli runa
+(ich fazy zależą od miejsca, nie od stanu) i liści konwalii. Liście wanilii w świecie „Poland” zostają jak
+w grze bez moda (Java daje im gałązki i sezonowe opadanie).
 
 ## 8. Lasy moda w światach wanilii: region biomów (R9-5)
 
@@ -249,7 +263,7 @@ wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na cz
 | R9-4 fauna | zrobione (tabela w §9) |
 | R9-5 lasy moda w światach wanilii | zrobione regionem biomów (decyzja użytkownika, §8), z fauną i komendami w biomach regionu |
 | R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |
-| R9-7 odzyskane po R9-5 | stada zwierząt wanilii przy generacji w świecie „Poland” (§9), barwy liści na gatunek i sezonowe barwy runa (§7), teksty komend dla regionu (§8) |
+| R9-7 odzyskane po R9-5 | stada zwierząt wanilii przy generacji w świecie „Poland” (§9), barwy liści na gatunek, sezonowe barwy runa, gołe gałązki i sezonowe opadanie liści (§7), teksty komend dla regionu (§8) |
 
 Wszystko sprawdzone kontrolą typów względem API `11cd443` i testami czystych modułów. Nic nie było uruchomione
 w grze: lista założeń do potwierdzenia jest w kodzie pod znacznikiem „In game:” i w `03-pierwsza-gra.md`.

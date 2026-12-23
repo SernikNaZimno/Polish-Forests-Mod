@@ -123,7 +123,11 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 - Kolor liści zmienia się w ciągu roku osobno dla każdego gatunku (`/time add` o kilka dni przyspiesza
   sprawdzenie): jesienią brzoza żółknie wcześniej niż dąb, buk i grab brązowieją, sosna i świerk zostają zielone
   i tylko ciemnieją zimą. Drzewa jednego gatunku nie zmieniają barwy wszystkie naraz (cztery fazy).
-- Zimą korony liściaste zostają z liśćmi w szarobrązowej barwie (gołych gałązek Javy nie ma: znana strata).
+- Zimą (grudzień–marzec kalendarza gry) korony liściaste pokazują gołe gałązki zamiast liści; młode dęby, graby
+  i buki zostają z suchymi brązowymi liśćmi. Jeśli w miejscu liści jest pusto (widać tylko pień i gałęzie),
+  tekstury gałązek nie trafiły do atlasu: napisz to. Jeśli gałązki są czarne albo jaskrawe, też.
+- Jesienią spod koron liściastych lecą liście w barwie korony, najgęściej tuż przed zrzuceniem liści; latem nie
+  lecą wcale, zimą bardzo rzadko. Czy gra nie zwalnia w gęstym lesie (mod czyta wtedy około 1300 bloków na takt).
 - Borówka i orlica zmieniają odcień zieleni z porą roku; łodygi kwiatów runa mają kolor trawy, kwiaty swój.
 - Jeśli liście moda są szare albo białe, źródła barw nie działają: napisz to.
 - W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku
