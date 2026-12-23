@@ -1,5 +1,5 @@
 //! The `/polishforests` commands of a "Poland" world (`place::commands`): `find`, `elevation` and `highest` for
-//! operators, `list` and `here` for everyone.
+//! operators, `list` and `here` for everyone, and the fauna's census `fauna` for operators (`fauna::census`).
 //!
 //! The game parses a line against the registered usages and checks the usage's level; the pure parser then reads
 //! the same line again for its own ranges and messages. A search answers at once ("Searching for ...") and runs on
@@ -8,7 +8,7 @@
 use crate::place::commands::{self as pure, Msg, Reply};
 use crate::place::mod_preset;
 use crate::place::settings::Scale;
-use crate::worlds;
+use crate::{fauna, worlds};
 use mod_api::{
     Command, CommandArgumentValue, CommandInvocation, CommandSource, DimensionKey, Flow, RegisterCommandsEvent, RunModCommandEvent,
     ServerHost, Text, TextHover, text::TextClick,
@@ -18,8 +18,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 const ROOT: &str = "polishforests";
-/// The words after the root this module answers (the fauna's census is registered and run with the fauna).
+/// The words after the root this module answers.
 const WORDS: [&str; 5] = ["find", "elevation", "highest", "list", "here"];
+/// The word of the fauna's census, answered by the fauna.
+const FAUNA: &str = "fauna";
 const OVERWORLD: &str = "minecraft:overworld";
 
 /// Who a search reports to: a player, or `None` for a source that is not one (the console, a command block).
@@ -32,7 +34,7 @@ static RUNNING: Mutex<Option<HashMap<Asker, Arc<AtomicBool>>>> = Mutex::new(None
 
 /// `register_commands`: the usages with their operator levels.
 pub fn register(event: &mut RegisterCommandsEvent<'_>) {
-    for (usage, level) in pure::usages() {
+    for (usage, level) in pure::usages().into_iter().chain(fauna::usage()) {
         event.commands.push(if level == 0 { Command::new(&usage) } else { Command::op(&usage, level) });
     }
 }
@@ -67,7 +69,16 @@ fn poland(host: &dyn ServerHost) -> Option<(i64, Scale)> {
 pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flow {
     let command = event.command;
     let words = &command.literals;
-    if words.first().map(String::as_str) != Some(ROOT) || !words.get(1).is_some_and(|word| WORDS.contains(&word.as_str())) {
+    if words.first().map(String::as_str) != Some(ROOT) {
+        return Flow::Continue;
+    }
+    if words.get(1).map(String::as_str) == Some(FAUNA) {
+        for reply in fauna::census(&*host, command, &line(command)) {
+            let _ = host.commands().feedback(text(&reply));
+        }
+        return Flow::Cancel;
+    }
+    if !words.get(1).is_some_and(|word| WORDS.contains(&word.as_str())) {
         return Flow::Continue;
     }
     let asker = match event.source {

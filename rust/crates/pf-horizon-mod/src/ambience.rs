@@ -5,13 +5,17 @@
 //! a voice plays for this player alone (as the Java mod sends it to the listener only). So it is heard wherever
 //! the mod's forest biomes are, on a server of another process too.
 //!
-//! The mod's jays are the fauna's: until it answers [`World::jay_near`] and [`World::jay_answers`], no jay is
-//! near, and a sprinting player startles the unseen jay of the ambience (its screech is heard by this player only
-//! and alarms no animal).
+//! The mod's jays are the fauna's (`fauna::jay_near`, `fauna::jay_answers`): a jay near takes the place of the
+//! ambience's unseen one. The fauna is the server's, so it answers only in the process that runs the server (a
+//! single player game, the host of a LAN game); elsewhere no jay is near, and the screech of the unseen jay is
+//! heard by this player only and alarms no animal.
 
 use crate::config;
+use crate::fauna;
 use crate::pf_core::habitat::HabitatBiome;
 use crate::place::commands::vanilla::habitat_of;
+use crate::place::fauna::Vec3;
+use crate::place::fauna::alarm::{AlarmKind, ForestAlarm};
 use crate::place::season::ambience::{self as voices, AmbienceWorld, EventOutcome, JayOutcome, Listener, ModSound, PlayerView};
 use crate::place::season::calendar::SeasonState;
 use crate::running;
@@ -34,6 +38,8 @@ struct World<'a> {
     host: &'a dyn ClientHost,
     level: LevelRef,
     min_y: i32,
+    /// The world clock of the tick.
+    clock: i64,
 }
 
 impl World<'_> {
@@ -66,12 +72,12 @@ impl AmbienceWorld for World<'_> {
         habitat_of(&self.level.client_biome(self.host, [x, y, z])?)
     }
 
-    fn jay_near(&self, _: f64, _: f64, _: f64) -> bool {
-        false
+    fn jay_near(&self, x: f64, y: f64, z: f64) -> bool {
+        fauna::jay_near([x, y, z])
     }
 
-    fn jay_answers(&mut self, _: f64, _: f64, _: f64, _: i64) -> bool {
-        false
+    fn jay_answers(&mut self, x: f64, y: f64, z: f64, now: i64) -> bool {
+        fauna::jay_answers([x, y, z], now, self.clock)
     }
 }
 
@@ -118,7 +124,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     let eye_y = feet[1] + entity.eye_height(&*host).unwrap_or(1.62);
     let running_threat = entity.is_sprinting(&*host).unwrap_or(false);
     let min_y = level.height(&*host).map_or(-64, |(min_y, _)| min_y);
-    let mut world = World { host: &*host, level, min_y };
+    let mut world = World { host: &*host, level, min_y, clock };
     // The surface habitat only matters to the jay check (every tenth tick, a running player).
     let surface_habitat = (running_threat && now.rem_euclid(voices::JAY_CHECK) == 5)
         .then(|| world.surface(feet[0].floor() as i32, feet[2].floor() as i32))
@@ -137,5 +143,9 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     }
     if let Some(JayOutcome::Screech { x, y, z, volume, pitch }) = out.jay {
         play(ModSound::JAY.id(), [x, y, z], volume, pitch);
+        // `new ForestAlarm(at, JAY_RADIUS, JAY_STRENGTH, Kind.JAY, null)`: the animals of this process's server hear it.
+        if let Ok(alarm) = ForestAlarm::new(Vec3::new(x, y, z), voices::JAY_RADIUS, voices::JAY_STRENGTH, AlarmKind::JAY, None) {
+            fauna::hear(alarm);
+        }
     }
 }

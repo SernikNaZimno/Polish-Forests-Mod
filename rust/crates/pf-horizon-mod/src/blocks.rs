@@ -23,30 +23,13 @@ static ALL: RwLock<Option<Arc<Table>>> = RwLock::new(None);
 /// Counts the tables: a thread's state cache is of one of them.
 static TABLES: AtomicU64 = AtomicU64::new(1);
 
-/// The surface materials the terrain of any chunk may hold. The cave materials are left out: the caves are not
-/// generated on Horizon's mod API (04-nightly-nowy-model.md, section 3), and a name the game does not know stops
-/// the game at startup.
-fn terrain_materials() -> impl Iterator<Item = Material> {
-    Material::ALL
-        .iter()
-        .copied()
-        .filter(|m| !matches!(m, Material::AIR | Material::LAVA | Material::SANDSTONE | Material::SULFUR | Material::CINNABAR))
-}
-
-/// Asks the game for the blocks every chunk needs (a mod names existing blocks at registration).
+/// Asks the game for the blocks every chunk needs (a mod names existing blocks at registration, and a name the
+/// game does not know stops it at startup: the list is checked against the package by the content builder's tests).
 pub fn request(registrar: &mut dyn Registrar) {
     let mut table = Table::new();
-    let mut ask = |name: &str| {
-        if !table.contains_key(name) {
-            table.insert(name.to_owned(), registrar.block_key(name));
-        }
-    };
-    ask("minecraft:air");
-    for m in terrain_materials() {
-        ask(&m.id());
-    }
-    for name in names::own_names() {
-        ask(name);
+    for name in names::registration_names() {
+        let key = registrar.block_key(&name);
+        table.insert(name, key);
     }
     let _ = REQUESTED.set(Arc::new(table));
 }

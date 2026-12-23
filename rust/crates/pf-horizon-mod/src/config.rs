@@ -4,6 +4,7 @@
 //! not here: a "Poland" world of this port is generated from its world type's preset alone (`worlds::settings`),
 //! and the game gives a generator nothing of a world's own settings to keep other values in.
 
+use crate::fauna;
 use crate::place::customize;
 use crate::place::season::ambience::GAME_RULE_DEFAULT;
 use mod_api::{Config, ConfigFile, ConfigKind, RegisterConfigsEvent};
@@ -16,7 +17,15 @@ const DEFAULT: &str = "# Polish Forests\n\
 \n\
 # The forest ambience: birds, woodpeckers and owls by habitat, season and hour, heard among tall trees\n\
 # (the Java mod's game rule polishforests:forest_ambience).\n\
-forest_ambience = true\n";
+forest_ambience = true\n\
+\n\
+# The animals of the mod (roe deer, wild boar, red squirrel, Eurasian jay) and the frogs of the frog spawner\n\
+# appear; animals already in the world stay (the Java mod's game rule polishforests:forest_fauna).\n\
+forest_fauna = true\n\
+\n\
+# The wild boar roots up the ground and leaves mud at a wallow (the Java mod's game rule\n\
+# polishforests:boar_rooting; vanilla's mob_griefing rules it too).\n\
+boar_rooting = true\n";
 
 static FOREST_AMBIENCE: AtomicBool = AtomicBool::new(GAME_RULE_DEFAULT);
 
@@ -29,6 +38,8 @@ pub fn register(event: &mut RegisterConfigsEvent<'_>) {
 pub fn loaded(config: &ConfigFile) {
     if config.mod_id == MOD_ID && config.kind == ConfigKind::Common {
         FOREST_AMBIENCE.store(customize::forest_ambience(&config.text), Ordering::Relaxed);
+        // `forest_fauna` and `boar_rooting` are the fauna's.
+        fauna::set_options(&config.text);
     }
 }
 

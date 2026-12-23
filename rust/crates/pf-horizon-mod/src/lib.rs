@@ -14,6 +14,8 @@ mod ambience;
 mod blocks;
 mod commands;
 mod config;
+mod fauna;
+mod fauna_draw;
 mod habitat_line;
 mod parts;
 mod running;
@@ -23,10 +25,13 @@ mod worldgen;
 mod worlds;
 
 use mod_api::{
-    BiomeColorsEvent, ClientHost, ClientTickPostEvent, ConfigLoadingEvent, ConfigReloadingEvent, CreateSpawnPositionEvent,
-    DebugEntryLinesEvent, Flow, Hooks, HostSide, LevelRef, LevelTickPostEvent, LevelUnloadEvent, RegisterCommandsEvent,
-    RegisterConfigsEvent, RegisterDebugEntriesEvent, Registrar, RegistrationContext, RightClickBlockEvent, RunModCommandEvent,
-    ServerAboutToStartEvent, ServerHost, ServerStartedEvent, ServerStoppedEvent,
+    BiomeColorsEvent, ChunkLoadEvent, ClientHost, ClientTickPostEvent, ConfigLoadingEvent, ConfigReloadingEvent,
+    CreateSpawnPositionEvent, DebugEntryLinesEvent, EntityInteractEvent, EntityJoinLevelEvent, EntityLeaveLevelEvent,
+    EntitySizeEvent, Flow, Hooks, Host, HostSide, InteractionResult, LevelRandomHost, LevelRef, LevelTickPostEvent,
+    LevelUnloadEvent, LivingConversionPreEvent, LivingDamagePostEvent, LivingDropsEvent, PlayLevelSoundAtPositionEvent,
+    PlayerToggleEntityAgeLockEvent, RegisterCommandsEvent, RegisterConfigsEvent, RegisterDebugEntriesEvent, Registrar,
+    RegistrationContext, RenderLivingPreEvent, RenderNameTagEvent, RightClickBlockEvent, RunModCommandEvent,
+    ServerAboutToStartEvent, ServerHost, ServerStartedEvent, ServerStoppedEvent, UseItemOnBlockEvent,
 };
 
 const OVERWORLD: &str = "minecraft:overworld";
@@ -37,7 +42,8 @@ const OVERWORLD: &str = "minecraft:overworld";
 pub struct Mod;
 
 /// A server level's tick has ended, or the level has just opened: what its hooks without a host read, the leaves
-/// that fall and, with the Overworld, the reports of the finished searches.
+/// that fall and, with the Overworld, the reports of the finished searches. The fauna ticks with the level only
+/// (`fauna::level_tick`).
 fn server_level(host: &mut dyn ServerHost, level: LevelRef) {
     let Some(dimension) = level.dimension().id(host) else {
         return;
@@ -54,6 +60,7 @@ fn forget_server_world() {
     running::forget();
     parts::forget();
     commands::forget();
+    fauna::forget();
 }
 
 #[mod_api::horizon_mod]
@@ -90,7 +97,63 @@ impl Hooks for Mod {
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = host {
             server_level(host, event.level);
+            fauna::level_tick(host, event.level);
         }
+    }
+
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        fauna::joined(host, event);
+        Flow::Continue
+    }
+
+    fn entity_leave_level(&self, _: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
+        fauna::left(event);
+    }
+
+    fn chunk_load(&self, _: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        fauna::chunk_loaded(event);
+    }
+
+    fn living_damage_post(&self, _: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
+        fauna::damaged(event);
+    }
+
+    fn living_conversion_pre(&self, host: &mut dyn ServerHost, event: &mut LivingConversionPreEvent<'_>) -> Flow {
+        fauna::conversion(&*host, event)
+    }
+
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Flow {
+        fauna::drops(&*host, event);
+        Flow::Continue
+    }
+
+    fn player_toggle_entity_age_lock(&self, _: &mut dyn ServerHost, event: &mut PlayerToggleEntityAgeLockEvent<'_>) {
+        fauna::age_lock_toggled(event);
+    }
+
+    fn entity_size(&self, _: &dyn Host, event: &mut EntitySizeEvent<'_>) {
+        fauna::size(event);
+    }
+
+    fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
+        fauna::interact(host, event)
+    }
+
+    fn use_item_on_block(&self, host: HostSide, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
+        fauna::use_egg(host, event)
+    }
+
+    fn play_level_sound_at_position(&self, host: HostSide, event: &mut PlayLevelSoundAtPositionEvent<'_>) -> Flow {
+        fauna::sound(host, event);
+        Flow::Continue
+    }
+
+    fn render_living_pre(&self, host: &dyn ClientHost, event: &mut RenderLivingPreEvent<'_>) -> Flow {
+        fauna_draw::draw(host, event)
+    }
+
+    fn render_name_tag(&self, host: &dyn ClientHost, event: &mut RenderNameTagEvent<'_>) {
+        fauna_draw::name_tag(host, event);
     }
 
     fn create_spawn_position(&self, host: &mut dyn ServerHost, event: &mut CreateSpawnPositionEvent<'_>) -> Flow {

@@ -82,9 +82,11 @@ fn with_slot<T>(seed: i64, scale: Scale, f: impl FnOnce(&mut Slot) -> T) -> T {
     })
 }
 
-/// Runs `f` with the world of a seed and scale.
+/// Runs `f` with the world of a seed and scale. The thread's slot is free while `f` runs: `f` may call the game,
+/// and the game may come back for the terrain on the same thread.
 pub fn with_world<T>(seed: i64, scale: Scale, f: impl FnOnce(&PolandWorld) -> T) -> T {
-    with_slot(seed, scale, |slot| f(&slot.world))
+    let world = with_slot(seed, scale, |slot| slot.world.clone());
+    f(&world)
 }
 
 /// The decoration plans of a world for the build range `min_y..=max_y`.
