@@ -2348,3 +2348,10 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **RC1-h (teksty):** wolniejsze wczytywanie nowych chunków opisane wobec wersji 0.2.0 alpha i „jak w 1.0.0” (etapy 1.1 / 1.0.0 w A/B nr 1: mediany 1,00), ze wskazaniem buczyny niżowej i grądu; przyspieszenie z DR-R opisane bez obietnicy szybkości, bo zysk w grze niezmierzony. Opcja „Gleby moda” dopisana do README i opisu Modrinth (WY1-a z I.37 wstrzymywał ją do wejścia W1S2). Do „Known issues” z otwartych DP trafiły tylko rzeczy widoczne dla gracza: DP-242, DP-250, DP-259, DP-267.
 - **RC1-i (R-13):** H1 nie naprawił `r13.sh` (w propozycji H1 nie ma o nim słowa, jedyna wersja to P5b z dawną ścieżką projektu), więc otwarcie świata z 1.0.0 w rc.1 jest punktem wieczoru gry, bez przebiegu automatycznego.
 - **RC1-j (obszary spoza Q2–Q4):** w nr 11 idą `tatra`, `slice -Psites=seasons`, `determinism -PdeterminismSpawnMobs` i `fauna -Psites=habitats`. Pominięte: `probes` (żaden mixin renderu się nie zmienił), `fauna -Psites=model` (model bez zmian), zrzuty (G.36), `costTest` i `performance` (I.43).
+
+### I.47 Poprawka kodu testów w trakcie przebiegów partii RC1 (2026-12-23; termin CP-M3-1)
+
+Źródło: zrzuty wątków przebiegów `rc1_det_plain` i `rc1_det_c2me`, DP-212 w `docs/04`; wybór sesji głównej.
+
+- **RC1-k (zakleszczenie przy zamykaniu świata):** naprawione od razu, bo zawieszało `determinism` bez paczki i z C2ME, czyli przebiegi, które rozstrzygają o DR-R (I.42 RC1-c). Zmiana tylko w `src/gametest` (`IntegratedServerHaltMixin`); kod moda i paczka bez zmian.
+- **RC1-l (co powtarzamy):** oba przebiegi `determinism` w całości, na kodzie z poprawką. Przebiegi z wynikiem EXIT 0 zostają, bo poprawka działa tylko przy zamykaniu świata. Pełny `run-tests test` też zostaje: JUnit używa z `src/gametest` tylko klas pomocniczych, nie mixinów; te klasy testów powtórzone po poprawce.

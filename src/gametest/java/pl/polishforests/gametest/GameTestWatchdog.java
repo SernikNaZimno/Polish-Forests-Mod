@@ -50,9 +50,9 @@ public final class GameTestWatchdog implements ClientModInitializer {
 	static final int BUSY_SECONDS = 600;
 	/**
 	 * Step H2 of track HG (1.1, DP-212): the stall limit (s) while a world closes (the client halting the integrated server
-	 * when a test leaves its world): on a busy machine the server thread may wait in its last phase for over 20 s
-	 * ({@code vanilla_forests}, step OP2: a STALL in {@code IntegratedServer.halt}, the repeat with 120 s passed). A larger
-	 * {@code -PgametestStall} wins.
+	 * when a test leaves its world): the save of a large world may take longer than 20 s on a busy disk. The hang this limit
+	 * was first made for was a deadlock with the phases of the gametest API, not a slow server; the mixin
+	 * {@code IntegratedServerHaltMixin} removes it (batch RC1). A larger {@code -PgametestStall} wins.
 	 */
 	static final int CLOSE_SECONDS = 120;
 	static final double BUSY_CORES = 0.1;
