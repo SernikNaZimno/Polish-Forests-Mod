@@ -27,6 +27,7 @@ pub mod forest;
 pub mod freeze;
 pub mod habitats;
 pub mod layers;
+pub mod live;
 pub mod mod_preset;
 pub mod plant_blocks;
 pub mod preset;
