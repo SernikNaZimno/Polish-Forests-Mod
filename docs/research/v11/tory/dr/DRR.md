@@ -1,5 +1,7 @@
-stan: zamknięty w torze (werdykt kosztu ≤ 0,90 daje bramka nocna u INT; w dzień tylko wskaźnik)
-commit: 0a3fa12a (gametest); kod gry `8969a367` (WIP `095ea840`, `325ba8dd`; gałąź `v11/dr`)
+stan: zamknięty
+commit: c2621f1e46e3cf2d5870fd524f0a7d10dd4a2a69
+
+Zamknięty w torze; werdykt kosztu ≤ 0,90 daje bramka nocna u INT (w dzień tylko wskaźnik). Kod gry: `8969a367` (WIP `095ea840`, `325ba8dd`), poprawka gametestu `0a3fa12a`; gałąź `v11/dr`.
 
 # Tor DR, krok DR-R (OP3): szybszy kształt drzewa bez zmiany świata
 
@@ -131,6 +133,16 @@ Czekanie na grę użytkownika: 0 min.
 - **INT, partia:** pełny `determinism` bez paczki i z C2ME wobec referencji Q4: 0 różnic; pełny `test`.
 - **INT, noc** (`INT/quiet-pending.md`, polecenia gotowe): ABBA 4 × 15 zestawów `gate` i `norm`, próg ≤ 0,90; jedna sesja `load` baza/krok, zysk FEATURES ≥ 3%. Baza `7da27825` (`pl-pre-drr`), krok: głowica `v11/dr` (kod gry `8969a367`).
 
+Gotowe polecenia (z worktree INT po scaleniu `v11/dr`, przez `slot.sh`; jak w partii Q4, z referencją `INT/Q4`):
+
+```bash
+SLOT="D:/MyProjects/Polish Forests/Przyrodniczo zgodne lasy minecraft/.dev-handoff/slice2/v1/slot.sh"
+Q4="C:/Users/henke/AppData/Local/Temp/claude/C--Users-henke-Desktop-code-Mic-player/052c6b59-08b4-43b2-86f5-121bc5298c92/scratchpad/handoff/v11/INT/Q4"
+bash "$SLOT" run machine -- ./gradlew runClientGameTest -Pgametest=determinism -Pmodes=w1_soils_off -PgametestStall=120 "-PdeterminismReference=$Q4/determinism/plain.txt" --console=plain
+bash "$SLOT" run machine -- ./gradlew runClientGameTest -Pgametest=determinism -Poptimization -Pmodes=w1_soils_off -PgametestStall=120 "-PdeterminismReference=$Q4/determinism/plain.txt" --console=plain
+bash "$SLOT" run heavy -- ./gradlew test --console=plain
+```
+
 ## Linia BRIEF
 
 DR-R (tor DR, OP3): planer kształtu drzewa na wierszach bitów, kafle wydzieleń, krótsze szukanie w terytoriach, kodach drzew i korzeniach; świat bez zmian (wyrocznie `*BeforeDrr`, testy `*DrrTest`), `costTest` ok. 0,58 × bazy we wskaźniku dziennym; `determinism -Psites/-Pmodes`, `costTest -PstandCostSet=norm`.
@@ -148,3 +160,41 @@ Drzewa mają wyglądać dokładnie jak przedtem; zmienia się tylko czas generow
 2. Wolne miejsca terytoriów (15% kosztu uprzęży): `provableTrees` i `decide` dla kandydatów sąsiednich chunków.
 3. Powierzchnie podziału w `columns` (7%): pierwsze obliczenie kolumny.
 4. Klastry liści (8%) i szkielet (6%).
+
+## Otwarte sprawy
+
+- Werdykt kosztu (ABBA `gate` i `norm`, próg ≤ 0,90) i sesja `load` (zysk FEATURES ≥ 3%): noc, INT (`INT/quiet-pending.md`).
+- Pełny `determinism` (bez paczki i z C2ME) i pełny `test`: partia INT; nie sprawdzone w torze: tryb D czterech dodatkowych lasów, pozostałe okna, świat W1, C2ME.
+- Zysk w grze niezmierzony (uprząż nie ma `WorldGenRegion`).
+
+## Problemy
+
+Problemy blokujące: []
+
+Drobne do kroku porządkowego:
+
+```json
+[
+ {
+  "severity": "minor",
+  "file": "src/gametest/java/pl/polishforests/gametest/DeterminismClientGameTest.java",
+  "line": 187,
+  "description": "A narrow run silently skips an unknown window name in -Psites. The run fails only when no window at all matches (line 316), so a typo in one of several names gives '0 differences' for fewer windows than ordered. The DRR runs are not affected: I compared their hash files with the Q4 reference myself (32, 32, 16 and 8 entries; the only difference is the explained 'decorated gameplay natural 7' of run 3, and it is gone in run 4).",
+  "fix_hint": "For the list 'Do kroku porządkowego': fail when a name from -Psites is neither in AREA_NAMES nor in W1Windows.NAMES, and log the list of windows taken."
+ },
+ {
+  "severity": "minor",
+  "file": "src/gametest/java/pl/polishforests/gametest/DeterminismClientGameTest.java",
+  "line": 380,
+  "description": "For the W1 windows leftOut(names, set.areas()) gets no corners (they are only found in world 1), so an earlier neighboring window is not taken along. A narrowed W1 run could then show the same false difference as bog_woodland did. The Javadoc says W1 is chosen by name only, but the narrow-run entry proposed for the test map in DRR.md does not mention it.",
+  "fix_hint": "Add to the test map entry that narrowed W1 runs do not take neighbors along and that a difference at a window border needs a full run; or compute the selection again once the corners are known."
+ },
+ {
+  "severity": "minor",
+  "file": "src/main/java/pl/polishforests/worldgen/tree/ForestStandMap.java",
+  "line": 345,
+  "description": "The Javadoc of POINT_SLOPE misstates one step of the bound: 2.7 along an axis (3.8 in all) is already the product of the fade slope 1.875 and the corner difference (about 1.41), not the corner difference itself. Read literally, the formula would give more than 6.8. The constant itself is right: I derived √2 · (1 + 3.8) ≈ 6.8 and 1 + 2.58 < 3.6 independently, and tilesAsTheirColumns agrees on 1.38 million columns.",
+  "fix_hint": "Reword to: 'the slope of the fade times the difference of the corner values (the product at most 2.7 along an axis, 3.8 in all)'."
+ }
+]
+```
