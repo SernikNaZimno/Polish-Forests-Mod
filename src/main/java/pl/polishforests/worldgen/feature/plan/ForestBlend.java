@@ -450,6 +450,8 @@ public final class ForestBlend {
 		private final int n;
 		private final float[] shares;
 		private final boolean[] done;
+		/** Step DR-R: the forests with a share at each node done (bit b for {@link #FORESTS}[b]). */
+		private final int[] present;
 
 		Field(int chunkX, int chunkZ) {
 			int margin = Ecotone.REACH + Ecotone.WARP;
@@ -459,6 +461,7 @@ public final class ForestBlend {
 			n = i1 - i0 + 1;
 			shares = new float[n * n * SHARES];
 			done = new boolean[n * n];
+			present = new int[n * n];
 		}
 
 		/** The shares of the forests and of the other land without a zone at world (x, z), into {@code out[0..OTHER]}. */
@@ -479,6 +482,19 @@ public final class ForestBlend {
 			}
 		}
 
+		/**
+		 * Whether no forest but {@code a} (an index into {@link #FORESTS}) has a share at world (x, z), so {@link #pick}
+		 * keeps a code of forest a whatever the draw: the four nodes around the column hold none (step DR-R).
+		 */
+		boolean pure(int x, int z, int a) {
+			int half = spacing / 2;
+			int i = Math.floorDiv(x - half, spacing);
+			int j = Math.floorDiv(z - half, spacing);
+			int forests = present[node(i, j) / SHARES] | present[node(i + 1, j) / SHARES] | present[node(i, j + 1) / SHARES]
+					| present[node(i + 1, j + 1) / SHARES];
+			return (forests & ~(1 << a)) == 0;
+		}
+
 		/** Sum of the forests' shares at world (x, z) (how close the forests with the planner trees are). */
 		public float total(int x, int z) {
 			float[] s = new float[SHARES];
@@ -495,6 +511,13 @@ public final class ForestBlend {
 			int c = a * n + b;
 			if (!done[c]) {
 				ForestBlend.this.sharedNode(i, j, shares, SHARES * c);
+				int forests = 0;
+				for (int f = 0; f < FORESTS.length; f++) {
+					if (shares[SHARES * c + f] != 0) {
+						forests |= 1 << f;
+					}
+				}
+				present[c] = forests;
 				done[c] = true;
 			}
 			return SHARES * c;

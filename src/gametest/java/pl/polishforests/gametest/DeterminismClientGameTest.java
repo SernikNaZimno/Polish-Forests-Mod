@@ -169,6 +169,50 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	private static final int[][] AREAS_GAMEPLAY = TerrainBlocks.AREAS_GAMEPLAY;
 	/** Names of the areas (step TT5: the same in both scales). */
 	private static final String[] AREA_NAMES = TerrainBlocks.AREA_NAMES;
+	/**
+	 * Step DR-R of docs/05-m3-drzewa.md: a narrow run of a step whose world must not change: {@code -Psites=<name,...>}
+	 * takes only the areas of these names ({@link #AREA_NAMES}, {@link W1Windows#NAMES}), {@code -Pmodes=natural} or
+	 * {@code present_day} only the worlds of that mode; without them every area and both modes, as before. The keys of the
+	 * areas stay, so the reference of a full run fits. An earlier area closer than {@link #NEAR_CHUNKS} to a chosen one is
+	 * taken too: the chunks decorated around it reach the border of the chosen area, so without it the fixed order there is
+	 * not the one of the full run (GAMEPLAY: oak_hornbeam, 3 chunks west of bog_woodland; 3 columns of the bog differed).
+	 */
+	private static final java.util.Set<String> ONLY = java.util.Set.copyOf(java.util.Arrays.asList(
+			System.getProperty("polishforests.sites", "").split(",")));
+	private static final String MODES = System.getProperty("polishforests.modes", "");
+
+	/** Gap between two areas (chunks) under which the decoration around the earlier one can reach the later one. */
+	private static final int NEAR_CHUNKS = 6;
+
+	private static boolean leftOut(String area) {
+		return !ONLY.equals(java.util.Set.of("")) && !ONLY.contains(area);
+	}
+
+	/** The areas of a set left out by {@code -Psites}; {@code corners} null: not known yet (W1 windows), chosen by name only. */
+	private static boolean[] leftOut(String[] names, int @org.jspecify.annotations.Nullable [][] corners) {
+		boolean[] out = new boolean[names.length];
+		for (int b = names.length - 1; b >= 0; b--) {
+			out[b] = leftOut(names[b]);
+			// From the last area down, so that an area taken only for its neighbor brings its own earlier neighbors too.
+			for (int c = b + 1; c < names.length && corners != null; c++) {
+				if (out[b] && !out[c] && gapChunks(corners[b], corners[c]) < NEAR_CHUNKS) {
+					PolishForests.LOG.info("[determinism] area {} taken too: next to {} and generated before it", names[b], names[c]);
+					out[b] = false;
+				}
+			}
+		}
+		return out;
+	}
+
+	/** Chunks between two areas along the axis on which they lie farther apart. */
+	private static int gapChunks(int[] p, int[] q) {
+		return Math.max(Math.abs((p[0] >> 4) - (q[0] >> 4)), Math.abs((p[1] >> 4) - (q[1] >> 4))) - SIZE;
+	}
+
+	private static boolean leftOut(boolean presentDay) {
+		return MODES.contains(presentDay ? "natural" : "present_day") && !MODES.contains(presentDay ? "present_day" : "natural");
+	}
+
 	private static final int SIZE = 8;
 	/** Distance from a chunk border (0 = edge column) used in the report of groups of differing columns. */
 	static final int BORDER_BAND = 3;
@@ -269,6 +313,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		if (UNSUPPORTED_CLIMBERS.get() > 0) {
 			failures.add(UNSUPPORTED_CLIMBERS.get() + " hop blocks without support (round 1 of the F5 review)");
 		}
+		if (out.isEmpty()) {
+			failures.add("no area of the names " + ONLY + " in the scales [" + scales + "] and modes [" + MODES + "]");
+		}
 		if (!failures.isEmpty()) {
 			throw new AssertionError("Determinism: " + String.join("; ", failures));
 		}
@@ -303,6 +350,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					PolishForests.id(scale == PolandScale.REALISTIC ? "poland" : "poland_gameplay"));
 			int[][] areas = scale == PolandScale.REALISTIC ? AREAS_REAL : AREAS_GAMEPLAY;
 			for (boolean presentDay : new boolean[] {false, true}) {
+				if (leftOut(presentDay)) {
+					continue;
+				}
 				String mode = presentDay ? "present_day" : "natural";
 				worldSet(context, new WorldSet(scale.getSerializedName() + " " + mode, scale.getSerializedName() + " " + mode,
 						scale.getSerializedName() + "_" + mode, preset, presentDay, AREA_NAMES, areas, false), tolerance, blocks,
@@ -327,6 +377,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		int count = names.length;
 		// Step DR4a: the corners of the W1 windows are found in world 1 and must be found the same in every world.
 		int[][][] corners = {set.areas()};
+		boolean[] leftOut = leftOut(names, set.areas());
 		Area[][] worlds = new Area[WORLDS][];
 		FaunaArea[][] fauna = new FaunaArea[WORLDS][count];
 		char[][] zones = new char[count][];
@@ -393,6 +444,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				long t0 = System.nanoTime();
 				worlds[w] = new Area[areas.length];
 				for (int a = 0; a < areas.length; a++) {
+					if (leftOut[a]) {
+						continue;
+					}
 					int ox = areas[a][0] >> 4;
 					int oz = areas[a][1] >> 4;
 					long[] counters = set.w1() ? w1Counters() : null;
@@ -471,6 +525,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		// from objects is not exact in another order there: it counts under the share limit of the orders.
 		boolean exactFloor = !set.w1();
 		for (int a = 0; a < areas.length; a++) {
+			if (leftOut[a]) {
+				continue;
+			}
 			String key = set.keyPrefix() + " " + a;
 			int[] corner = areas[a];
 			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed order",
@@ -498,7 +555,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 			out.add(SURFACE + key + " " + worlds[0][a].surfaceHex());
 			out.add(STEP_ZONE + key + " " + new String(zones[a]));
 		}
-		if (deepDir != null) {
+		if (deepDir != null && ONLY.equals(java.util.Set.of(""))) {
 			deepReport(name, deepDir.resolve(label + "_full_" + fileKey + "_w3.txt.gz"),
 					deepDir.resolve(label + "_full_" + fileKey + "_w4.txt.gz"), worlds[2]);
 		}

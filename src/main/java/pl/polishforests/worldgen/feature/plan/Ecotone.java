@@ -233,7 +233,7 @@ public final class Ecotone {
 	}
 
 	/** Whether a column of this code may take another code at all: a land code, not water. */
-	private static boolean takes(int code) {
+	static boolean takes(int code) {
 		return code != UNKNOWN && landZone(code) && kind(code) != Kind.WATER;
 	}
 
@@ -322,7 +322,7 @@ public final class Ecotone {
 	/** Most distinct codes of a region whose pair facts are kept in a matrix (more: computed each time). */
 	private static final int MATRIX = 256;
 
-	private static int pairInfo(int own, int other, Layer layer, double k, boolean blended) {
+	static int pairInfo(int own, int other, Layer layer, double k, boolean blended) {
 		if (blended && layer != Layer.SOIL && ForestBlend.blendsCodes(own, other)) {
 			// Two forests of the wide blend that blend with each other (steps Z1, F1): they mix in the blend's belt, not in
 			// this ramp (the other pairs of its forests, such as the beech and the fresh pine forest, keep the ramp).
@@ -508,6 +508,26 @@ public final class Ecotone {
 			int a1 = Math.min(SPAN - 1, x + r + REACH);
 			int b0 = Math.max(0, z - r + REACH);
 			int b1 = Math.min(SPAN - 1, z + r + REACH);
+			int w = SPAN + 1;
+			return s[(a1 + 1) * w + b1 + 1] - s[a0 * w + b1 + 1] - s[(a1 + 1) * w + b0] + s[a0 * w + b0] == 0;
+		}
+
+		/**
+		 * Whether the cells of the box around the chunk-local columns (x, z) and (x + dx, z + dz) all lie in the region and
+		 * hold one code (step DR-R; false also where only a cell next to the box differs).
+		 */
+		boolean uniformBox(int x, int z, int dx, int dz) {
+			int a0 = Math.min(x, x + dx) + REACH;
+			int a1 = Math.max(x, x + dx) + REACH;
+			int b0 = Math.min(z, z + dz) + REACH;
+			int b1 = Math.max(z, z + dz) + REACH;
+			if (a0 < 0 || b0 < 0 || a1 >= SPAN || b1 >= SPAN) {
+				return false;
+			}
+			int[] s = borders;
+			if (s == null) {
+				s = borders = borderTable();
+			}
 			int w = SPAN + 1;
 			return s[(a1 + 1) * w + b1 + 1] - s[a0 * w + b1 + 1] - s[(a1 + 1) * w + b0] + s[a0 * w + b0] == 0;
 		}
@@ -957,8 +977,13 @@ public final class Ecotone {
 		int code = provableRamp(region, worldSeed, salt, x, z, w);
 		if (region.blend() != null && ForestBlend.member(code) > 0) {
 			// The wide blend (step Z1): a pure function of the column, its code and the world's lattice.
+			ForestBlend.Field field = region.blendField();
+			if (field.pure(worldX + w[0], worldZ + w[1], ForestBlend.member(code) - 1)) {
+				// Step DR-R: no other forest has a share here, so the column keeps its code whatever its draw.
+				return code;
+			}
 			float[] shares = new float[ForestBlend.SHARES];
-			region.blendField().at(worldX + w[0], worldZ + w[1], shares);
+			field.at(worldX + w[0], worldZ + w[1], shares);
 			code = ForestBlend.pick(code, shares, ForestBlend.draw(worldSeed, salt, worldX, worldZ, 1));
 		}
 		return code;
@@ -970,8 +995,10 @@ public final class Ecotone {
 		if (own == UNKNOWN || !takes(own)) {
 			return own;
 		}
-		boolean blended = region.blend() != null;
 		Layer layer = Layer.TREES;
+		// Step DR-R: the facts of the pairs of codes from the region's memo ({@link Region#pair}), and no search where all the
+		// cells it would read hold one code.
+		int self = region.indexAt(x, z);
 		long seed = Noise.mix(worldSeed ^ Noise.mix(salt ^ 0xEC07_0E5AL));
 		int worldX = (region.chunkX() << 4) + x;
 		int worldZ = (region.chunkZ() << 4) + z;
@@ -988,7 +1015,14 @@ public final class Ecotone {
 		if (stickyLimit > 0) {
 			double f = 1 + 0.4 * wx / WARP;
 			long limit = Math.max(1, Math.round(stickyLimit * 1.41));
+			int far = (int) Math.min(REACH, limit);
+			int ax = (int) Math.round(Math.abs(ux) * far);
+			int az = (int) Math.round(Math.abs(uz) * far);
+			boolean alone = region.uniformBox(x - ax, z - az, 2 * ax, 2 * az);
 			for (int width : WIDTHS) {
+				if (alone) {
+					break;
+				}
 				if (width > limit) {
 					continue;
 				}
@@ -1005,7 +1039,7 @@ public final class Ecotone {
 					if (other == own) {
 						continue;
 					}
-					int info = pairInfo(own, other, layer, k, blended);
+					int info = region.pair(self, region.indexAt(x + dx, z + dz), layer);
 					if ((info & STICKY) == 0) {
 						continue;
 					}
@@ -1024,7 +1058,7 @@ public final class Ecotone {
 			if (c == UNKNOWN) {
 				return UNKNOWN;
 			}
-			if (c == own || (pairInfo(own, c, layer, k, blended) & FOLLOWS) != 0) {
+			if (c == own || (region.pair(self, region.indexAt(x + wx, z + wz), layer) & FOLLOWS) != 0) {
 				bx += wx;
 				bz += wz;
 				base = c;
@@ -1033,6 +1067,10 @@ public final class Ecotone {
 		}
 		// The widest two-sided belt of any pair of tree codes: similar forests, 24 m·k.
 		cap = (int) Math.min(cap, Math.min(REACH, Math.max(1, Math.round(24 * k))));
+		if (region.uniformBox(bx, bz, (int) Math.round(ux * cap), (int) Math.round(uz * cap))) {
+			return base;
+		}
+		int at = region.indexAt(bx, bz);
 		for (int width : WIDTHS) {
 			if (width > cap) {
 				continue;
@@ -1049,9 +1087,10 @@ public final class Ecotone {
 			if (other == base) {
 				continue;
 			}
-			int info = pairInfo(base, other, layer, k, blended);
+			int there = region.indexAt(bx + dx, bz + dz);
+			int info = region.pair(at, there, layer);
 			if ((info & SYMMETRIC) != 0 && (info & BLOCKS) >= width) {
-				return other == own || (pairInfo(own, other, layer, k, blended) & FOLLOWS) != 0 ? other : base;
+				return other == own || (region.pair(self, there, layer) & FOLLOWS) != 0 ? other : base;
 			}
 		}
 		return base;

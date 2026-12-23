@@ -308,6 +308,10 @@ public final class ForestStandMap implements StandMap {
 	 * has just written sees it whole; a lost or overwritten entry is only computed again.
 	 */
 	public Stand stand(int x, int z) {
+		Stand whole = tileStand(x >> TILE_BITS, z >> TILE_BITS);
+		if (whole != null) {
+			return whole;
+		}
 		long key = (long) x << 32 | z & 0xFFFF_FFFFL;
 		long hash = Noise.mix(key);
 		for (int w = 0; w < MemoTable.WAYS; w++) {
@@ -318,6 +322,56 @@ public final class ForestStandMap implements StandMap {
 		}
 		Stand stand = computeStand(x, z);
 		standCache.put(hash, new StandEntry(key, stand));
+		return stand;
+	}
+
+	/**
+	 * Step DR-R of docs/05-m3-drzewa.md: the side of a tile of columns (2^{@value} blocks) that lies in one stand as a whole
+	 * when its center is far enough from the border of the stand ({@link #tileStand}).
+	 */
+	static final int TILE_BITS = 2;
+	private static final int TILE_CACHE_BITS = 14;
+	private final MemoTable<TileEntry> tileCache = new MemoTable<>(TILE_CACHE_BITS);
+
+	/** A cached tile: its stand, or null when its columns are asked one by one. */
+	private record TileEntry(long key, @org.jspecify.annotations.Nullable Stand stand) {
+	}
+
+	/**
+	 * How far apart the points of the stand cells may lie for two columns one block apart: the meander moves each
+	 * coordinate by {@link #MEANDER}·k times an fBm of two octaves (amplitudes 1 and 0.5 over 1.5, frequencies 1 and 2.03)
+	 * of the wavelength {@link #MEANDER_WAVELENGTH}·k. The slope of {@link Noise#sample} is below 6.8 per wavelength: √2 times
+	 * the interpolated unit gradient (at most 1) and, along each axis, the slope of the fade (at most 1.875) times the
+	 * difference of the corner values (at most 2.7 along an axis, 3.8 in all). So the point moves by at most
+	 * 1 + √2 · 30/150 · 6.8 · (1 + 0.5 · 2.03)/1.5 &lt; 3.6 blocks a block.
+	 */
+	static final double POINT_SLOPE = 3.6;
+	/** From the center of a tile to its farthest column. */
+	private static final double TILE_RADIUS = Math.sqrt(2) * ((1 << TILE_BITS) - 1) / 2.0;
+
+	/**
+	 * The stand of the whole tile (tx, tz) of 4 × 4 columns, or null when a border or its age ramp may cross it. Half the
+	 * difference of the distances to the two nearest sites, the distance from the border in {@link #computeStand}, changes by
+	 * at most the distance the point moves; so where it exceeds the widest ramp at the center of the tile by more than
+	 * {@link #POINT_SLOPE} times the tile's radius, every column of the tile lies in the cell of the same site, beyond the
+	 * ramp: the stand of its center.
+	 */
+	@org.jspecify.annotations.Nullable Stand tileStand(int tx, int tz) {
+		long key = (long) tx << 32 | tz & 0xFFFF_FFFFL;
+		long hash = Noise.mix(key);
+		for (int w = 0; w < MemoTable.WAYS; w++) {
+			TileEntry e = tileCache.slot(hash, w);
+			if (e != null && e.key() == key) {
+				return e.stand();
+			}
+		}
+		double half = ((1 << TILE_BITS) - 1) / 2.0;
+		Nearest n = nearest((tx << TILE_BITS) + half, (tz << TILE_BITS) + half);
+		double ramp = Math.max(RAMP_LEAST, k * RAMP_MAX);
+		// The sites beyond the 5 × 5 cells of the center, which another column of the tile may see, lie two cells away or more.
+		double border = Math.min(n.border, ((2 - WEIGHT) * spacing - n.best) / 2);
+		Stand stand = border > ramp + POINT_SLOPE * TILE_RADIUS + 0.01 ? site(n.bx, n.bz) : null;
+		tileCache.put(hash, new TileEntry(key, stand));
 		return stand;
 	}
 
@@ -367,7 +421,11 @@ public final class ForestStandMap implements StandMap {
 		return computeStand(x, z);
 	}
 
-	private Stand computeStand(int x, int z) {
+	/** The nearest and the second nearest site of a point, the distance of the nearest and that of the border between them. */
+	private record Nearest(int bx, int bz, int sx, int sz, double best, double border) {
+	}
+
+	private Nearest nearest(double x, double z) {
 		double px = x + MEANDER * k * cells.fbm(x, z, MEANDER_WAVELENGTH * k, 2, 0.5);
 		double pz = z + MEANDER * k * cells.fbm(x + 7_919.0, z - 4_201.0, MEANDER_WAVELENGTH * k, 2, 0.5);
 		int gx = (int) Math.floor(px / spacing);
@@ -399,14 +457,17 @@ public final class ForestStandMap implements StandMap {
 				}
 			}
 		}
-		double border = (second - best) / 2;
+		return new Nearest(bx, bz, sx, sz, best, (second - best) / 2);
+	}
+
+	private Stand computeStand(int x, int z) {
+		Nearest n = nearest(x, z);
 		double ramp = Math.max(RAMP_LEAST, k * (RAMP_MIN + (RAMP_MAX - RAMP_MIN) * (0.5 + 0.5 * Math.clamp(
 				cells.at(x - 3_301.0, z + 911.0, 40 * k) / 0.6, -1, 1))));
-		if (border < ramp && cells.unit(x, z, DITHER) < 0.5 * (1 - border / ramp)) {
-			bx = sx;
-			bz = sz;
+		if (n.border < ramp && cells.unit(x, z, DITHER) < 0.5 * (1 - n.border / ramp)) {
+			return site(n.sx, n.sz);
 		}
-		return site(bx, bz);
+		return site(n.bx, n.bz);
 	}
 
 	/**
@@ -455,6 +516,7 @@ public final class ForestStandMap implements StandMap {
 		this.park = park;
 		java.util.Arrays.fill(parkCache, null);
 		standCache.clear();
+		tileCache.clear();
 		splitMemo = null;
 		return this;
 	}
@@ -523,6 +585,7 @@ public final class ForestStandMap implements StandMap {
 	public ForestStandMap withYoungStands(boolean young) {
 		this.youngStands = young;
 		standCache.clear();
+		tileCache.clear();
 		return this;
 	}
 

@@ -125,6 +125,12 @@ public final class TreeShapePlan {
 	private static final int GRID = 4;
 	/** Share of the cells of the row next to a split surface left empty (a ragged edge). */
 	private static final double EDGE_THIN = 0.45;
+	/**
+	 * A cluster ends between the share 1 - {@value #RAGGED} of its (squared) half-axes and their end, by the hash of each
+	 * cell; up to {@link #RAGGED_FROM} no hash can end it (step DR-R).
+	 */
+	private static final double RAGGED = 0.35;
+	private static final double RAGGED_FROM = 1 - RAGGED;
 	/** Height of a subcanopy tree as a share of a canopy tree of the species, before its split surface caps it. */
 	private static final double SUBCANOPY_HEIGHT = 0.62;
 	private static final double SUBCANOPY_DBH = 0.55;
@@ -187,6 +193,35 @@ public final class TreeShapePlan {
 			BIN_SIN[b] = StrictMath.sin(a);
 		}
 	}
+	/**
+	 * Step DR-R: the columns of the disc of {@value #REACH} blocks by row dz (bit dx + REACH, as the rows of a
+	 * {@link CrownTerritory}); the columns along the middle azimuth of each bin, half a block apart (x + 19 in the high,
+	 * z + 19 in the low 6 bits, the offsets of {@link Workspace#row}); the bin of the azimuth of each column of the box.
+	 */
+	private static final long[] DISC = new long[SIDE];
+	private static final int[] BIN_COLUMNS = new int[AZIMUTH_BINS * 2 * REACH];
+	private static final byte[] COLUMN_BIN = new byte[SIDE * SIDE];
+
+	static {
+		for (int dz = -REACH; dz <= REACH; dz++) {
+			for (int dx = -REACH; dx <= REACH; dx++) {
+				if (dx * dx + dz * dz <= REACH * REACH) {
+					DISC[dz + REACH] |= 1L << dx + REACH;
+				}
+				double turns = StrictMath.atan2(dz, dx) / (2 * Math.PI);
+				COLUMN_BIN[Workspace.col(dx, dz)] = (byte) Math.floorMod(Math.round((turns - Math.floor(turns)) * AZIMUTH_BINS),
+						AZIMUTH_BINS);
+			}
+		}
+		for (int b = 0; b < AZIMUTH_BINS; b++) {
+			for (int i = 0; i < 2 * REACH; i++) {
+				double step = 0.5 * (i + 1);
+				BIN_COLUMNS[b * 2 * REACH + i] = (int) (Math.round(step * BIN_COS[b]) + Workspace.OFF) << 6
+						| (int) (Math.round(step * BIN_SIN[b]) + Workspace.OFF);
+			}
+		}
+	}
+
 	/** Largest number of nodes of one branch curve. */
 	private static final int CURVE_MAX = 48;
 
@@ -332,8 +367,6 @@ public final class TreeShapePlan {
 	}
 
 	public static final class Workspace {
-		private static final byte WOOD = 1;
-		private static final byte LEAF = 2;
 		private static final int TRUNK = 0;
 		private static final int LIMB = 1;
 		private static final int BRANCH = 2;
@@ -341,17 +374,40 @@ public final class TreeShapePlan {
 		private static final int STUB = 4;
 		private static final int GRID_SIDE = 2 * REACH / GRID + 3;
 
-		// Grid of the tree's box, valid where stamp == current.
-		private final int[] stamp = new int[CELLS];
-		private final byte[] cell = new byte[CELLS];
-		private final int[] cellIndex = new int[CELLS];
-		private final byte[] cellDist = new byte[CELLS];
-		private int current;
-		// Allowed columns: leaves (territory, disc) and wood (also away from other trunks for the lower layers).
-		private final boolean[] leafColumn = new boolean[SIDE * SIDE];
-		private final boolean[] woodColumn = new boolean[SIDE * SIDE];
+		/**
+		 * Step DR-R of docs/05-m3-drzewa.md: the blocks of the tree's box as rows along z, one {@code long} a row (bit
+		 * z + {@link #OFF}), with a margin of {@link #PAD} columns around the box and of rows below and above it, so the
+		 * neighbors of any cell are read without bounds. Before, a stamp, a kind, an index and a distance per cell
+		 * (four arrays of {@value #CELLS} cells) were read for every neighbor.
+		 */
+		private static final int PAD = STEM_REACH;
+		private static final int OFF = REACH + PAD;
+		private static final int ROW = SIDE + 2 * PAD;
+		private static final int ROWS = ROW * (MAX_HEIGHT + 3);
+		private final long[] woodBits = new long[ROWS];
+		private final long[] leafBits = new long[ROWS];
+		/** The highest block of {@link #woodBits} and {@link #leafBits}, up to which the next plan clears them. */
+		private int highest;
+		/** The lowest leaf of the tree. */
+		private int lowestLeaf;
+		/** The columns (rows along z, by x) that hold a leaf of the tree at any height. */
+		private final long[] leavesOver = new long[ROW];
+		/** The wood block of a cell, valid where {@link #woodBits} holds it. */
+		private final int[] woodIndex = new int[CELLS];
+		/** The leaves the search of {@link #distances} has not reached, their distances and the squares of a cluster. */
+		private final long[] unreached = new long[ROWS];
+		private final byte[] leafDist = new byte[ROWS * 64];
+		private final double[] clusterZ = new double[SIDE];
+		/** The leaves a side branch has counted ({@link #countLeaves}), valid in the rows stamped with its number. */
+		private final long[] seen = new long[ROWS];
+		private final int[] seenStamp = new int[ROWS];
+		private int seenBranch;
+		// Allowed columns as rows along z by x: leaves (territory, disc) and wood (also away from other trunks for the lower
+		// layers).
+		private final long[] leafMask = new long[ROW];
+		private final long[] woodMask = new long[ROW];
 		// Wood of the side branches: the wood columns one block inside the leaf columns (review of V9, round 2).
-		private final boolean[] branchColumn = new boolean[SIDE * SIDE];
+		private final long[] branchMask = new long[ROW];
 		// Lowest and highest block of the tree's layer in each column (split surfaces).
 		private final int[] floorY = new int[SIDE * SIDE];
 		private final int[] capY = new int[SIDE * SIDE];
@@ -360,17 +416,15 @@ public final class TreeShapePlan {
 		/** The plan whose corners {@link #upperGrid} and {@link #lowerGrid} hold, by corner (step O1: computed on demand). */
 		private final int[] gridStamp = new int[GRID_SIDE * GRID_SIDE];
 		private int gridPlan;
-		/** Memo of the split surfaces by world column ({@link #splitsAt}, step O1): key, {upper, lower} and their stand map. */
-		private static final int SPLIT_BITS = 14;
-		private final long[] splitKeys = new long[1 << SPLIT_BITS];
-		private final long[] splitValues = new long[1 << SPLIT_BITS];
-		private @Nullable StandMap splitStands;
-		private long splitSeed;
-		/** Step OP1: the split surfaces shared by the threads, of a world's stand map (the memo above is the first level). */
+		/**
+		 * Step OP1: the split surfaces shared by the threads, of a world's stand map; null for a map made per request (the
+		 * uniform map of a preview, a deadwood plan or a test). Step DR-R: the thread's own memo of step O1 in front of it is
+		 * gone (it was asked first and cleared for every map made per request).
+		 */
 		private @Nullable SplitMemo splitShared;
 		private final float[] reach = new float[AZIMUTH_BINS];
-		// Open land of an edge tree (columns, and the azimuth bins that reach it) and the nodes of its low branches.
-		private final boolean[] openColumn = new boolean[SIDE * SIDE];
+		// Open land of an edge tree (its columns by azimuth bin, the bins that reach it) and the nodes of its low branches.
+		private final int[] openCount = new int[AZIMUTH_BINS];
 		private final boolean[] skirtBin = new boolean[AZIMUTH_BINS];
 		private int skirtBins;
 		private int skirtFirst;
@@ -407,13 +461,12 @@ public final class TreeShapePlan {
 		private int[] root = new int[256];
 		private int[] branchLeaves = new int[256];
 		// The blocks of the outer half of each side branch and the covered ones; the depth of each wood block in its side
-		// branch and the deepest; the wood sorted by root and the last root that counted each leaf.
+		// branch and the deepest; the wood sorted by root.
 		private int[] tipBlocks = new int[256];
 		private int[] tipCovered = new int[256];
 		private int[] depthMax = new int[256];
 		private int[] wDepth = new int[512];
 		private int[] order = new int[512];
-		private int[] leafSeen = new int[2048];
 		private int[] rootStart = new int[257];
 		// Leaves.
 		private int leaves;
@@ -482,15 +535,9 @@ public final class TreeShapePlan {
 			long h = noise.hash(r.x(), r.z(), salt);
 			rng = h;
 			cellSeed = Noise.mix(h ^ 0x5DEECE66DL);
-			if (r.stands() != splitStands || r.worldSeed() != splitSeed) {
-				// Another world or stand map: the memo of the split surfaces starts anew.
-				Arrays.fill(splitKeys, Long.MIN_VALUE);
-				splitStands = r.stands();
-				splitSeed = r.worldSeed();
-				// Step OP1: only a world's stand map has a memo shared by the threads (a uniform map of a preview, a
-				// deadwood plan or a test is made per request and would only allocate one per tree).
-				splitShared = r.stands() instanceof ForestStandMap world ? world.splitMemo(r.worldSeed()) : null;
-			}
+			// Step OP1: only a world's stand map has a memo shared by the threads (a uniform map of a preview, a deadwood plan
+			// or a test is made per request and would only allocate one per tree).
+			splitShared = r.stands() instanceof ForestStandMap world ? world.splitMemo(r.worldSeed()) : null;
 			splitGrid(r);
 			AgeClass age = r.age();
 			double jh = range(0.9, 1.1);
@@ -605,48 +652,39 @@ public final class TreeShapePlan {
 		}
 
 		/**
-		 * The split surfaces at a column relative to the trunk: {upper, lower}, as {@link #split}. Step O1: with a stand map,
-		 * the surfaces of a world column before the shift of the ground are memoized by column in this thread
-		 * ({@link #SPLIT_BITS}); they are a pure function of the seed, the stand map and the column, the same for every
-		 * tree that reaches the column. Step OP1: a miss of the thread's memo asks the memo shared by the threads
-		 * ({@link SplitMemo}) before it computes the surfaces.
+		 * The split surfaces of world column (x, z), {@code upper << 32 | lower}, as {@link #split} before the shift of the
+		 * ground: with a world's stand map from the memo shared by the threads ({@link SplitMemo}, step OP1; they are a pure
+		 * function of the seed, the stand map and the column), else computed.
 		 */
-		private int[] splitsAt(int dx, int dz, int[] out) {
-			int x = request.x() + dx;
-			int z = request.z() + dz;
-			int shift = request.groundShift(x, z);
-			if (request.stands() != null && splitScale == 1) {
-				long key = (long) x << 32 | z & 0xFFFF_FFFFL;
-				int slot = (int) (Noise.mix(key) >>> (64 - SPLIT_BITS));
-				long v;
-				if (splitKeys[slot] == key) {
-					v = splitValues[slot];
-				} else {
-					// Step OP1: the memo shared by the threads (a world's stand map) before the computation.
-					SplitMemo shared = splitShared;
-					v = shared != null ? shared.get(x, z) : SplitMemo.MISS;
-					if (v == SplitMemo.MISS) {
-						splitsOf(x, z, out);
-						v = (long) out[0] << 32 | out[1] & 0xFFFF_FFFFL;
-						if (shared != null) {
-							shared.put(x, z, out[0], out[1]);
-						}
-					}
-					splitKeys[slot] = key;
-					splitValues[slot] = v;
-				}
-				out[0] = (int) (v >> 32) + shift;
-				out[1] = (int) v + shift;
-				return out;
+		private long splits(int x, int z) {
+			SplitMemo shared = splitShared;
+			if (shared == null || splitScale != 1) {
+				return splitsOf(x, z);
 			}
-			splitsOf(x, z, out);
-			out[0] += shift;
-			out[1] += shift;
-			return out;
+			long v = shared.get(x, z);
+			if (v == SplitMemo.MISS) {
+				v = splitsOf(x, z);
+				shared.put(x, z, (int) (v >> 32), (int) v);
+			}
+			return v;
 		}
 
-		/** The split surfaces of world column (x, z) within the tree's grid, before the shift of the ground. */
-		private void splitsOf(int x, int z, int[] out) {
+		/** The upper split surface at the column (dx, dz) relative to the trunk. */
+		private int upperAt(int dx, int dz) {
+			int x = request.x() + dx;
+			int z = request.z() + dz;
+			return (int) (splits(x, z) >> 32) + request.groundShift(x, z);
+		}
+
+		/** The lower split surface at the column (dx, dz) relative to the trunk. */
+		private int lowerAt(int dx, int dz) {
+			int x = request.x() + dx;
+			int z = request.z() + dz;
+			return (int) splits(x, z) + request.groundShift(x, z);
+		}
+
+		/** The split surfaces of world column (x, z) within the tree's grid ({@link #splits}), computed. */
+		private long splitsOf(int x, int z) {
 			int gx = Math.floorDiv(x, GRID);
 			int gz = Math.floorDiv(z, GRID);
 			double fx = (x - gx * GRID) / (double) GRID;
@@ -663,26 +701,20 @@ public final class TreeShapePlan {
 				lower = Math.max(2, (int) Math.round(lower * splitScale));
 				upper = Math.max(lower + 2, (int) Math.round(upper * splitScale));
 			}
-			out[1] = lower;
-			out[0] = upper;
+			return (long) upper << 32 | lower & 0xFFFF_FFFFL;
 		}
 
-		private final int[] splitTmp = new int[2];
-		/** Step OP1: the radius of the crown's empty core by height ({@link #hollowAt}) and the plan it belongs to. */
-		private final double[] hollowLimit = new double[MAX_HEIGHT];
-		private final int[] hollowStamp = new int[MAX_HEIGHT];
-		/** Step OP2: the integer bound of the core by height ({@link #hollowAtSquare}), valid where stamped with the plan. */
+		/** Step OP2: the integer bound of the crown's empty core by height ({@link #core}), or {@link #UNKNOWN_CORE}. */
 		private final long[] hollowSquare = new long[MAX_HEIGHT];
-		private final int[] hollowSquareStamp = new int[MAX_HEIGHT];
-		private int hollowPlan;
+		private static final long UNKNOWN_CORE = Long.MIN_VALUE;
 
 		/** Lowest block of the tree's layer at the column (dx, dz). */
 		private int floorAt(int dx, int dz) {
 			return switch (request.layer()) {
 				// Step TT4: the long crown of a canopy stone pine reaches down to the lower split surface.
 				case CANOPY -> request.openGrown() ? 0 : SpeciesShape.longCrown(request.species())
-						? Math.max(1, splitsAt(dx, dz, splitTmp)[1]) : splitsAt(dx, dz, splitTmp)[0];
-				case SUBCANOPY -> splitsAt(dx, dz, splitTmp)[1];
+						? Math.max(1, lowerAt(dx, dz)) : upperAt(dx, dz);
+				case SUBCANOPY -> lowerAt(dx, dz);
 				case REGENERATION -> 0;
 			};
 		}
@@ -698,13 +730,16 @@ public final class TreeShapePlan {
 					capY[c] = MAX_HEIGHT - 1;
 				}
 				case SUBCANOPY -> {
-					int[] s = splitsAt(dx, dz, splitTmp);
-					floorY[c] = s[1];
-					capY[c] = s[0] - 1;
+					int x = request.x() + dx;
+					int z = request.z() + dz;
+					int shift = request.groundShift(x, z);
+					long s = splits(x, z);
+					floorY[c] = (int) s + shift;
+					capY[c] = (int) (s >> 32) + shift - 1;
 				}
 				case REGENERATION -> {
 					floorY[c] = 0;
-					capY[c] = splitsAt(dx, dz, splitTmp)[1] - 1;
+					capY[c] = lowerAt(dx, dz) - 1;
 				}
 			}
 		}
@@ -713,8 +748,8 @@ public final class TreeShapePlan {
 		private int capAt(int dx, int dz) {
 			return switch (request.layer()) {
 				case CANOPY -> MAX_HEIGHT - 1;
-				case SUBCANOPY -> splitsAt(dx, dz, splitTmp)[0] - 1;
-				case REGENERATION -> splitsAt(dx, dz, splitTmp)[1] - 1;
+				case SUBCANOPY -> upperAt(dx, dz) - 1;
+				case REGENERATION -> lowerAt(dx, dz) - 1;
 			};
 		}
 
@@ -745,15 +780,12 @@ public final class TreeShapePlan {
 				r = r.withLayer(CrownLayer.SUBCANOPY);
 			}
 			begin(r);
-			if (++current == 0) {
-				Arrays.fill(stamp, 0);
-				current = 1;
-			}
-			if (++hollowPlan == 0) {
-				Arrays.fill(hollowStamp, 0);
-				Arrays.fill(hollowSquareStamp, 0);
-				hollowPlan = 1;
-			}
+			Arrays.fill(woodBits, 0, row(-OFF, highest + 1), 0);
+			Arrays.fill(leafBits, 0, row(-OFF, highest + 1), 0);
+			Arrays.fill(leavesOver, 0);
+			Arrays.fill(hollowSquare, UNKNOWN_CORE);
+			highest = 0;
+			lowestLeaf = Integer.MAX_VALUE;
 			nodes = 0;
 			woods = 0;
 			leaves = 0;
@@ -769,25 +801,30 @@ public final class TreeShapePlan {
 			stemSleeve();
 			sprouts();
 			trimBareTips();
-			distances();
-			return result();
+			return result(distances());
 		}
 
 		/** Allowed columns of leaves and wood, the split surfaces and the reach of the territory by azimuth. */
 		private void columns(TreeRequest r) {
 			CrownTerritory t = r.territory();
 			edge = t != null && t.edge();
+			// Step DR-R: only the columns of the territory are visited, and the masks are combined a row at a time.
+			Arrays.fill(leafMask, 0);
 			for (int dz = -REACH; dz <= REACH; dz++) {
-				for (int dx = -REACH; dx <= REACH; dx++) {
-					boolean in = dx * dx + dz * dz <= REACH * REACH && (t == null || t.contains(r.x() + dx, r.z() + dz));
-					int c = col(dx, dz);
-					leafColumn[c] = in;
-					woodColumn[c] = in;
-					if (in || dx == 0 && dz == 0) {
-						floorCap(dx, dz, c);
-					}
+				long columns = t == null ? DISC[dz + REACH] : DISC[dz + REACH] & t.row(dz);
+				if (dz == 0) {
+					// The trunk's own column always belongs to the tree.
+					columns |= 1L << REACH;
+				}
+				long bit = 1L << dz + OFF;
+				while (columns != 0) {
+					int dx = Long.numberOfTrailingZeros(columns) - REACH;
+					columns &= columns - 1;
+					leafMask[dx + OFF] |= bit;
+					floorCap(dx, dz, col(dx, dz));
 				}
 			}
+			System.arraycopy(leafMask, 0, woodMask, 0, ROW);
 			Trunks trunks = r.layer() == CrownLayer.CANOPY ? null : r.trunks();
 			if (trunks != null) {
 				int x0 = r.x();
@@ -796,49 +833,47 @@ public final class TreeShapePlan {
 					int dx = tx - x0;
 					int dz = tz - z0;
 					if (dx != 0 || dz != 0) {
-						for (int ez = Math.max(-REACH, dz - 1); ez <= Math.min(REACH, dz + 1); ez++) {
-							for (int ex = Math.max(-REACH, dx - 1); ex <= Math.min(REACH, dx + 1); ex++) {
-								if (ex != 0 || ez != 0) {
-									woodColumn[col(ex, ez)] = false;
-								}
-							}
+						long others = ~(7L << dz - 1 + OFF);
+						for (int i = dx - 1 + OFF; i <= dx + 1 + OFF; i++) {
+							woodMask[i] &= others;
 						}
 					}
 				});
+				woodMask[OFF] |= 1L << OFF;
 			}
 			if (banner) {
 				// Step F4: the banner crown of the coastal wind belt: no leaves more than a block to the windward side.
-				for (int dz = -REACH; dz <= REACH; dz++) {
-					for (int dx = -REACH; dx <= REACH; dx++) {
+				for (int dx = -REACH; dx <= REACH; dx++) {
+					for (long m = leafMask[dx + OFF]; m != 0; m &= m - 1) {
+						int dz = Long.numberOfTrailingZeros(m) - OFF;
 						if (-(dx * leeX + dz * leeZ) > 1.0) {
-							leafColumn[col(dx, dz)] = false;
+							leafMask[dx + OFF] &= ~(1L << dz + OFF);
 						}
 					}
 				}
 			}
-			woodColumn[col(0, 0)] = true;
-			leafColumn[col(0, 0)] = true;
 			// The branches keep one block inside the leaf columns (review of V9, round 2): a branch along the edge of the
 			// territory had no column for leaves on its outer side and stood bare there (seen from above at 30 m between
 			// crowns that do not meet). The trunk and the limbs keep the whole territory (the height of the forking crowns),
 			// and so do the columns next to the trunk.
-			for (int dz = -REACH; dz <= REACH; dz++) {
-				for (int dx = -REACH; dx <= REACH; dx++) {
-					int c = col(dx, dz);
-					branchColumn[c] = woodColumn[c] && (Math.max(Math.abs(dx), Math.abs(dz)) <= 1
-							|| leaf(dx + 1, dz) && leaf(dx - 1, dz) && leaf(dx, dz + 1) && leaf(dx, dz - 1));
-				}
+			for (int i = PAD; i < ROW - PAD; i++) {
+				long nextToTrunk = Math.abs(i - OFF) <= 1 ? 7L << OFF - 1 : 0;
+				long inside = leafMask[i - 1] & leafMask[i + 1] & leafMask[i] << 1 & leafMask[i] >>> 1;
+				branchMask[i] = woodMask[i] & (nextToTrunk | inside);
 			}
 			openLand(r);
+			if (!edge) {
+				// Only the envelope of an edge tree asks for the reach ({@link #reachAt}).
+				return;
+			}
 			for (int b = 0; b < AZIMUTH_BINS; b++) {
-				double c = BIN_COS[b];
-				double s = BIN_SIN[b];
 				float d = 0;
-				for (double step = 0.5; step <= REACH; step += 0.5) {
-					if (!leaf(Math.round(step * c), Math.round(step * s))) {
+				for (int i = 0; i < 2 * REACH; i++) {
+					int c = BIN_COLUMNS[b * 2 * REACH + i];
+					if ((leafMask[c >> 6] >>> (c & 63) & 1) == 0) {
 						break;
 					}
-					d = (float) step;
+					d = 0.5F * (i + 1);
 				}
 				reach[b] = d;
 			}
@@ -857,18 +892,17 @@ public final class TreeShapePlan {
 			if (open == null || !edge || r.layer() != CrownLayer.CANOPY || r.openGrown()) {
 				return;
 			}
-			Arrays.fill(openColumn, false);
-			int[] count = new int[AZIMUTH_BINS];
-			for (int dz = -REACH; dz <= REACH; dz++) {
-				for (int dx = -REACH; dx <= REACH; dx++) {
-					int c = col(dx, dz);
-					if (!leafColumn[c] || dx * dx + dz * dz < 4 || !open.open(r.x() + dx, r.z() + dz)) {
+			int[] count = openCount;
+			Arrays.fill(count, 0);
+			for (int dx = -REACH; dx <= REACH; dx++) {
+				for (long m = leafMask[dx + OFF]; m != 0; m &= m - 1) {
+					int dz = Long.numberOfTrailingZeros(m) - OFF;
+					if (dx * dx + dz * dz < 4 || !open.open(r.x() + dx, r.z() + dz)) {
 						continue;
 					}
-					openColumn[c] = true;
-					floorY[c] = Math.min(floorY[c], Math.max(1, splitsAt(dx, dz, splitTmp)[1]));
-					double turns = StrictMath.atan2(dz, dx) / (2 * Math.PI);
-					count[(int) Math.floorMod(Math.round((turns - Math.floor(turns)) * AZIMUTH_BINS), AZIMUTH_BINS)]++;
+					int c = col(dx, dz);
+					floorY[c] = Math.min(floorY[c], Math.max(1, lowerAt(dx, dz)));
+					count[COLUMN_BIN[c]]++;
 				}
 			}
 			for (int b = 0; b < AZIMUTH_BINS; b++) {
@@ -881,20 +915,23 @@ public final class TreeShapePlan {
 			return (int) ((dx + REACH) * SIDE + dz + REACH);
 		}
 
-		private boolean leaf(long dx, long dz) {
-			return dx >= -REACH && dx <= REACH && dz >= -REACH && dz <= REACH && leafColumn[col(dx, dz)];
+		/** The row of {@link #woodBits} and {@link #leafBits} at (x, y); x from -{@link #OFF} to {@link #OFF}, y from -1. */
+		private static int row(int x, int y) {
+			return (y + 1) * ROW + x + OFF;
 		}
 
 		private boolean branchAt(double x, double z) {
 			long dx = Math.round(x);
 			long dz = Math.round(z);
-			return dx >= -REACH && dx <= REACH && dz >= -REACH && dz <= REACH && branchColumn[col(dx, dz)];
+			return dx >= -REACH && dx <= REACH && dz >= -REACH && dz <= REACH
+					&& (branchMask[(int) dx + OFF] >>> (int) dz + OFF & 1) != 0;
 		}
 
 		private boolean woodAt(double x, double z) {
 			long dx = Math.round(x);
 			long dz = Math.round(z);
-			return dx >= -REACH && dx <= REACH && dz >= -REACH && dz <= REACH && woodColumn[col(dx, dz)];
+			return dx >= -REACH && dx <= REACH && dz >= -REACH && dz <= REACH
+					&& (woodMask[(int) dx + OFF] >>> (int) dz + OFF & 1) != 0;
 		}
 
 		private float reachAt(double azimuth) {
@@ -1108,11 +1145,18 @@ public final class TreeShapePlan {
 			// the height of the tree.
 			leanTop = lowFork && forks() ? end : top;
 			int count = (int) Math.ceil(end);
+			// Step DR-R: the sines of the azimuth and of the wobble once, not twice for each block and attempt.
+			double cos = StrictMath.cos(phi);
+			double sin = StrictMath.sin(phi);
+			double[] sway = trunkSway;
+			for (int k = 0; k <= count; k++) {
+				sway[k] = StrictMath.sin(Math.min(k, end) * 0.45 + phase);
+			}
 			for (int attempt = 0; attempt < 2; attempt++) {
 				boolean ok = true;
 				for (int k = 0; k <= count && ok; k++) {
 					double y = Math.min(k, end);
-					ok = woodAt(trunkX(y, phi, lean, wobble, phase), trunkZ(y, phi, lean, wobble, phase));
+					ok = woodAt(trunkX(y, cos, sin, lean, wobble, sway[k]), trunkZ(y, cos, sin, lean, wobble, sway[k]));
 				}
 				if (ok) {
 					break;
@@ -1123,7 +1167,7 @@ public final class TreeShapePlan {
 			int parent = -1;
 			for (int k = 0; k <= count; k++) {
 				double y = Math.min(k, end);
-				parent = node(parent, trunkX(y, phi, lean, wobble, phase), y, trunkZ(y, phi, lean, wobble, phase), TRUNK);
+				parent = node(parent, trunkX(y, cos, sin, lean, wobble, sway[k]), y, trunkZ(y, cos, sin, lean, wobble, sway[k]), TRUNK);
 				if (y >= end) {
 					break;
 				}
@@ -1142,14 +1186,17 @@ public final class TreeShapePlan {
 			return parent;
 		}
 
-		private double trunkX(double y, double phi, double lean, double wobble, double phase) {
+		/** The sine of the trunk's wobble by block ({@link #trunk}). */
+		private final double[] trunkSway = new double[2 * MAX_HEIGHT];
+
+		private double trunkX(double y, double cos, double sin, double lean, double wobble, double sway) {
 			double u = y / Math.max(1, leanTop);
-			return lean * u * Math.sqrt(u) * StrictMath.cos(phi) - wobble * StrictMath.sin(y * 0.45 + phase) * StrictMath.sin(phi);
+			return lean * u * Math.sqrt(u) * cos - wobble * sway * sin;
 		}
 
-		private double trunkZ(double y, double phi, double lean, double wobble, double phase) {
+		private double trunkZ(double y, double cos, double sin, double lean, double wobble, double sway) {
 			double u = y / Math.max(1, leanTop);
-			return lean * u * Math.sqrt(u) * StrictMath.sin(phi) + wobble * StrictMath.sin(y * 0.45 + phase) * StrictMath.cos(phi);
+			return lean * u * Math.sqrt(u) * sin + wobble * sway * cos;
 		}
 
 		/** Whether the trunk forks into limbs (the oak from the mature stage). */
@@ -1168,16 +1215,14 @@ public final class TreeShapePlan {
 		}
 
 		/**
-		 * A curved branch from node {@code at}: nodes about one block of arc apart along the azimuth until the horizontal
+		 * A curved branch from node {@code at}: nodes about one block of arc apart along the azimuth (cosine c, sine s) until the horizontal
 		 * reach, the angle from the vertical turning linearly with the horizontal progress from {@code a0} to {@code a1}
 		 * (degrees; above 90 the branch goes down). The horizontal direction is fixed, so it never reverses. The nodes are
 		 * left in {@link #curveNodes}.
 		 *
 		 * @return the last node, or {@code at} when the reach is too short
 		 */
-		private int curve(int at, double azimuth, double reachH, double a0, double a1, int kind) {
-			double c = StrictMath.cos(azimuth);
-			double s = StrictMath.sin(azimuth);
+		private int curve(int at, double c, double s, double reachH, double a0, double a1, int kind) {
 			double x = nx[at];
 			double y = ny[at];
 			double z = nz[at];
@@ -1186,9 +1231,16 @@ public final class TreeShapePlan {
 			curveCount = 0;
 			boolean steep = Math.max(a0, a1) < 45;
 			while (reachH - h > 0.3 && curveCount < CURVE_MAX) {
-				double th = StrictMath.toRadians(voxelAngle(a0 + (a1 - a0) * (h / reachH), steep));
-				double sin = Math.max(0.26, StrictMath.sin(th));
-				double cos = StrictMath.cos(th);
+				double angle = voxelAngle(a0 + (a1 - a0) * (h / reachH), steep);
+				if (angle != curveAngle) {
+					// Step DR-R: most steps have the angle of the one before ({@link #voxelAngle}).
+					double th = StrictMath.toRadians(angle);
+					curveSin = Math.max(0.26, StrictMath.sin(th));
+					curveCos = StrictMath.cos(th);
+					curveAngle = angle;
+				}
+				double sin = curveSin;
+				double cos = curveCos;
 				double step = Math.min(1.0, (reachH - h) / sin);
 				h += step * sin;
 				x += step * sin * c;
@@ -1202,6 +1254,11 @@ public final class TreeShapePlan {
 			}
 			return parent;
 		}
+
+		/** The last angle of {@link #curve} (degrees), its sine (at least 0.26) and cosine. */
+		private double curveAngle = Double.NaN;
+		private double curveSin;
+		private double curveCos;
 
 		/**
 		 * The angle from the vertical (degrees) of a thin branch step, moved to one that voxelizes cleanly (risk R4): a run
@@ -1312,7 +1369,7 @@ public final class TreeShapePlan {
 			} else {
 				a1 = a0 - shape.bend() * 110 * range(0.7, 1.3);
 			}
-			int tip = curve(at, azimuth, length, a0, a1, BRANCH);
+			int tip = curve(at, c, s, length, a0, a1, BRANCH);
 			if (tip == at) {
 				return;
 			}
@@ -1396,7 +1453,7 @@ public final class TreeShapePlan {
 				if (length >= 0.9) {
 					double a0 = lerp(t, shape.angleLow(), shape.angleHigh()) + range(-5, 5);
 					double a1 = a0 - shape.bend() * 160 * range(0.8, 1.2);
-					int tip = curve(at, azimuth, length, a0, a1, BRANCH);
+					int tip = curve(at, c, s, length, a0, a1, BRANCH);
 					if (tip != at) {
 						int n = curveCount;
 						for (int i = n / 2; i < n - 1; i++) {
@@ -1538,10 +1595,13 @@ public final class TreeShapePlan {
 			if (Double.isNaN(ref)) {
 				return azimuth;
 			}
+			return keepSigns(azimuth, ref, StrictMath.cos(ref), StrictMath.sin(ref));
+		}
+
+		/** {@link #keepSigns(double, double)} with the cosine and the sine of {@code ref} (not NaN). */
+		private static double keepSigns(double azimuth, double ref, double rc, double rs) {
 			double c = StrictMath.cos(azimuth);
 			double s = StrictMath.sin(azimuth);
-			double rc = StrictMath.cos(ref);
-			double rs = StrictMath.sin(ref);
 			if (c * rc < 0) {
 				c = 0;
 			}
@@ -1569,7 +1629,7 @@ public final class TreeShapePlan {
 			}
 			double a0 = lerp(t, shape.angleLow(), shape.angleHigh()) + range(-6, 6);
 			double a1 = a0 - shape.bend() * 150 * range(0.6, 1.4);
-			int tip = curve(at, azimuth, length, a0, a1, BRANCH);
+			int tip = curve(at, c, s, length, a0, a1, BRANCH);
 			if (tip == at) {
 				return;
 			}
@@ -1578,16 +1638,16 @@ public final class TreeShapePlan {
 			int a = curveNodes[Math.max(0, (int) (0.35 * n))];
 			int b = curveNodes[Math.max(0, Math.min(n - 2, (int) (0.7 * n)))];
 			if (length >= 2.5 && n >= 3) {
-				twig(a, side(azimuth, limbAzimuth, range(0.5, 0.9)), length * range(0.3, 0.45), t);
-				twig(b, side(azimuth, limbAzimuth, range(0.45, 0.8)), length * range(0.25, 0.4), t);
+				twig(a, side(azimuth, c, s, limbAzimuth, range(0.5, 0.9)), length * range(0.3, 0.45), t);
+				twig(b, side(azimuth, c, s, limbAzimuth, range(0.45, 0.8)), length * range(0.25, 0.4), t);
 			} else if (b != tip) {
 				leafAt(b, leafH * 0.8, leafV * 0.9);
 			}
 		}
 
-		/** A twig azimuth off the branch by {@code turn} radians to a random side, keeping the signs of both parents. */
-		private double side(double azimuth, double limbAzimuth, double turn) {
-			double a = keepSigns(azimuth + (next() < 0.5 ? turn : -turn), azimuth);
+		/** A twig azimuth off the branch (its azimuth, cosine and sine) by {@code turn} radians to a random side, keeping the signs of both parents. */
+		private double side(double azimuth, double c, double s, double limbAzimuth, double turn) {
+			double a = keepSigns(azimuth + (next() < 0.5 ? turn : -turn), azimuth, c, s);
 			return keepSigns(a, limbAzimuth);
 		}
 
@@ -1608,7 +1668,7 @@ public final class TreeShapePlan {
 				return;
 			}
 			double a0 = range(58, 75);
-			int tip = curve(at, azimuth, length, a0, a0 - shape.bend() * 150, TWIG);
+			int tip = curve(at, c, s, length, a0, a0 - shape.bend() * 150, TWIG);
 			if (tip == at) {
 				leafAt(at, leafH * 0.8, leafV * 0.85);
 				return;
@@ -1679,6 +1739,9 @@ public final class TreeShapePlan {
 			double rCrownN = StrictMath.pow(rCrown, n);
 			double rBaseN = StrictMath.pow(rBase, n);
 			double hb = Math.max(1, ny[base]);
+			// Step DR-R: the nodes of a branch between two forks carry the same sum.
+			float lastSum = Float.NaN;
+			double lastRoot = 0;
 			for (int i = 0; i < nodes; i++) {
 				double r;
 				if (nKind[i] == STUB) {
@@ -1687,7 +1750,11 @@ public final class TreeShapePlan {
 					double u = Math.clamp((hb - ny[i]) / hb, 0, 1);
 					r = StrictMath.pow(rCrownN + (rBaseN - rCrownN) * u, 1 / n);
 				} else {
-					r = Math.min(rCrown, scale * StrictMath.pow(acc[i], 1 / n));
+					if (acc[i] != lastSum) {
+						lastSum = acc[i];
+						lastRoot = StrictMath.pow(lastSum, 1 / n);
+					}
+					r = Math.min(rCrown, scale * lastRoot);
 				}
 				nRadius[i] = (float) Math.max(1, r);
 			}
@@ -1745,10 +1812,9 @@ public final class TreeShapePlan {
 			if (parentIndex >= 0) {
 				wChildren[parentIndex]++;
 			}
-			int c = cellOf(x, y, z);
-			stamp[c] = current;
-			cell[c] = WOOD;
-			cellIndex[c] = i;
+			highest = Math.max(highest, y);
+			woodBits[row(x, y)] |= 1L << z + OFF;
+			woodIndex[cellOf(x, y, z)] = i;
 			return i;
 		}
 
@@ -1772,7 +1838,7 @@ public final class TreeShapePlan {
 		 */
 		private boolean woodCell(int i, int x, int y, int z) {
 			int kind = nKind[i];
-			if (!inBox(x, y, z) || !(kind == BRANCH || kind == TWIG ? branchColumn : woodColumn)[col(x, z)]) {
+			if (!inBox(x, y, z) || ((kind == BRANCH || kind == TWIG ? branchMask : woodMask)[x + OFF] >>> z + OFF & 1) == 0) {
 				return false;
 			}
 			int c = col(x, z);
@@ -1848,15 +1914,15 @@ public final class TreeShapePlan {
 					nCut[i] = true;
 					break;
 				}
-				int c = cellOf(x, y, z);
-				if (stamp[c] == current && cell[c] == WOOD) {
+				if ((woodBits[row(x, y)] >>> z + OFF & 1) != 0) {
 					// Through wood that already exists: an ancestor, or (before the segment has a block of its own) a
 					// sibling that left the same node. The segment goes on from that block, whose chain leads to the root;
 					// the radius rule below keeps it no thicker. Wood of another branch stops it, so two branches never
 					// merge into a loop or a rod (review of V6).
-					int owner = wOwner[cellIndex[c]];
+					int met = woodIndex[cellOf(x, y, z)];
+					int owner = wOwner[met];
 					if (ancestor(owner, i) || fresh && ancestor(p, owner)) {
-						cursor = cellIndex[c];
+						cursor = met;
 						continue;
 					}
 					nCut[i] = true;
@@ -1962,7 +2028,7 @@ public final class TreeShapePlan {
 					for (int side = 0; side < 4; side++) {
 						int lx = x + (side == 0 ? 1 : side == 1 ? -1 : 0);
 						int lz = z + (side == 2 ? 1 : side == 3 ? -1 : 0);
-						if (leafCell(lx, y, lz) && stamp[cellOf(lx, y, lz)] != current) {
+						if (leafCell(lx, y, lz) && free(lx, y, lz)) {
 							addLeaf(lx, y, lz);
 						}
 					}
@@ -2045,7 +2111,7 @@ public final class TreeShapePlan {
 					}
 					int lx = x + (side == 0 ? 1 : side == 1 ? -1 : 0);
 					int lz = z + (side == 2 ? 1 : side == 3 ? -1 : 0);
-					if (leafCell(lx, y, lz) && free(lx, y, lz) && (!below || ownLeafColumn(lx, lz))) {
+					if (leafCell(lx, y, lz) && free(lx, y, lz) && (!below || (leavesOver[lx + OFF] >>> lz + OFF & 1) != 0)) {
 						addLeaf(lx, y, lz);
 					}
 				}
@@ -2068,10 +2134,7 @@ public final class TreeShapePlan {
 			if (!stemSleeves() || leaves == 0) {
 				return;
 			}
-			int lowest = Integer.MAX_VALUE;
-			for (int i = 0; i < leaves; i++) {
-				lowest = Math.min(lowest, TreeVoxels.unpackY(lPos[i]));
-			}
+			int lowest = lowestLeaf;
 			for (int i = 0; i < woods; i++) {
 				if (wGone[i] || nKind[wOwner[i]] != TRUNK) {
 					continue;
@@ -2105,31 +2168,20 @@ public final class TreeShapePlan {
 
 		/** Whether no wood or leaf of the tree stands within {@value #STEM_REACH} blocks of (x, y, z) in direction (dx, dz). */
 		private boolean openSide(int x, int y, int z, int dx, int dz) {
-			for (int s = 1; s <= STEM_REACH; s++) {
-				for (int up = 0; up <= 1; up++) {
-					int ax = x + dx * s;
-					int ay = y + up;
-					int az = z + dz * s;
-					if (inBox(ax, ay, az) && !free(ax, ay, az)) {
-						return false;
-					}
-				}
+			int r = row(x, y);
+			if (dx == 0) {
+				long blocks = woodBits[r] | leafBits[r] | woodBits[r + ROW] | leafBits[r + ROW];
+				return (blocks >>> (dz > 0 ? z + 1 : z - STEM_REACH) + OFF & (1L << STEM_REACH) - 1) == 0;
 			}
-			return true;
+			long blocks = 0;
+			for (int s = 1; s <= STEM_REACH; s++) {
+				int a = r + dx * s;
+				blocks |= woodBits[a] | leafBits[a] | woodBits[a + ROW] | leafBits[a + ROW];
+			}
+			return (blocks >>> z + OFF & 1) == 0;
 		}
 
-		/** Whether the column (x, z) of the box holds a leaf of the tree at any height. */
-		private boolean ownLeafColumn(int x, int z) {
-			for (int y = 0; y < MAX_HEIGHT; y++) {
-				if (inBox(x, y, z)) {
-					int c = cellOf(x, y, z);
-					if (stamp[c] == current && cell[c] == LEAF) {
-						return true;
-					}
-				}
-			}
-			return false;
-		}
+
 
 		/**
 		 * Sprouts on the bare stretches of the trunk and the limbs within the crown (review of V9, round 2): a block of
@@ -2148,7 +2200,7 @@ public final class TreeShapePlan {
 				int x = TreeVoxels.unpackX(pos);
 				int y = TreeVoxels.unpackY(pos);
 				int z = TreeVoxels.unpackZ(pos);
-				if (y < from || leavesAround(x, y, z) > 1) {
+				if (y < from || Integer.bitCount(leavesAround(x, y, z)) > 1) {
 					continue;
 				}
 				for (int side = 0; side < 4; side++) {
@@ -2188,41 +2240,35 @@ public final class TreeShapePlan {
 				int x = TreeVoxels.unpackX(p);
 				int y = TreeVoxels.unpackY(p);
 				int z = TreeVoxels.unpackZ(p);
-				if (leavesAround(x, y, z) <= 1 || y >= tipFrom && wParent[i] == TreeVoxels.DOWN && openSide(x, y, z)) {
+				if (Integer.bitCount(leavesAround(x, y, z)) <= 1 || y >= tipFrom && wParent[i] == TreeVoxels.DOWN && openSide(x, y, z)) {
 					wGone[i] = true;
 					wChildren[wParentIndex[i]]--;
-					cell[cellOf(x, y, z)] = 0;
+					woodBits[row(x, y)] &= ~(1L << z + OFF);
 				}
 			}
 		}
 
-		/** Own leaves among the 26 neighbors of a cell (counting stops at 2). */
+		/** The own leaves among the 26 neighbors of a wood block (and the block itself, never a leaf), a bit for each. */
 		private int leavesAround(int x, int y, int z) {
-			int n = 0;
-			for (int dx = -1; dx <= 1 && n < 2; dx++) {
-				for (int dy = -1; dy <= 1; dy++) {
-					for (int dz = -1; dz <= 1; dz++) {
-						if (inBox(x + dx, y + dy, z + dz)) {
-							int c = cellOf(x + dx, y + dy, z + dz);
-							if (stamp[c] == current && cell[c] == LEAF) {
-								n++;
-							}
-						}
-					}
-				}
+			long[] l = leafBits;
+			int shift = z - 1 + OFF;
+			int r = row(x, y - 1);
+			int out = 0;
+			for (int dy = 0; dy < 3; dy++, r += ROW) {
+				out = out << 9 | (int) (l[r - 1] >>> shift & 7) << 6 | (int) (l[r] >>> shift & 7) << 3 | (int) (l[r + 1] >>> shift & 7);
 			}
-			return n;
+			return out;
 		}
 
 		/** Whether a cell of the box holds neither wood nor a leaf of the tree (a pruned block is free again). */
 		private boolean free(int x, int y, int z) {
-			int c = cellOf(x, y, z);
-			return stamp[c] != current || cell[c] == 0;
+			int r = row(x, y);
+			return ((woodBits[r] | leafBits[r]) >>> z + OFF & 1) == 0;
 		}
 
 		/** Whether a leaf may stand at (x, y, z): an allowed column between the split surfaces of the layer. */
 		private boolean leafCell(int x, int y, int z) {
-			if (!inBox(x, y, z) || !leafColumn[col(x, z)]) {
+			if (!inBox(x, y, z) || (leafMask[x + OFF] >>> z + OFF & 1) == 0) {
 				return false;
 			}
 			int c = col(x, z);
@@ -2233,46 +2279,71 @@ public final class TreeShapePlan {
 			if (leaves == lPos.length) {
 				lPos = Arrays.copyOf(lPos, leaves * 2);
 			}
-			int c = cellOf(x, y, z);
-			stamp[c] = current;
-			cell[c] = LEAF;
-			cellIndex[c] = leaves;
-			cellDist[c] = Byte.MAX_VALUE;
+			highest = Math.max(highest, y);
+			lowestLeaf = Math.min(lowestLeaf, y);
+			leafBits[row(x, y)] |= 1L << z + OFF;
+			leavesOver[x + OFF] |= 1L << z + OFF;
 			lPos[leaves++] = TreeVoxels.pack(x, y, z);
 		}
 
+		/**
+		 * The leaves of a cluster around (cx, cy, cz) of half-axes h and v. Step DR-R: the free allowed cells of a row are
+		 * taken from the masks, the parts of the ellipsoid's equation that a row shares are computed once, and a hash of the
+		 * cell is drawn only where it can decide (the tests of a cell are pure, so their order does not matter).
+		 */
 		private void cluster(double cx, double cy, double cz, double h, double v, boolean hollow) {
-			int x0 = (int) Math.floor(cx - h + 0.5);
-			int x1 = (int) Math.floor(cx + h + 0.5);
-			int y0 = (int) Math.floor(cy - v + 0.5);
-			int y1 = (int) Math.floor(cy + v + 0.5);
-			int z0 = (int) Math.floor(cz - h + 0.5);
-			int z1 = (int) Math.floor(cz + h + 0.5);
+			int x0 = Math.max(-REACH, (int) Math.floor(cx - h + 0.5));
+			int x1 = Math.min(REACH, (int) Math.floor(cx + h + 0.5));
+			int y0 = Math.max(0, (int) Math.floor(cy - v + 0.5));
+			int y1 = Math.min(MAX_HEIGHT - 1, (int) Math.floor(cy + v + 0.5));
+			int z0 = Math.max(-REACH, (int) Math.floor(cz - h + 0.5));
+			int z1 = Math.min(REACH, (int) Math.floor(cz + h + 0.5));
+			if (z0 > z1) {
+				return;
+			}
 			double fill = shape.fill();
-			for (int y = Math.max(y0, 0); y <= y1; y++) {
+			for (int z = z0; z <= z1; z++) {
+				double ez = (z - cz) / h;
+				clusterZ[z + REACH] = ez * ez;
+			}
+			long span = (1L << z1 - z0 + 1) - 1 << z0 + OFF;
+			for (int y = y0; y <= y1; y++) {
 				double ey = (y - cy) / v;
+				if (ey * ey > 1) {
+					continue;
+				}
+				long core = hollow ? core(y) : -1;
 				for (int x = x0; x <= x1; x++) {
+					int r = row(x, y);
+					long cells = leafMask[x + OFF] & span & ~(woodBits[r] | leafBits[r]);
+					if (cells == 0) {
+						continue;
+					}
 					double ex = (x - cx) / h;
-					for (int z = z0; z <= z1; z++) {
-						double ez = (z - cz) / h;
-						double e = ex * ex + ey * ey + ez * ez;
-						if (e > 1 || !leafCell(x, y, z)) {
+					double exy = ex * ex + ey * ey;
+					if (exy > 1) {
+						continue;
+					}
+					for (; cells != 0; cells &= cells - 1) {
+						int z = Long.numberOfTrailingZeros(cells) - OFF;
+						double e = exy + clusterZ[z + REACH];
+						if (e > 1 || x * x + z * z < core) {
 							continue;
 						}
-						int c = cellOf(x, y, z);
-						if (stamp[c] == current) {
+						int c = col(x, z);
+						int floor = floorY[c];
+						int cap = capY[c];
+						if (y < floor || y > cap) {
 							continue;
 						}
-						if (e > 1 - 0.35 * cellUnit(x, y, z, 1)) {
+						if (e > RAGGED_FROM && e > 1 - RAGGED * cellUnit(x, y, z, 1)) {
 							continue;
 						}
 						if (e > 0.2 && cellUnit(x, y, z, 2) > fill) {
 							continue;
 						}
-						if (hollow && hollowAtSquare(x, y, z)) {
-							continue;
-						}
-						if (nearSplit(x, y, z) && cellUnit(x, y, z, 3) < EDGE_THIN) {
+						// The row next to a split surface of the column is thinned (a ragged edge).
+						if ((y == floor && floor > 0 || y == cap && cap < MAX_HEIGHT - 1) && cellUnit(x, y, z, 3) < EDGE_THIN) {
 							continue;
 						}
 						addLeaf(x, y, z);
@@ -2281,47 +2352,17 @@ public final class TreeShapePlan {
 			}
 		}
 
-		/** Whether a cell lies in the row next to a split surface of its column (thinned, a ragged edge). */
-		private boolean nearSplit(int x, int y, int z) {
-			int c = col(x, z);
-			return y == floorY[c] && floorY[c] > 0 || y == capY[c] && capY[c] < MAX_HEIGHT - 1;
-		}
-
-		/** Whether a leaf cell lies in the empty core of a large crown (below its top fifth). */
-		private boolean hollowAt(int x, int y, int z) {
-			double limit;
-			if (y >= 0 && y < MAX_HEIGHT) {
-				// Step OP1: the radius of the core depends on the height only, so it is computed once per row of the plan.
-				if (hollowStamp[y] != hollowPlan) {
-					hollowLimit[y] = hollowLimit(y);
-					hollowStamp[y] = hollowPlan;
-				}
-				limit = hollowLimit[y];
-			} else {
-				limit = hollowLimit(y);
-			}
-			if (Double.isNaN(limit)) {
-				return false;
-			}
-			double rho = Math.sqrt((double) x * x + (double) z * z);
-			return rho < limit;
-		}
-
 		/**
-		 * {@link #hollowAt} by an integer bound of the row (step OP2): x² + z² below the least q whose square root is at
-		 * least the core's radius at height y ({@link #hollowSquare}), the same answer as √(x² + z²) &lt; radius, since the
-		 * square root is monotone; -1 for a row without a core.
+		 * The empty core of a large crown (below its top fifth) at height y: the leaf cells with x² + z² below it stay empty
+		 * (step OP2: the least q whose square root is at least the core's radius, {@link #hollowSquare}, the same answer as
+		 * √(x² + z²) &lt; radius, since the square root is monotone); -1 for a row without a core. Once per row and plan.
 		 */
-		private boolean hollowAtSquare(int x, int y, int z) {
-			if (y < 0 || y >= MAX_HEIGHT) {
-				return hollowAt(x, y, z);
-			}
-			if (hollowSquareStamp[y] != hollowPlan) {
-				hollowSquare[y] = hollowSquare(hollowLimit(y));
-				hollowSquareStamp[y] = hollowPlan;
-			}
+		private long core(int y) {
 			long q = hollowSquare[y];
-			return q > 0 && (long) x * x + (long) z * z < q;
+			if (q == UNKNOWN_CORE) {
+				q = hollowSquare[y] = hollowSquare(hollowLimit(y));
+			}
+			return q;
 		}
 
 		/** The least integer q ≥ 0 with √q ≥ limit (0 when no q has √q below it; -1 for NaN, no core). */
@@ -2375,46 +2416,36 @@ public final class TreeShapePlan {
 				if (kind == LIMB) {
 					// The tip of a limb (round 2: an old pine's umbrella limb, a thick oak limb) ends at its last block with an
 					// own leaf around it, at any radius; it stuck out of the needles as a bare diagonal.
-					if (!leafAround(x, y, z)) {
+					if (leavesAround(x, y, z) == 0) {
 						wGone[i] = true;
 						wChildren[wParentIndex[i]]--;
-						cell[cellOf(x, y, z)] = 0;
+						woodBits[row(x, y)] &= ~(1L << z + OFF);
 					}
 					continue;
 				}
 				if (kind == TRUNK) {
 					// The top of the leader (review of V9, round 1): a squeezed crown left a bare stem standing above the
 					// foliage; it ends at the last block with an own leaf around it (26 neighbors).
-					if (y > size.crownBase() && !leafAround(x, y, z)) {
+					if (y > size.crownBase() && leavesAround(x, y, z) == 0) {
 						wGone[i] = true;
 						wChildren[wParentIndex[i]]--;
-						cell[cellOf(x, y, z)] = 0;
+						woodBits[row(x, y)] &= ~(1L << z + OFF);
 					}
 					continue;
 				}
-				boolean covered = false;
 				// An upward tip of the upper crown needs a leaf at its side (review of V9, round 1): one only above it leaves a
 				// bare stick in the side view.
 				boolean upright = wParent[i] == TreeVoxels.DOWN && y >= sleeveFrom;
-				for (int[] s : TreeVoxels.STEP) {
-					if (upright && s[1] != 0) {
-						continue;
-					}
-					int x2 = x + s[0];
-					int y2 = y + s[1];
-					int z2 = z + s[2];
-					if (inBox(x2, y2, z2)) {
-						int c = cellOf(x2, y2, z2);
-						if (stamp[c] == current && cell[c] == LEAF) {
-							covered = true;
-							break;
-						}
-					}
+				int r = row(x, y);
+				long next = leafBits[r - 1] | leafBits[r + 1] | leafBits[r] << 1 | leafBits[r] >>> 1;
+				if (!upright) {
+					next |= leafBits[r - ROW] | leafBits[r + ROW];
 				}
+				boolean covered = (next >>> z + OFF & 1) != 0;
 				if (!covered) {
 					wGone[i] = true;
 					wChildren[wParentIndex[i]]--;
-					cell[cellOf(x, y, z)] = 0;
+					woodBits[row(x, y)] &= ~(1L << z + OFF);
 				}
 			}
 		}
@@ -2453,9 +2484,6 @@ public final class TreeShapePlan {
 				wDepth = new int[Math.max(woods, wDepth.length * 2)];
 				order = new int[wDepth.length];
 			}
-			if (leafSeen.length < leaves) {
-				leafSeen = new int[Math.max(leaves, leafSeen.length * 2)];
-			}
 			// The depth of each block in its side branch (parents first), and the deepest block of each branch.
 			for (int i = 0; i < woods; i++) {
 				int r = root[wOwner[i]];
@@ -2482,7 +2510,7 @@ public final class TreeShapePlan {
 					wChildren[parent]--;
 				}
 				int pos = wPos[i];
-				cell[cellOf(TreeVoxels.unpackX(pos), TreeVoxels.unpackY(pos), TreeVoxels.unpackZ(pos))] = 0;
+				woodBits[row(TreeVoxels.unpackX(pos), TreeVoxels.unpackY(pos))] &= ~(1L << TreeVoxels.unpackZ(pos) + OFF);
 			}
 		}
 
@@ -2512,32 +2540,35 @@ public final class TreeShapePlan {
 					order[rootStart[r]++] = i;
 				}
 			}
-			Arrays.fill(leafSeen, 0, leaves, -1);
+			int last = -1;
 			for (int k = 0; k < n; k++) {
 				int i = order[k];
 				int r = roots[wOwner[i]];
+				if (r != last) {
+					// The next branch: the rows it has seen are stamped with its number.
+					last = r;
+					if (++seenBranch == 0) {
+						Arrays.fill(seenStamp, 0);
+						seenBranch = 1;
+					}
+				}
 				int pos = wPos[i];
-				int x = TreeVoxels.unpackX(pos);
-				int y = TreeVoxels.unpackY(pos);
-				int z = TreeVoxels.unpackZ(pos);
+				long mask = 7L << TreeVoxels.unpackZ(pos) - 1 + OFF;
+				int first = row(TreeVoxels.unpackX(pos) - 1, TreeVoxels.unpackY(pos) - 1);
 				int around = 0;
-				for (int dx = -1; dx <= 1; dx++) {
-					for (int dy = -1; dy <= 1; dy++) {
-						for (int dz = -1; dz <= 1; dz++) {
-							if (!inBox(x + dx, y + dy, z + dz)) {
-								continue;
-							}
-							int c = cellOf(x + dx, y + dy, z + dz);
-							if (stamp[c] != current || cell[c] != LEAF) {
-								continue;
-							}
-							around++;
-							int leaf = cellIndex[c];
-							if (leafSeen[leaf] != r) {
-								leafSeen[leaf] = r;
-								count[r]++;
-							}
+				for (int dy = 0; dy < 3; dy++, first += ROW) {
+					for (int a = first; a < first + 3; a++) {
+						long near = leafBits[a] & mask;
+						if (near == 0) {
+							continue;
 						}
+						around += Long.bitCount(near);
+						if (seenStamp[a] != seenBranch) {
+							seenStamp[a] = seenBranch;
+							seen[a] = 0;
+						}
+						count[r] += Long.bitCount(near & ~seen[a]);
+						seen[a] |= near;
 					}
 				}
 				if (2 * wDepth[i] >= depthMax[r]) {
@@ -2547,62 +2578,68 @@ public final class TreeShapePlan {
 			}
 		}
 
-		/** Whether an own leaf stands among the 26 neighbors of a cell. */
-		private boolean leafAround(int x, int y, int z) {
-			for (int dx = -1; dx <= 1; dx++) {
-				for (int dy = -1; dy <= 1; dy++) {
-					for (int dz = -1; dz <= 1; dz++) {
-						if (inBox(x + dx, y + dy, z + dz)) {
-							int c = cellOf(x + dx, y + dy, z + dz);
-							if (stamp[c] == current && cell[c] == LEAF) {
-								return true;
-							}
-						}
-					}
-				}
-			}
-			return false;
-		}
 
-		/** Leaf distances by a breadth-first search from the wood through the tree's own leaves. */
-		private void distances() {
+
+		/**
+		 * Leaf distances by a breadth-first search from the wood through the tree's own leaves, up to
+		 * {@value TreeVoxels#MAX_DISTANCE} steps; the leaves it does not reach stay in {@link #unreached}. Step DR-R: the
+		 * search goes level by level over the rows of bits and ends when every leaf is reached.
+		 *
+		 * @return the number of leaves not reached
+		 */
+		private int distances() {
 			if (queue.length < woods + leaves) {
 				queue = new int[Math.max(queue.length * 2, woods + leaves)];
 			}
+			System.arraycopy(leafBits, 0, unreached, 0, row(-OFF, highest + 2));
+			int left = leaves;
 			int head = 0;
 			int tail = 0;
 			for (int i = 0; i < woods; i++) {
-				if (wGone[i]) {
-					continue;
-				}
-				int p = wPos[i];
-				int c = cellOf(TreeVoxels.unpackX(p), TreeVoxels.unpackY(p), TreeVoxels.unpackZ(p));
-				cellDist[c] = 0;
-				queue[tail++] = c;
-			}
-			while (head < tail) {
-				int c = queue[head++];
-				int d = cellDist[c] + 1;
-				if (d > TreeVoxels.MAX_DISTANCE) {
-					continue;
-				}
-				int z = c % SIDE;
-				int x = c / SIDE % SIDE;
-				int y = c / (SIDE * SIDE);
-				for (int[] s : TreeVoxels.STEP) {
-					int nx2 = x + s[0];
-					int ny2 = y + s[1];
-					int nz2 = z + s[2];
-					if (nx2 < 0 || nz2 < 0 || ny2 < 0 || nx2 >= SIDE || nz2 >= SIDE || ny2 >= MAX_HEIGHT) {
-						continue;
-					}
-					int n = (ny2 * SIDE + nx2) * SIDE + nz2;
-					if (stamp[n] == current && cell[n] == LEAF && cellDist[n] > d) {
-						cellDist[n] = (byte) d;
-						queue[tail++] = n;
-					}
+				if (!wGone[i]) {
+					int p = wPos[i];
+					queue[tail++] = row(TreeVoxels.unpackX(p), TreeVoxels.unpackY(p)) << 6 | TreeVoxels.unpackZ(p) + OFF;
 				}
 			}
+			long[] rows = unreached;
+			int[] cells = queue;
+			for (int d = 1; d <= TreeVoxels.MAX_DISTANCE && left > 0 && head < tail; d++) {
+				int end = tail;
+				while (head < end) {
+					int c = cells[head++];
+					int r = c >> 6;
+					int z = c & 63;
+					long bit = 1L << z;
+					if ((rows[r - ROW] & bit) != 0) {
+						cells[tail++] = reached(r - ROW, z, d);
+					}
+					if ((rows[r + ROW] & bit) != 0) {
+						cells[tail++] = reached(r + ROW, z, d);
+					}
+					if ((rows[r - 1] & bit) != 0) {
+						cells[tail++] = reached(r - 1, z, d);
+					}
+					if ((rows[r + 1] & bit) != 0) {
+						cells[tail++] = reached(r + 1, z, d);
+					}
+					if ((rows[r] & bit >>> 1) != 0) {
+						cells[tail++] = reached(r, z - 1, d);
+					}
+					if ((rows[r] & bit << 1) != 0) {
+						cells[tail++] = reached(r, z + 1, d);
+					}
+				}
+				left -= tail - end;
+			}
+			return left;
+		}
+
+		/** Takes the leaf of row r at bit z out of {@link #unreached} at distance d; returns its number in the search. */
+		private int reached(int r, int z, int d) {
+			unreached[r] &= ~(1L << z);
+			int c = r << 6 | z;
+			leafDist[c] = (byte) d;
+			return c;
 		}
 
 		/** A canopy tree of a stand left with a degenerate crown ({@link #SUPPRESSED_LEAVES}). */
@@ -2611,16 +2648,18 @@ public final class TreeShapePlan {
 					&& leafCount < Math.max(SUPPRESSED_LEAVES, height / 2);
 		}
 
-		private TreeVoxels result() {
+		/** The planned tree without its {@code left} leaves that the search of the distances did not reach. */
+		private TreeVoxels result(int left) {
 			int kept = 0;
-			int[] lp = new int[leaves];
-			byte[] ld = new byte[leaves];
+			int[] lp = new int[leaves - left];
+			byte[] ld = new byte[leaves - left];
 			for (int i = 0; i < leaves; i++) {
 				int p = lPos[i];
-				int d = cellDist[cellOf(TreeVoxels.unpackX(p), TreeVoxels.unpackY(p), TreeVoxels.unpackZ(p))];
-				if (d >= 1 && d <= TreeVoxels.MAX_DISTANCE) {
+				int r = row(TreeVoxels.unpackX(p), TreeVoxels.unpackY(p));
+				int z = TreeVoxels.unpackZ(p) + OFF;
+				if (left == 0 || (unreached[r] >>> z & 1) == 0) {
 					lp[kept] = p;
-					ld[kept] = (byte) d;
+					ld[kept] = leafDist[r << 6 | z];
 					kept++;
 				}
 			}
@@ -2634,7 +2673,7 @@ public final class TreeShapePlan {
 					topY = Math.max(topY, TreeVoxels.unpackY(wPos[i]));
 				}
 			}
-			if (suppressed(topY + 1, kept)) {
+			if (suppressed(topY + 1, kept) || sparse(topY + 1, lp, left)) {
 				return TreeVoxels.suppressed(request.x(), request.y(), request.z(), (float) size.height());
 			}
 			int[] pos = new int[n];
@@ -2653,21 +2692,44 @@ public final class TreeShapePlan {
 				parentIndex[j] = wParentIndex[i] < 0 ? -1 : remap[wParentIndex[i]];
 				barks[j] = wBark[i];
 			}
-			TreeVoxels voxels = new TreeVoxels(request.x(), request.y(), request.z(), pos, radius, parents, parentIndex, barks,
-					Arrays.copyOf(lp, kept), Arrays.copyOf(ld, kept), (float) size.height());
-			if (sparse(topY + 1, voxels)) {
-				return TreeVoxels.suppressed(request.x(), request.y(), request.z(), (float) size.height());
-			}
-			return voxels;
+			return new TreeVoxels(request.x(), request.y(), request.z(), pos, radius, parents, parentIndex, barks, lp, ld,
+					(float) size.height());
 		}
 
 		/**
 		 * A broad-leaved canopy tree of a stand whose crown the territories left sparse ({@link CrownCover#sparseCrown}, step
 		 * V10): left out like a suppressed one. The open crowns of the pine and the spruce are their shape (a question for CP-B).
+		 * Step DR-R: the two counts of {@link CrownCover#of} the rule needs, from the rows of the plan.
 		 */
-		private boolean sparse(int height, TreeVoxels voxels) {
-			return request.layer() == CrownLayer.CANOPY && request.territory() != null && height >= SUPPRESSED_HEIGHT
-					&& !shape.archetype().conifer() && CrownCover.of(voxels).sparseCrown();
+		private boolean sparse(int height, int[] leafPos, int left) {
+			if (request.layer() != CrownLayer.CANOPY || request.territory() == null || height < SUPPRESSED_HEIGHT
+					|| shape.archetype().conifer() || leafPos.length == 0) {
+				return false;
+			}
+			if (left > 0) {
+				// The leaves the search did not reach are not part of the tree.
+				for (int r = 0; r < row(-OFF, highest + 1); r++) {
+					leafBits[r] &= ~unreached[r];
+				}
+			}
+			int lowest = Integer.MAX_VALUE;
+			for (int p : leafPos) {
+				lowest = Math.min(lowest, TreeVoxels.unpackY(p));
+			}
+			int crown = 0;
+			int sparse = 0;
+			for (int i = 0; i < woods; i++) {
+				int p = wPos[i];
+				int y = TreeVoxels.unpackY(p);
+				if (wGone[i] || y < lowest) {
+					continue;
+				}
+				crown++;
+				if (Integer.bitCount(leavesAround(TreeVoxels.unpackX(p), y, TreeVoxels.unpackZ(p))) <= 2) {
+					sparse++;
+				}
+			}
+			return new CrownCover(crown, 0, 0, sparse).sparseCrown();
 		}
 	}
 }
