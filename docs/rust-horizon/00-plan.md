@@ -201,7 +201,7 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | zrobione (R6c-1, R6c-2), reguła jako przełącznik w pliku konfiguracji; niesprawdzone w grze |
 | 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | logika (R7-1); w świecie (R7-2): ciała wanilii z modelami GeckoLib, spawn przy generacji i spawner, ucieczka, alarmy, głosy, buchtowanie, reguły jako przełączniki w pliku konfiguracji; sarna i dzik z własnym umysłem na ścieżkach Horizon (R7-3a, 02-adapter.md sekcja 30): ucieczka i panika, rytm doby z gęstwiną, stada i szyk watahy, babranie w błocie, szarża lochy; sójka z własnym umysłem i lotem Javy (R7-3b, 02-adapter.md sekcja 32): trasy pod koronami między gałęziami, ucieczka lotem, żer skokami po ziemi, chowanie żołędzi jesienią, skrzek na widok biegnącego gracza; wiewiórka z własnym umysłem i trybem drzewa Javy (R7-3c, 02-adapter.md sekcja 34): ucieczka na pień i na jego drugą stronę, wspinaczka i zejście głową w dół, skoki z drzewa na drzewo, żer na ziemi i w koronie, na ziemi chód królika (skokami); żaba trawna i spawner żab (R7-3d, 02-adapter.md sekcja 35): wariant jako ukryta nazwa żaby wanilii, tekstura i rechot moda, do 6 żab przy graczu w mokrych lasach od marca do października; niesprawdzone w grze |
 | 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | zrobione (R8a-1–R8a-3); `fauna` liczy zwierzęta moda jako ich gatunki (R8b-2) |
-| 15 | Typ świata *Default + Polish Forests* | zrobione (R8b, R8b-2; 02-adapter.md sekcje 27 i 28) z komendami, fauną i dźwiękiem lasu; sprawdzone kontrolą typów i testami, nie w grze; bez linii F3 (jak w Javie) |
+| 15 | Typ świata *Default + Polish Forests* | na Nightly `11cd443` zastąpiony regionem biomów (R9-5, `04-nightly-nowy-model.md` §8): siedliska moda obok biomów wanilii w każdym nowym zwykłym świecie, bez fauny i komend moda; sprawdzone kontrolą typów i testami, nie w grze. Wersja dla forka `62e533e` (R8b) jest w historii gałęzi |
 
 ## 7. Dziennik
 
@@ -236,3 +236,8 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
   „Poland”, typy świata, punkt startu, bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja, fauna. Pakiet dla
   launchera buduje `pf-content build --native`. Otwarte: typ „Default + Polish Forests”. Straty i stan:
   `04-nightly-nowy-model.md` §3, §9, §10. Nic nie było uruchomione w grze.
+- 2026-12-23: R9-5: zamiast typu świata „Default + Polish Forests” region biomów (decyzja użytkownika). Osiem
+  siedlisk leśnych moda pojawia się na lądzie w około połowie obszarów każdego nowego zwykłego świata; mod sadzi
+  drzewostany po wygenerowaniu chunka (odczyty i zapis hurtowy na takcie serwera). Opis, różnice względem Javy
+  i braki: `04-nightly-nowy-model.md` §8; lista do sprawdzenia w grze: `03-pierwsza-gra.md` punkt G. Nic nie było
+  uruchomione w grze.

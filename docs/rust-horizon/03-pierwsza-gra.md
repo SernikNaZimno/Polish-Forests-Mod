@@ -81,7 +81,7 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 - Gra startuje z modem. Jeśli launcher albo gra odrzuca mod, potrzebny jest dokładny komunikat (np. „requested
   unknown block ...” oznacza nazwę bloku, której gra nie zna).
 - W wyborze typu świata są dwa typy moda: *Poland (1:1 Scale)* i *Poland (Gameplay Scale)*.
-  Typu *Default + Polish Forests* w tej wersji jeszcze nie ma (punkt G).
+  Typu *Default + Polish Forests* nie ma: lasy moda w zwykłych światach daje region biomów (punkt G).
 - Świat *Poland (Gameplay Scale)* się tworzy i gracz staje na lądzie, nie w morzu.
 - Jeśli świat się nie otwiera z komunikatem o cechach, których gra nie umie postawić („asks for features the
   game cannot place”), potrzebna jest nazwa cechy z komunikatu.
@@ -237,18 +237,33 @@ od których zależy reszta:
 - Z otwartym F3 jest linia siedliska moda (tylko w grze jednoosobowej i u gospodarza LAN; na zdalnym serwerze jej
   nie ma).
 
-**G. Świat *Default + Polish Forests* (§27, §28)**
+**G. Zwykły świat (*Default*) z regionem biomów moda (`04-nightly-nowy-model.md` §8)**
 
-W tej wersji Horizon ten typ świata nie jest jeszcze przeniesiony (publiczne API nie pozwala podmienić lasów
-wanilii tylko w jednym typie świata; `04-nightly-nowy-model.md` §8). Poniższe punkty dotyczą stanu docelowego.
+Osobnego typu *Default + Polish Forests* nie ma. Każdy nowy zwykły świat utworzony z modem dostaje region
+biomów: mniej więcej co drugi obszar szeroki na ok. 512 bloków ma na lądzie siedliska leśne moda zamiast biomów
+wanilii. Lasy wanilii zostają w pozostałych obszarach.
 
-- Teren wanilii, a w miejscu lasów wanilii siedliska i drzewostany moda.
-- `/polishforests here` i `find` działają, fauna i dźwięk lasu też. Linii siedliska w F3 tu nie ma (jak w Javie).
-
-- Ze struktur wyłączonych przy tworzeniu świata: w dali nie widać wsi, a las blisko nie ma pustych prostokątów
-  (§31).
-- `/place jigsaw minecraft:village/plains/town_centers minecraft:bottom 5` stawia elementy na ziemi, nie pod nią
-  ani w powietrzu (§31).
+- Nowy świat typu *Default* się tworzy i otwiera. Jeśli gra odrzuca region, w logu jest linia „Polish Forests:
+  the biome region was refused” z powodem.
+- Ekran F3 pokazuje w lesie moda biom `polishforests:...` (np. `oak_hornbeam_forest`, `mixed_forest`,
+  `fresh_pine_forest`, `lowland_beech_forest`, `alder_carr`, `montane_spruce_forest`). Jeśli gra ma komendę
+  `/locate biome`, `polishforests:oak_hornbeam_forest` powinien się znaleźć w promieniu kilku tysięcy bloków.
+  Jeśli w nowym świecie nie ma żadnego biomu moda, region nie działa.
+- W biomie moda rosną drzewa moda z runem, a nie goła trawa. Drzewa pojawiają się chwilę po wygenerowaniu chunka:
+  ważne, ile to trwa przy szybkim locie i czy gra przy tym przycina.
+- W obszarze moda morza, rzeki i plaże są pod wodą i na brzegu tam, gdzie trzeba: nie ma lasu na dnie morza ani
+  plaży w środku lądu.
+- Na granicy z biomem wanilii las moda rzednie, a drzewa nie rosną przez domy wsi ani w jeziorach.
+- Pod biomami moda są jaskinie i rudy wanilii.
+- Po wyjściu z gry i powrocie chunki na skraju wygenerowanego terenu, które były gołe, zostają posadzone, gdy
+  gracz do nich podejdzie.
+- Biomy wanilii (lasy, równiny) wyglądają jak w grze bez moda.
+- W logu nie ma linii „Polish Forests: the forest asked for the land at ...” ani „... cannot be read”.
+- Stary świat sprzed moda otwiera się bez zmian. Region dostaje dopiero po *Edit World* → *Use Installed Biome
+  Regions*, i tylko w nowych chunkach.
+- W biomie moda słychać dźwięk lasu, a kolory trawy i liści zmieniają się z porami roku jak w świecie *Poland*.
+- Znane braki: fauna moda, `/polishforests` i linia siedliska w F3 w takim świecie nie działają; równiny nie mają
+  kęp drzew moda.
 
 **H. Świat *Poland* (skala 1:1)**
 

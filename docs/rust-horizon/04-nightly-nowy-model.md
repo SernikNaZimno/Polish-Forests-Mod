@@ -55,6 +55,7 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 | Struktury naziemne w biomach leśnych (wioski tajgowe, dwór leśny, obozy, ruiny szlaku, posterunek w lesie) | gra stawia struktury po zapisaniu drzew i czyta wysokość razem z koronami, więc ulice wioski leżałyby na drzewach; generator nie może oczyścić miejsca | tagi `has_structure` w pakiecie zostawiają tym strukturom tylko biomy otwarte (łąka, pole, wrzosowisko, wydmy…); powrót, gdy API da etap po strukturach |
 | Skrzynia bonusowa w świecie „Poland” | gra pomija ją, gdy mod sam wskazał punkt startu | brak (albo rezygnacja z własnego punktu startu) |
 | Zwierzęta wanilii przy generacji chunka | Horizon nie stawia ich na terenie generatora moda | hak `chunk_load` z `new` |
+| Osobny typ świata „Default + Polish Forests”, kępy drzew moda na równinach wanilii, fauna i komendy w takim świecie | region biomów dotyczy wszystkich nowych światów wanilii, a mod sadzi tylko we własnych biomach (§8) | prośba do Horizon o listę cech biomu zależną od typu świata |
 | Typ świata moda na serwerze dedykowanym z `level-type` | serwer zna tylko typy wbudowane | paczka danych z `dimension/overworld.json` |
 
 ## 4. Układ kodu
@@ -82,7 +83,7 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 2. R9-2: generator „Poland” (teren, biomy siedlisk, dekoracja na żądanie), typy świata, wysoki świat.
 3. R9-3: bloki (ticki, mączka kostna, siekiera, borówki), pory roku, dźwięk lasu, komendy, konfiguracja, F3.
 4. R9-4: fauna.
-5. R9-5: typ „Default + Polish Forests”.
+5. R9-5: lasy moda w światach wanilii (region biomów zamiast typu „Default + Polish Forests”).
 6. R9-6: pakiet dla launchera, instrukcja pierwszej gry, usunięcie starej warstwy.
 
 Nic z tego nie było uruchomione w grze. Budowę natywną i zgodę na kod natywny wykonuje wyłącznie gracz.
@@ -122,28 +123,63 @@ Zachowanie sadzonek, liści, borówek i siekiery jest w czystym module `pf-horiz
 `LiveLevel`, która mówi nazwami bloków i właściwościami (bez identyfikatorów stanu gry), i jest testowane na
 poziomie trzymanym w mapie. Po stronie gry części bloków (`BlockPart`) tylko podają mu poziom z haka.
 
-## 8. Typ świata „Default + Polish Forests” (R9-5): otwarte
+## 8. Lasy moda w światach wanilii: region biomów (R9-5)
 
-W porcie na `62e533e` ten typ świata podmieniał lasy wanilii na drzewostany moda wewnątrz generatora gry. Na
-publicznym API `11cd443` nie ma na to gotowej drogi:
+W Javie i w porcie na `62e533e` typ świata „Default + Polish Forests” podmieniał lasy wanilii na drzewostany
+moda wewnątrz generatora gry. Publiczne API `11cd443` nie pozwala zrobić tego tylko w jednym typie świata.
+Użytkownik wybrał 2026-12-23 **regiony biomów** (`declare_biome_region`) zamiast modyfikatora biomów i zamiast
+odłożenia sprawy. To inny efekt niż w Javie:
 
-- generator wanilii (`minecraft:noise`) nie daje modowi miejsca, w którym można pominąć drzewa wanilii tylko w
-  jednym typie świata. Modyfikatory biomów (`declare_biome_modifier`, usuwanie cech) działają na wszystkie światy
-  naraz, także na zwykłe światy wanilii;
-- własne źródło biomów (`BiomeSource`) nie ma dostępu do klimatu wanilii, więc nie odtworzy jej układu biomów;
-- regiony biomów (`declare_biome_region`) dokładają biomy moda między biomy wanilii, też we wszystkich światach.
+- nie ma osobnego typu świata. Region dotyczy każdego nowego zwykłego świata (generator `minecraft:noise` z
+  układem biomów wanilii) utworzonego z zainstalowanym modem. Świat „Poland” go nie ma, bo ma własne źródło biomów;
+- Horizon dzieli świat na obszary szerokie na ok. 512 bloków. Każdy obszar należy do jednego regionu. Region moda
+  ma wagę 10, tyle co układ wanilii, więc dostaje około połowy obszarów;
+- w obszarze moda ląd to osiem siedlisk leśnych moda (grąd, las mieszany, buczyna niżowa, bór mieszany, bór
+  świeży, świerczyna górska, buczyna górska, ols). Lasy wanilii zostają w obszarach wanilii, obok;
+- teren, jaskinie, rudy i struktury są wanilii. Morza, rzeki, plaże, równiny i szczyty w obszarze moda to biomy
+  wanilii;
+- stary świat dostaje region tylko wtedy, gdy gracz wybierze w *Edit World* „Use Installed Biome Regions”. Świat
+  zapisany z regionem pyta przed otwarciem, gdy moda brakuje.
 
-Możliwe drogi, każda wymaga decyzji albo osobnej pracy:
+**Punkty klimatu** (`pf-horizon-place/src/regions.rs`, własna tabela): pudełka w pięciu parametrach klimatu
+(temperatura, wilgotność, kontynentalność, erozja, „weirdness”), które się nie nakładają i pokrywają każdy
+klimat. Granice pasm są takie jak w wanilii, żeby siedlisko trafiało na ten rodzaj terenu, który wanilia daje
+danemu klimatowi. Test sprawdza na siatce, że każdy klimat ma dokładnie jeden punkt.
 
-1. **Modyfikator biomów na wszystkie światy:** w lasach wanilii znikają drzewa wanilii, a mod sadzi swoje przy
-   ładowaniu nowego chunka (hak `chunk_load`). Proste, ale zmienia każdy świat wanilii w tej instancji, nie tylko
-   wybrany typ.
-2. **Regiony biomów:** biomy siedlisk moda pojawiają się między biomami wanilii jako osobne krainy. To inny
-   efekt niż w Javie (lasy wanilii zostają obok).
-3. **Droga natywna** (łatanie funkcji gry) albo prośba do autorów Horizon o hak na listę cech biomu zależną od
-   typu świata.
+**Biomy w paczce:** osiem biomów regionu dostaje rzeźbiarzy wanilii (jaskinie i kaniony), bo w świecie wanilii
+pochodzą one z listy biomu. W świecie „Poland” etap rzeźbienia jest wyłączony, więc tam nic się nie zmienia.
 
-Do czasu decyzji typ „Default + Polish Forests” nie jest w pakiecie: lista typów świata ma dwa wpisy „Poland”.
+**Sadzenie** (`pf-horizon-mod/src/regions.rs`, `regions_world.rs`; czysta część w
+`pf-horizon-place/src/regions_planting.rs` i `vanilla_forests.rs`). Biomy moda nie mają w paczce cech z drzewami,
+bo gra nie umie postawić cech moda, więc chunk przychodzi z generatora jako goła trawa. Mod sadzi go na serwerze:
+
+1. `chunk_load` z `new` tylko zapisuje chunk do kolejki. Reszta dzieje się w `level_tick_post` Overworldu, z
+   budżetem czasu na takt (3 ms sortowania, 8 ms sadzenia, co najmniej jeden krok każdego rodzaju).
+2. Sortowanie: kilka kolumn generatora (`terrain_surface`) mówi, czy chunk ma w ogóle biom moda. Jeśli nie, mod
+   o nim zapomina. Dlatego biomy wanilii i światy bez regionu zostają nietknięte.
+3. Chunk z biomem moda dostaje znacznik w swoich zapisanych danych (załącznik `polishforests:planting`) i czeka,
+   aż załaduje się osiem sąsiadów, bo korony sięgają do nich. Znacznik przeżywa wyjście z gry.
+4. Sadzenie: siedliska dziewięciu chunków z kolumn generatora, kody biomów w promieniu 96 bloków dla mieszania
+   lasów (czytane z generatora, także z chunków niezaładowanych), kopia bloków 48×48 kolumn jednym odczytem,
+   czysta dekoracja (gleba, drzewostan, runo, szron i śnieg, mrowiska) do tej kopii i jeden zapis hurtowy
+   `edit_blocks`.
+5. Kolumna, w której wysokość załadowanego chunka różni się od wysokości z generatora, nie dostaje niczego: tam
+   coś postawiono albo wykopano po terenie (kawałek struktury, drzewo wanilii z sąsiedniego biomu, jezioro, wylot
+   jaskini).
+
+**Znane różnice i braki:**
+
+- las pojawia się chwilę po chunku, nie razem z nim (gracz może zobaczyć gołą trawę, zanim wyrosną drzewa);
+- równiny w obszarze moda to zwykłe `minecraft:plains` bez kęp drzew moda. Gra nie mówi, czy równina leży w
+  obszarze moda, więc mod nie rusza żadnego biomu wanilii;
+- fauna moda, komendy `/polishforests` i linia siedliska w F3 działają nadal tylko w świecie „Poland”. Dźwięk
+  lasu, kolory pór roku i zachowanie bloków moda (opadanie liści, owoce) zależą od biomu i bloku, nie od typu
+  świata, więc działają też w biomach regionu;
+- chunk posadzony w późniejszej grze widzi pnie sąsiadów jako kolumny bez gleby, więc układ drzew przy tej
+  granicy może się lekko różnić od sadzenia w jednej grze;
+- temperatura z wysokością (szron i śnieg) jest policzona według wzoru wanilii, bez porównania z grą;
+- koszt nie jest zmierzony: odczyt 221 184 bloków i jeden zapis na posadzony chunk, krok sadzenia nie jest
+  dzielony i może przekroczyć 8 ms.
 
 ## 9. Fauna na publicznych hakach (R9-4)
 
@@ -180,7 +216,7 @@ wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na cz
 | R9-2 generator „Poland”, typy świata, punkt startu | zrobione; przegląd względem źródeł Horizon bez błędu blokującego; struktury naziemne tylko w biomach otwartych |
 | R9-3 bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja, opcje nowego świata | zrobione |
 | R9-4 fauna | zrobione (tabela w §9) |
-| R9-5 typ „Default + Polish Forests” | otwarte, czeka na decyzję (§8) |
+| R9-5 lasy moda w światach wanilii | zrobione regionem biomów (decyzja użytkownika, §8); fauna i komendy tam nie działają |
 | R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |
 
 Wszystko sprawdzone kontrolą typów względem API `11cd443` i testami czystych modułów. Nic nie było uruchomione
