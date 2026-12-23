@@ -1,4 +1,4 @@
-//! `pf-content build --repo <root> [--out <dir>] [--vanilla-jar <client.jar>] [--vanilla-assets <dir>] [--no-derive] [--no-pack]`
+//! `pf-content build --repo <root> [--out <dir>] [--native] [--vanilla-jar <client.jar>] [--vanilla-assets <dir>] [--no-derive] [--no-pack]`
 use pf_content::build::{Options, build};
 use pf_content::report;
 use std::path::PathBuf;
@@ -8,7 +8,7 @@ const USAGE: &str = "\
 pf-content: builds the Polish Forests content mod for Horizon (.hmod, API 0.2)
 
 Usage:
-  pf-content build --repo <mod root> [--out <dir>] [--vanilla-jar <client jar>] [--vanilla-assets <dir>]
+  pf-content build --repo <mod root> [--out <dir>] [--native] [--vanilla-jar <client jar>] [--vanilla-assets <dir>]
                    [--no-derive] [--no-pack]
 
   --repo            the Polish Forests repository (holds gradle.properties and src/); read only
@@ -21,6 +21,9 @@ Usage:
                     resources root or an unpacked client jar): the wood set textures are derived from it
   --no-derive       with --vanilla-jar: check the references only, derive nothing
   --no-pack         write the folder and the report, not the .hmod
+  --native          the whole mod, not the content alone: adds the world presets, the biomes and their tags, the
+                    mod's code (Cargo.toml and src/) and the [native] table of the manifest. Horizon's launcher builds
+                    it from the folder (horizon-launcher native-build <folder> ...), so no .hmod is written
 
 Derived textures are written only into the local output, which is then marked LOCAL ONLY: it contains textures
 derived from your own Minecraft files - do not distribute it. Without --vanilla-jar/--vanilla-assets (or with
@@ -43,6 +46,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut vanilla_assets = None;
     let mut no_derive = false;
     let mut no_pack = false;
+    let mut native = false;
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
         match a.as_str() {
@@ -52,6 +56,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "--vanilla-assets" => vanilla_assets = Some(PathBuf::from(value("--vanilla-assets")?)),
             "--no-derive" => no_derive = true,
             "--no-pack" => no_pack = true,
+            "--native" => native = true,
             "-h" | "--help" => {
                 print!("{USAGE}");
                 return Ok(());
@@ -65,7 +70,7 @@ fn run(args: &[String]) -> Result<(), String> {
     if no_derive && vanilla_assets.is_some() {
         return Err("--vanilla-assets is only read for the derived textures; drop it or --no-derive".into());
     }
-    let built = build(&Options { repo, out, vanilla_jar, vanilla_assets, derive_textures, no_pack })?;
+    let built = build(&Options { repo, out, vanilla_jar, vanilla_assets, derive_textures, no_pack, native })?;
     let c = report::counts(&built.files);
     println!(
         "pf-content: {} blocks ({} declarations), {} other items, {} blockstates, {} block models, {} item models, {} textures, {} sounds",
@@ -95,6 +100,17 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     if built.manifest.local_only {
         println!("pf-content: LOCAL ONLY: this build {} (see {})", pf_content::derived::LOCAL_ONLY, pf_content::derived::NOTICE_FILE);
+    }
+    if let Some(w) = &built.worldgen {
+        println!(
+            "pf-content: native mod: {} world presets, {} biomes ({} placed features kept, {} left to the generator), {} biome tags, {} source files",
+            w.presets,
+            w.biomes,
+            w.kept_features.len(),
+            w.dropped_features.len(),
+            w.biome_tags,
+            built.native_files
+        );
     }
     println!("pf-content: folder {}", built.mod_dir.display());
     if let Some(h) = &built.hmod {

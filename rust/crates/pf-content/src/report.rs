@@ -222,7 +222,7 @@ pub fn markdown(b: &Built) -> String {
 
     let _ = writeln!(s, "\n## Other gaps (behaviour that needs the native mod)\n");
     for line in [
-        "World generation (biomes, terrain, trees, ground flora): stage R5. Content mods carry no biomes or density functions.",
+        "World generation (biomes, terrain, trees, ground flora): the native mod (`--native`, stage R9); this content-only build carries no biomes or world presets.",
         "Fauna (red squirrel, Eurasian jay, roe deer, wild boar, frog variant): the textures are in the mod, the animals, their models and their minds are the native mod's (stage R7-2); the spawn eggs are plain items the native mod gives their use.",
         "Seasons: leaf phases, colour curves, falling leaves, ground plant phases: stage R6 (`native_biome_colors`).",
         "Ambient forest sounds: the sound events and .ogg files are in the mod, the rules that play them are native (`native_play_local_sound`).",

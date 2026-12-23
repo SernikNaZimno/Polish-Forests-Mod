@@ -29,6 +29,19 @@ pub fn generator_id(scale: Scale) -> &'static str {
     }
 }
 
+/// The build range of a scale's level: its lowest block Y and its height (the dimension type's and the noise
+/// settings').
+pub fn level_range(scale: Scale) -> (i32, i32) {
+    let v = scale.vertical();
+    (v.min_y(), v.height())
+}
+
+/// The scale whose level has this build range. No vanilla level has either range, so a running level is told to be
+/// a "Poland" world by it (Horizon tells a mod a level's range and seed, not its generator).
+pub fn scale_of_range(min_y: i32, height: i32) -> Option<Scale> {
+    [Scale::Realistic, Scale::Gameplay].into_iter().find(|s| level_range(*s) == (min_y, height))
+}
+
 /// The density of the terrain at block Y `y` of a column whose top ground block is at `top`.
 pub fn density(top: i32, y: i32) -> f32 {
     ((top - y) as f32 + 0.5).clamp(-DENSITY_SPAN, DENSITY_SPAN) / DENSITY_SPAN
@@ -153,6 +166,19 @@ mod tests {
         }
         assert_eq!(dimension_type(Scale::Realistic)["height"], 2096);
         assert_eq!(dimension_type(Scale::Gameplay)["height"], 832);
+    }
+
+    #[test]
+    fn a_level_is_told_by_its_build_range() {
+        for scale in [Scale::Realistic, Scale::Gameplay] {
+            let ty = dimension_type(scale);
+            let (min_y, height) = level_range(scale);
+            assert_eq!((ty["min_y"].as_i64().unwrap(), ty["height"].as_i64().unwrap()), (min_y as i64, height as i64));
+            assert_eq!(scale_of_range(min_y, height), Some(scale));
+        }
+        // The vanilla Overworld, Nether and End.
+        assert_eq!(scale_of_range(-64, 384), None);
+        assert_eq!(scale_of_range(0, 256), None);
     }
 
     #[test]

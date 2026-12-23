@@ -14,6 +14,8 @@ name = "pf-content"
 path = "src/main.rs"
 
 [dependencies]
+# The world presets of the native mod (mod_preset) come from the pure adapter crate.
+pf-horizon-place = { path = "../pf-horizon-place" }
 serde_json = "1"
 # The .hmod is a zip (Horizon's horizon_mods::Package::write_files: zip::ZipWriter with the default deflate options).
 zip = { version = "4", default-features = false, features = ["deflate"] }

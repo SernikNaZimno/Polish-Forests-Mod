@@ -68,7 +68,7 @@ fn count_files(dir: &Path, suffix: &str) -> usize {
 fn builds_the_mod_from_the_repository() {
     let out = std::env::temp_dir().join(format!("pf-content-it-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
-    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: vanilla_jar(), vanilla_assets: None, derive_textures: false, no_pack: false };
+    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: vanilla_jar(), vanilla_assets: None, derive_textures: false, no_pack: false, native: false };
     let built = build(&opts).unwrap_or_else(|e| panic!("build failed: {e}"));
     assert!(built.findings.errors.is_empty(), "{:?}", built.findings.errors);
 
@@ -156,7 +156,7 @@ fn derives_the_wood_textures_from_the_local_jar() {
     let out = std::env::temp_dir().join(format!("pf-content-derive-it-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
     let _cleanup = Cleanup(out.clone());
-    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: Some(jar), vanilla_assets: None, derive_textures: true, no_pack: false };
+    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: Some(jar), vanilla_assets: None, derive_textures: true, no_pack: false, native: false };
     let built = build(&opts).unwrap_or_else(|e| panic!("build failed: {e}"));
     {
         assert!(built.findings.errors.is_empty(), "{:?}", built.findings.errors);
@@ -191,6 +191,7 @@ fn derived_textures_never_go_into_the_repository() {
         vanilla_assets: Some(repo().join("rust/no-such-folder")),
         derive_textures: true,
         no_pack: true,
+        native: false,
     };
     let e = build(&opts).unwrap_err();
     assert!(e.contains("outside the repository"), "{e}");
@@ -237,4 +238,74 @@ fn template_properties_cover_the_vanilla_blockstates() {
         let table: BTreeSet<String> = t.properties.iter().map(|(n, _)| n.to_string()).collect();
         assert!(used.is_subset(&table), "{}: vanilla blockstate uses {used:?}, the table has {table:?}", t.block);
     }
+}
+
+/// The whole native mod (stage R9): the folder Horizon's launcher builds from. World presets, the 38 biomes with only
+/// placeable features, their tags, the `[native]` manifest and one crate's source with nothing pointing outside it.
+#[test]
+fn builds_the_native_mod_folder() {
+    let out = std::env::temp_dir().join(format!("pf-content-native-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: None, vanilla_assets: None, derive_textures: false, no_pack: false, native: true };
+    let built = build(&opts).unwrap();
+    assert!(built.hmod.is_none(), "a native mod is built by the launcher from the folder");
+    let dir = &built.mod_dir;
+    let text = |rel: &str| std::fs::read_to_string(dir.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+
+    let manifest = text("horizon-mod.toml");
+    assert!(manifest.contains("\n[native]\ngame = \"26.3\"\n"), "{manifest}");
+    let cargo = text("Cargo.toml");
+    assert!(cargo.contains("horizon-mod-api = { path = \".horizon/sdk/api/crates/horizon-mod-api\" }"));
+    assert_eq!(cargo.matches("path =").count(), 1, "the API is the only dependency");
+
+    let w = built.worldgen.as_ref().unwrap();
+    assert_eq!((w.presets, w.biomes), (2, 38));
+    assert!(w.biome_tags > 0);
+    assert!(w.kept_features.iter().all(|f| pf_content::worldgen::keeps(f)));
+    assert!(w.kept_features.contains("polishforests:deep_lava_lake") && w.kept_features.contains("minecraft:ore_iron_middle"), "{:?}", w.kept_features);
+    assert!(w.dropped_features.contains("minecraft:freeze_top_layer"));
+    assert!(w.dropped_features.iter().all(|f| f.starts_with("polishforests:") || f == "minecraft:freeze_top_layer"));
+    for preset in ["poland", "poland_gameplay"] {
+        let v: serde_json::Value = serde_json::from_str(&text(&format!("data/polishforests/worldgen/world_preset/{preset}.json"))).unwrap();
+        let stem = &v["dimensions"]["minecraft:overworld"];
+        assert_eq!(stem["generator"]["type"], format!("polishforests:{preset}"));
+        assert_eq!(stem["generator"]["biome_source"]["type"], format!("polishforests:{preset}"));
+        assert!(stem["type"].is_object() && stem["generator"]["settings"].is_object(), "dimension type and noise settings inline");
+    }
+    let tag: serde_json::Value = serde_json::from_str(&text("data/minecraft/tags/worldgen/world_preset/normal.json")).unwrap();
+    assert_eq!(tag["values"].as_array().unwrap().len(), 2);
+    // Only vanilla-typed placed features ship: the game refuses a level whose data it cannot decode.
+    assert_eq!(count_files(&dir.join("data/polishforests/worldgen/placed_feature"), ".json"), 1);
+    assert!(!dir.join("data/polishforests/worldgen/feature").exists());
+    assert!(!dir.join("data/polishforests/worldgen/configured_feature").exists());
+    // The biomes name only features that are vanilla's or shipped.
+    for rel in pf_content::files::walk(&dir.join("data/polishforests/worldgen/biome")).unwrap() {
+        let v: serde_json::Value = serde_json::from_str(&text(&format!("data/polishforests/worldgen/biome/{rel}"))).unwrap();
+        assert_eq!(v["features"].as_array().unwrap().len(), 11, "{rel}: every decoration step stays");
+        for f in v["features"].as_array().unwrap().iter().flat_map(|s| s.as_array().unwrap()) {
+            assert!(pf_content::worldgen::keeps(f.as_str().unwrap()), "{rel}: {f}");
+        }
+    }
+
+    // The source: one crate, the pure crates as modules, no file read at compile time, nothing but Rust and TOML.
+    let src = pf_content::files::walk(&dir.join("src")).unwrap();
+    assert!(src.iter().all(|p| p.ends_with(".rs")), "only Rust files under src/");
+    assert!(src.contains(&"lib.rs".to_string()) && src.contains(&"pf_core/mod.rs".to_string()) && src.contains(&"place/mod.rs".to_string()));
+    let lib = text("src/lib.rs");
+    assert!(lib.contains("mod pf_core;") && lib.contains("mod place;") && !lib.contains("extern crate"));
+    assert!(lib.contains("#[mod_api::horizon_mod]"));
+    assert_eq!(built.native_files, src.len() + 1);
+    for rel in &src {
+        let t = text(&format!("src/{rel}"));
+        assert!(!t.contains("include_str!(") && !t.contains("include_bytes!("), "{rel}: reads a file at compile time");
+        assert!(!t.contains("forbid(unsafe_code)"), "{rel}");
+        for line in t.lines().filter(|l| l.starts_with("use ")) {
+            assert!(
+                !line.starts_with("use pf_core") && !line.starts_with("use serde_json") && !line.starts_with("use pf_horizon_place"),
+                "{rel}: {line}"
+            );
+        }
+    }
+    assert!(!dir.join("tests").exists() && !dir.join("build.rs").exists());
+    let _ = std::fs::remove_dir_all(&out);
 }

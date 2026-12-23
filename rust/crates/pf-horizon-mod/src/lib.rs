@@ -3,17 +3,19 @@
 //!
 //! The pure logic lives in `pf-core` (the landscape, habitat, surface, stand and tree models, golden-tested against
 //! the Java mod) and `pf-horizon-place` (block names, chunk plans, object writers). In the repository they are path
-//! crates; in the package the launcher builds they are modules of this crate (`pack.py` swaps the two lines below),
+//! crates; in the package the launcher builds they are modules of this crate (`pf-content`'s `native.rs` swaps the two
+//! lines below; `check-package.sh` type-checks the result),
 //! so the code names them `crate::pf_core` and `crate::place` in both.
 
 extern crate pf_core;
 extern crate pf_horizon_place as place;
 
 mod blocks;
+mod spawn;
 mod worldgen;
 mod worlds;
 
-use mod_api::{Hooks, Registrar, RegistrationContext, ServerAboutToStartEvent, ServerHost};
+use mod_api::{CreateSpawnPositionEvent, Flow, Hooks, Registrar, RegistrationContext, ServerAboutToStartEvent, ServerHost};
 
 /// The mod: it holds no state of its own (the worlds are kept in `worlds`, the block tables in `blocks`).
 #[derive(Default)]
@@ -30,5 +32,9 @@ impl Hooks for Mod {
         // Before the server opens its worlds: the whole block table, and no world of an earlier game.
         blocks::resolve(host);
         worlds::forget();
+    }
+
+    fn create_spawn_position(&self, host: &mut dyn ServerHost, event: &mut CreateSpawnPositionEvent<'_>) -> Flow {
+        spawn::choose(host, event)
     }
 }

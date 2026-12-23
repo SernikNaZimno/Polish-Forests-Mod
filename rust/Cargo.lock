@@ -193,6 +193,7 @@ dependencies = [
 name = "pf-content"
 version = "0.1.0"
 dependencies = [
+ "pf-horizon-place",
  "png",
  "serde_json",
  "zip",
