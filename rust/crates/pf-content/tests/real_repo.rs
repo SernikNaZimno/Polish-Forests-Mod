@@ -309,3 +309,33 @@ fn builds_the_native_mod_folder() {
     assert!(!dir.join("tests").exists() && !dir.join("build.rs").exists());
     let _ = std::fs::remove_dir_all(&out);
 }
+
+/// Horizon refuses a mod that asks for a block the game does not have. The names the native mod asks for at
+/// registration are the mod's own blocks, which the same package declares, and vanilla blocks, checked here against
+/// the block state files of the vanilla 26.3 client jar when it is present.
+#[test]
+fn the_blocks_the_native_mod_asks_for_exist() {
+    let out = std::env::temp_dir().join(format!("pf-content-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let opts = Options { repo: repo(), out: out.clone(), vanilla_jar: None, vanilla_assets: None, derive_textures: false, no_pack: true, native: false };
+    let built = build(&opts).unwrap();
+    let declared: BTreeSet<String> = built.blocks.iter().map(|b| format!("polishforests:{}", b.id)).collect();
+    let _ = std::fs::remove_dir_all(&out);
+    let asked = pf_horizon_place::blocks::registration_names();
+    assert_eq!(asked.iter().collect::<BTreeSet<_>>().len(), asked.len(), "each name once");
+    let vanilla = vanilla_jar().map(|jar| VanillaIndex::from_jar(&jar).unwrap());
+    let mut vanilla_names = 0;
+    for name in &asked {
+        match name.split_once(':') {
+            Some(("polishforests", _)) => assert!(declared.contains(name), "{name}: not declared by the content"),
+            Some(("minecraft", path)) => {
+                vanilla_names += 1;
+                if let Some(index) = &vanilla {
+                    assert!(index.has(&format!("assets/minecraft/blockstates/{path}.json")), "{name}: not a vanilla 26.3 block");
+                }
+            }
+            _ => panic!("{name}: unexpected namespace"),
+        }
+    }
+    assert!(vanilla_names > 10 && declared.iter().all(|d| asked.contains(d)), "every own block is asked for");
+}

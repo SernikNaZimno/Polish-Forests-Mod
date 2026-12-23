@@ -87,6 +87,27 @@ pub fn own_names() -> Vec<&'static str> {
         .collect()
 }
 
+/// The surface materials the terrain of any chunk may hold. The cave materials are left out: the caves are not
+/// generated on Horizon's mod API (docs/rust-horizon/04-nightly-nowy-model.md, section 3).
+pub fn terrain_materials() -> impl Iterator<Item = Material> {
+    Material::ALL
+        .iter()
+        .copied()
+        .filter(|m| !matches!(m, Material::AIR | Material::LAVA | Material::SANDSTONE | Material::SULFUR | Material::CINNABAR))
+}
+
+/// The blocks the native mod asks the game for when it registers: air, the terrain materials and the mod's own
+/// blocks, each once. Horizon refuses a mod that asks for a block the game does not have, so every name here must
+/// exist: the vanilla ones in the game, the mod's own in the content the same package declares.
+pub fn registration_names() -> Vec<String> {
+    let mut names = vec!["minecraft:air".to_owned()];
+    names.extend(terrain_materials().map(|m| m.id()));
+    names.extend(own_names().into_iter().map(str::to_owned));
+    let mut seen = std::collections::HashSet::new();
+    names.retain(|n| seen.insert(n.clone()));
+    names
+}
+
 /// The air of the surface plan; runs of it are not written.
 pub fn is_air(m: Material) -> bool {
     m == Material::AIR
