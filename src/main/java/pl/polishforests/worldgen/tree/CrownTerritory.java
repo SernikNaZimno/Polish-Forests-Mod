@@ -73,6 +73,11 @@ public final class CrownTerritory {
 		return (rows[dz + R] >>> (dx + R) & 1) != 0;
 	}
 
+	/** The columns of row dz (−{@value CrownTerritories#MAX_REACH} … {@value CrownTerritories#MAX_REACH}): bit dx + MAX_REACH (step DR-R). */
+	long row(int dz) {
+		return rows[dz + R];
+	}
+
 	/** A test of world columns. */
 	@FunctionalInterface
 	public interface Columns {

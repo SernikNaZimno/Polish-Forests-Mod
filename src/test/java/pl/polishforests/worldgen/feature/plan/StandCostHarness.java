@@ -100,7 +100,7 @@ final class StandCostHarness {
 
 	/**
 	 * The sites of a set: {@code gate} (default, the eight sites of OP2), {@code all} ({@link #ALL_SITES}) or (step DR3)
-	 * {@code young} ({@link #YOUNG_SITES}); a set with the suffix {@value #NO_YOUNG} is the same set planned without the
+	 * {@code young} ({@link #YOUNG_SITES}) or (step DR-R) {@code norm} ({@link #NORM_SITES}); a set with the suffix {@value #NO_YOUNG} is the same set planned without the
 	 * young stages ({@link #young}).
 	 */
 	static List<Site> sites(String set) {
@@ -111,9 +111,20 @@ final class StandCostHarness {
 			case "", "gate" -> SITES;
 			case "all" -> ALL_SITES;
 			case "young" -> YOUNG_SITES;
-			default -> throw new IllegalArgumentException("unknown set of sites " + set + " (gate, all, young)");
+			case "norm" -> NORM_SITES;
+			default -> throw new IllegalArgumentException("unknown set of sites " + set + " (gate, all, young, norm)");
 		};
 	}
+
+	/**
+	 * Step DR-R: the sites of the first A/B of 1.1 whose chunks per second lie below 0.71 of M2 (docs/wycinek/v11/ab_v11.md),
+	 * for the profile of the step ({@code -PstandCostSet=norm}).
+	 */
+	static final List<Site> NORM_SITES = List.of(
+			new Site("lowland_beech_1", PolandScale.REALISTIC, -7793, -9133),
+			new Site("oak_hornbeam_1", PolandScale.GAMEPLAY, -1785, 886),
+			new Site("fresh_pine_1", PolandScale.GAMEPLAY, -1195, -583),
+			new Site("alder_carr_1", PolandScale.GAMEPLAY, -5971, 1387));
 
 	/** Step DR3: the suffix of a set of sites planned without the young stages (the build before DR3, a diagnosis). */
 	static final String NO_YOUNG = "-noyoung";
