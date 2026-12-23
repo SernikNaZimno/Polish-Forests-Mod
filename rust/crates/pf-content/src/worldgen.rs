@@ -70,6 +70,36 @@ pub fn open_biomes_only(text: &str) -> Result<(Value, Vec<String>), String> {
     Ok((v, dropped))
 }
 
+/// The command texts that name the world the mod's forests grow in outside a "Poland" world, by language file.
+/// Java names its world type "Default + Polish Forests" there; this mod has no such type: the forests grow in every
+/// vanilla world that holds the mod's biome region.
+pub const REGION_TEXTS: [(&str, [(&str, &str); 2]); 2] = [
+    (
+        "en_us",
+        [
+            ("polishforests.command.vanilla_here", "Biome: %s (vanilla world with the Polish Forests biome region)"),
+            ("polishforests.command.vanilla_absent", "%s does not grow in the Polish Forests biome region; its forests here: %s"),
+        ],
+    ),
+    (
+        "pl_pl",
+        [
+            ("polishforests.command.vanilla_here", "Biom: %s (zwykły świat z regionem biomów polskich lasów)"),
+            ("polishforests.command.vanilla_absent", "%s nie rośnie w regionie biomów polskich lasów; lasy moda w nim: %s"),
+        ],
+    ),
+];
+
+/// Puts new texts under keys a language file already has; a key it lacks is an error (the Java file changed).
+pub fn retext(lang: &mut Value, texts: &[(&str, &str)]) -> Result<(), String> {
+    let map = lang.as_object_mut().ok_or("not an object")?;
+    for (key, text) in texts {
+        let old = map.get_mut(*key).ok_or_else(|| format!("no key {key}"))?;
+        *old = Value::String((*text).to_owned());
+    }
+    Ok(())
+}
+
 /// What [`add`] wrote.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Worldgen {
@@ -78,6 +108,8 @@ pub struct Worldgen {
     pub biome_tags: usize,
     /// The biomes of the mod's biome region, which got vanilla's carvers.
     pub carved_biomes: usize,
+    /// The command texts rewritten for the biome region ([`REGION_TEXTS`]), over all language files.
+    pub region_texts: usize,
     /// The placed features left in the biomes.
     pub kept_features: BTreeSet<String>,
     /// The placed features taken out of the biomes.
@@ -176,6 +208,13 @@ pub fn add(repo: &Path, files: &mut ModFiles) -> Result<Worldgen, String> {
             files.insert(format!("data/{dir}/{rel}"), Source::Copy(base.join(&rel)))?;
         }
     }
+    for (language, texts) in REGION_TEXTS {
+        let path = format!("assets/polishforests/lang/{language}.json");
+        let mut lang = files.read_json(&path)?;
+        retext(&mut lang, &texts).map_err(|e| format!("{path}: {e}"))?;
+        files.files.insert(path, Source::Bytes(json_bytes(&lang)));
+        out.region_texts += texts.len();
+    }
     Ok(out)
 }
 
@@ -211,6 +250,26 @@ mod tests {
         assert!(report.dropped_features.contains("minecraft:freeze_top_layer"));
         assert!(report.dropped_features.contains("polishforests:tree_stand"));
         assert_eq!(report.kept_features.len(), 4);
+    }
+
+    #[test]
+    fn the_command_texts_name_the_biome_region() {
+        let mut lang: Value = serde_json::from_str(
+            r#"{"polishforests.command.vanilla_here": "Biome: %s (Default + Polish Forests)",
+                "polishforests.command.vanilla_absent": "%s does not grow in the world type Default + Polish Forests; its forests here: %s",
+                "polishforests.command.here": "kept"}"#,
+        )
+        .unwrap();
+        retext(&mut lang, &REGION_TEXTS[0].1).unwrap();
+        assert_eq!(lang["polishforests.command.vanilla_here"], "Biome: %s (vanilla world with the Polish Forests biome region)");
+        assert_eq!(lang["polishforests.command.here"], "kept");
+        assert!(!lang.to_string().contains("Default + Polish Forests"));
+        // The arguments of a text stay as many as Java gives it.
+        for (_, texts) in REGION_TEXTS {
+            assert_eq!(texts[0].1.matches("%s").count(), 1);
+            assert_eq!(texts[1].1.matches("%s").count(), 2);
+        }
+        assert!(retext(&mut serde_json::json!({}), &REGION_TEXTS[0].1).is_err());
     }
 
     #[test]

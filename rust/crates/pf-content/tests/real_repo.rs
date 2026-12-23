@@ -275,6 +275,17 @@ fn builds_the_native_mod_folder() {
     let tag: serde_json::Value = serde_json::from_str(&text("data/minecraft/tags/worldgen/world_preset/normal.json")).unwrap();
     assert_eq!(tag["values"].as_array().unwrap().len(), 2);
     // The structures that stand on the surface start only in the open biomes (no way to clear trees under them).
+    // The commands name the biome region where Java names its world type; every other text is Java's.
+    assert_eq!(w.region_texts, 4);
+    for language in ["en_us", "pl_pl"] {
+        let lang: serde_json::Value = serde_json::from_str(&text(&format!("assets/polishforests/lang/{language}.json"))).unwrap();
+        let lang = lang.as_object().unwrap();
+        for (key, line) in lang.iter().filter(|(key, _)| key.starts_with("polishforests.command.")) {
+            let line = line.as_str().unwrap();
+            assert!(!line.contains("Default + Polish Forests") && !line.contains("Domyślny + polskie lasy"), "{key}: {line}");
+        }
+        assert!(lang.len() > 600 && lang.contains_key("block.polishforests.ash_log"), "{language}: {} keys", lang.len());
+    }
     // The habitat biomes of the mod's biome region carry vanilla's carvers; the other biomes none.
     assert_eq!(w.carved_biomes, 8);
     let carved: serde_json::Value = serde_json::from_str(&text("data/polishforests/worldgen/biome/lowland_beech_forest.json")).unwrap();
