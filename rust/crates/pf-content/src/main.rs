@@ -103,9 +103,10 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     if let Some(w) = &built.worldgen {
         println!(
-            "pf-content: native mod: {} world presets, {} biomes ({} placed features kept, {} left to the generator), {} biome tags, {} source files",
+            "pf-content: native mod: {} world presets, {} biomes ({} of the biome region with vanilla's carvers; {} placed features kept, {} left to the generator), {} biome tags, {} source files",
             w.presets,
             w.biomes,
+            w.carved_biomes,
             w.kept_features.len(),
             w.dropped_features.len(),
             w.biome_tags,

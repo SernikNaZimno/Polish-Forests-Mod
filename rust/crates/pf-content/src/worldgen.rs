@@ -15,9 +15,13 @@
 //! chunk, trees included, and gives the generator no way to know the pieces: a village in a forest would lay its
 //! streets on the crowns (the Java mod clears the vegetation under structures). Those structures keep the open
 //! biomes; the underground ones (mineshafts, trial chambers) keep every biome.
+//!
+//! The habitat biomes of the mod's biome region (`pf_horizon_place::regions`) also stand in vanilla worlds, where the
+//! caves and canyons come from the carvers of each biome: they get vanilla's ([`REGION_CARVERS`]). A Poland world
+//! runs no carver stage, so the list changes nothing there.
 
 use crate::files::{self, ModFiles, Source};
-use pf_horizon_place::mod_preset;
+use pf_horizon_place::{mod_preset, regions};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -26,6 +30,8 @@ use std::path::Path;
 pub const KEPT_OWN_FEATURES: &[&str] = &["polishforests:deep_lava_lake"];
 /// The vanilla placed feature the generator replaces.
 pub const FREEZE: &str = "minecraft:freeze_top_layer";
+/// The configured carvers of vanilla's land biomes, in their order.
+pub const REGION_CARVERS: &[&str] = &["minecraft:cave", "minecraft:cave_extra_underground", "minecraft:canyon"];
 
 const GENERATED: &str = "src/main/generated/data";
 const BIOMES: &str = "polishforests/worldgen/biome";
@@ -70,6 +76,8 @@ pub struct Worldgen {
     pub presets: usize,
     pub biomes: usize,
     pub biome_tags: usize,
+    /// The biomes of the mod's biome region, which got vanilla's carvers.
+    pub carved_biomes: usize,
     /// The placed features left in the biomes.
     pub kept_features: BTreeSet<String>,
     /// The placed features taken out of the biomes.
@@ -104,6 +112,16 @@ pub fn biome(text: &str, report: &mut Worldgen) -> Result<Value, String> {
     Ok(v)
 }
 
+/// Whether a biome of the mod (its file name without `.json`) is one the mod's biome region puts in vanilla worlds.
+pub fn in_the_region(biome: &str) -> bool {
+    regions::habitats().iter().any(|habitat| habitat.id() == biome)
+}
+
+/// Gives a biome vanilla's cave and canyon carvers.
+pub fn carve(biome: &mut Value) {
+    biome["carvers"] = Value::Array(REGION_CARVERS.iter().map(|id| Value::String((*id).to_owned())).collect());
+}
+
 fn json_bytes(v: &Value) -> Vec<u8> {
     let mut s = serde_json::to_string_pretty(v).expect("a JSON value serialises");
     s.push('\n');
@@ -122,7 +140,11 @@ pub fn add(repo: &Path, files: &mut ModFiles) -> Result<Worldgen, String> {
     for rel in files::walk(&biomes)? {
         let path = biomes.join(&rel);
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let json = biome(&text, &mut out).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut json = biome(&text, &mut out).map_err(|e| format!("{}: {e}", path.display()))?;
+        if rel.strip_suffix(".json").is_some_and(in_the_region) {
+            carve(&mut json);
+            out.carved_biomes += 1;
+        }
         files.insert(format!("data/{BIOMES}/{rel}"), Source::Bytes(json_bytes(&json)))?;
         out.biomes += 1;
     }
@@ -189,6 +211,15 @@ mod tests {
         assert!(report.dropped_features.contains("minecraft:freeze_top_layer"));
         assert!(report.dropped_features.contains("polishforests:tree_stand"));
         assert_eq!(report.kept_features.len(), 4);
+    }
+
+    #[test]
+    fn the_biomes_of_the_region_get_vanillas_carvers() {
+        assert!(in_the_region("oak_hornbeam_forest") && in_the_region("alder_carr") && in_the_region("montane_spruce_forest"));
+        assert!(!in_the_region("hay_meadow") && !in_the_region("bog_woodland") && !in_the_region("forest"));
+        let mut v: Value = serde_json::from_str(r#"{"carvers": [], "features": []}"#).unwrap();
+        carve(&mut v);
+        assert_eq!(v["carvers"], serde_json::json!(["minecraft:cave", "minecraft:cave_extra_underground", "minecraft:canyon"]));
     }
 
     #[test]

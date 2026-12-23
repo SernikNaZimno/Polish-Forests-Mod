@@ -275,6 +275,12 @@ fn builds_the_native_mod_folder() {
     let tag: serde_json::Value = serde_json::from_str(&text("data/minecraft/tags/worldgen/world_preset/normal.json")).unwrap();
     assert_eq!(tag["values"].as_array().unwrap().len(), 2);
     // The structures that stand on the surface start only in the open biomes (no way to clear trees under them).
+    // The habitat biomes of the mod's biome region carry vanilla's carvers; the other biomes none.
+    assert_eq!(w.carved_biomes, 8);
+    let carved: serde_json::Value = serde_json::from_str(&text("data/polishforests/worldgen/biome/lowland_beech_forest.json")).unwrap();
+    assert_eq!(carved["carvers"], serde_json::json!(["minecraft:cave", "minecraft:cave_extra_underground", "minecraft:canyon"]));
+    let open: serde_json::Value = serde_json::from_str(&text("data/polishforests/worldgen/biome/hay_meadow.json")).unwrap();
+    assert_eq!(open["carvers"], serde_json::json!([]));
     let village: serde_json::Value = serde_json::from_str(&text("data/minecraft/tags/worldgen/biome/has_structure/village_plains.json")).unwrap();
     let village: Vec<&str> = village["values"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
     assert_eq!(village, ["polishforests:hay_meadow", "polishforests:arable_land", "polishforests:heath"]);
