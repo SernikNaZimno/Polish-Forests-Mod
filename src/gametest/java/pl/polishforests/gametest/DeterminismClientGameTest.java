@@ -169,6 +169,24 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 	private static final int[][] AREAS_GAMEPLAY = TerrainBlocks.AREAS_GAMEPLAY;
 	/** Names of the areas (step TT5: the same in both scales). */
 	private static final String[] AREA_NAMES = TerrainBlocks.AREA_NAMES;
+	/**
+	 * Step DR-R of docs/05-m3-drzewa.md: a narrow run of a step whose world must not change: {@code -Psites=<name,...>}
+	 * takes only the areas of these names ({@link #AREA_NAMES}, {@link W1Windows#NAMES}), {@code -Pmodes=natural} or
+	 * {@code present_day} only the worlds of that mode; without them every area and both modes, as before. The keys of the
+	 * areas stay, so the reference of a full run fits.
+	 */
+	private static final java.util.Set<String> ONLY = java.util.Set.copyOf(java.util.Arrays.asList(
+			System.getProperty("polishforests.sites", "").split(",")));
+	private static final String MODES = System.getProperty("polishforests.modes", "");
+
+	private static boolean leftOut(String area) {
+		return !ONLY.equals(java.util.Set.of("")) && !ONLY.contains(area);
+	}
+
+	private static boolean leftOut(boolean presentDay) {
+		return MODES.contains(presentDay ? "natural" : "present_day") && !MODES.contains(presentDay ? "present_day" : "natural");
+	}
+
 	private static final int SIZE = 8;
 	/** Distance from a chunk border (0 = edge column) used in the report of groups of differing columns. */
 	static final int BORDER_BAND = 3;
@@ -269,6 +287,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		if (UNSUPPORTED_CLIMBERS.get() > 0) {
 			failures.add(UNSUPPORTED_CLIMBERS.get() + " hop blocks without support (round 1 of the F5 review)");
 		}
+		if (out.isEmpty()) {
+			failures.add("no area of the names " + ONLY + " in the scales [" + scales + "] and modes [" + MODES + "]");
+		}
 		if (!failures.isEmpty()) {
 			throw new AssertionError("Determinism: " + String.join("; ", failures));
 		}
@@ -303,6 +324,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 					PolishForests.id(scale == PolandScale.REALISTIC ? "poland" : "poland_gameplay"));
 			int[][] areas = scale == PolandScale.REALISTIC ? AREAS_REAL : AREAS_GAMEPLAY;
 			for (boolean presentDay : new boolean[] {false, true}) {
+				if (leftOut(presentDay)) {
+					continue;
+				}
 				String mode = presentDay ? "present_day" : "natural";
 				worldSet(context, new WorldSet(scale.getSerializedName() + " " + mode, scale.getSerializedName() + " " + mode,
 						scale.getSerializedName() + "_" + mode, preset, presentDay, AREA_NAMES, areas, false), tolerance, blocks,
@@ -393,6 +417,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				long t0 = System.nanoTime();
 				worlds[w] = new Area[areas.length];
 				for (int a = 0; a < areas.length; a++) {
+					if (leftOut(names[a])) {
+						continue;
+					}
 					int ox = areas[a][0] >> 4;
 					int oz = areas[a][1] >> 4;
 					long[] counters = set.w1() ? w1Counters() : null;
@@ -471,6 +498,9 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		// from objects is not exact in another order there: it counts under the share limit of the orders.
 		boolean exactFloor = !set.w1();
 		for (int a = 0; a < areas.length; a++) {
+			if (leftOut(names[a])) {
+				continue;
+			}
 			String key = set.keyPrefix() + " " + a;
 			int[] corner = areas[a];
 			PolishForests.LOG.info("[determinism] {}", compare(name + " / " + names[a] + ", fixed order",
@@ -498,7 +528,7 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 			out.add(SURFACE + key + " " + worlds[0][a].surfaceHex());
 			out.add(STEP_ZONE + key + " " + new String(zones[a]));
 		}
-		if (deepDir != null) {
+		if (deepDir != null && java.util.Arrays.stream(names).noneMatch(DeterminismClientGameTest::leftOut)) {
 			deepReport(name, deepDir.resolve(label + "_full_" + fileKey + "_w3.txt.gz"),
 					deepDir.resolve(label + "_full_" + fileKey + "_w4.txt.gz"), worlds[2]);
 		}
