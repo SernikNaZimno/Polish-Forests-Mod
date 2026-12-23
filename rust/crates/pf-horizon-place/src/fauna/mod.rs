@@ -115,6 +115,7 @@ pub mod herd;
 pub mod jay;
 pub mod jay_flight;
 pub mod live;
+pub mod packs;
 pub mod profile;
 pub mod random;
 pub mod report;

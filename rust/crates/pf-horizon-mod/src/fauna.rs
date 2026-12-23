@@ -8,7 +8,8 @@
 //! The window draws the animal's own model in place of the vanilla one (`fauna_draw`).
 //!
 //! The animals live in the Overworld of a world that has the mod's habitats ([`Model`]): a "Poland" world, and a
-//! vanilla world that holds the mod's biome region, in its habitat biomes. The state lives in [`KEPT`]; no host is
+//! vanilla world that holds the mod's biome region, in its habitat biomes. A "Poland" world also gets vanilla's
+//! creature packs of a new chunk here ([`vanilla_packs`]): the game places none on a mod generator's terrain. The state lives in [`KEPT`]; no host is
 //! called while it is locked, because a write to the game may come back into one of these hooks.
 //!
 //! What the game's API does not give, and so is not here: a frog's skin (the frog variants are vanilla's own
@@ -25,7 +26,7 @@ use crate::place::fauna::habitat::HabitatModel;
 use crate::place::fauna::live::{self, Body, Command, FaunaLive, Hurt, TickInput};
 use crate::place::fauna::profile::{MobCategory as Category, Species};
 use crate::place::fauna::world::{Aabb, Block, BlockKind, FaunaWorld, Fluid, Log, LogOrientation, SIGHT_RANGE};
-use crate::place::fauna::{Vec3, body, carried, flee, report, spawn};
+use crate::place::fauna::{Vec3, body, carried, flee, packs, report, spawn};
 use crate::place::live::parse_state;
 use crate::place::season::ambience::JAY_NEAR;
 use crate::place::settings::Scale;
@@ -119,12 +120,17 @@ struct Kept {
     /// The chunks generated since the last tick, and those generated a moment ago with the ticks left.
     generated: Vec<[i32; 2]>,
     fresh: Vec<([i32; 2], u16)>,
+    /// The creature lists of the biomes asked for vanilla's packs, by biome id.
+    pack_lists: HashMap<String, PackList>,
     /// The spawn eggs used since the last tick: the species and the feet position.
     eggs: Vec<(Species, [f64; 3])>,
     blows: Vec<Blow>,
     /// The game time of the last tick.
     ticked: Option<i64>,
 }
+
+/// The creature entries of a biome: the entity ids with their entries.
+type PackList = Arc<[(String, packs::Entry)]>;
 
 static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 /// The text of the mod's config, for the minds made later.
@@ -571,6 +577,14 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
         return;
     }
     let Some(model) = Model::open() else {
+        // No habitats here (or none seen yet): the chunks kept for the animals are let go.
+        kept(|k| {
+            k.generated.clear();
+            k.fresh.retain_mut(|(_, left)| {
+                *left -= 1;
+                *left > 0
+            });
+        });
         return;
     };
     let seed = model.seed();
@@ -624,7 +638,13 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     // In game: the trees of the planting's bulk edit, and the heights over them, are the level's by this tick,
     // the one after the edit.
     let generated = match &model {
-        Model::Poland(..) => generated,
+        Model::Poland(..) => {
+            // Java: vanilla's packs come first, the animals of the mod after them.
+            if spawn_mobs {
+                vanilla_packs(host, level, seed, height, &generated);
+            }
+            generated
+        }
         Model::Region(_) => regions::take_planted(),
     };
     for chunk in generated {
@@ -639,6 +659,71 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     };
     kept(|k| k.live = fauna.map(|fauna| (seed, fauna)));
     apply(host, level, commands);
+}
+
+/// Vanilla's creature packs of the chunks generated a moment ago in a "Poland" world (`packs`; Java
+/// `PolandChunkGenerator.spawnOriginalMobs`): the foxes, wolves, rabbits and farm animals of the biome at the
+/// chunk's corner, as the game places them on its own terrain. The game's `spawn_mobs` rule alone switches them.
+///
+/// In game: `biome_spawners` gives a mod biome's creature list as its file has it; `spawn_mob` with
+/// `ChunkGeneration` finalizes the animal (a wolf's, a fox's and a rabbit's look by the biome), and the animal
+/// stays as one of a natural spawn does; the light of a new chunk is there at the tick after its `chunk_load`.
+fn vanilla_packs(host: &mut dyn ServerHost, level: LevelRef, seed: i64, height: (i32, i32), chunks: &[[i32; 2]]) {
+    let mut spawns: Vec<(String, packs::Placed)> = Vec::new();
+    {
+        let host = &*host;
+        let world = World::new(host, level, height.0);
+        for &chunk in chunks {
+            if !packs::drawn(seed, chunk, packs::CREATURE_PROBABILITY) {
+                continue;
+            }
+            let corner = [chunk[0] * 16, height.0 + height.1 - 1, chunk[1] * 16];
+            if !world.loaded(corner[0] + 8, corner[2] + 8) {
+                continue;
+            }
+            let Some(list) = level.biome_at(host, corner).and_then(|biome| pack_list(host, level, &biome)) else {
+                continue;
+            };
+            let entries: Vec<packs::Entry> = list.iter().map(|(_, entry)| *entry).collect();
+            let ground = |entry: usize, pos: [i32; 3]| {
+                let tag = packs::ground_tag(&list[entry].0);
+                level.block_state(host, pos).is_some_and(|state| host.block_in_tag(state.block(), tag) == Some(true))
+            };
+            for placed in packs::chunk_packs(&world, seed, chunk, packs::CREATURE_PROBABILITY, &entries, &ground) {
+                spawns.push((list[placed.entry].0.clone(), placed));
+            }
+        }
+    }
+    for (kind, placed) in spawns {
+        if let Some(entity) = level.spawn_mob(host, &kind, arr(placed.at), SpawnReason::ChunkGeneration) {
+            turn(host, entity, placed.yaw);
+        }
+    }
+}
+
+/// The creature list of a biome, kept for the world; `None` when the game gives none.
+fn pack_list(host: &dyn ServerHost, level: LevelRef, biome: &str) -> Option<PackList> {
+    if let Some(list) = kept(|k| k.pack_lists.get(biome).cloned()) {
+        return Some(list);
+    }
+    let list: PackList = level
+        .biome_spawners(host, biome)?
+        .into_iter()
+        .filter(|spawners| spawners.category == "creature")
+        .flat_map(|spawners| spawners.entries)
+        .map(|entry| {
+            let (width, height) = packs::size(&entry.entity);
+            let facts = packs::Entry { weight: entry.weight, min: entry.min, max: entry.max, constant: entry.constant, width, height };
+            (entry.entity, facts)
+        })
+        .collect();
+    kept(|k| {
+        if k.pack_lists.len() >= 256 {
+            k.pack_lists.clear();
+        }
+        k.pack_lists.insert(biome.to_string(), list.clone());
+    });
+    Some(list)
 }
 
 /// The players of the level as the flight reads them.
