@@ -13,6 +13,8 @@
 //! from the mesher (`block_render_visibility`, asked again when the colour step changes) and adds the twig cube of
 //! each such block to its section's mesh (`add_section_geometry`; the cube is `place::season::twigs`).
 //!
+//! The falling leaves by the season are `crate::leaf_fall`, run from the tick here.
+//!
 //! What the game's API does not give, and so is not here: a model by position and season. The rowan shows no fruit
 //! clusters, the herbs keep one model all year (their phases are drawn per position), the lily of the valley keeps
 //! vanilla's, and vanilla's leaves keep their leaves.
@@ -100,6 +102,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         host.refresh_biome_colors();
         host.refresh_render_visibility();
     }
+    crate::leaf_fall::client_tick(host, step as i32);
 }
 
 // --------------------------------------------------------------------------------------------- the colour resolvers

@@ -17,6 +17,7 @@ mod config;
 mod fauna;
 mod fauna_draw;
 mod habitat_line;
+mod leaf_fall;
 mod options;
 mod parts;
 mod region_search;
@@ -29,7 +30,7 @@ mod worldgen;
 mod worlds;
 
 use mod_api::{
-    AddSectionGeometryEvent, BiomeColorsEvent, ChunkLoadEvent, ChunkUnloadEvent, ClientHost, ClientTickPostEvent, ConfigLoadingEvent, ConfigReloadingEvent,
+    AddSectionGeometryEvent, BiomeColorsEvent, ChunkLoadEvent, ClientPauseChangePostEvent, ChunkUnloadEvent, ClientHost, ClientTickPostEvent, ConfigLoadingEvent, ConfigReloadingEvent,
     CreateSpawnPositionEvent, DebugEntryLinesEvent, EntityInteractEvent, EntityJoinLevelEvent, EntityLeaveLevelEvent,
     EntitySizeEvent, Flow, Hooks, Host, HostSide, InteractionResult, LevelRandomHost, LevelLoadEvent, LevelRef, LevelTickPostEvent,
     LevelUnloadEvent, LivingConversionPreEvent, LivingDamagePostEvent, LivingDropsEvent, PlayLevelSoundAtPositionEvent,
@@ -76,6 +77,7 @@ impl Hooks for Mod {
         parts::register(registrar);
         worldgen::register(registrar);
         regions::register(registrar);
+        leaf_fall::register(registrar);
     }
 
     fn server_about_to_start(&self, host: &mut dyn ServerHost, _: &mut ServerAboutToStartEvent) {
@@ -216,6 +218,10 @@ impl Hooks for Mod {
 
     fn add_section_geometry(&self, _: &RegistrationContext, event: &mut AddSectionGeometryEvent<'_>) {
         seasons::register_twigs(event);
+    }
+
+    fn client_pause_change_post(&self, _: &mut dyn ClientHost, event: &mut ClientPauseChangePostEvent) {
+        leaf_fall::pause(event.paused);
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {

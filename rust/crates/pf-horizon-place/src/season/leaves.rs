@@ -9,6 +9,7 @@
 use super::calendar::{sub_season_of_step, SubSeason};
 use super::foliage;
 use super::fruit::{self, FruitLook};
+use super::random::GameRandom;
 use pf_core::habitat::Species;
 use pf_core::jmath;
 use std::sync::OnceLock;
@@ -110,6 +111,25 @@ impl VanillaLeaves {
             VanillaLeaves::Spruce | VanillaLeaves::Other => None,
         }
     }
+}
+
+/// How many blocks the game animates each tick in each of its two cubes around the player, and the reach of the
+/// cubes in blocks (the game's client level: the draws that give [`chance`] its meaning). On Horizon a block of a
+/// mod has no animation tick, so the mod draws the blocks itself for its leaves.
+pub const ANIMATED: usize = 667;
+pub const ANIMATE_REACH: [i32; 2] = [16, 32];
+
+/// One block the animation draws around `center` within `reach`: each coordinate moves by the difference of two
+/// draws, so the blocks near the player are drawn more often than those at the edge.
+pub fn animated_block(center: [i32; 3], reach: i32, random: &mut dyn GameRandom) -> [i32; 3] {
+    center.map(|c| c + random.next_int(reach) - random.next_int(reach))
+}
+
+/// Where a falling leaf starts: anywhere under the bottom face of its leaf block.
+pub fn leaf_start(pos: [i32; 3], random: &mut dyn GameRandom) -> [f64; 3] {
+    let x = pos[0] as f64 + random.next_double();
+    let z = pos[2] as f64 + random.next_double();
+    [x, pos[1] as f64 - 0.05, z]
 }
 
 /// `ClientLeafFall.chance` for the leaves of a species of the mod (everywhere): [`chance`] of the leaf block's species,
@@ -243,5 +263,35 @@ pub fn vanilla_cut_out_in_fast_mode(leaves: VanillaLeaves, step: i32, polish_wor
     match leaves.twig_species() {
         Some(s) if polish_world => (0..foliage::PHASES).any(|phase| foliage::leafless(s, step, phase, false)),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod animation_tests {
+    use super::*;
+
+    #[test]
+    fn the_animated_blocks_lie_within_reach_and_gather_around_the_player() {
+        use super::super::random::XoroshiroSource;
+        let mut random = XoroshiroSource::new(7, 11);
+        let center = [100, 70, -300];
+        for reach in ANIMATE_REACH {
+            let (mut near, mut far) = (0, 0);
+            for _ in 0..4000 {
+                let pos = animated_block(center, reach, &mut random);
+                let moved = [pos[0] - center[0], pos[1] - center[1], pos[2] - center[2]];
+                assert!(moved.iter().all(|d| d.abs() < reach), "{moved:?}");
+                if moved[0].abs() < reach / 2 {
+                    near += 1;
+                } else {
+                    far += 1;
+                }
+            }
+            // A flat draw would split the halves evenly; the difference of two draws keeps three in four near.
+            assert!(near > 2 * far, "{near} {far}");
+        }
+        let start = leaf_start([4, 80, -9], &mut random);
+        assert!((4.0..5.0).contains(&start[0]) && (-9.0..-8.0).contains(&start[2]));
+        assert_eq!(start[1], 79.95);
     }
 }
