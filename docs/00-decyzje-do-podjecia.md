@@ -2314,3 +2314,10 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **RC1-b (rc.1 nie czeka na kolejną noc):** pomiar DR-R (bramka `costTest` przed/po, jedna sesja `load`, `stages` przed/po, na końcu DP-276 — gleby W1 wł./wył.; razem ok. 3,5–4 h) idzie w pierwszą noc po scaleniu. Jeśli noc się nie uda, rc.1 i tak powstaje do wieczoru gry, a pomiar zostaje warunkiem przed wydaniem 1.1.0.
 - **RC1-c (co blokuje):** świat inny niż w referencji Q4 blokuje DRR (poprawka albo cofnięcie scalenia). Zysk mniejszy niż w `docs/05` (`costTest` ≤ 0,90, FEATURES ≥ 3%) przy tym samym świecie nie blokuje: krok zostaje, liczby idą do „Stan po DR-R”.
 - **RC1-d (zakres DRR):** najpierw profil, potem cztery metody z planu (`columns`, `countLeaves`, `distances`, `hollowAt`). Inne miejsca ścieżki drzew wolno przyspieszyć tylko z dowodem identyczności: stary kod zostaje w testach jako wyrocznia i jest porównywany z nowym na co najmniej 20 tys. losowych drzew.
+
+### I.43 Decyzja użytkownika: noc 23/24.12 bez pomiaru (2026-12-23)
+
+Źródło: pytanie, czy o 23:00 zatrzymać na ok. 4 godziny pozostałe sesje i emulator Androida, żeby zmierzyć DR-R w ciszy; odpowiedź użytkownika: „Nie tej nocy”. Zmienia RC1-b z I.42.
+
+- **Decyzja:** w nocy 23/24.12 nie ma pomiaru, inne sesje i emulator pracują bez przerwy. Pomiar DR-R (z DP-276) zostaje warunkiem przed wydaniem 1.1.0; o termin pytamy użytkownika osobno.
+- **RC1-e (skutek dla partii RC1, wybór sesji głównej):** rc.1 powstaje bez pomiaru, więc przebiegi maszynowe idą o każdej porze, także po 23:00. Pliki i sterownik pomiaru powstają po paczce rc.1, na jej commicie. Werdykt DR-R w „Stan po partii RC1” to „otwarty do nocy”, ze wskaźnikiem dziennym z toru.
