@@ -132,6 +132,7 @@ ekrany) nie przeniesiemy 1:1. Gwarancji, że adapter zbuduje się na każdym now
 | R6 | pory roku (kolory biomów, fazy liści, opadanie), dźwięki otoczenia | jak w Javie bez Serene Seasons | 1–2 tyg. |
 | logika (R7-1, testy); ciała zwierząt w świecie R7-2 | fauna: 4 zwierzęta z modelem, AI i spawnem | zwierzęta w lesie, zachowania zbliżone | 3–4 tyg. |
 | R8 | komendy, typ świata „Default + Polish Forests”, Tatry w szczegółach, jaskinie | zestaw funkcji 1.0 | 2–3 tyg. |
+| R9 | przejście na oficjalny Nightly 2026-12-06 (`11cd443`): warstwa po stronie gry od nowa na publicznym API modów, jeden pakiet z treścią i kodem (`04-nightly-nowy-model.md`) | pakiet, który launcher gracza buduje i uruchamia | w toku od 2026-12-23 |
 
 \* Czas pracy agentów obok 1.0, przy ograniczeniach maszyny (pomiary nocne, gametesty). Razem ok. 3–5 miesięcy. Po
 R5 port daje się grać: las, teren i biomy już działają, bez fauny i pór roku.
@@ -172,6 +173,10 @@ razem z solami).
   Przepięcie na nowszą wersję (np. oficjalny Nightly) to osobny krok z ponownym sprawdzeniem adaptera.
   Uwaga (2026-12-09): launcher buduje mody na commitach oficjalnych Nightly/wydań, a `62e533e` to scalenie z
   forka; przed pierwszą budową przepinamy na Nightly zainstalowany przez użytkownika (`03-pierwsza-gra.md` §2).
+  **Zastąpiona 2026-12-23:** użytkownik zainstalował `nightly-2026-12-06-11cd443` (commit
+  `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, oficjalne repozytorium) i na niego przypięty jest pakiet. W tej
+  wersji mody natywne działają inaczej (osobny crate na API modów zamiast wstrzyknięć w źródła gry), więc warstwa
+  po stronie gry powstaje od nowa: etap R9, decyzje D-RH6–D-RH9 w `04-nightly-nowy-model.md`.
 
 ## 6a. Droga do pełnego 1.0 (lista kontrolna)
 

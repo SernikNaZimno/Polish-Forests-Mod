@@ -62,9 +62,14 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
   bo potrzebuje `rust/.horizon`; sprawdzany osobno.
 - `rust/crates/pf-content`: buduje część treści pakietu (bloki, zasoby, dane), teraz także biomy i typy świata
   w danych moda.
-- Pakiet dla launchera (folder moda) składa skrypt z powyższych; reguły pakietu: zależność od API dokładnie jako
-  `.horizon/sdk/api/crates/horizon-mod-api`, żadnych ścieżek poza folder moda, bez `[workspace]` i skryptów
-  budowy, pliki danych włączane przez `include_str!` muszą leżeć w `src/`.
+- Pakiet dla launchera (folder moda) składa `pf-content build --native` (moduły `worldgen.rs` i `native.rs`).
+  Reguły pakietu: zależność od API dokładnie jako `.horizon/sdk/api/crates/horizon-mod-api`, żadnych ścieżek poza
+  folder moda, bez `[workspace]` i skryptów budowy, pod `src/` tylko pliki `.rs`. Dlatego trzy crate'y repozytorium
+  stają się w folderze jednym: `pf-core` i `pf-horizon-place` jako moduły `pf_core` i `place`, a każdy
+  `include_str!` jest zastąpiony treścią pliku. Bez dodatkowych crate'ów launcher pobiera tylko część `api` SDK
+  i nie potrzebuje pliku `Cargo.lock`.
+- `rust/crates/pf-horizon-mod/check-package.sh` buduje ten folder i sprawdza typy spakowanego kodu względem API
+  z `rust/.horizon` (bez gry i bez launchera).
 - `rust/horizon-bundle/`, `rust/crates/pf-horizon`: stara warstwa dla `62e533e`; zostaje do czasu, aż nowa ją
   pokryje, potem do usunięcia.
 
@@ -78,3 +83,33 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 6. R9-6: pakiet dla launchera, instrukcja pierwszej gry, usunięcie starej warstwy.
 
 Nic z tego nie było uruchomione w grze. Budowę natywną i zgodę na kod natywny wykonuje wyłącznie gracz.
+
+## 6. Generator „Poland” na API modów (R9-2): jak jest zrobiony
+
+- **Rejestracja.** Dla każdej skali osobny generator i osobne źródło biomów o tym samym identyfikatorze co typ
+  świata: `polishforests:poland` (1:1) i `polishforests:poland_gameplay`. Jeden typ funkcji gęstości
+  `polishforests:terrain` z polami `scale` i `value` (`density` albo `surface_level`).
+- **Typy świata** to pliki `data/polishforests/worldgen/world_preset/*.json` w danych moda i wpis w tagu
+  `minecraft:normal`. Typ wymiaru (zakres budowy −64…2031 albo −64…767) i ustawienia szumu są wpisane w plik
+  typu świata, bo Horizon nie czyta ich z danych moda. Router szumu wskazuje na naszą funkcję gęstości, więc
+  wysokość terenu, którą gra czyta poza generatorem (struktury, punkt startu), zgadza się z modelem.
+- **Etapy wanilii:** struktury i cechy włączone, reguła powierzchni i drążenie wyłączone (powierzchnię i gleby
+  pisze generator; Java też nie używa drążenia wanilii).
+- **Biomy.** 38 biomów moda trafia do danych moda z listami cech przyciętymi do tego, co Horizon umie postawić:
+  cechy wanilii (rudy, geody, lochy) i `polishforests:deep_lava_lake` (zbudowana z typów wanilii). Odpadają
+  wszystkie cechy o własnych typach (stawia je generator) oraz `minecraft:freeze_top_layer` (zamarzanie liczy
+  generator z klimatu Polski). Cecha, której gra nie umie zdekodować, uniemożliwia otwarcie świata, dlatego
+  żadne pliki `worldgen/feature` z własnymi typami nie są dołączane.
+- **Bloki.** Przy rejestracji mod prosi o powietrze, materiały terenu i własne bloki (nieznana nazwa odrzuca mod
+  przy starcie, więc lista jest pewna). Pełną tablicę bloków czyta przed startem serwera.
+- **Rozpoznanie świata.** Horizon podaje modowi zakres budowy i ziarno poziomu, ale nie jego generator. Świat
+  „Poland” jest rozpoznawany po zakresie budowy (żaden poziom wanilii nie ma 2096 ani 832 bloków wysokości).
+- **Punkt startu** nowego świata: pierwsza sucha kolumna modelu na spirali wokół (0, 0), jak w Javie.
+- **Opcje świata** (udział lasów gospodarczych, rolnictwo, epoka) to na razie wartości domyślne typu świata.
+- **Jaskinie** nie są generowane (patrz tabela strat w §3).
+
+## 7. Bloki w działającym świecie (R9-3)
+
+Zachowanie sadzonek, liści, borówek i siekiery jest w czystym module `pf-horizon-place/src/live.rs` nad cechą
+`LiveLevel`, która mówi nazwami bloków i właściwościami (bez identyfikatorów stanu gry), i jest testowane na
+poziomie trzymanym w mapie. Po stronie gry części bloków (`BlockPart`) tylko podają mu poziom z haka.

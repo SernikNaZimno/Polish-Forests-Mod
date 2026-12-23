@@ -3,78 +3,103 @@
 Grę, launcher, logowanie i zgodę na kod natywny obsługuje wyłącznie użytkownik. Agent niczego tu nie uruchamia
 (dokumentacja Horizon: „trusting native code is the player's decision, never an agent's”).
 
-## 1. Miejsce na dysku
+## 1. Wersja Horizon i instancja
 
-Pierwsza budowa natywna według pomiarów Horizon (docs/native-mods.md, „Cache and disk”): narzędzia Rust launchera
-ok. 1,7 GB, `native/target/` ok. 2 GB, do tego źródła Horizon, skrzynki crates.io, zainstalowana gra i jej zasoby.
-Zalecane: **co najmniej 20 GB wolnego** na dysku, na którym launcher trzyma swoje pliki, przed pierwszą budową.
-Nasze własne pliki budowy w `rust/target` i `rust/.horizon-target` (ok. 7 GB, na D:) można w razie potrzeby usunąć,
-odtworzą się przy następnej kompilacji.
+Mod jest zrobiony dla **`nightly-2026-12-06-11cd443`** (commit `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), czyli
+wersji zainstalowanej i wybranej w Twoim launcherze. Pakiet przypina dokładnie ten commit.
 
-## 2. Wersja Horizon: ważne
-
-Mod natywny przypina dokładnie jeden commit Horizon. Launcher buduje go na **commicie oficjalnego Nightly lub
-wydania** (Nightly mają tagi `nightly-source/<data>-<skrót>`). Obecne przypięcie D-RH5 (fork `62e533e`) to commit
-scalenia z forka, którego w oficjalnych źródłach najpewniej nie ma, więc launcher może go nie znaleźć.
-
-Dlatego kolejność jest taka:
-
-1. Zainstaluj launcher Horizon i najnowszy Nightly (`horizon-launcher install`, `horizon-launcher versions`
-   pokazuje wersje).
-2. Podaj w czacie nazwę Nightly i jego commit (widać je w launcherze i w `horizon-launcher versions`).
-3. Przepnę pakiet na ten commit, pobiorę jego źródła do `rust/.horizon` i sprawdzę adapter od nowa
-   (`stage-check.sh`). Dopiero wtedy budowa ma sens.
-
-Awaryjnie `native-build --ignore-pins` buduje na commicie zainstalowanej wersji bez przepinania, ale wstrzyknięcie
-do generatora może się wtedy nie nałożyć.
-
-## 3. Mod treści (bloki, tekstury)
-
-Z katalogu `rust/`:
+Instancji „Modded horizon” (na `nightly-2026-11-22-f1bb66f`, z innym modem) nie zmieniamy. Polish Forests dostaje
+**osobną instancję**:
 
 ```
-cargo run -p pf-content -- build --repo .. --vanilla-jar <ścieżka do Twojego minecraft-client.jar 26.3>
+horizon-launcher instance create "Polish Forests"
 ```
 
-Wynik: `rust/target/horizon-mod/polishforests.hmod`, do skopiowania do `horizon-mods/` instancji. Z flagą
-`--vanilla-jar` mod zawiera tekstury wyliczone z Twoich plików Minecrafta: tylko do własnego użytku, nie
-rozpowszechniać. Szczegóły i lista do sprawdzenia: `01-mod-tresci.md`.
-
-## 4. Mod natywny (generator świata)
-
-Po przepięciu (punkt 2): `rust/crates/pf-horizon/pack.py` składa moduł, a pakiet leży w `rust/horizon-bundle/`.
-Budowa (uruchamiasz sam):
-
 ```
-horizon-launcher native-build <ścieżka do rust/horizon-bundle> --trust-native-code
+horizon-launcher instance version "Polish Forests" nightly-2026-12-06-11cd443
 ```
 
-Pierwsza budowa to cała gra (kilka do kilkunastu minut). Błąd budowy wklej w czacie: część nazw pól w
-`horizon-mixin.toml` jest zgadnięta (opis narzędzia horizon-mixins nie jest w źródłach), więc pierwsza próba
-najpewniej coś poprawi.
+To samo da się zrobić w oknie launchera (nowa instancja, wybór wersji).
+
+## 2. Miejsce na dysku
+
+W tej wersji Horizon gra nie jest przebudowywana: launcher kompiluje sam mod obok gotowej gry. Nasz pakiet używa
+tylko API modów, więc launcher pobiera dwie małe części SDK (`runtime` i `api`, razem kilkadziesiąt MB) i, jeśli
+jeszcze ich nie ma, własne narzędzia Rust (ok. 1,7 GB). Przy drugim modzie natywnym na tym komputerze narzędzia
+najpewniej już są.
+
+Nasze pliki budowy w `rust/target` i `rust/.horizon-target` (kilka GB na D:) można usuwać, odtworzą się.
+
+## 3. Folder moda
+
+Jeden folder zawiera wszystko: bloki i tekstury, dane świata (typy świata, biomy) i kod. Z katalogu `rust/`:
+
+```
+cargo run -p pf-content --release -- build --repo .. --native --vanilla-jar <ścieżka do Twojego minecraft-client.jar 26.3>
+```
+
+Wynik: folder `rust/target/horizon-mod/polishforests/` (`horizon-mod.toml`, `Cargo.toml`, `src/`, `assets/`,
+`data/`) i raport `rust/target/horizon-mod/pf-content-report.md`.
+
+- Z flagą `--vanilla-jar` folder zawiera tekstury drewna wyliczone z Twoich plików Minecrafta (drzwi, klapy,
+  znaki, półki). Taki folder jest **tylko do własnego użytku**: nie wysyłaj go nikomu i nie publikuj.
+- Bez tej flagi mod też działa, ale te tekstury będą brakujące (fioletowo-czarne).
+- Szczegóły części z blokami: `01-mod-tresci.md`.
+
+## 4. Budowa i start (uruchamiasz sam)
+
+```
+horizon-launcher native-build "<pełna ścieżka do rust\target\horizon-mod\polishforests>" --instance "Polish Forests" --trust-native-code
+```
+
+Flaga `--trust-native-code` oznacza Twoją zgodę na uruchomienie kodu moda z Twoimi uprawnieniami. Tej decyzji
+agent nie podejmuje i tego polecenia nie uruchamia.
+
+Potem gra z tej instancji:
+
+```
+horizon-launcher play --instance "Polish Forests"
+```
+
+Jeśli budowa albo start się nie powiedzie, wklej w czacie komunikat launchera albo końcówkę logu. Kod był
+sprawdzany tylko kontrolą typów względem API tej wersji Horizon (`rust/crates/pf-horizon-mod/check-package.sh`),
+nigdy w grze, więc pierwsza próba najpewniej coś pokaże.
+
+Po każdej zmianie w repozytorium: punkt 3 i 4 od nowa.
 
 ## 5. Co sprawdzić w grze
 
 Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wystarczy „działa” albo opis, co widać
-(zrzut ekranu, linia z logu). Opis każdej funkcji i znane różnice wobec Javy: `02-adapter.md` (numer sekcji w nawiasie).
+(zrzut ekranu, linia z logu). Opis funkcji i znane różnice wobec Javy: `02-adapter.md` (numer sekcji w nawiasie;
+to projekt starszej warstwy, ale zachowania są te same). Co jest zrobione inaczej w tej wersji Horizon:
+`04-nightly-nowy-model.md`.
+
+Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma jak sprawdzić.
 
 **A. Start i tworzenie świata**
 
-- Gra startuje z modem treści i modem natywnym, w logu nie ma błędów `Polish Forests: ...`.
-- W wyborze typu świata są trzy typy: *Poland*, *Poland (Gameplay Scale)* i *Default + Polish Forests* (§13, §27).
-- Plik `config/polishforests-common.toml` powstaje przy pierwszym starcie. Zmiana opcji przed utworzeniem świata
-  zmienia nowy świat, a istniejącego nie rusza (§22).
+- Gra startuje z modem. Jeśli launcher albo gra odrzuca mod, potrzebny jest dokładny komunikat (np. „requested
+  unknown block ...” oznacza nazwę bloku, której gra nie zna).
+- W wyborze typu świata są dwa typy moda: *Poland (1:1 Scale)* i *Poland (Gameplay Scale)*.
+  Typu *Default + Polish Forests* w tej wersji jeszcze nie ma (punkt G).
+- Świat *Poland (Gameplay Scale)* się tworzy i gracz staje na lądzie, nie w morzu.
+- Jeśli świat się nie otwiera z komunikatem o cechach, których gra nie umie postawić („asks for features the
+  game cannot place”), potrzebna jest nazwa cechy z komunikatu.
 
 **B. Świat *Poland (Gameplay Scale)*: teren**
 
 - Teren, gleby, rzeki i jeziora, wybrzeże. Tatry sięgają powyżej Y 319 i mają wodospady (§13).
 - Drzewostany różnych siedlisk, runo, martwe drewno, korzenie, mrowiska, głazy narzutowe (§10, §16).
 - Śnieg i lód na wierzchu w górach (§14). F3 pokazuje biomy `polishforests:...` (§15).
-- Jaskinie, rudy i biomy jaskiniowe, gdy `caves` jest włączone (§17, §20).
-- Struktury wanilii (wioski, kopalnie): czy nie wiszą i nie są zasypane (§21, §29).
-- Daleki teren (poza zasięgiem chunków) wygląda jak Polska, nie jak świat wanilii, a komendy i fauna działają także
-  po dłuższym locie (§29).
-- Po *Re-Create* świata typ świata to nadal *Poland* (§29).
+- Rudy, geody i lochy pod ziemią są (stawia je gra z list biomów). Jaskiń szumowych pod lądem w tej wersji nie
+  ma: to znana strata (`04-nightly-nowy-model.md` §3).
+- Struktury wanilii (wioski, kopalnie): czy stoją na ziemi. Grunt pod nimi nie jest już wyrównywany, a drzewa
+  mogą rosnąć w obrysie wioski: opisz, jak to wygląda.
+- Daleki teren (poza zasięgiem chunków): w tej wersji generator moda nie daje dalekiego terenu, więc horyzont
+  może być pusty albo inny niż blisko. Opisz, co widać.
+- Granice chunków: czy korony drzew przechodzą przez granicę bez ucięcia i czy nie ma pustych pasów.
+- Wydajność: czy teren ładuje się płynnie przy locie (każdy chunk liczy plan dziewięciu chunków).
+- Po *Re-Create* świata typ świata to nadal *Poland*.
 - Bloki moda mają tekstury (z `--vanilla-jar` także drzwi, klapy, znaki, półki).
 
 **C. Bloki w grze (§25)**
@@ -190,6 +215,9 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
 - Z otwartym F3 w lewym dolnym rogu jest linia siedliska.
 
 **G. Świat *Default + Polish Forests* (§27, §28)**
+
+W tej wersji Horizon ten typ świata nie jest jeszcze przeniesiony (publiczne API nie pozwala podmienić lasów
+wanilii tylko w jednym typie świata; `04-nightly-nowy-model.md` §8). Poniższe punkty dotyczą stanu docelowego.
 
 - Teren wanilii, a w miejscu lasów wanilii siedliska i drzewostany moda.
 - `/polishforests here` i `find` działają, fauna i dźwięk lasu też. Linii siedliska w F3 tu nie ma (jak w Javie).
