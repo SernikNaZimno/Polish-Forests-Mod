@@ -11,13 +11,15 @@
 //! - [`pick_berries`]: a hand picks the bilberries.
 //!
 //! Blocks are named here ([`BlockKey`]: a name and properties), so nothing depends on the game's state ids and the
-//! whole behaviour runs in tests over a level kept in a map.
+//! whole behaviour runs in tests over a level kept in a map. The game side turns its states into names through
+//! their state strings ([`parse_state`]).
 
 use super::blocks::BlockKey;
 use super::blocks_behavior::{bool_property, leaves, plants, sapling, trunk};
 use super::decoration::{ObjectWorld, Probe};
 use super::random::WorldgenRandom;
 use super::season::{self, calendar::SeasonState, random::XoroshiroSource};
+use std::borrow::Cow;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
@@ -47,6 +49,29 @@ pub trait LiveLevel {
     fn schedule(&mut self, pos: [i32; 3], block: &str, delay: i32) -> bool;
     /// Drops the block's loot and removes it without break effects (the game's own leaf decay).
     fn destroy(&mut self, pos: [i32; 3]) -> bool;
+}
+
+/// The block of a state string as the game prints it (`BlockStateParser.serialize`: `name[key=value,...]`, the name
+/// alone for a block without properties), which is also what [`BlockKey`]'s `Display` writes. `None` for a text
+/// that is not one.
+pub fn parse_state(text: &str) -> Option<BlockKey> {
+    let (name, properties) = match text.split_once('[') {
+        None => (text, ""),
+        Some((name, rest)) => (name, rest.strip_suffix(']')?),
+    };
+    let plain = |part: &str| !part.is_empty() && !part.contains(|c: char| c.is_whitespace() || "[]=,".contains(c));
+    if !plain(name) {
+        return None;
+    }
+    let mut key = BlockKey::of(name);
+    for pair in properties.split(',').filter(|pair| !pair.is_empty()) {
+        let (property, value) = pair.split_once('=')?;
+        if !plain(property) || !plain(value) {
+            return None;
+        }
+        key = key.with_owned(Cow::Owned(property.to_owned()), value.to_owned());
+    }
+    Some(key)
 }
 
 /// A block outside the loaded chunks: the behaviour stops (as a world read that fails).
@@ -355,6 +380,21 @@ mod tests {
     }
 
     const AT: [i32; 3] = [10, 70, -4];
+
+    #[test]
+    fn a_state_string_is_the_block_it_prints() {
+        let leaf = BlockKey::of("polishforests:oak_leaves").with("distance", 7).with("persistent", false).with("waterlogged", false);
+        assert_eq!(parse_state("polishforests:oak_leaves[distance=7,persistent=false,waterlogged=false]"), Some(leaf.clone()));
+        // The properties are kept sorted, so the order of the text does not matter, and the key prints the same text.
+        assert_eq!(parse_state("polishforests:oak_leaves[waterlogged=false,distance=7,persistent=false]"), Some(leaf.clone()));
+        assert_eq!(parse_state(&leaf.to_string()), Some(leaf));
+        assert_eq!(parse_state("minecraft:air"), Some(BlockKey::of("minecraft:air")));
+        assert_eq!(parse_state("minecraft:air[]"), Some(BlockKey::of("minecraft:air")));
+        for broken in ["", "[a=b]", "minecraft:stone[", "minecraft:stone[a]", "minecraft:stone[a=]", "minecraft:stone[=b]", "a b", "minecraft:stone[a=b]x"] {
+            assert_eq!(parse_state(broken), None, "{broken:?}");
+        }
+    }
+
 
     #[test]
     fn a_hand_picks_the_bilberries_once() {

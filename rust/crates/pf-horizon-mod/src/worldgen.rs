@@ -132,7 +132,13 @@ struct Terrain {
 
 impl Terrain {
     fn value(&self, top: i32, y: i32) -> f32 {
-        if self.surface { top as f32 } else { mod_preset::density(top, y) }
+        if self.surface {
+            // Kept inside `range`: the game stops on a value outside the range a function declares.
+            let v = self.scale.vertical();
+            top.clamp(v.min_y(), v.max_y()) as f32
+        } else {
+            mod_preset::density(top, y)
+        }
     }
 }
 

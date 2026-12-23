@@ -51,6 +51,11 @@ pub fn request(registrar: &mut dyn Registrar) {
     let _ = REQUESTED.set(Arc::new(table));
 }
 
+/// The key of a block requested at registration.
+pub fn requested(name: &str) -> Option<BlockKey> {
+    REQUESTED.get()?.get(name).copied()
+}
+
 /// Reads every block of the completed registry (the server is about to start, nothing is generated yet).
 pub fn resolve(host: &mut dyn ServerHost) {
     let mut table = Table::new();
