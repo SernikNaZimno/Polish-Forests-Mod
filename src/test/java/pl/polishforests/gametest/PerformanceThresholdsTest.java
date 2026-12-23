@@ -156,6 +156,17 @@ class PerformanceThresholdsTest {
 		normStaysFailBelowTheThreshold(judgeCollective(Path.of("docs/wycinek/op2/ab_op2.md"), Path.of("build/ab/verdicts_op2.md"), 0));
 	}
 
+	/**
+	 * A/B nr 1 of the 1.1 plan ({@code docs/05} section 5.4): the tables of both sessions together
+	 * ({@code docs/wycinek/v11/ab_v11.md}, 12 rounds of {@code load}, 8 with caves, 8 of the stages) are complete without
+	 * FPS rows (A/B nr 1 has no flights), the DR-R section names no metric, and the verdict section is the one the
+	 * thresholds give ({@code build/ab/verdicts_v11.md}). The norm is not loosened: every site below 0.70 stays {@code FAIL}.
+	 */
+	@Test
+	void theRunOfAbNr1IsJudged() throws IOException {
+		normStaysFailBelowTheThreshold(judgeCollective(Path.of("docs/wycinek/v11/ab_v11.md"), Path.of("build/ab/verdicts_v11.md"), 0));
+	}
+
 	/** Every forest-norm row below 0.70 (except the accepted 0.698 of the REAL beech site) is {@code FAIL}. */
 	private static void normStaysFailBelowTheThreshold(List<Result> results) {
 		for (Result r : results) {

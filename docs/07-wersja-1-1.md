@@ -403,3 +403,40 @@ DRG nie powstał (bramka DR3 PASS w nocy N1, I.34 N1-b) — bez karty `slice` i 
 **Zmiany w zamknięciu:** `CHANGELOG.md` (punkt W1S bez komentarza), `docs/04` (DP-212, DP-238, DP-245, DP-270 z adnotacją etapu 2; nowe DP-280 … DP-282), `docs/00` I.39, `docs/mapa-testow.md` pkt 12e i `tools/dev/test_plan.py` (czasy części `fauna`, filtr `squirrel`), BRIEF. Kod bez zmian od `ba9fa07` (pełny `run-tests test` PASS na tym kodzie; potem tylko dokumenty i komentarze).
 
 **Otwarte po Q4:** A/B nr 1 (dwie noce, od 16/17.12) i decyzja DR-R; DP-238, DP-280 … DP-282 (tor HG); DP-275 … DP-279 (W1S2, H2) do kroku porządkowego; koszt opcji gleb W1 (DP-276, przebieg kontrolny W1 w A/B tylko z opcją wł.); paczka dev 3 (W1 z glebami, agresja po H2) — lista `.dev-handoff/sprawdz/Q4.md` gotowa, paczka do zbudowania przy następnej partii INT; H2-a … H2-d, W1S2-a … W1S2-e, WY1-a/b, Q4-a … Q4-l do CP-M3-1; rc.1 po A/B.
+
+## Stan po A/B nr 1 (przebiegi: noce 21/22 i 22/23.12; ocena INT 2026-12-23 rano, dzień 14 planu)
+
+Pomiar według `docs/05` §5.2–5.4 i §5 tego planu. Kod 1.1 = `44f7b09` (zamknięcie partii Q4, worktree `pl-ab1`), baza M2 = `pl-m2-baseline` przy `858965f` z łatką uprzęży FA10-f, 1.0.0 = `d5861b8` (worktree `pl-pre-v11`, tylko etapy); pliki uprzęży 1.0 = 1.1 (`cmp`). Sterownik `handoff/v11/INT/AB1/run_ab_v11.sh` (każde wywołanie Gradle przez `slot.sh run quiet`), na sesję: `load` bez jaskiń 6 rund ABBA, z jaskiniami 4, `stages` 4 (M2 → 1.0 → 1.1, potem odwrotnie), przebieg kontrolny W1 1. Wyniki: `handoff/v11/INT/AB1/results.md`, logi `ab_s1/`, `ab_s2/`, porównanie obu sesji `ab1_compare.md`. Tabele: **`docs/wycinek/v11/ab_v11.md`** (obie sesje razem, z sekcją reguły DR-R i werdyktami) i `docs/wycinek/v11/stages_v11_vs_v10.md` (etapy 1.1 wobec 1.0.0). Test `PerformanceThresholdsTest.theRunOfAbNr1IsJudged` pilnuje kompletności tabel (16 + 16 wierszy, 0 FPS, 3 × 20 etapów), sekcji werdyktów równej progom i `FAIL` każdego miejsca pod 0,70 (PASS, slot `light`).
+
+**Sesje i czekanie:**
+
+| | Sesja 1 | Sesja 2 |
+|---|---|---|
+| przebiegi z wynikiem | 33 / 33 (`ALL DONE` 2026-12-23 03:26:26) | 33 / 33 (`ALL DONE` 07:07:22) |
+| czas przebiegów | 2026-12-21 23:01 … 12-23 03:26 (ważne pary `load` z nocy 22/23.12) | 2026-12-23 03:28 … 07:07 |
+| czekanie na ciszę i grę (`runs.txt`) | 2301 s | 437 s |
+| przebiegi zakłócone (powtórzone, poza tabelami) | 3 | 0 |
+
+- **Noce bez pomiaru:** 16/17 i 17/18.12 — emulator Androida innej pracy blokował próbnik ciszy od 23:00 do 8:00 (`DEADLINE` przed pierwszym przebiegiem); noce 18/19 … 20/21.12 bez sterownika (wystartował ponownie po restarcie komputera 21.12 ok. 22:30); 21/22.12 — `load_r1_base` ważny, potem `load_r1_head` `exit=1` (11 z 16 linii, `STALL` 120 s przy tworzeniu drugiego świata w czasie wczytywania modelu Ollamy; od 23:28 próbnik liczy wczytany `llama-server` jako brak ciszy), powtórka w czasie obcego buildu Gradle (ok. 8,5 rdzenia) przeniesiona do `disturbed/`, o 8:00 `DEADLINE`. Noc 22/23.12 należała do pomiaru (`docs/00` I.40 AB1-a) i wystarczyła na resztę sesji 1 i całą sesję 2.
+- **Przebiegi zakłócone** (`ab_s1/disturbed/`, `ab_s1/failed/`): `load_r1_head` z 21.12 (obcy Gradle), `load_r1_base` z 21.12 (połowy pary z dwóch nocy, obcy generator map; I.40 AB1-c), `stages_r2_head` 02:33 (próbnik przy starcie: `java.exe` bez wiersza poleceń, dziecko demona Gradle 9.7.1 — najpewniej własny klient testu, DP-211). Wszystkie powtórzone w tej samej nocy, sesja 2 bez alarmu.
+
+**Werdykty progów (`PerformanceThresholds`, progi bez zmian, mediany obu sesji):**
+
+| Miara | PASS | FAIL | Liczby |
+|---|---|---|---|
+| norma lasu bez jaskiń (≥ 0,70 × M2) | 14 | **2** | min / mediana / max 0,689 / 0,735 / 0,780 (OP2 w jednej wolniejszej sesji: 0,672 / 0,713 / 0,752); **FAIL: REAL `lowland_beech_1` 0,691** (przyjęte w G.57 0,698 nie obejmuje niższej wartości) i **GAMEPLAY `oak_hornbeam_1` 0,689**; cel 0,75 w 5 z 16 miejsc |
+| strażnik z jaskiniami | 16 | 0 | najbliżej progu GAMEPLAY `montane_spruce_1` 0,454 (próg górski 0,45), REAL `upland_fir_1` 0,385 (0,35), REAL `fresh_pine_1` 0,416 (0,40) |
+| FEATURES (≤ 2,0 × i ≤ 10 ms) | 20 | 0 | najwyżej 7,92 ms (GAMEPLAY D `oak_hornbeam_2`), iloraz najwyżej 1,707 |
+| LIGHT (≤ 1,75 × i ≤ 12 ms) | 20 | 0 | najwyżej 9,73 ms i 1,454 × (REAL `oak_hornbeam_1`) |
+| cały chunk (≤ 48 ms) | 20 | 0 | najwyżej 24,35 ms (GAMEPLAY D `oak_hornbeam_2`) |
+| FPS, MSPT fauny | — | — | nie w A/B nr 1 (są w A/B nr 2) |
+
+**Etapy 1.1 wobec 1.0.0** (te same sesje, 8 rund, `stages_v11_vs_v10.md`): FEATURES 0,925–1,044 (mediana 1,001), LIGHT 0,924–1,056 (1,003), cały chunk 0,946–1,046 (1,001; Δ −1,37 … +0,89 ms na chunk). Kroki DR2, DR3, DR4R, W1S2 nie zmieniły kosztu etapów w 20 obszarach wycinka w granicach rozrzutu (łęg DR2 jest poza zestawem obszarów, uprawy i młodniki DR3 to 12% wydzieleń gospodarczych).
+
+**Reguła DR-R (`docs/05` §5.3) — WCHODZI.** Mediana ilorazów 1.1 / M2 z 12 par rund obu sesji (tabela w `ab_v11.md`): < 0,70 w 2 miejscach (REAL `lowland_beech_1` 0,693, GAMEPLAY `oak_hornbeam_1` 0,685), < 0,71 w 4 miejscach (do tego GAMEPLAY `fresh_pine_1` 0,700 i `alder_carr_1` 0,705) — spełnione oba warunki reguły (≥ 1 miejsce < 0,70; ≥ 3 miejsca < 0,71). Mediana wszystkich miejsc 0,739. Oba miejsca pod 0,70 spełniają też warunek trzeciej sesji z §5.4 (0,68–0,72, mediany sesji 0,710 / 0,671 i 0,676 / 0,715), ale trzeciej sesji nie zlecono (`docs/00` I.41 AB1-g): reguła DR-R liczy 12 par z dwóch sesji, a normę po DR-R ocenia jego sesja `load` i A/B nr 2.
+
+**W1** (raport bez progu, M3-19; opcja gleb W1 wł., „Default + Polish Forests” wobec Default z tą samą paczką): sesja 1 `w1_plains` 1,020, `w1_oak_hornbeam` 1,103; sesja 2 0,898 i 0,966 (36,5 / 40,7 i 37,5 / 38,8 chunku/s). Po jednym przebiegu na sesję, rozrzut ok. ±0,1 — bez wniosku o koszcie; DP-276 (porównanie opcji wł./wył.) zostaje otwarte.
+
+**Tatry** (KT-6, opis): bez jaskiń 118–190 chunków/s, z jaskiniami 57–85; koszt jaskiń 5,3–9,5 ms na chunk.
+
+**Co dalej:** DR-R (OP3: szybszy kształt drzewa bez zmiany świata, `docs/05` „DR-R”, 2–3 dni pracy + bramka ABBA i jedna sesja `load`, ok. 4 h nocą) w torze DR **przed rc.1**; potem rc.1 i CP-M3-1 (harmonogram §4 przesuwa się o ok. 4–5 dni: przerwa 12–16.12 i trzy noce bez pomiaru). Norma wraca do oceny dopiero w A/B nr 2 (dwie sesje). W tym kroku kod gry bez zmian (nowy test JUnit i dokumenty).
