@@ -152,7 +152,8 @@ ma typów żywych bytów, więc użycie jaja obsługuje mod natywny (bez niego j
 
 Pominięte wejścia (szczegóły w raporcie): `worldgen` i tagi biomów (R5), `sereneseasons` (obca przestrzeń nazw),
 atlasy `derived_*` (kod klienta Javy), GeckoLib i tekstury bytów (R7), cząstki, ikony Fabric, typy wymiarów, wariant
-żaby.
+żaby (Horizon go nie czyta; żabę trawną robi mod natywny, `02-adapter.md` sekcja 35, a jej tekstura idzie z
+`textures/entity`).
 
 ## Jak wypróbować w Horizon (robi to użytkownik)
 

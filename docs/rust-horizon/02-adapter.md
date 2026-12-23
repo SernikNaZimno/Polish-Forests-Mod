@@ -620,8 +620,8 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
   - role i cechy grup (matka, młode, samotny odyniec, ciemna wiewiórka, wiewiórka jedząca szyszki);
   - sarna i dzik: pełny umysł Javy i ruch po ścieżkach (sekcja 30); sójka: pełny umysł Javy i własny lot
     (sekcja 32);
-  - wiewiórka: uproszczony rytm doby, czyli akcja odcinka (żer, odpoczynek, ruch) losowana z harmonogramu gatunku
-    o tej godzinie;
+  - wiewiórka: do R7-3c uproszczony rytm doby, czyli akcja odcinka (żer, odpoczynek, ruch) losowana
+    z harmonogramu gatunku o tej godzinie; od R7-3c pełny umysł Javy i tryb drzewa (sekcja 34);
   - ucieczka przed graczem w odległości ucieczki albo po alarmie o sile ucieczki;
   - szczek sarny i prychnięcie dzika na początku ucieczki, z alarmem, który słyszą inne zwierzęta (skrzek sójki na
     początku ucieczki zniknął w R7-3b: Java go nie ma, sójka skrzeczy na widok biegnącego gracza, sekcja 32);
@@ -632,18 +632,19 @@ Bez Serene Seasons pora roku nie zmienia temperatury.
 - Przełączniki `forest_fauna` i `boar_rooting` w `config/polishforests-common.toml` (`customize`, `fauna_config.rs`)
   zastępują reguły gry. Spawn wymaga też `spawn_mobs`, buchtowanie `mob_griefing`.
 - Przybliżenia i braki, z ograniczeń Horizon:
-  - wiewiórka: ucieczka to pchanie ciała od zagrożenia co tick (skok, gdy stoi); poza ucieczką jej ciało chodzi
-    samo jak królik wanilii (sarna i dzik już nie, sekcja 30; sójka już nie, sekcja 32);
-  - nie ma trybu drzewa wiewiórki (trasy lotu i ukrywanie żołędzi sójki: sekcja 32);
+  - wiewiórka (do R7-3c; teraz sekcja 34): ucieczka to pchanie ciała od zagrożenia co tick (skok, gdy stoi); poza
+    ucieczką jej ciało chodzi samo jak królik wanilii (sarna i dzik już nie, sekcja 30; sójka już nie, sekcja 32);
+  - nie było trybu drzewa wiewiórki (jest od R7-3c, sekcja 34; trasy lotu i ukrywanie żołędzi sójki: sekcja 32);
   - nie ma płynnego przejścia między animacjami ani obrotu głowy (jak w Javie);
   - młode rosną jak wanilii (20 minut), jak w Javie;
-  - wiewiórka: łup wanilii (królik), bez dźwięku rany i śmierci, bo ciało jest ciche (sarna i dzik: sekcja 30;
-    sójka: sekcja 32);
+  - wiewiórka (do R7-3c; teraz sekcja 34): łup wanilii (królik), bez dźwięku rany i śmierci, bo ciało jest ciche
+    (sarna i dzik: sekcja 30; sójka: sekcja 32);
   - przedmiot w ręce gracza nie dociera do ciała wanilii: nie ma dojenia, siodłania, rozmnażania ani oswajania
     (sekcja 29);
-  - kolizja bloków w zapytaniach świata to obrys bloku (pomocniki nie czytają kształtu kolizji);
+  - kolizja bloków w zapytaniach świata to obrys bloku (od R7-3c pytanie o wolne pudło czyta kształt kolizji z gry,
+    sekcja 34);
   - każde zwierzę ma własny `JavaRandom`, nie losowanie poziomu;
-  - żaby: zostają żabami wanilii, bo paczka treści nie niesie wariantu żaby moda;
+  - żaby: od R7-3d żaba trawna i spawner żab działają, wariant jest nazwą moba (sekcja 35);
   - zmiana nazwy dociera do gości LAN przez `needs_sync` (sprawdzone w źródłach Horizon, nie w grze).
 - Niesprawdzone bez gry: wszystko powyżej działa tylko po kontroli typów (`stage-check-client.sh`) i testach
   `pf-horizon-place`.
@@ -1055,7 +1056,7 @@ zostaje jak w sekcji 26.
     następnej ciało spada tak, jak pozwala gra.
   - `Command::Place { id, at }`: ciało w miejscu `at`, prędkość zero. Poprzednia pozycja zostaje, więc klient rysuje
     ostatni krok lotu, a nie skok.
-  - `Push` zostaje tylko dla wiewiórki.
+  - `Push` zostaje tylko dla wiewiórki (do R7-3c; potem nie wysyła go żaden umysł, sekcja 34).
   - `FaunaWorld::sight_clear(from, to)`: linia wzroku. W grze to `MobWorld::line_of_sight` Horizon (promień po
     kształtach kolizji, do 128 bloków), w testach próbkowanie co 0,2 bloku.
   - `MindFacts.jay` (`JayFacts`): czy leci trasą, czy niesie żołądź, czy siedzi na gałęzi; czyta to spis.
@@ -1098,7 +1099,8 @@ zostaje jak w sekcji 26.
 - **Różnice wobec Javy:**
   - Kolizje w planie trasy liczą bloki, nie kształty: cienki pień albo gałąź moda zajmuje w planie cały blok
     (`World::box_blocked`, jak w R7-3a). Sójka omija je szerzej niż w Javie i rzadziej znajduje trasę w gęstych
-    koronach. Sam ruch ciała używa prawdziwych kolizji gry.
+    koronach. Sam ruch ciała używa prawdziwych kolizji gry. (Zniesione w R7-3c: `box_blocked` czyta kształt kolizji
+    z gry, sekcja 34.)
   - Sójka, której lot skończył się w powietrzu (albo wczytana w locie), opada wolniej niż w Javie: ciało papugi
     hamuje spadanie (`calculate_flapping`, prędkość pionowa × 0,6 co tick). Rysowana jest wtedy w locie, w Javie
     w animacji naziemnej.
@@ -1167,4 +1169,222 @@ gry.
   - Dozownik siodłał dzika, po czym pusta ręka pozwalała go dosiąść. `own_body` zdejmuje siodło (siodło przepada).
 - **Drobne:** `minds.retain` używa zbioru zamiast listy.
 - **Zostaje do sprawdzenia w grze:** jajo użyte na płocie stawia zwierzę na wysokości bloku, nie na jego czubku;
-  wiewiórka poza zasięgiem tickowania bytów nadal dostaje pchnięcia (etap R7-3c zastąpi je własnym umysłem).
+  wiewiórka poza zasięgiem tickowania bytów nadal dostaje pchnięcia (etap R7-3c zastąpił je własnym umysłem,
+  sekcja 34: wiewiórka poza zasięgiem czeka).
+
+## 34. R7-3c: wiewiórka żyje własnym umysłem i chodzi po drzewach
+
+Do R7-3b wiewiórka była królikiem wanilii, którego mod w ucieczce pchał od zagrożenia. Teraz jej ciałem rządzi
+`SquirrelMind` Javy, a po drzewach porusza się trybem drzewa Javy (`TreeMotion`): bieg do pnia, wspinaczka,
+zejście głową w dół, obejście pnia, skok na sąsiednie drzewo. Żadne zwierzę moda nie jest już pchane.
+
+- **Jak ciało trzyma się pnia** (wybór drogi):
+  - Fizyka i nawigacja gry nie znają wspinaczki. W Javie wiewiórka w trybie drzewa ma `noPhysics`, puste `travel`
+    i co tick dostaje pozycję (`setPos`) od `TreeMotion`.
+  - Port robi to dwiema komendami co tick, dopóki trwa tryb drzewa: `Command::Place { at }` (pozycja) i
+    `Command::Fly { velocity: 0, yaw }` (prędkość zero i obrót). Ciało nie dostaje `no_gravity`: to pole idzie do
+    zapisu, a tryb drzewa nie jest zapisywany.
+  - Ślad w Horizon (62e533e): hak `level_tick_post` biegnie po tickach mobów. W następnym ticku `travel` przesuwa
+    ciało o `m.velocity`, czyli o zero, i dopiero potem dolicza grawitację do prędkości. Tę prędkość zeruje następne
+    `Fly`, zanim ciało się o nią przesunie. Ciało stoi więc tam, gdzie je postawiono.
+  - Umysł pamięta ostatnią nadaną pozycję i obrót (`held`) i w trybie drzewa liczy od niej, nie od migawki ciała.
+    Odrzut po ciosie albo pchnięcie przez inny byt przesuwa ciało najwyżej na jeden tick; następne `Place` je cofa.
+  - Koniec trybu drzewa to jedno `Place` na wolne miejsce, bez `Fly`. Od następnego ticku ciałem rządzi fizyka gry
+    (skok w dół z pnia kończy się więc zwykłym spadkiem albo lądowaniem).
+  - `Place` zeruje drogę spadania i ustawia `needs_sync`, więc pozycja idzie do gości co tick. Poprzednia pozycja
+    zostaje, więc klient rysuje krok, a nie skok.
+- **Ciało jest moda** (`fauna_tick.rs`, `own_squirrel`; co tick, dla każdej wiewiórki):
+  - Cele królika są zdejmowane, gdy tylko są: `ClimbOnTopOfPowderSnow`, `Panic`, `Breed`, `Tempt`, trzy
+    `RabbitAvoidEntityGoal`, `RaidGardenGoal`, `Stroll`, `LookAtPlayer` oraz `MeleeAttack` królika zabójcy. Zostaje
+    `Float` (Java: `FloatToSurfaceOfFluid`). Wiewiórka nie zjada więc marchwi z grządek.
+  - Królik zabójca (wariant 99) nie powstaje sam: ciała są przywoływane bez `finalizeSpawn`. Gdyby komenda nadała
+    ten wariant, pomocnik go zdejmuje: wariant 0, pancerz 0, bez modyfikatora ataku `minecraft:evil`, bez celu ataku
+    i celów namierzania.
+  - Pudło ciała to pudło wiewiórki: 0,4 × 0,45, oczy na 0,35 (królik: 0,49 × 0,6). Jak u sójki, ciało dostaje własną
+    kopię typu moba (`own_type`, wspólne dla sójki i wiewiórki; jedna kopia dla wszystkich wiewiórek).
+  - W tej samej kopii typu są dwa atrybuty Javy, które Horizon trzyma w typie, a nie w atrybutach moba:
+    bezpieczny upadek 40 bloków (`safe_fall_distance`) i wysokość kroku 1 (`step_height`).
+  - Atrybuty Javy (`RedSquirrel.createAttributes`): zdrowie 4, prędkość 0,3, zasięg 16. Kara ścieżki przez wodę −1.
+    Łup: `polishforests:entities/red_squirrel` (nie ma takiej tabeli, więc bez skóry i łapki królika).
+  - Gatunek typu zostaje królikiem. Na nim Horizon opiera chód królika (sterowanie ruchem i skokiem,
+    `mobs/rabbit.rs`), więc ścieżkę z `Command::Walk` wiewiórka pokonuje skokami. Dźwięku skoku królika nie ma, bo
+    ciało jest ciche.
+  - Marchew, złota marchew i mniszek nie docierają do ciała: `fauna_interact.rs` przejmuje każdy przedmiot z listy
+    pokarmów typu (`kind.food`, u królika tag `rabbit_food`).
+- **Tryb drzewa** (`fauna/tree_motion.rs`, port `TreeMotion`; stałe i kolejność sprawdzeń Javy, bez losowań):
+  - Kolejka odcinków: bieg (`RUN`, 0,18 bloku na tick), wspinaczka (`CLIMB`) i zejście (`DESCEND`) z prędkością
+    0,12 albo 0,24 w ucieczce, skok (`LEAP`, 0,32 w poziomie, po paraboli), trzymanie się (`CLING`).
+  - Każdy odcinek jest sprawdzany przy planowaniu co 0,2 bloku i jeszcze raz w każdym ticku: pudło wiewiórki nie
+    może trafić w kolizję żadnego bloku poza liśćmi. Przez liście koron wiewiórka przechodzi.
+  - Wejście na pień z ziemi: bieg albo skok do miejsca przy korze, na wysokości stóp albo do 1,6 bloku wyżej (nad
+    nabiegami korzeniowymi starego drzewa).
+  - Obejście pnia: dwa biegi przez punkt przy narożniku. Skok na inny pień: 1–4 bloki w poziomie, najwyżej 3 bloki
+    w dół i 1 w górę. Skok w dół: gdy zejście jest zablokowane z każdej strony, na wolne miejsce do 1,5 bloku od
+    kory i najwyżej 9 bloków niżej.
+  - Odcinek, którego pudło przestało być wolne, kończy kolejkę: wiewiórka trzyma się tam, gdzie jest, bierze pień
+    obok (`grab`) albo puszcza (`drop`). Tryb drzewa kończy się tylko tam, gdzie pudło jest wolne także od liści.
+  - Nic z trybu drzewa nie jest zapisywane (jak w Javie). Wiewiórka wczytana w powietrzu spada i po 1,5 bloku
+    spadku łapie pień w zasięgu 0,8 bloku (`try_catch`). Wczytana w liściach korony bierze pień obok albo wychodzi
+    na wolne miejsce (`rescue`, co 10 ticków).
+  - Nie przeniesiono liczników testu gry Javy (`CLIMBS`, `LEAPS` i podobnych) ani `setDeltaMovement(krok)` na
+    korze: ciało ma tam prędkość zero.
+- **Umysł** (`think_squirrel`, `SquirrelMind` co 10 ticków na wiewiórkę; podejście do pnia co tick):
+  - Ucieczka: gracz w odległości ucieczki (4 bloki skradający się, 8 idący, 12 biegnący), alarm o sile ucieczki
+    albo cios. Na ziemi biegnie (mnożnik 2,2) do najbliższego pnia w 12 blokach, chętniej nie w stronę zagrożenia,
+    i wspina się z prędkością 0,24 na 5,5–7,5 bloku nad podstawę pnia.
+  - Ucieczka na drzewie: wyżej, aż będzie 4 bloki nad zagrożeniem; gdy wyżej się nie da, na stronę pnia odwróconą
+    od zagrożenia; gdy i to się nie da, skok na pień najdalszy od zagrożenia. Bezpieczna stoi czujnie.
+  - Bez pnia w pobliżu ucieka po ziemi 12 bloków od zagrożenia (mnożnik 2,0), jak inne zwierzęta.
+  - Rytm doby (harmonogram wiewiórki, odcinki po 200–700 ticków): żer na ziemi (6 na 10 żerów) albo w koronie,
+    odpoczynek w koronie, ruch koronami skokami z drzewa na drzewo. Na drzewo idzie spokojnie (mnożnik 1,2) do
+    jednego z najbliższych pni w 12 blokach; poza arealem domowym (40 bloków) wybiera pnie w stronę domu.
+  - Żer na ziemi: postoje z jedzeniem po 40–140 ticków, między nimi przejścia po kilka bloków (mnożnik 1,3) albo
+    wskok na leżącą kłodę. W borach i lasach mieszanych je szyszkę, w pozostałych orzech (kości `food_cone`
+    i `food_nut` modelu).
+  - Zejście: głową w dół po pniu; gdy trzy strony są zablokowane, skok w dół, a po nieudanej próbie 100 ticków
+    przerwy.
+  - Marsz: `MoveToWalkTarget` Javy nie zmienia trwającej ścieżki, gdy nowy cel leży do 2 bloków od poprzedniego.
+    Port robi to samo (`walk_to`). Bieg do pnia trwa najwyżej 240 ticków; pień, którego nie udało się wziąć, jest
+    pomijany przez 200 ticków.
+  - W wodzie: `LeaveWater` prowadzi ją ścieżką na brzeg (prędkość 1,4, co 41 ticków), o ile nie ucieka i nie jest
+    na drzewie.
+  - Kalendarz `PolishAnimal.serverTick`: młode poza sezonem dorasta (wiewiórka nie ma młodych, więc dotyczy to
+    tylko ciała odmłodzonego komendą).
+  - Cios: dźwięk rany wanilii (głośność 1,0) i ucieczka od miejsca ciosu. Śmierć: dźwięk śmierci wanilii, też 1,0.
+    Java nie ma własnych dźwięków wiewiórki. Dźwięk śmierci gra teraz każde zwierzę moda.
+  - Wiewiórka z `NoAI` albo poza zasięgiem tickowania bytów czeka, jak pozostałe zwierzęta. Uwaga z końca sekcji 33
+    (pchnięcia poza zasięgiem tickowania) przestała obowiązywać.
+- **Komendy, migawka i nazwa** (`fauna/live.rs`, `fauna/body.rs`):
+  - `Body.fall_distance`: droga spadania ciała (`Entity.fallDistance`), potrzebna do łapania pnia w locie.
+  - Nazwa ciała dostała szóste pole: rodzaj odcinka trybu drzewa (`RUN`, `CLIMB`, `DESCEND`, `LEAP`, `CLING`).
+    Na ziemi pola nie ma. Java synchronizuje ten rodzaj do klientów; tu niesie go nazwa, jak wariant i akcję.
+  - `Command::Push` zostaje w kodzie, ale żaden umysł go już nie wysyła. Stary uproszczony umysł (`think`,
+    `push_away`, `FLIGHT_PUSH`) został usunięty.
+  - `MindFacts.squirrel` (`SquirrelFacts`): rodzaj odcinka; czyta to spis.
+- **Kolizje z kształtów** (`World::box_blocked` w `fauna_tick.rs`, port `TreeSpace.collision`):
+  - Pytanie „czy pudło trafia w blok” używa teraz kształtu kolizji z gry (`BlockCollisionRegistry::collision_shape`,
+    ten sam, o który gra opiera ruch bytów), a nie całego bloku. Cienki pień i gałąź moda zajmują tyle, ile mają.
+  - Kolejność Javy: chunk niewczytany blokuje; blok z płynem blokuje (także zalane liście); powietrze i, na życzenie,
+    liście są pomijane; reszta blokuje, gdy jej kształt przecina pudło o więcej niż 10⁻⁷.
+  - Zmiana dotyczy też planu lotu sójki (sekcja 32): różnica „kolizje liczą bloki, nie kształty” znika.
+  - Stan bloku bez kształtu w rejestrze kolizji jest liczony po staremu, od czubka kolizji na całą szerokość bloku.
+  - `Block.collision_top` (wysokość stania w zapytaniach umysłów) zostaje przybliżeniem z obrysu.
+- **Rysowanie** (`fauna_draw.rs`, `body::tag_animation`): w trybie drzewa animacja z rodzaju odcinka, jak
+  `RedSquirrel.animate`: `move.hop` w biegu, `move.climb`, `move.descend`, `move.jump`. Gdy wiewiórka trzyma się
+  pnia, `move.climb` stoi na klatce, na której się zatrzymała (`setControllerSpeed(0)`), i rusza dalej od niej.
+  Na ziemi bez zmian: `move.walk` albo `move.hop` w ruchu, inaczej animacja akcji.
+- **Spis** (`/polishforests fauna`): stan wiewiórki z umysłu, jak `RedSquirrel.state`: wspinaczka (w górę i w dół),
+  ruch albo ucieczka w biegu i w skoku, a przy trzymaniu się pnia żer, odpoczynek, czujność albo „na drzewie”.
+- **Różnice wobec Javy:**
+  - Chód po ziemi jest chodem królika Horizon: skoki wzdłuż ścieżki, między nimi postój 10 ticków przy mnożniku
+    prędkości poniżej 2,2 i 3 ticki od 2,2 wzwyż. Wiewiórka Javy idzie ścieżką płynnie. Spokojne dojście do pnia
+    i przejścia przy żerze trwają więc dłużej; czy dojście mieści się w 240 tickach, pokaże dopiero gra.
+  - Lisy, nieoswojone wilki oraz koty i oceloty Horizon polują na króliki po gatunku typu (`mobs/fox.rs`,
+    `mobs/tame.rs`), więc polują też na wiewiórkę. W Javie nic na nią nie poluje. Zatrzymałaby to tylko zmiana
+    gatunku w kopii typu, która wyłączyłaby też chód, zapis i synchronizację królika; nie zrobiono tego.
+  - `isPushable` Javy (fałsz na drzewie) nie ma odpowiednika: byt, który pcha wiewiórkę na pniu, zmienia jej
+    prędkość, a `Fly` ją zeruje co tick.
+  - Odrzut po ciosie na drzewie: ciało może przesunąć się o odrzut na jeden tick, po czym `Place` stawia je
+    z powrotem. W Javie puste `travel` nie przesuwa go wcale.
+  - `Math.cos` i `Math.sin` w `TreeMotion` liczy tu `fdlibm` z `pf-core` (te same wyniki co `StrictMath`; Java
+    może na części procesorów różnić się o ostatni bit).
+  - Umysł i tryb drzewa nie są zapisywane (w Javie też nie): po wczytaniu wiewiórka zaczyna nowy odcinek dnia, a dom
+    to miejsce pierwszego ticku po wczytaniu.
+  - Futro (wariant w nazwie) zmienia się w ticku zmiany pory roku. Java odświeża je w kalendarzu zwierzęcia, co
+    100 ticków.
+  - Wiewiórka wczytana z zapisu przez jeden tick ma pudło i cele królika, zanim pomocnik je zdejmie. Gość LAN widzi
+    pudło trafienia królika (wymiary zmienia tylko gospodarz).
+  - Skala młodego królika w typie nie jest zmieniana (wiewiórka nie ma młodych).
+- **Po przeglądzie (2026-12-23):**
+  - `Command::Fly` i `Command::Place` zerują też cel nawigacji i stan sterowania ruchem (`Operation::Wait`):
+    królik złapany na pniu w połowie skoku nie ustawia już prędkości i nie odtwarza ścieżki.
+  - Znana różnica: ratunek z zajętego miejsca (`TreeStep::Release` poza trybem drzewa) zatrzymuje ścieżkę, w Javie
+    nie. Umysł wysyła chód ponownie w następnym ticku.
+- **Założenia o Horizon bez śladu do końca:**
+  - `travel` królika przesuwa ciało o `m.velocity` przed grawitacją także wtedy, gdy ciało nie stoi na ziemi i ma
+    sterowanie ruchem `Custom` (prześledzone dla `travel_in_air`, nie dla każdej gałęzi kodu królika);
+  - nic poza `travel` nie przesuwa ciała między hakami na tyle, żeby to było widać (pchanie zmienia prędkość);
+  - królik bez ścieżki i bez `on_ground` nie zaczyna skoku (`rabbit::server_ai_step` wymaga `on_ground` i celu
+    sterowania), więc na pniu nie skacze sam;
+  - `m.fall_distance` rośnie o drogę w dół co tick ruchu i zeruje się na ziemi, jak `fallDistance` wanilii;
+    `m.age` to `tickCount`;
+  - liście nie duszą ciała, które w nich siedzi (liście wanilii nie duszą; liści moda nie sprawdzono w danych);
+  - `collision_shape` z `SceneCollisions { subject: None }` daje dla pni moda ten sam kształt, o który opiera się
+    ruch bytów, a pudła z `VoxelShape::boxes()` są względne wobec bloku;
+  - synchronizacja pozycji co tick (`needs_sync` z `Place`) nie obciąża nadmiernie gry LAN przy wielu wiewiórkach;
+  - zawartość tagu `rabbit_food` nie była czytana z danych (zakładamy marchew, złotą marchew i mniszek);
+  - podmiana `Mob.kind` na kopię typu: jak u sójki (sekcja 32).
+- **Czego kontrola typów klienta jeszcze nie widziała:** pomocniki `fauna_tick.rs` i `fauna_draw.rs` kompiluje dopiero
+  `stage-check-client.sh`, a ten po zmianach R7-3c nie był uruchomiony (nocny zakaz ciężkich budów). Pierwszy raz
+  skompilują się wtedy: `m.fall_distance`, `m.extra.variant`, `finalize::remove_modifier` i `Attr::Armor`,
+  `MobType.safe_fall_distance` i `step_height`, `game.collision.collision_shape`,
+  `horizon_client::collisions::SceneCollisions`, `VoxelShape::boxes`, `Aabb::min_position` i `max_position`.
+- Niesprawdzone bez gry: wszystko powyżej działa tylko po testach `pf-horizon-place` i po kontroli typów modułu
+  (`stage-check.sh`). Testy: `fauna::tree_motion` (wejście na pień, wspinaczka i zejście, obejście, skok, skok
+  w dół albo puszczenie pnia, złapanie pnia w spadku, trzymanie się w głębi korony i puszczenie ściętego pnia,
+  blok postawiony na drodze wspinaczki, wskok na leżącą kłodę) i `fauna::live` (ucieczka na pień i na jego
+  drugą stronę, skok na sąsiednie drzewo przed bliskim zagrożeniem, żer na ziemi z wejściem na drzewo i zejściem,
+  ruch koronami skokami, cios i śmierć, ucieczka po ziemi bez drzew, złapanie pnia w powietrzu i wyjście z liści,
+  wyjście z wody, czekanie poza zasięgiem tickowania, `NoAI`), `fauna::body` i `fauna::report` (szóste pole nazwy,
+  animacje i stany trybu drzewa).
+
+## 35. R7-3d: żaba trawna i spawner żab
+
+Java: wariant żaby `polishforests:common_frog` (`frog_variant/common_frog.json`), `FrogSpawner`, `FrogSoundMixin`.
+Czysta logika była już w `fauna/frog.rs`; ten etap podłącza ją do gry. Wszystko bez gry.
+
+- **Wariant jako nazwa.** Horizon 62e533e ma trzy warianty żab wanilii wpisane w kod (`mobs/finalize.rs`
+  `variant_index`, `mobs/render.rs` `climate`) i nie czyta `frog_variant` modów. Żaba trawna to więc żaba wanilii o
+  nazwie `polishforests:common_frog|` (`frog::MARK`). Nazwa jest zapisywana, wysyłana do klientów i nigdy nie jest
+  pokazywana (`fauna_name_tags.rs`), tak jak etykiety zwierząt moda.
+- **Kto zostaje żabą trawną** (`frog_spawned.rs`, hak `mob_spawned`): każda żaba, która pojawia się w biomie z
+  `#polishforests:spawns_common_frog` w overworldzie moda: z listy biomu, z kijanki, z jaja i z polecenia. Siedlisko
+  daje plan świata „Poland”, a w świecie „Default + Polish Forests” biom poziomu. Żaba wczytana z chunkiem zostaje
+  tym, czym była. Hak `entity_join_level` nie nadaje się: Horizon woła go tylko wtedy, gdy załadowany jest mod
+  cechowy (`mod_api::mods()`), a paczka nim nie jest.
+  - Żaby stawiane przy generacji chunka (lista biomu, `spawn_generation_creatures`) idą przez kod wczytywania
+    (`load_mob`) i nie wywołują `mob_spawned`. Dlatego `fauna_tick.rs` `frogs` nazywa żabę bez nazwy stojącą w
+    chunku wygenerowanym w ostatniej minucie (`fauna::in_fresh_chunk`, 1200 ticków od `chunk_load` z `new`).
+  - Żaba, która przy spawnie ma już nazwę (`/summon` z `CustomName`, kijanka nazwana znacznikiem), zostaje żabą
+    wanilii; w Javie wariant nie zależy od nazwy. Nieprześledzone: czy nazwane jajo spawnu nadaje nazwę po haku
+    (wtedy nadpisałoby wariant).
+- **Tekstura** (`frog_skin.rs`, wstrzyknięcie w `mobs::render::body`, przypięte do rewizji): model żaby wanilii z
+  teksturą `polishforests:entity/frog/common_frog` z paczki treści.
+- **Rechot** (`fauna_tick.rs` `frogs`): `MobEvent::Sound` gra tylko dźwięki `minecraft:`, więc zegar odgłosu żaby
+  trawnej prowadzi mod (`frog::croak_due`, reguła `Mob.baseTick`: los z 1000 przeciw zegarowi, po odgłosie przerwa
+  80 ticków, cios cofa zegar). Zegar gry jest trzymany na −1, więc żaba nie wydaje odgłosu wanilii. Pozostałe
+  dźwięki (zranienie, śmierć, krok, jedzenie) zostają z wanilii, jak w Javie. Żaba poza zasięgiem tickowania bytów
+  milczy. Rechot działa w każdym wymiarze (`croaks` biegnie przed sprawdzeniem overworldu). Po ciosie zegar może
+  różnić się od Javy o jeden tick.
+- **Spawner** (`frog::FrogLive::round`, co 400 ticków gry, `floorMod(gameTime + 131, 400) == 0`):
+  - żaby spawnera dalej niż 128 bloków od wszystkich graczy (także widzów) znikają;
+  - od marca do października, przy włączonych `forest_fauna` i `spawn_mobs`, wokół każdego gracza cel to 20 żab na
+    hektar ważonej mokrej powierzchni lasu w promieniu 48 bloków, najwyżej 6; liczą się żaby każdego wariantu w
+    promieniu 64 bloków;
+  - grupa 1–3 żab staje 16–48 bloków od gracza, na kolumnie kraty losowanej według wagi;
+  - żaby spawnera noszą nazwę `polishforests:common_frog|s` (Java: znacznik bytu `polishforests.forest_frog`) i są
+    trwałe (`persistent`), czyli poza licznikami mobów gry (Java: `MobPersistenceMixin`).
+- **Test:** `the_frog_spawner_fills_a_wet_forest_and_clears_far_frogs`,
+  `a_common_frog_is_told_by_its_name_and_croaks_by_its_own_clock` (`tests/fauna.rs`).
+- **Różnice wobec Javy:**
+  - żaby trawnej nie da się nazwać znacznikiem (nazwa jest wariantem; `fauna_interact.rs` przejmuje znacznik);
+    karmienie i rozmnażanie działają jak u żab wanilii;
+  - `/summon minecraft:frog` z podanym wariantem w biomie z listy i tak daje żabę trawną (pod spodem zostaje wariant
+    wanilii, widać go po zdjęciu nazwy);
+  - żaby spawnera nie są usuwane przy wyładowaniu chunka (krok HG2 Javy): hak `chunk_unload` przychodzi, gdy byty
+    chunka są już poza grą. Zostają w zapisie i liczą się po powrocie gracza, więc ich liczba przy graczu jest
+    ograniczona tak samo;
+  - los spawnera to własny generator świata, nie los poziomu (w Javie też nie jest odtwarzalny).
+- **Cele wstrzyknięć w bibliotece klienta.** Biblioteka klienta to osobny crate `horizon-client-lib`
+  (`crates/horizon-client-lib/Cargo.toml`), którego źródła leżą w `crates/horizon-client/src` (`client_lib.rs`).
+  Katalog haków nazywa cele w niej `horizon_client_lib::…`, a cele w programie `horizon_client::game::…`. Cele jawne
+  `preset_of` (`save::WorldPreset::of_generator`) i `frog_skin` (`mobs::render::body`) mają teraz nazwę crate'a
+  biblioteki; `stage-client.py` wskazuje dla niej folder `horizon-client`. Czy `horizon-mixins` przyjmuje ten zapis
+  dla celu jawnego, pokaże pierwsza budowa.
+- **Nieprześledzone do końca:** czy atlas klienta ma teksturę `polishforests:entity/frog/common_frog` pod tą nazwą
+  (to samo założenie co dla tekstur zwierząt moda); czy `spawn_mob` z `persistent = true` wyłącza żabę z liczników
+  naturalnego spawnu (odczytane z `natural_spawning.rs`, nie sprawdzone w grze); czy `mob_spawned` przychodzi dla
+  żaby z kijanki i z jaja (opis haka to mówi).
+- **Przy okazji (dźwięki otoczenia):** stan sprintu gracza jest czytany co tick z serwera (`ambience_tick.rs`), bo hak
+  `player_sprint` mówi tylko, o co prosi klient. Sprint przerwany ciosem, głodem, śmiercią albo zmianą wymiaru nie
+  zostaje już zagrożeniem dla sójek.

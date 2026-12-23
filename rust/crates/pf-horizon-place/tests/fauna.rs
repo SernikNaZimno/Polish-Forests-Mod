@@ -876,3 +876,83 @@ fn fauna_report_and_keys() {
     assert_eq!(empty.len(), 1);
     assert_eq!(keys_of(&empty), vec!["polishforests.command.fauna_none"]);
 }
+
+/// An alder carr with a pond 4 blocks east of every eighth column: the lattice of the frog spawner is wet all over.
+fn frog_carr() -> Mock {
+    let mut w = Mock::of(ALDER_CARR);
+    for x in (-64..=64).step_by(8) {
+        for z in (-64..=64).step_by(8) {
+            w.set([x + 4, GROUND - 1, z], water());
+        }
+    }
+    w
+}
+
+#[test]
+fn the_frog_spawner_fills_a_wet_forest_and_clears_far_frogs() {
+    use frog::{FrogBody, FrogCommand, FrogLive, FrogPlayer};
+    let w = frog_carr();
+    let player = FrogPlayer { pos: Vec3::new(0.5, GROUND as f64, 0.5), spectator: false };
+    let mut live = FrogLive::new(7);
+    let mut frogs: Vec<FrogBody> = Vec::new();
+    let mut next = 1;
+    for _ in 0..40 {
+        for c in live.round(&w, &|_, _, _| true, &[player], &frogs, SubSeason::MID_SPRING, true) {
+            match c {
+                FrogCommand::Spawn(s) => {
+                    let d = ((s.at.x - 0.5).powi(2) + (s.at.z - 0.5).powi(2)).sqrt();
+                    assert!((frog::SPAWN_MIN as f64 - 3.0..=frog::SPAWN_MAX as f64 + 3.0).contains(&d), "{d} blocks away");
+                    assert_eq!(s.at.y, GROUND as f64);
+                    frogs.push(FrogBody { id: next, pos: s.at, spawner: true, leashed: false });
+                    next += 1;
+                }
+                FrogCommand::Remove { .. } => panic!("no frog is far"),
+            }
+        }
+    }
+    // The target of a wet hectare is the cap near a player, and it is kept.
+    assert_eq!(frogs.len(), frog::MAX_NEAR as usize);
+    // Frogs of any variant count; a spectator, the winter and the switches bring none.
+    let wild: Vec<FrogBody> = frogs.iter().map(|f| FrogBody { spawner: false, ..*f }).collect();
+    assert!(live.round(&w, &|_, _, _| true, &[player], &wild, SubSeason::MID_SPRING, true).is_empty());
+    let ghost = FrogPlayer { spectator: true, ..player };
+    assert!(live.round(&w, &|_, _, _| true, &[ghost], &[], SubSeason::MID_SPRING, true).is_empty());
+    assert!(live.round(&w, &|_, _, _| true, &[player], &[], SubSeason::MID_WINTER, true).is_empty());
+    assert!(live.round(&w, &|_, _, _| true, &[player], &[], SubSeason::MID_SPRING, false).is_empty());
+    assert!(live.round(&w, &|_, _, _| false, &[player], &[], SubSeason::MID_SPRING, true).is_empty());
+    live.set_options("forest_fauna = false\n");
+    assert!(live.round(&w, &|_, _, _| true, &[player], &[], SubSeason::MID_SPRING, true).is_empty());
+    // Far from every player (a spectator counts) the frogs of the spawner go, also in winter; the others stay.
+    let far = Vec3::new(300.5, GROUND as f64, 0.5);
+    let loaded = [
+        FrogBody { id: 1, pos: far, spawner: true, leashed: false },
+        FrogBody { id: 2, pos: far, spawner: false, leashed: false },
+        FrogBody { id: 3, pos: far, spawner: true, leashed: true },
+        FrogBody { id: 4, pos: Vec3::new(20.5, GROUND as f64, 0.5), spawner: true, leashed: false },
+    ];
+    assert_eq!(live.round(&w, &|_, _, _| true, &[ghost], &loaded, SubSeason::MID_WINTER, true), vec![FrogCommand::Remove { id: 1 }]);
+    assert!(live.round(&w, &|_, _, _| true, &[], &loaded, SubSeason::MID_SPRING, true).is_empty());
+}
+
+#[test]
+fn a_common_frog_is_told_by_its_name_and_croaks_by_its_own_clock() {
+    assert!(frog::is_common(Some(frog::MARK)) && frog::is_common(Some(frog::SPAWNER_MARK)));
+    assert!(!frog::is_common(Some("Kermit")) && !frog::is_common(None));
+    assert!(frog::of_spawner(Some(frog::SPAWNER_MARK)) && !frog::of_spawner(Some(frog::MARK)));
+    // The name is one of the mod's (hidden, not a player's to change) and no animal with a mind.
+    assert!(pf_horizon_place::fauna::body::is_ours(Some(frog::MARK)));
+    assert_eq!(pf_horizon_place::fauna::body::species_of(frog::MARK), None);
+    // `Mob.baseTick`: the roll against the clock, the interval after a call.
+    let after_a_tick = frog::HELD_CLOCK + 1;
+    assert!(frog::ticked(after_a_tick) && !frog::ticked(frog::HELD_CLOCK));
+    let mut own = 0;
+    assert!(!frog::croak_due(&mut own, after_a_tick, 0));
+    assert!(frog::croak_due(&mut own, after_a_tick, 0));
+    assert_eq!(own, -frog::AMBIENT_INTERVAL);
+    let calls = (0..2000).filter(|_| frog::croak_due(&mut own, after_a_tick, 500)).count();
+    assert_eq!(calls, 2000 / (frog::AMBIENT_INTERVAL as usize + 502));
+    // A blow sets the clock back.
+    let mut own = 900;
+    assert!(!frog::croak_due(&mut own, -frog::AMBIENT_INTERVAL, 0));
+    assert_eq!(own, -frog::AMBIENT_INTERVAL + 1);
+}

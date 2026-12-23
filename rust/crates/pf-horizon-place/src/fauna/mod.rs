@@ -3,7 +3,8 @@
 //! attributes and looks, the block changes of the wild boar, and the `/polishforests fauna` report. No game types: the
 //! game side answers a few world queries ([`world::FaunaWorld`]), supplies snapshots of the players and the animals,
 //! applies the returned actions (walk targets, block changes, sounds, alarms) and drives the moves that need
-//! collision and pathfinding (the squirrel's tree mode, the jay's flight, the ground navigation).
+//! collision and pathfinding (the ground navigation; the squirrel's tree mode and the jay's flight are planned here
+//! over the collision queries of [`world::FaunaWorld`], and the game moves the body as they say).
 //!
 //! Java's random draws are kept in order wherever they decide an outcome: every decision that draws takes a
 //! [`random::FaunaRandom`] (the entity's own random, `level.getRandom()` or the generation random of
@@ -27,6 +28,7 @@
 //! | [`squirrel`] | `RedSquirrel`, `SquirrelMind`, `TreeGeometry`, `TreeSpace` |
 //! | [`jay`] | `EurasianJay`, `JayMind`, `JayGeometry`, `JaySpace` |
 //! | [`jay_flight`] | `JayFlight` (the planning of a route, the steering, the landing) |
+//! | [`tree_motion`] | `TreeMotion` (the squirrel's tree mode: the legs on the bark and between the trunks) |
 //! | [`report`] | `command/FaunaCommand` |
 //! | [`geo`] | GeckoLib's model, animation and renderer (`PolishAnimalRenderer`), for Horizon's draw helpers (R7-2) |
 //! | [`body`] | the vanilla mob that carries each species in Horizon and the name that tags it (R7-2) |
@@ -64,10 +66,12 @@
 //! - `LeaveWater.start` → [`world::leave_water_target`].
 //! - `WarnCharge` → [`wild_boar::WarnCharge`].
 //! - `SquirrelMind.tick`/`hurt` → [`squirrel::SquirrelMind`] over [`squirrel::SquirrelBody`] (the moves of
-//!   `TreeMotion`: climb, leap, attach, descend, jump down, drop, grab, hop onto a log; the ground walk target).
+//!   `TreeMotion`: climb, leap, attach, descend, jump down, drop, grab, hop onto a log; the ground walk target);
+//!   `TreeMotion.tick`/`tryCatch`/`rescue` and its plans → [`tree_motion::TreeMotion`] (the game puts the body where
+//!   each tick says, [`tree_motion::TreeStep`]).
 //! - `JayMind.tick`/`landed`/`hurt`/`screech` → [`jay::JayMind`] over [`jay::JayBody`]; `JayFlight.flyTo`/`tick`/`stop`
 //!   → [`jay_flight::JayFlight`] (the game moves the body by the velocity of each tick).
-//! - `ForestGroundNavigation` (no node on leaves), `PolishAnimal.stepOffLeaves`/`jumpFromGround`, `TreeMotion`,
+//! - `ForestGroundNavigation` (no node on leaves), `PolishAnimal.stepOffLeaves`/`jumpFromGround`,
 //!   `JayFlight.move` stay in the game ([`world::Block::leaves`] is the test they use).
 //!
 //! **Sounds.**
@@ -117,6 +121,7 @@ pub mod roe_deer;
 pub mod routine;
 pub mod spawn;
 pub mod squirrel;
+pub mod tree_motion;
 pub mod wild_boar;
 pub mod world;
 

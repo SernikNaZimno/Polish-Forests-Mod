@@ -48,7 +48,10 @@ def sync(src: Path, dst: Path, out: dict) -> None:
 
 def module_file(crate: str, modules: list) -> Path:
     """The file of module `crate::a::b` (src/lib.rs for the root; src/a.rs or src/a/mod.rs, then src/a/b.rs ...)."""
-    base = STAGE / "crates" / crate.replace("_", "-") / "src"
+    # The client's library crate (`horizon-client-lib`) keeps its sources in the folder of the binary
+    # (`../horizon-client/src/client_lib.rs`); the hook catalog names targets in it by the library's name.
+    folder = "horizon-client" if crate == "horizon_client_lib" else crate.replace("_", "-")
+    base = STAGE / "crates" / folder / "src"
     if not modules:
         return base / "lib.rs"
     path = base

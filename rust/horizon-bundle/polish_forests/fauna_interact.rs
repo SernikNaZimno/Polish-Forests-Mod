@@ -39,6 +39,12 @@ fn fauna_interact(
     if !body::is_ours(m.custom_name.as_deref()) {
         return;
     }
+    // A common frog (its name tells its variant: frog.rs) is a vanilla frog a player feeds and breeds; only the name
+    // tag is kept from it.
+    if horizon_world::worldgen::generator::polish_forests::place::fauna::frog::is_common(m.custom_name.as_deref()) {
+        *claimed = item == "minecraft:name_tag";
+        return;
+    }
     if TAKEN.contains(&item)
         || m.kind.food.iter().any(|f| f.as_str() == item)
         || item.strip_suffix("_spawn_egg") == Some(m.kind.id.as_str())

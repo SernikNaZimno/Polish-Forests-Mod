@@ -305,3 +305,151 @@ fn near_any(players: &[Vec3], x: i32, z: i32) -> bool {
         dx * dx + dz * dz < (SPAWN_MIN * SPAWN_MIN) as f64
     })
 }
+
+// ------------------------------------------------------------------ the frogs of a running game (Horizon)
+
+/// The name a common frog carries in Horizon. The game has the three frog variants of vanilla built in and reads no
+/// `frog_variant` of a mod, so the variant is told by the mob's name, as the mod's animals are (`body::is_ours`: never
+/// shown, kept in the save, sent to every client).
+pub const MARK: &str = "polishforests:common_frog|";
+/// The name of a common frog of the frog spawner (Java: the entity tag [`TAG`]).
+pub const SPAWNER_MARK: &str = "polishforests:common_frog|s";
+/// The atlas sprite of the variant's texture (`asset_id` of `frog_variant/common_frog.json`).
+pub const TEXTURE: &str = "polishforests:entity/frog/common_frog";
+/// `Mob.getAmbientSoundInterval` of the frog (the default).
+pub const AMBIENT_INTERVAL: i32 = 80;
+
+/// Whether a mob's name is a common frog's (`FrogSpawner.isCommonFrog`).
+pub fn is_common(name: Option<&str>) -> bool {
+    name.is_some_and(|n| n.starts_with(MARK))
+}
+
+/// Whether a mob's name is that of a frog of the frog spawner.
+pub fn of_spawner(name: Option<&str>) -> bool {
+    name == Some(SPAWNER_MARK)
+}
+
+/// `Mob.baseTick`'s ambient sound clock of a common frog, kept beside the game's own (which is held down, so that the
+/// frog never makes vanilla's call): `own` is the frog's clock, `vanilla` the game's as it stands after a tick of the
+/// frog ([`ticked`]), `roll` the frog's `nextInt(1000)`. A blow sets the game's clock back by the interval
+/// (`playHurtSound`), and the own clock follows. True when the frog croaks now.
+pub fn croak_due(own: &mut i32, vanilla: i32, roll: i32) -> bool {
+    if vanilla < HELD_CLOCK {
+        *own = vanilla;
+    }
+    let t = *own;
+    *own += 1;
+    if roll < t {
+        *own = -AMBIENT_INTERVAL;
+        return true;
+    }
+    false
+}
+
+/// The value the game's ambient clock of a common frog is set to after each tick: it counts one up before it is
+/// compared, and nothing fires below 1.
+pub const HELD_CLOCK: i32 = -1;
+
+/// Whether the frog has ticked since its clock was held (the game counted it up, or a blow set it back): a frog
+/// outside the entity ticking range keeps still and silent.
+pub fn ticked(vanilla: i32) -> bool {
+    vanilla != HELD_CLOCK
+}
+
+/// A loaded frog as the frog spawner sees it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrogBody {
+    pub id: u32,
+    pub pos: Vec3,
+    /// Named [`SPAWNER_MARK`].
+    pub spawner: bool,
+    /// `mayBeLeashed` (also a leash still pending after load).
+    pub leashed: bool,
+}
+
+/// A player of the level as the frog spawner sees it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrogPlayer {
+    pub pos: Vec3,
+    pub spectator: bool,
+}
+
+/// What a round of the frog spawner asks of the game.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FrogCommand {
+    /// `discard()` of a frog of the spawner far from every player.
+    Remove { id: u32 },
+    Spawn(FrogSpawn),
+}
+
+/// The frog spawner of one world (`FrogSpawner.tick` with the level's random).
+pub struct FrogLive {
+    random: super::random::JavaRandom,
+    forest_fauna: bool,
+}
+
+impl FrogLive {
+    pub fn new(seed: i64) -> FrogLive {
+        FrogLive { random: super::random::JavaRandom::new(seed ^ 0x6672_6F67_7370_6177), forest_fauna: true }
+    }
+
+    /// The config switches (`config/polishforests-common.toml`).
+    pub fn set_options(&mut self, text: &str) {
+        self.forest_fauna = super::super::customize::forest_fauna(text);
+    }
+
+    /// `FrogSpawner.tick` in a world of the mod at a game time of [`tick_due`]: the far frogs of the spawner go, then
+    /// groups come near the players. `w` answers with the habitats of the world, `ticking` is
+    /// `isPositionEntityTicking`, `frogs` are the loaded frogs of every variant.
+    pub fn round(
+        &mut self,
+        w: &dyn FaunaWorld,
+        ticking: &dyn Fn(i32, i32, i32) -> bool,
+        players: &[FrogPlayer],
+        frogs: &[FrogBody],
+        sub: SubSeason,
+        spawn_mobs: bool,
+    ) -> Vec<FrogCommand> {
+        if players.is_empty() {
+            // Nobody in the level: nothing to measure against, so nothing is removed.
+            return Vec::new();
+        }
+        let all: Vec<Vec3> = players.iter().map(|p| p.pos).collect();
+        let snapshots: Vec<FrogSnapshot> =
+            frogs.iter().map(|f| FrogSnapshot { pos: f.pos, tagged: f.spawner, named: false, leashed: f.leashed }).collect();
+        let gone = frogs_to_remove(&snapshots, &all);
+        let mut out: Vec<FrogCommand> = gone.iter().map(|&i| FrogCommand::Remove { id: frogs[i].id }).collect();
+        let active_players: Vec<Vec3> = players.iter().filter(|p| !p.spectator).map(|p| p.pos).collect();
+        if active_players.is_empty() || !super::spawn::spawning(self.forest_fauna, spawn_mobs) || !active(sub) {
+            return out;
+        }
+        let left: Vec<FrogBody> = frogs.iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(_, f)| *f).collect();
+        let env = Loaded { ticking, frogs: &left };
+        out.extend(spawn_round(w, &env, &active_players, &mut self.random).into_iter().map(FrogCommand::Spawn));
+        out
+    }
+}
+
+/// The loaded frogs as [`spawn_round`] counts them.
+struct Loaded<'a> {
+    ticking: &'a dyn Fn(i32, i32, i32) -> bool,
+    frogs: &'a [FrogBody],
+}
+
+impl FrogEnv for Loaded<'_> {
+    fn entity_ticking(&self, x: i32, y: i32, z: i32) -> bool {
+        (self.ticking)(x, y, z)
+    }
+    fn tagged_frogs(&self) -> usize {
+        self.frogs.iter().filter(|f| f.spawner).count()
+    }
+    fn frogs_near(&self, at: Vec3) -> usize {
+        self.frogs
+            .iter()
+            .filter(|f| {
+                let (dx, dz) = (f.pos.x - at.x, f.pos.z - at.z);
+                (f.pos.y - at.y).abs() <= 48.0 && dx * dx + dz * dz <= COUNT_RADIUS * COUNT_RADIUS
+            })
+            .count()
+    }
+}

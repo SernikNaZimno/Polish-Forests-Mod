@@ -107,7 +107,7 @@ bindings = [
 # vanilla `settings` name our stem keeps). Revision-pinned like "shape".
 [[injection]]
 id = "preset_of"
-target = "horizon_client::save::WorldPreset::of_generator"
+target = "horizon_client_lib::save::WorldPreset::of_generator"
 kind = "HEAD"
 cancellable = true
 helper = "polish_forests/preset_of_generator.rs"
@@ -297,6 +297,31 @@ bindings = [
     { name = "camera", ty = "glam::DVec3", value = "camera" },
     { name = "alpha", ty = "f64", value = "alpha" },
 ]
+
+# The common frog (Java: the frog variant `polishforests:common_frog`, FrogSpawner, FrogSoundMixin). The pinned game has
+# vanilla's three frog variants built in, so the variant is the frog's name: given to every frog that appears in a
+# biome of `#polishforests:spawns_common_frog` in an overworld of ours ("frog_spawned"), drawn with the variant's
+# texture ("frog_skin", revision-pinned like "shape"); the frog spawner and the croak run in "fauna_tick".
+[[injection]]
+id = "frog_spawned"
+hook = "mob_spawned"
+hook_version = 1
+kind = "HEAD"
+helper = "polish_forests/frog_spawned.rs"
+bindings = [
+    { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+    { name = "dimension", ty = "&str", value = "dimension" },
+    { name = "kind", ty = "&str", value = "kind" },
+    { name = "pos", ty = "[f64; 3]", value = "pos" },
+]
+
+[[injection]]
+id = "frog_skin"
+target = "horizon_client_lib::mobs::render::body"
+kind = "HEAD"
+cancellable = true
+helper = "polish_forests/frog_skin.rs"
+bindings = [{ name = "m", ty = "&super::Mob", value = "m" }]
 
 # The vanilla body of a mod's animal does not convert (lightning would turn the wild boar's pig into a zombified
 # piglin).

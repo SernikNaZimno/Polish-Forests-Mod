@@ -1,13 +1,18 @@
 // HEAD helper of [[injection]] "fauna_tick" (hook `level_tick_post` v1, horizon-client): one tick of the mod's animals
-// in the overworld (R7-2, R8b-2, R7-3a, R7-3b; docs/rust-horizon/02-adapter.md sections 26, 28, 30 and 32). The
-// snapshot (the players, the animals: vanilla mobs named `polishforests:<species>|...`,
+// in the overworld (R7-2, R8b-2, R7-3a, R7-3b, R7-3c; docs/rust-horizon/02-adapter.md sections 26, 28, 30, 32 and
+// 34). The snapshot (the players, the animals: vanilla mobs named `polishforests:<species>|...`,
 // polish_forests::place::fauna::body) goes to `polish_forests::fauna::tick`; its commands are applied here: summon a
 // body, rename, push, fly by a velocity, put at a place, remove, walk a path, stop, look, jump, set the age, play a
-// sound, set a block. The bodies of the roe deer, the wild boar and the Eurasian jay are the mod's: their vanilla
-// goals are taken away here and they move only as the commands say.
+// sound, set a block. The bodies of the roe deer, the wild boar, the Eurasian jay and the red squirrel are the
+// mod's: their vanilla goals are taken away here and they move only as the commands say.
 fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     use horizon_world::worldgen::generator::polish_forests::{fauna, place::fauna as pf};
-    if dimension != "minecraft:overworld" || !game.native_on("polishforests") {
+    if !game.native_on("polishforests") {
+        return;
+    }
+    // A common frog croaks its own call in every dimension (Java: `FrogSoundMixin` follows the variant).
+    croaks(game, dimension);
+    if dimension != "minecraft:overworld" {
         return;
     }
     // The hook also comes while the world is frozen (`/tick freeze`): the minds wait for the game time to move, or
@@ -20,6 +25,7 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
         }
     }
     let players = players(game);
+    frogs(game, dimension, &players);
     own_bodies(game);
     // A body that died is seen once more, the tick its death begins (`death_time` 1), for its death sound.
     let bodies: Vec<pf::live::Body> = game
@@ -32,6 +38,8 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
             pos: pf::Vec3::new(m.position.x, m.position.y, m.position.z),
             velocity: pf::Vec3::new(m.velocity.x, m.velocity.y, m.velocity.z),
             on_ground: m.on_ground,
+            // `Entity.fallDistance`: the squirrel catches a trunk once it has fallen far enough.
+            fall_distance: m.fall_distance,
             baby: m.is_baby(),
             alive: m.alive(),
             no_ai: m.no_ai,
@@ -74,6 +82,127 @@ fn fauna_tick(game: &mut crate::game::Game<'_>, dimension: &str) {
     }
 }
 
+/// The croak of the common frogs of the level in place (polish_forests::place::fauna::frog; Java `FrogSoundMixin`):
+/// each common frog that ticked croaks by its own ambient clock (the game's clock is held down, so the frog never
+/// makes vanilla's call; its other sounds stay vanilla's). A frog that did not tick (a frozen world, a place outside
+/// the entity ticking range) keeps its clock.
+fn croaks(game: &mut crate::game::Game<'_>, dimension: &str) {
+    use horizon_core::random::RandomSource;
+    use horizon_world::worldgen::generator::polish_forests::place::fauna::frog;
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    /// The ambient clock of each common frog (`Mob.ambientSoundTime`), by level and mob id.
+    static CLOCKS: Mutex<Option<HashMap<(String, u32), i32>>> = Mutex::new(None);
+    if !game.mobs.iter().any(|m| !m.removed && frog::is_common(m.custom_name.as_deref())) {
+        return;
+    }
+    let level = dimension.to_owned();
+    let mut croaks = Vec::new();
+    {
+        let mut clocks = CLOCKS.lock().unwrap_or_else(|p| p.into_inner());
+        let clocks = clocks.get_or_insert_with(HashMap::new);
+        // The clocks of frogs long gone (the ids start anew in every world opened).
+        if clocks.len() > 4096 {
+            clocks.clear();
+        }
+        for m in game.mobs.iter_mut().filter(|m| !m.removed && m.alive() && frog::is_common(m.custom_name.as_deref())) {
+            let vanilla = std::mem::replace(&mut m.ambient_timer, frog::HELD_CLOCK);
+            if !frog::ticked(vanilla) {
+                continue;
+            }
+            let roll = m.random.next_int_bound(1000).unwrap_or(999);
+            if frog::croak_due(clocks.entry((level.clone(), m.id)).or_insert(0), vanilla, roll) && !m.silent {
+                let pitch = m.voice_pitch();
+                croaks.push(([m.position.x, m.position.y, m.position.z], horizon_client::mobs::ai::sound_volume(m), pitch));
+            }
+        }
+    }
+    if !croaks.is_empty() {
+        game.with_level(|_, level, _| {
+            for (at, volume, pitch) in croaks {
+                // SoundSource.NEUTRAL.
+                level.native_play_sound(frog::CROAK_SOUND, at, 6, volume, pitch);
+            }
+        });
+    }
+}
+
+/// The frogs of the overworld (Java `FrogSpawner`): the frogs the game places with a new chunk become common frogs
+/// in the biomes of the variant, and every `frog::INTERVAL` ticks the frog spawner has its round.
+fn frogs(game: &mut crate::game::Game<'_>, dimension: &str, players: &[horizon_world::worldgen::generator::polish_forests::place::fauna::flee::Player]) {
+    use horizon_world::nbt::Tag;
+    use horizon_world::worldgen::generator::polish_forests::{fauna, place::fauna as pf};
+    use pf::frog;
+    use pf::world::FaunaWorld;
+    // The animals of chunk generation (the biome's spawn list; Java: `spawnOriginalMobs` with `finalizeSpawn`) come
+    // out of the game's save code, which tells no `mob_spawned` (frog_spawned.rs): a frog without a name in a chunk
+    // generated a moment ago is one of them.
+    fauna::fresh_tick();
+    let seed = game.level.seed;
+    let born: Vec<u32> = {
+        let w = World { game: &*game };
+        game.mobs
+            .iter()
+            .filter(|m| !m.removed && m.alive() && m.custom_name.is_none() && &*m.kind.id == "minecraft:frog")
+            .filter(|m| {
+                let (x, y, z) = (m.position.x.floor() as i32, m.position.y.floor() as i32, m.position.z.floor() as i32);
+                fauna::in_fresh_chunk(seed, [x >> 4, z >> 4])
+                    && match fauna::frog_habitat(seed, x, z) {
+                        None => false,
+                        Some(Some(habitat)) => frog::variant_for(Some(habitat)).is_some(),
+                        Some(None) => frog::variant_for(w.biome(x, y, z)).is_some(),
+                    }
+            })
+            .map(|m| m.id)
+            .collect()
+    };
+    for m in game.mobs.iter_mut().filter(|m| born.contains(&m.id)) {
+        m.custom_name_text = Some(horizon_client::entity_nbt::name_text(&Tag::String(frog::MARK.into())));
+        m.custom_name = Some(frog::MARK.to_owned());
+        m.needs_sync = true;
+    }
+    if !frog::tick_due(game.world.game_time) {
+        return;
+    }
+    let bodies: Vec<frog::FrogBody> = game
+        .mobs
+        .iter()
+        .filter(|m| !m.removed && m.alive() && &*m.kind.id == "minecraft:frog")
+        .map(|m| frog::FrogBody {
+            id: m.id,
+            pos: pf::Vec3::new(m.position.x, m.position.y, m.position.z),
+            spawner: frog::of_spawner(m.custom_name.as_deref()),
+            leashed: m.extra.leash.is_some() || m.extra.leash_pending.is_some(),
+        })
+        .collect();
+    let players: Vec<frog::FrogPlayer> = players.iter().map(|p| frog::FrogPlayer { pos: p.pos, spectator: p.spectator }).collect();
+    let commands = {
+        let ticking = game.entity_ticking_area();
+        let w = World { game: &*game };
+        fauna::frogs(game.level.seed, &w, &|x, _y, z| ticking(x, z), &players, &bodies, game.world.day_time, game.ui.rules.bool("spawn_mobs"))
+    };
+    for c in commands {
+        match c {
+            frog::FrogCommand::Remove { id } => {
+                game.native_remove_mob(dimension, id);
+            }
+            frog::FrogCommand::Spawn(s) => {
+                // `EntityTypes.FROG.create(level, NATURAL)` with `finalizeSpawn`; kept with its chunk and outside the
+                // game's mob counts (Java: `MobPersistenceMixin` for the frogs of the spawner).
+                let Some(id) = game.spawn_mob("minecraft:frog", [s.at.x, s.at.y, s.at.z], true) else { continue };
+                if let Some(m) = game.mobs.iter_mut().find(|m| m.id == id && !m.removed) {
+                    m.yaw = s.yaw;
+                    m.body_yaw = s.yaw;
+                    m.head_yaw = s.yaw;
+                    m.custom_name_text = Some(horizon_client::entity_nbt::name_text(&Tag::String(frog::SPAWNER_MARK.into())));
+                    m.custom_name = Some(frog::SPAWNER_MARK.to_owned());
+                    m.needs_sync = true;
+                }
+            }
+        }
+    }
+}
+
 /// Every living body of a species with its own mind is made the mod's (each tick: see [`own_body`]).
 fn own_bodies(game: &mut crate::game::Game<'_>) {
     use horizon_world::worldgen::generator::polish_forests::place::fauna as pf;
@@ -83,6 +212,8 @@ fn own_bodies(game: &mut crate::game::Game<'_>) {
             own_body(m, species);
         } else if pf::live::flies(species) {
             own_jay(m, species);
+        } else if pf::live::climbs(species) {
+            own_squirrel(m, species);
         }
     }
 }
@@ -139,20 +270,11 @@ fn own_jay(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen::
     if m.kind.width != width || m.kind.height != height || m.kind.eye_height != eye {
         type Kind = Arc<horizon_client::mobs::MobType>;
         static SIZED: Mutex<Option<(Kind, Kind)>> = Mutex::new(None);
-        let mut sized = SIZED.lock().unwrap_or_else(|p| p.into_inner());
-        let jay = match sized.as_ref().filter(|(from, _)| Arc::ptr_eq(from, &m.kind)) {
-            Some((_, jay)) => jay.clone(),
-            None => {
-                let mut kind = (*m.kind).clone();
-                kind.width = width;
-                kind.height = height;
-                kind.eye_height = eye;
-                let jay = Arc::new(kind);
-                *sized = Some((m.kind.clone(), jay.clone()));
-                jay
-            }
-        };
-        m.kind = jay;
+        own_type(m, &SIZED, |kind| {
+            kind.width = width;
+            kind.height = height;
+            kind.eye_height = eye;
+        });
     }
     own_traits(m, species);
     // `Attributes.FLYING_SPEED` of `EurasianJay.createAttributes` (nothing reads it: the flight has its own speeds).
@@ -161,6 +283,75 @@ fn own_jay(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen::
     {
         finalize::set_base(m, Attr::FlyingSpeed, speed);
     }
+}
+
+/// The vanilla body of a red squirrel (a rabbit) made the mod's own, each tick it is not (see [`own_body`]): no goal
+/// of the rabbit is left, its box and its measures of a climber are the squirrel's. The rabbit's own way of moving
+/// stays, since the game keys it on the species of the type (its move and jump controls, mobs/rabbit.rs): a path
+/// of `Command::Walk` is covered by hops. In its tree mode the body does not move by itself at all: each tick it is
+/// put at its place and left without a velocity (`Command::Place` and `Command::Fly`).
+fn own_squirrel(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldgen::generator::polish_forests::place::fauna::profile::Species) {
+    use horizon_client::mobs::finalize::{self, Attr};
+    use std::sync::{Arc, Mutex};
+    // The goals of the rabbit (mobs/rabbit.rs `register`): climb out of powder snow, panic, breed, follow food, avoid
+    // players, wolves and monsters, raid a garden, stroll, look at a player; `MeleeAttack` is the killer bunny's.
+    // The squirrel of Java has none of it: its flight is its own (`squirrel::SquirrelMind`), it does not breed, it
+    // eats no crops (no `RaidGardenGoal`); the floating in water stays (Java: `FloatToSurfaceOfFluid`).
+    const VANILLA: [&str; 9] =
+        ["ClimbOnTopOfPowderSnow", "Panic", "Breed", "Tempt", "RabbitAvoidEntityGoal", "RaidGardenGoal", "Stroll", "LookAtPlayer", "MeleeAttack"];
+    // No killer bunny (`Rabbit.Variant.EVIL`, 99, which only a command gives a body of ours: it is summoned without
+    // `finalizeSpawn`): the game arms such a rabbit in its own tick (armour 8, an attack modifier, the attack goal
+    // and its targets), all of it taken back here; the goal and the targets go with the others below.
+    if m.extra.variant == 99 {
+        m.extra.variant = 0;
+        finalize::set_base(m, Attr::Armor, 0.0);
+        finalize::remove_modifier(m, Attr::AttackDamage, "minecraft:evil");
+    }
+    drop_goals(m, &VANILLA);
+    // The squirrel's box (0.4 x 0.45, the eyes at 0.35; the rabbit's is 0.49 x 0.6) and two attributes of
+    // `RedSquirrel.createAttributes` that the game keeps on the mob's type: `SAFE_FALL_DISTANCE` 40 (a jump down from
+    // a crown does not hurt) and `STEP_HEIGHT` 1 (it walks up a block without a jump). One copy of the type serves
+    // every squirrel (see [`own_jay`]).
+    let e = species.entity();
+    let a = species.attributes();
+    let (width, height, eye) = (f64::from(e.width), f64::from(e.height), f64::from(e.eye_height));
+    let fall = a.safe_fall_distance.unwrap_or(m.kind.safe_fall_distance);
+    let step = a.step_height.unwrap_or(m.kind.step_height);
+    if m.kind.width != width || m.kind.height != height || m.kind.eye_height != eye || m.kind.safe_fall_distance != fall || m.kind.step_height != step {
+        type Kind = Arc<horizon_client::mobs::MobType>;
+        static SIZED: Mutex<Option<(Kind, Kind)>> = Mutex::new(None);
+        own_type(m, &SIZED, |kind| {
+            kind.width = width;
+            kind.height = height;
+            kind.eye_height = eye;
+            kind.safe_fall_distance = fall;
+            kind.step_height = step;
+        });
+    }
+    own_traits(m, species);
+}
+
+/// Gives a body its own copy of its type, edited: the game reads the box (and the fall and step measures) from the
+/// mob's type each time. `cache` keeps the type the copy was made from and the copy, so one copy serves every body
+/// of the species.
+fn own_type(
+    m: &mut horizon_client::mobs::Mob,
+    cache: &std::sync::Mutex<Option<(std::sync::Arc<horizon_client::mobs::MobType>, std::sync::Arc<horizon_client::mobs::MobType>)>>,
+    edit: impl FnOnce(&mut horizon_client::mobs::MobType),
+) {
+    use std::sync::Arc;
+    let mut cached = cache.lock().unwrap_or_else(|p| p.into_inner());
+    let own = match cached.as_ref().filter(|(from, _)| Arc::ptr_eq(from, &m.kind)) {
+        Some((_, own)) => own.clone(),
+        None => {
+            let mut kind = (*m.kind).clone();
+            edit(&mut kind);
+            let own = Arc::new(kind);
+            *cached = Some((m.kind.clone(), own.clone()));
+            own
+        }
+    };
+    m.kind = own;
 }
 
 /// Takes the vanilla goals away from a body that has one of `vanilla`: the game gives them back whenever it builds
@@ -202,7 +393,7 @@ fn own_traits(m: &mut horizon_client::mobs::Mob, species: horizon_world::worldge
         finalize::set_base(m, Attr::FollowRange, a.follow_range);
     }
     // Java ships no loot table for its animals: nothing drops but experience. The table of the species' own name
-    // (none exists) instead of the cow's leather and beef (or the parrot's feathers).
+    // (none exists) instead of the cow's leather and beef (or the parrot's feathers, the rabbit's hide and foot).
     if m.extra.death_loot_table.is_none() {
         m.extra.death_loot_table = Some(format!("polishforests:entities/{}", species.profile().species));
     }
@@ -297,12 +488,18 @@ fn apply(
             Command::Fly { id, velocity, yaw } => {
                 // The velocity of the body's next move (`setDeltaMovement`): the game's tick moves the body by it
                 // with collisions, and only then lets gravity and drag change it; the next `Fly` replaces that.
-                // No path beside the flight; the body, and the head with it, turned the way it flies.
+                // No path beside the flight; the body, and the head with it, turned the way it flies. A squirrel on
+                // a tree gets no velocity each tick: the game's tick then moves it nowhere, and gravity never
+                // reaches a move (Java: `noPhysics` and an empty `travel`).
                 let finite = velocity.x.is_finite() && velocity.y.is_finite() && velocity.z.is_finite();
                 if let Some(m) = game.mobs.iter_mut().find(|m| m.id == id && !m.removed).filter(|_| finite) {
                     m.velocity = horizon_core::geometry::Vec3::new(velocity.x, velocity.y, velocity.z);
                     m.fall_distance = 0.0;
+                    // No path, none to come back by a delayed recompute, and no hop left running in the move control
+                    // (a rabbit caught in mid-hop would keep setting a speed while it is off the ground).
                     m.ai.nav.stop();
+                    m.ai.nav.target_pos = None;
+                    m.ai.mov.operation = horizon_client::mobs::control::Operation::Wait;
                     if let Some(yaw) = yaw {
                         m.yaw = yaw;
                         m.body_yaw = yaw;
@@ -311,14 +508,16 @@ fn apply(
                 }
             }
             Command::Place { id, at } => {
-                // `setPos` and `setDeltaMovement(ZERO)`: the end of a flight. Not a teleport for the eyes: the place
-                // of the last tick is kept, so a client draws the last step of the flight.
+                // `setPos` and `setDeltaMovement(ZERO)`: the end of a flight, and each step of a squirrel on a tree.
+                // Not a teleport for the eyes: the place of the last tick is kept, so a client draws the step.
                 let finite = at.x.is_finite() && at.y.is_finite() && at.z.is_finite();
                 if let Some(m) = game.mobs.iter_mut().find(|m| m.id == id && !m.removed).filter(|_| finite) {
                     m.position = horizon_core::geometry::Vec3::new(at.x, at.y, at.z);
                     m.velocity = horizon_core::geometry::Vec3::new(0.0, 0.0, 0.0);
                     m.fall_distance = 0.0;
                     m.ai.nav.stop();
+                    m.ai.nav.target_pos = None;
+                    m.ai.mov.operation = horizon_client::mobs::control::Operation::Wait;
                     m.needs_sync = true;
                 }
             }
@@ -502,7 +701,7 @@ impl horizon_world::worldgen::generator::polish_forests::place::fauna::world::Fa
             Log { radius_px, orientation }
         });
         // The collision top: a full cube, else the outline's top for a block that blocks motion (an approximation of
-        // the collision shape, which the helpers cannot read).
+        // the collision shape; `box_blocked` asks the game for the shape itself).
         let collision_top = if f.full_collision {
             Some(1.0)
         } else if f.legacy_solid {
@@ -538,16 +737,47 @@ impl horizon_world::worldgen::generator::polish_forests::place::fauna::world::Fa
         self.blocks_in(b).any(|(x, y, z)| self.block(x, y, z).has_fluid())
     }
 
+    // `TreeSpace.collision`, block by block in its order: an unloaded chunk and a fluid block count (a fluid before
+    // the leaves are skipped: waterlogged leaves block), then the block's collision shape in the world, the one the
+    // game moves its entities against (`getCollisionShape` with a context: of a trunk of the mod its core and its
+    // arms), is met by the box or not.
     fn box_blocked(&self, b: &horizon_world::worldgen::generator::polish_forests::place::fauna::world::Aabb, through_leaves: bool) -> bool {
+        // `Shapes.joinIsNotEmpty`: the two overlap by more than its epsilon along every axis.
+        const E: f64 = 1.0e-7;
+        let facts = self.game.res.facts();
+        let mut scene = horizon_client::collisions::SceneCollisions { world: &self.game.world, binding: self.game.collision, subject: None };
         self.blocks_in(b).any(|(x, y, z)| {
             if !self.game.world.loaded(x, z) {
                 return true;
             }
-            let block = self.block(x, y, z);
-            if through_leaves && block.leaves {
+            // Outside the build height: void air.
+            let Some(id) = self.state(x, y, z) else { return false };
+            if facts.is_air(id) {
                 return false;
             }
-            block.has_fluid() || block.collision_top.is_some_and(|top| f64::from(y) + top > b.min.y)
+            let f = facts.get(id);
+            if f.waterlogged || f.fluid != horizon_client::blocks::Fluid::None {
+                return true;
+            }
+            if through_leaves && self.in_tag("minecraft:leaves", self.name(id)) {
+                return false;
+            }
+            match self.game.collision.collision_shape(&mut scene, id, [x, y, z]) {
+                Ok(shape) => {
+                    let (bx, by, bz) = (f64::from(x), f64::from(y), f64::from(z));
+                    shape.boxes().iter().any(|c| {
+                        let (lo, hi) = (c.min_position(), c.max_position());
+                        lo.x + bx < b.max.x - E
+                            && hi.x + bx > b.min.x + E
+                            && lo.y + by < b.max.y - E
+                            && hi.y + by > b.min.y + E
+                            && lo.z + bz < b.max.z - E
+                            && hi.z + bz > b.min.z + E
+                    })
+                }
+                // A state the game has no shape for: the block's collision top, over its whole width.
+                Err(_) => self.block(x, y, z).collision_top.is_some_and(|top| f64::from(y) + top > b.min.y),
+            }
         })
     }
 

@@ -7,6 +7,10 @@ fn ambience(game: &mut crate::game::Game<'_>) {
         return;
     }
     let Some(p) = game.native_acting_player() else { return };
+    // The sprint as the server has it in this tick (the ticking player's state is the one in place): the hook
+    // `player_sprint` tells only what the client asks, so a sprint that ended by itself (a hit, hunger, a wall, a
+    // death, another dimension) would stay a running threat to the jays.
+    ambience::sprint(p.uuid, game.player.as_ref().is_some_and(|player| player.sprinting));
     let (now, clock) = (game.world.game_time, game.world.day_time);
     let sounds = {
         let level = Level { game: &*game };

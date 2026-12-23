@@ -1031,6 +1031,13 @@ pub mod fauna {
 
     /// The fauna of the world open now, with the seed it was made for.
     static LIVE: Mutex<Option<(i64, FaunaLive)>> = Mutex::new(None);
+    /// The chunks generated a moment ago (seed, chunk, ticks left): the game places the animals of the biome's spawn
+    /// list in them once they are lit.
+    static FRESH: Mutex<Vec<(i64, [i32; 2], u16)>> = Mutex::new(Vec::new());
+    /// How long a generated chunk counts as fresh (ticks).
+    const FRESH_TICKS: u16 = 1200;
+    /// The frog spawner of the running overworld, by seed.
+    static FROGS: Mutex<Option<(i64, super::place::fauna::frog::FrogLive)>> = Mutex::new(None);
     /// The text of the mod's config, for a fauna made later.
     static OPTIONS: Mutex<Option<String>> = Mutex::new(None);
     /// The chunks generated since the last tick, with the level's seed.
@@ -1045,8 +1052,42 @@ pub mod fauna {
     /// body under its id.
     pub fn forget() {
         *LIVE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        *FROGS.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        FRESH.lock().unwrap_or_else(|p| p.into_inner()).clear();
         GENERATED.lock().unwrap_or_else(|p| p.into_inner()).clear();
         EGGS.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
+
+    /// A round of the frog spawner in the overworld of a level of `seed` (`FrogSpawner.tick` at a game time of
+    /// `frog::tick_due`; nothing outside an overworld of ours): `frogs` are the loaded frogs of every variant.
+    pub fn frogs(
+        seed: i64,
+        w: &dyn FaunaWorld,
+        ticking: &dyn Fn(i32, i32, i32) -> bool,
+        players: &[super::place::fauna::frog::FrogPlayer],
+        frogs: &[super::place::fauna::frog::FrogBody],
+        clock: i64,
+        spawn_mobs: bool,
+    ) -> Vec<super::place::fauna::frog::FrogCommand> {
+        use super::place::fauna::{frog::FrogLive, live};
+        let Some(world) = commands::world().filter(|world| world.seed() == seed) else { return Vec::new() };
+        let mut guard = FROGS.lock().unwrap_or_else(|p| p.into_inner());
+        if guard.as_ref().is_none_or(|(of, _)| *of != seed) {
+            let mut spawner = FrogLive::new(seed);
+            if let Some(text) = OPTIONS.lock().unwrap_or_else(|p| p.into_inner()).as_deref() {
+                spawner.set_options(text);
+            }
+            *guard = Some((seed, spawner));
+        }
+        let (_, spawner) = guard.as_mut().expect("made above");
+        live::with_habitats(w, world.model(), |w| spawner.round(w, ticking, players, frogs, live::sub_season(clock), spawn_mobs))
+    }
+
+    /// The habitat the plan of the overworld of a level of `seed` gives a column: `None` outside an overworld of
+    /// ours, `Some(None)` where the level's biome tells it (a "Default + Polish Forests" world).
+    pub fn frog_habitat(seed: i64, x: i32, z: i32) -> Option<Option<HabitatBiome>> {
+        let world = commands::world().filter(|world| world.seed() == seed)?;
+        Some(world.model().column_biome(x, z))
     }
 
     /// Whether the item is a spawn egg of one of the mod's animals.
@@ -1076,6 +1117,9 @@ pub mod fauna {
         if let Some((_, live)) = LIVE.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
             live.set_options(text);
         }
+        if let Some((_, frogs)) = FROGS.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+            frogs.set_options(text);
+        }
     }
 
     /// A chunk of the overworld of a level of `seed` was just generated (`native_chunk_load` with `new`).
@@ -1084,6 +1128,26 @@ pub mod fauna {
         if g.len() < 4096 {
             g.push((seed, chunk));
         }
+        let mut fresh = FRESH.lock().unwrap_or_else(|p| p.into_inner());
+        if fresh.len() < 4096 {
+            fresh.push((seed, chunk, FRESH_TICKS));
+        }
+    }
+
+    /// One tick of the fresh chunks' time.
+    pub fn fresh_tick() {
+        let mut fresh = FRESH.lock().unwrap_or_else(|p| p.into_inner());
+        if !fresh.is_empty() {
+            fresh.retain_mut(|(_, _, left)| {
+                *left -= 1;
+                *left > 0
+            });
+        }
+    }
+
+    /// Whether a chunk of the overworld of a level of `seed` was generated a moment ago.
+    pub fn in_fresh_chunk(seed: i64, chunk: [i32; 2]) -> bool {
+        FRESH.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|(of, c, _)| *of == seed && *c == chunk)
     }
 
     /// Runs `f` on the fauna of a world of `seed`, if there is one.

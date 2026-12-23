@@ -6,7 +6,7 @@
 # alone (library only: no bins, examples or tests). rust/.horizon stays untouched.
 #
 # From the worktree root, through the slot tool:
-#   bash .../slot.sh run heavy -- bash rust/crates/pf-horizon/stage-check.sh > rust/pf-horizon-check.log 2>&1
+#   bash .../slot.sh run light -- bash rust/crates/pf-horizon/stage-check.sh > rust/pf-horizon-check.log 2>&1
 set -euo pipefail
 cd "$(dirname "$0")/../.."          # rust/
 SRC=.horizon/crates/horizon-world

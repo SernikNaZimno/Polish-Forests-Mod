@@ -89,12 +89,13 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
 - Kolor liści w biomach moda zmienia się w ciągu roku (`/time add` o kilka dni przyspiesza sprawdzenie).
 - W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku konfiguracji je wyłącza.
 
-**E. Fauna (§26, §30, §31, §32)**
+**E. Fauna (§26, §30, §31, §32, §34, §35)**
 
 - Sarny, dziki, wiewiórki i sójki są w lasach i wyglądają jak w modzie Javy (własne modele, nie krowa czy świnia).
 - Uciekają przed graczem przodem do kierunku biegu, mają własne głosy, dzik ryje ziemię.
 - Nie widać tabliczek z nazwą `polishforests:...` nad zwierzętami, także gdy celownik jest na zwierzęciu.
-- Wiadro, pszenica, siodło i nasiona nie działają na zwierzęta moda (nie da się ich doić, rozmnażać ani oswoić).
+- Wiadro, pszenica, marchew, siodło i nasiona nie działają na zwierzęta moda (nie da się ich doić, rozmnażać ani
+  oswoić).
   Inny przedmiot w ręce (np. miecz, blok) użyty przy zwierzęciu działa zwykle, bez dodatkowego machnięcia ręką.
 - Jaja spawnu moda (zakładka *Polish Forests*): użyte na bloku w świecie moda przywołują dorosłe zwierzę, poza
   trybem kreatywnym jajo się zużywa (§31).
@@ -141,8 +142,46 @@ Kolejność od rzeczy, bez których reszta nie ma sensu. Przy każdym punkcie wy
   - po wejściu do wody wychodzi albo odlatuje;
   - po wyjściu ze świata i powrocie zachowuje się tak samo (nie wraca do zachowań papugi);
   - `/polishforests fauna` pokazuje stany sójki: lot, siedzenie na gałęzi, chowanie żołędzia;
-  - do sprawdzenia szczególnie: czy sójka w gęstych koronach z cienkimi gałęziami znajduje trasy (plan liczy cienki
-    pień jako cały blok) i czy lot nie szarpie (ciało przesuwa się o prędkość ustawianą co tick).
+  - do sprawdzenia szczególnie: czy sójka w gęstych koronach z cienkimi gałęziami znajduje trasy (od §34 plan
+    liczy kształt kolizji pnia, nie cały blok) i czy lot nie szarpie (ciało przesuwa się o prędkość ustawianą co
+    tick).
+- Wiewiórka (§34):
+  - nie zachowuje się jak królik: nie idzie za marchewką ani mniszkiem, nie zjada marchwi z grządek, nie patrzy na
+    gracza z bliska, nie ucieka w panice po ziemi, gdy obok jest drzewo;
+  - jest mała (pudło 0,4 × 0,45) i ma 2 serca; zabita wydaje dźwięk śmierci i zostawia tylko doświadczenie (bez
+    skóry i łapki królika);
+  - przed graczem ucieka do najbliższego pnia, wbiega po nim kilka bloków w górę i przechodzi na stronę odwróconą
+    od gracza; skradającego się gracza dopuszcza na 4 bloki, idącego na 8, biegnącego na 12;
+  - gdy gracz wejdzie wysoko obok niej (np. po sąsiednim drzewie albo słupku z bloków), wspina się wyżej albo
+    skacze na sąsiednie drzewo;
+  - bez drzewa w pobliżu ucieka po ziemi jak inne zwierzęta;
+  - na pniu trzyma się kory przy samej powierzchni pnia, także cienkiego pnia moda: nie wisi w powietrzu obok
+    i nie wchodzi w pień; nie zsuwa się, nie drga i nie spada, gdy stoi w miejscu;
+  - wspina się głową w górę, schodzi głową w dół; w miejscu trzyma pozę wspinaczki bez ruchu łap;
+  - w spokoju na zmianę żeruje na ziemi (krótkie przejścia z postojami, czasem wskok na leżącą kłodę; trzyma
+    szyszkę w borze, orzech w lesie liściastym), wchodzi na drzewo, odpoczywa w koronie i przechodzi koronami,
+    skacząc z drzewa na drzewo (do 4 bloków); przez liście przechodzi, przez pnie i gałęzie nie;
+  - z drzewa schodzi po pniu, a gdy gałąź blokuje zejście, zeskakuje; upadek z korony jej nie rani;
+  - uderzona na ziemi wydaje dźwięk rany i ucieka na drzewo; uderzona na pniu zostaje na nim i ucieka wyżej;
+  - zrzucona z wysoka obok pnia (np. `/tp` w powietrze przy drzewie) łapie pień w locie;
+  - po wejściu do wody wychodzi na brzeg;
+  - po wyjściu ze świata i powrocie zachowuje się tak samo (nie wraca do zachowań królika); wiewiórka zapisana na
+    pniu po powrocie spada i łapie pień albo ląduje bez obrażeń;
+  - `/polishforests fauna` pokazuje stany wiewiórki: wspinaczka, na drzewie, żer i odpoczynek w koronie;
+  - znane różnice: po ziemi porusza się skokami królika z krótkimi postojami (w Javie płynnie); lisy, wilki i koty
+    polują na nią jak na królika;
+  - do sprawdzenia szczególnie: czy dobiega do pnia skokami królika, zanim minie czas na dojście (12 sekund);
+    czy na pniu nie opada i nie szarpie (ciało jest stawiane co tick); czy w liściach korony się nie dusi; czy gość
+    LAN widzi ją płynnie na pniu.
+
+- Żaba trawna (§35):
+  - w olsie, łęgu albo grądzie przy wodzie od marca do października po kilku minutach widać żaby; mają brązową
+    teksturę żaby trawnej (nie pomarańczową żaby wanilii) i nie mają tabliczki z nazwą;
+  - rechot to dźwięk moda, nie rechot wanilii; zranienie i śmierć brzmią jak u żaby wanilii;
+  - jeśli żaba jest niewidoczna albo biało-fioletowa, atlas nie ma tekstury pod oczekiwaną nazwą: to do zgłoszenia;
+  - żaba z jaja spawnu żaby i z kijanki w lesie moda też jest trawna; w świecie wanilii żaby są zwykłe;
+  - przy graczu nie zbiera się więcej niż 6 żab; żaby spawnera znikają dalej niż 128 bloków od graczy;
+  - żabę trawną da się nakarmić kulką szlamu i rozmnożyć; znacznik z nazwą na nią nie działa.
 
 **F. Komendy i F3 (§19, §25)**
 

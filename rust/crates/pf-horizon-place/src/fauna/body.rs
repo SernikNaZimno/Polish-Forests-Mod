@@ -6,9 +6,14 @@
 //! client (what to draw: the texture variant, the hidden bones, the action of the animation):
 //!
 //! ```text
-//! polishforests:<species>|<traits>|<variant>|<hidden bones>|<action>
+//! polishforests:<species>|<traits>|<variant>|<hidden bones>|<action>[|<motion>]
 //! polishforests:roe_deer|mg|buck_summer||EAT
+//! polishforests:red_squirrel|cg|red_summer|food_cone,food_nut|NONE|CLIMB
 //! ```
+//!
+//! The last field is the kind of the leg of a squirrel in its tree mode (R7-3c; Java synchronizes
+//! `TreeMotion.Kind` for the animation): `RUN`, `CLIMB`, `DESCEND`, `LEAP` or `CLING`; a squirrel on the ground and
+//! every other animal has none.
 //!
 //! The traits are letters: `m` a male (the buck, the boar), `d` the squirrel's dark morph, `c` a squirrel that eats
 //! cones, `e` a buck that casts its antlers early, `g` an animal of the spawn at generation (it never despawns; the
@@ -39,8 +44,8 @@ pub fn egg_species(item: &str) -> Option<Species> {
     Species::ALL.into_iter().find(|s| s.id() == species)
 }
 
-/// The lasting traits of an animal (Java: its saved fields `Buck`, `Male`, `Dark`, `Cone`, the UUID draw of its
-/// antlers, `Wanderer`).
+/// The lasting traits of an animal (Java: its saved fields `Buck`, `Male`, `Dark`, the UUID draw of its antlers,
+/// `Wanderer`; the squirrel's cone is synced data that Java does not save, here it is kept with the rest).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Traits {
     pub male: bool,
@@ -79,12 +84,14 @@ impl Traits {
     }
 }
 
-/// What a client draws of an animal: its texture variant, the bones not drawn and the action of its animation.
+/// What a client draws of an animal: its texture variant, the bones not drawn, the action of its animation and, of a
+/// squirrel in its tree mode, the kind of its leg (`GROUND` for everything else).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Look {
     pub variant: String,
     pub hidden: String,
     pub action: Action,
+    pub motion: squirrel::MotionKind,
 }
 
 /// The tag of an animal (its name).
@@ -117,17 +124,46 @@ fn action_of(s: &str) -> Action {
     }
 }
 
+fn motion_id(k: squirrel::MotionKind) -> &'static str {
+    use squirrel::MotionKind::*;
+    match k {
+        GROUND => "",
+        RUN => "RUN",
+        CLIMB => "CLIMB",
+        DESCEND => "DESCEND",
+        LEAP => "LEAP",
+        CLING => "CLING",
+    }
+}
+
+fn motion_of(s: &str) -> squirrel::MotionKind {
+    use squirrel::MotionKind::*;
+    match s {
+        "RUN" => RUN,
+        "CLIMB" => CLIMB,
+        "DESCEND" => DESCEND,
+        "LEAP" => LEAP,
+        "CLING" => CLING,
+        _ => GROUND,
+    }
+}
+
 impl Tag {
     /// The name of the mob.
     pub fn name(&self) -> String {
-        format!(
+        let mut name = format!(
             "{PREFIX}{}|{}|{}|{}|{}",
             self.species.id(),
             self.traits.code(),
             self.look.variant,
             self.look.hidden,
             action_id(self.look.action)
-        )
+        );
+        if self.look.motion != squirrel::MotionKind::GROUND {
+            name.push('|');
+            name.push_str(motion_id(self.look.motion));
+        }
+        name
     }
 
     /// The tag of a mob's name, `None` for any other name.
@@ -139,8 +175,9 @@ impl Tag {
         let variant = parts.next().unwrap_or("").to_owned();
         let hidden = parts.next().unwrap_or("").to_owned();
         let action = action_of(parts.next().unwrap_or(""));
+        let motion = motion_of(parts.next().unwrap_or(""));
         let variant = if variant.is_empty() { default_variant(species).to_owned() } else { variant };
-        Some(Tag { species, traits, look: Look { variant, hidden, action } })
+        Some(Tag { species, traits, look: Look { variant, hidden, action, motion } })
     }
 
     /// The atlas sprite of the variant's texture (`polishforests:entity/<species>/<variant>`).
@@ -178,7 +215,8 @@ fn individual(early: bool) -> i64 {
 
 /// The look of an animal in a sub-season (Java `variant()` and `hiddenBones()` of the species; the roe deer's flared
 /// rump patch while alarmed; the squirrel's food while eating). The jay's is the one without an acorn: its mind shows
-/// the acorn it carries ([`jay::hidden_bones`]).
+/// the acorn it carries ([`jay::hidden_bones`]); the squirrel's is the one on the ground: its mind adds the kind of
+/// the leg of its tree mode.
 pub fn look(species: Species, traits: Traits, baby: bool, sub: SubSeason, action: Action, flared: bool) -> Look {
     let winter = rhythm::seasonal(species, sub).winter_coat;
     let (variant, hidden) = match species {
@@ -190,7 +228,7 @@ pub fn look(species: Species, traits: Traits, baby: bool, sub: SubSeason, action
         Species::RedSquirrel => (squirrel::variant(traits.dark, winter), squirrel::hidden_bones(winter, action == Action::EAT, traits.cone)),
         Species::EurasianJay => (jay::VARIANT.to_owned(), jay::hidden_bones(false).to_owned()),
     };
-    Look { variant, hidden, action }
+    Look { variant, hidden, action, motion: squirrel::MotionKind::GROUND }
 }
 
 /// The look keys of the fauna report (`looks()` of the species: `young`, then the coat, the antlers, the sex or the
@@ -239,6 +277,21 @@ pub fn animation(species: Species, walk_speed: f32, on_ground: bool, action: Act
     }
 }
 
+/// The animation of an animal by its tag: a squirrel in its tree mode plays the animation of the kind of its leg
+/// (`RedSquirrel.animate`: the tag carries the kind, as Java synchronizes it), everything else is [`animation`].
+pub fn tag_animation(tag: &Tag, walk_speed: f32, on_ground: bool, motion: Vec3) -> &'static str {
+    if tag.species == Species::RedSquirrel && tag.look.motion != squirrel::MotionKind::GROUND {
+        return squirrel::animation(tag.look.motion, walk_speed > 0.015, f64::from(walk_speed) / 4.0, tag.look.action);
+    }
+    animation(tag.species, walk_speed, on_ground, tag.look.action, motion)
+}
+
+/// Whether the animation stands still at its frame (`setControllerSpeed(0)`): a squirrel that clings to a trunk
+/// holds the pose of its climb.
+pub fn animation_frozen(tag: &Tag) -> bool {
+    tag.species == Species::RedSquirrel && tag.look.motion == squirrel::MotionKind::CLING
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,7 +301,7 @@ mod tests {
         let t = Tag {
             species: Species::RoeDeer,
             traits: Traits { male: true, generation: true, ..Default::default() },
-            look: Look { variant: "buck_summer".into(), hidden: String::new(), action: Action::EAT },
+            look: Look { variant: "buck_summer".into(), hidden: String::new(), action: Action::EAT, motion: squirrel::MotionKind::GROUND },
         };
         assert_eq!(t.name(), "polishforests:roe_deer|mg|buck_summer||EAT");
         assert_eq!(Tag::parse(&t.name()), Some(t.clone()));
@@ -264,6 +317,15 @@ mod tests {
         let sow = Tag { species: Species::WildBoar, traits: Traits { generation: true, seniority: 14, ..Default::default() }, look: bare.look.clone() };
         assert_eq!(sow.name(), "polishforests:wild_boar|g14|sow||NONE");
         assert_eq!(Tag::parse(&sow.name()), Some(sow));
+        // The kind of the leg of a squirrel in its tree mode is a sixth field; on the ground there is none.
+        let traits = Traits { cone: true, ..Default::default() };
+        let mut squirrel = Tag { species: Species::RedSquirrel, traits, look: look(Species::RedSquirrel, traits, false, SubSeason::MID_SUMMER, Action::NONE, false) };
+        assert_eq!(squirrel.name(), "polishforests:red_squirrel|c|red_summer|tuft_left,tuft_right,food_cone,food_nut|NONE");
+        for kind in [squirrel::MotionKind::RUN, squirrel::MotionKind::CLIMB, squirrel::MotionKind::DESCEND, squirrel::MotionKind::LEAP, squirrel::MotionKind::CLING] {
+            squirrel.look.motion = kind;
+            assert_eq!(Tag::parse(&squirrel.name()), Some(squirrel.clone()));
+        }
+        assert!(squirrel.name().ends_with("|NONE|CLING"));
     }
 
     #[test]
@@ -313,5 +375,29 @@ mod tests {
         assert_eq!(jay(true, 0.4, Action::NONE, Vec3::new(0.1, 0.0, 0.0)), "move.hop");
         assert_eq!(jay(true, 0.0, Action::EAT, still), "misc.eat");
         assert_eq!(jay(true, 0.0, Action::ALERT, Vec3::new(0.0, -0.3, 0.0)), "misc.alert");
+        // The squirrel: on the ground by its walk speed, in the tree by the kind of its leg; clinging it holds the
+        // pose of the climb.
+        let traits = Traits::default();
+        let mut tag = Tag { species: Species::RedSquirrel, traits, look: look(Species::RedSquirrel, traits, false, SubSeason::MID_SUMMER, Action::EAT, false) };
+        assert_eq!(tag_animation(&tag, 0.0, true, still), "misc.eat");
+        assert_eq!(tag_animation(&tag, 0.2, true, still), "move.walk");
+        assert_eq!(tag_animation(&tag, 0.8, true, still), "move.hop");
+        assert!(!animation_frozen(&tag));
+        for (kind, name) in [
+            (squirrel::MotionKind::RUN, "move.hop"),
+            (squirrel::MotionKind::CLIMB, "move.climb"),
+            (squirrel::MotionKind::DESCEND, "move.descend"),
+            (squirrel::MotionKind::LEAP, "move.jump"),
+            (squirrel::MotionKind::CLING, "move.climb"),
+        ] {
+            tag.look.motion = kind;
+            assert_eq!(tag_animation(&tag, 0.0, false, still), name);
+            assert_eq!(animation_frozen(&tag), kind == squirrel::MotionKind::CLING);
+        }
+        // The kind of a leg is the squirrel's alone.
+        let mut deer = Tag { species: Species::RoeDeer, traits, look: look(Species::RoeDeer, traits, false, SubSeason::MID_SUMMER, Action::EAT, false) };
+        deer.look.motion = squirrel::MotionKind::CLING;
+        assert_eq!(tag_animation(&deer, 0.0, true, still), "misc.eat");
+        assert!(!animation_frozen(&deer));
     }
 }

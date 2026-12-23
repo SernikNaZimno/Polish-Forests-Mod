@@ -14,8 +14,8 @@
 //!
 //! **Climbing targets.** The trunks it climbs ([`trunks_near`]), the trunks it leaps to ([`leap_targets`]), the lying
 //! logs it runs onto ([`lying_log_near`]) and the clinging place on a trunk ([`cling_point`]) are pure functions of
-//! the blocks; the moves themselves (`TreeMotion`: the legs of the tree mode with their collision checks) stay in the
-//! game ([`SquirrelBody`]).
+//! the blocks; the moves themselves (`TreeMotion`: the legs of the tree mode with their collision checks) are
+//! [`super::tree_motion`], which the mind reaches through its body ([`SquirrelBody`]).
 
 use super::alarm::AnimalAlarm;
 use super::profile::{period_index, Activity, Period, Species};
@@ -526,8 +526,8 @@ pub const DOWN_WAIT: i64 = 100;
 /// Ticks a trunk it could not take is left out of its choices.
 pub const REFUSED_TICKS: i64 = 200;
 
-/// The squirrel's body: its entity state, its ground navigation and the moves of its tree mode (`TreeMotion`), which
-/// the game side implements.
+/// The squirrel's body: its entity state, its ground navigation and the moves of its tree mode (`TreeMotion`,
+/// [`super::tree_motion::TreeMotion`]), as [`super::live`] gives them to the mind.
 pub trait SquirrelBody {
     fn entity_id(&self) -> i32;
     fn pos(&self) -> Vec3;
@@ -549,8 +549,8 @@ pub trait SquirrelBody {
     fn path_in_progress(&self) -> bool;
     /// `WalkTarget(target, speed, close_enough)` of the ground navigation.
     fn set_walk_target(&mut self, target: Vec3, speed: f32, close_enough: i32);
-    /// `LandRandomPos.getPosAway(squirrel, horizontal, vertical, from)`.
-    fn pos_away(&mut self, from: Vec3, horizontal: i32, vertical: i32) -> Option<Vec3>;
+    /// `LandRandomPos.getPosAway(squirrel, horizontal, vertical, from)`, drawn from the squirrel's own random.
+    fn pos_away(&mut self, from: Vec3, horizontal: i32, vertical: i32, r: &mut dyn FaunaRandom) -> Option<Vec3>;
     // ---- TreeMotion
     fn motion_active(&self) -> bool;
     fn motion_busy(&self) -> bool;
@@ -795,7 +795,7 @@ impl SquirrelMind {
             return;
         }
         // No trunk near: away on the ground, as the other animals.
-        if let Some(away) = c.s.pos_away(from, 12, 5) {
+        if let Some(away) = c.s.pos_away(from, 12, 5, c.r) {
             c.s.set_walk_target(away, 2.0, 0);
             self.goal = Goal::RUN_AWAY;
             self.goal_until = c.now + 80;

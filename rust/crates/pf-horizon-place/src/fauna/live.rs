@@ -1,8 +1,8 @@
 //! The fauna of a "Poland" or "Default + Polish Forests" overworld in a running Horizon world (stages R7-2, R8b-2,
-//! R7-3a, R7-3b; docs/rust-horizon/02-adapter.md sections 26, 28, 30 and 32): the game side gives a snapshot of the
-//! tick (the players, the mod's animals with their bodies, the world queries of [`FaunaWorld`]) and applies the
-//! returned [`Command`]s (spawn a body, rename it, walk it to a place, stop it, turn its head, push it, fly it by a
-//! velocity, put it at a place, remove it, play a sound, set a block). Nothing here holds a game type: the native
+//! R7-3a, R7-3b, R7-3c; docs/rust-horizon/02-adapter.md sections 26, 28, 30, 32 and 34): the game side gives a
+//! snapshot of the tick (the players, the mod's animals with their bodies, the world queries of [`FaunaWorld`]) and
+//! applies the returned [`Command`]s (spawn a body, rename it, walk it to a place, stop it, turn its head, fly it by
+//! a velocity, put it at a place, remove it, play a sound, set a block). Nothing here holds a game type: the native
 //! bundle keeps one [`FaunaLive`] for the world.
 //!
 //! What runs, by Java entry point:
@@ -59,14 +59,28 @@
 //!   and `LeaveWater` walks it out of water;
 //! - the hurt and death sounds (vanilla's generic ones at the jay's volume), a blow starts a flight (`hurt`).
 //!
-//! **The squirrel** behaves as in R7-2: the action of a bout drawn from the species' schedule at the time of day, the
-//! flight a push away from the threat each tick; the vanilla body walks on its own.
+//! **The red squirrel** (R7-3c) is driven by its own mind as well ([`think_squirrel`]: Java
+//! `RedSquirrel.onServerTick` with its `TreeMotion` and `SquirrelMind`, and `LeaveWater` of its brain):
+//!
+//! - `TreeMotion.tick`: in the tree mode the body is not the physics' (Java: `noPhysics`, an empty `travel`): each
+//!   tick the motion says where it is ([`TreeMotion::tick`]: a run on the bark, a climb, a descent head first, a
+//!   leap between trunks, clinging), and the body is put there and kept at rest ([`Command::Place`] then a
+//!   [`Command::Fly`] of no velocity with its yaw), through the leaves of the crowns. The tree mode ends on a free
+//!   place, where the game's physics takes the body back; a squirrel that falls beside a trunk catches it
+//!   (`tryCatch`), one inside leaves on the ground mode takes the trunk next to it or gets out (`rescue`);
+//! - `SquirrelMind.tick` every [`squirrel::THINK`] ticks ([`squirrel::SquirrelMind`] over the body of
+//!   [`SquirrelOf`]): the flight from a player within its flight distance, from an alarm or from a blow up the
+//!   nearest trunk, round to its far side or over to the next crown, or away on the ground where no tree is near;
+//!   the bouts of its day (feeding on the ground between stops and on lying logs, feeding and resting in a crown,
+//!   moving by leaps along the crowns), up a tree and down again;
+//! - the walks on the ground are paths of the game's navigation ([`Command::Walk`]), which the rabbit body hops
+//!   along; `LeaveWater` walks it out of water;
+//! - the hurt and death sounds (vanilla's generic ones), a blow starts a flight (`hurt`).
 //!
 //! The habitats come from a [`HabitatModel`]: the plan of a "Poland" world, the kept chunk habitats and the level's
 //! biomes of a "Default + Polish Forests" world.
 //!
-//! Not done (see sections 30 and 32): the squirrel's tree mode, the frog spawner, the ground animals' stepping off
-//! leaves (`stepOffLeaves`).
+//! Not done (see sections 30, 32 and 34): the ground animals' stepping off leaves (`stepOffLeaves`).
 
 use super::alarm::{self, AnimalAlarm, ForestAlarm, Listener};
 use super::body::{self, Tag, Traits};
@@ -74,11 +88,12 @@ use super::flee::{self, Player};
 use super::habitat::HabitatModel;
 use super::herd::{self, HerdAnimal};
 use super::jay_flight::{FlightStep, JayFlight};
-use super::profile::{Activity, Period, Species};
+use super::profile::{Activity, Species};
 use super::random::{FaunaRandom, JavaRandom};
-use super::report::{JayFacts, MindFacts};
+use super::report::{JayFacts, MindFacts, SquirrelFacts};
 use super::routine::{self, DailyRoutine};
 use super::spawn::{self, Role, SpawnedGroup, SpawnerEnv};
+use super::tree_motion::{TreeBody, TreeMotion, TreeStep};
 use super::world::{self, Aabb, Block, BlockKind, FaunaWorld};
 use super::{jay, rhythm, roe_deer, squirrel, wild_boar, Action, AnimalId, SubSeason, Vec3};
 use super::super::season::calendar::SeasonState;
@@ -125,6 +140,8 @@ pub struct Body {
     pub age_locked: bool,
     /// Its last damage, if the game still knows it.
     pub hurt: Option<Hurt>,
+    /// `fallDistance`: the blocks it has fallen since it last stood on something.
+    pub fall_distance: f64,
 }
 
 impl Body {
@@ -146,6 +163,7 @@ impl Body {
             path_in_progress: false,
             age_locked: false,
             hurt: None,
+            fall_distance: 0.0,
         }
     }
 }
@@ -170,15 +188,18 @@ pub enum Command {
     Jump { id: u32 },
     /// `AgeableMob.setAge`: 0 makes a young one grow up at once.
     SetAge { id: u32, age: i32 },
-    /// Add to the mob's velocity (blocks per tick): an impulse, not a way to walk.
+    /// Add to the mob's velocity (blocks per tick): an impulse, not a way to walk. No mind asks for it since the
+    /// squirrel has its own (R7-3c).
     Push { id: u32, velocity: Vec3 },
     /// Fly by its own motion: the mob's velocity becomes `velocity` (blocks per tick; set, not added), so its next
     /// tick moves it by exactly that with the game's collisions; whatever the game does to the velocity after the
     /// move (gravity, drag) is replaced by the next `Fly`. It drops its path, and with `yaw` its body and its head
-    /// turn there (degrees). Given each tick while the flight (or a climb) lasts; without a new one the mob falls as
-    /// the game lets it.
+    /// turn there (degrees). Given each tick while the flight lasts; without a new one the mob falls as the game
+    /// lets it. With no velocity it holds the mob where it is for a tick (the squirrel's tree mode, after a
+    /// `Place`): a mob at rest when its tick moves it does not sink.
     Fly { id: u32, velocity: Vec3, yaw: Option<f32> },
-    /// Put the mob at a place (`setPos`) at rest (its velocity zero): the end of a flight or of a climb.
+    /// Put the mob at a place (`setPos`) at rest (its velocity zero), whatever stands there: the end of a flight, and
+    /// every tick of the squirrel's tree mode (the leaves of a crown do not stop it, as Java's `noPhysics`).
     Place { id: u32, at: Vec3 },
     /// Take the mob away without a death (a wanderer that despawns).
     Remove { id: u32 },
@@ -316,9 +337,8 @@ struct Mind {
     random: JavaRandom,
     alarm: AnimalAlarm,
     flight: Option<Flight>,
-    /// The bout of the reduced routine of the squirrel and the jay.
+    /// `PolishAnimal.bout()` of a jay or a squirrel: the activity of the bout its mind runs.
     bout: Activity,
-    bout_until: i64,
     bark: roe_deer::BarkState,
     snort: wild_boar::SnortState,
     rooting: wild_boar::RootingTimer,
@@ -331,6 +351,8 @@ struct Mind {
     ground: Ground,
     /// The state of a Eurasian jay.
     jay: Jay,
+    /// The state of a red squirrel.
+    squirrel: Squirrel,
 }
 
 /// The mind of a Eurasian jay between ticks: its `JayMind` and `JayFlight`, and the fields of `EurasianJay` and
@@ -376,6 +398,48 @@ impl Jay {
     }
 }
 
+/// The mind of a red squirrel between ticks: its `SquirrelMind` and `TreeMotion`, and the fields of `RedSquirrel` and
+/// `PolishAnimal` they use. Nothing of it is saved (Java saves only the morph): a loaded squirrel starts a new bout
+/// where it is, and one saved on a trunk falls and catches it again (`tryCatch`).
+#[derive(Clone, Debug)]
+struct Squirrel {
+    mind: squirrel::SquirrelMind,
+    motion: TreeMotion,
+    /// `PolishAnimal.home`: where it was first seen.
+    home: Option<Vec3>,
+    /// `PolishAnimal.action()`.
+    action: Action,
+    /// Where the tree mode keeps the body and the yaw it is turned to (`None` on the ground): what the motion set
+    /// last, whatever the game did to the body since (Java: `noPhysics` and an empty `travel`, so a blow or a push
+    /// moves nothing on the bark).
+    held: Option<(Vec3, f32)>,
+    /// `LeaveWater` may start again at this game time (its cooldown).
+    leave_water_at: i64,
+    /// The stamp of the last damage the mind has seen.
+    seen_hurt: Option<i64>,
+    /// The place of the last walk sent (`MoveToWalkTarget.lastTargetPos`).
+    walk_to: Option<Vec3>,
+    /// It walked a path at the last tick (the census's state).
+    walking: bool,
+}
+
+impl Squirrel {
+    /// The mind of a squirrel just seen; `seen_hurt` is the stamp of a blow from before (not a new one).
+    fn new(seen_hurt: Option<i64>) -> Squirrel {
+        Squirrel {
+            mind: squirrel::SquirrelMind::default(),
+            motion: TreeMotion::default(),
+            home: None,
+            action: Action::NONE,
+            held: None,
+            leave_water_at: 0,
+            seen_hurt,
+            walk_to: None,
+            walking: false,
+        }
+    }
+}
+
 /// Whether the species is driven by its own mind through the game's navigation (R7-3a): the roe deer and the wild
 /// boar.
 pub fn ground(species: Species) -> bool {
@@ -383,9 +447,15 @@ pub fn ground(species: Species) -> bool {
 }
 
 /// Whether the species flies by its own mind (R7-3b): the Eurasian jay, which hops by the game's navigation on the
-/// ground and moves by the velocity of its own flight in the air. The squirrel still walks as its vanilla body does.
+/// ground and moves by the velocity of its own flight in the air.
 pub fn flies(species: Species) -> bool {
     species == Species::EurasianJay
+}
+
+/// Whether the species climbs by its own mind (R7-3c): the red squirrel, which walks by the game's navigation on the
+/// ground and is put where its own tree mode says on the trunks and between them.
+pub fn climbs(species: Species) -> bool {
+    species == Species::RedSquirrel
 }
 
 /// `LivingEntity.getSoundVolume` of a species: the volume of its hurt, death and ambient sounds.
@@ -424,17 +494,10 @@ pub const IDLE_SPREAD: i32 = 40;
 /// The eye height of a player (blocks), where a warning sow looks.
 pub const PLAYER_EYE: f64 = 1.62;
 
-/// Ticks of a bout of the reduced daily routine of the squirrel and the jay (drawn between these).
-pub const BOUT_MIN: i64 = 300;
-pub const BOUT_MAX: i64 = 900;
 /// Chunks of the spawn at generation handled per tick.
 pub const CHUNKS_PER_TICK: usize = 8;
 /// Ticks between two despawn checks.
 pub const DESPAWN_CHECK: i64 = 20;
-/// The push of a fleeing squirrel each tick on the ground (blocks per tick): the friction of the ground (0.546 a
-/// tick) brings it to about twice this speed.
-pub const FLIGHT_PUSH: f64 = 0.12;
-
 /// Ticks without a new `Walk` after one that found no path.
 pub const NO_PATH_HOLD: i64 = 10;
 
@@ -464,6 +527,11 @@ struct Habitats<'a> {
     w: &'a dyn FaunaWorld,
     model: &'a dyn HabitatModel,
     cache: RefCell<HashMap<(i32, i32), HabitatBiome>>,
+}
+
+/// The world queries with the habitats of a model for another user of them (the frog spawner).
+pub fn with_habitats<R>(w: &dyn FaunaWorld, model: &dyn HabitatModel, f: impl FnOnce(&dyn FaunaWorld) -> R) -> R {
+    f(&Habitats { w, model, cache: RefCell::new(HashMap::new()) })
 }
 
 impl FaunaWorld for Habitats<'_> {
@@ -630,15 +698,19 @@ impl FaunaLive {
     }
 
     /// What the census reads of an animal's mind: whether it fled and walked a path at the last tick, the leader of
-    /// its group, and of a jay its flight, its acorn and its perch. Nothing for a mob without a mind.
+    /// its group, of a jay its flight, its acorn and its perch, and of a squirrel the kind of the leg of its tree
+    /// mode. Nothing for a mob without a mind.
     pub fn mind_facts(&self, id: u32) -> MindFacts {
         self.minds.get(&id).map_or(MindFacts::default(), |m| {
             if flies(m.tag.species) {
                 let flying = m.jay.flight.active();
                 let jay = Some(JayFacts { flying, carrying: m.jay.carrying, perched: m.jay.mind.perched(flying) });
-                MindFacts { fleeing: m.fleeing, walking: m.jay.walking, herd: None, jay }
+                MindFacts { fleeing: m.fleeing, walking: m.jay.walking, herd: None, jay, squirrel: None }
+            } else if climbs(m.tag.species) {
+                let squirrel = Some(SquirrelFacts { kind: m.squirrel.motion.kind() });
+                MindFacts { fleeing: m.fleeing, walking: m.squirrel.walking, herd: None, jay: None, squirrel }
             } else {
-                MindFacts { fleeing: m.fleeing, walking: m.ground.walking, herd: m.ground.herd_leader, jay: None }
+                MindFacts { fleeing: m.fleeing, walking: m.ground.walking, herd: m.ground.herd_leader, jay: None, squirrel: None }
             }
         })
     }
@@ -706,12 +778,9 @@ impl FaunaLive {
             let Some(tag) = Tag::parse(&b.name) else { continue };
             let (species, traits) = (tag.species, tag.traits);
             if !b.alive {
-                // It died this tick: the death sound of an animal with its own mind (its body is silent), and no mind
-                // any more.
-                if ground(species) || flies(species) {
-                    let pitch = voice_pitch(&mut self.random, b.baby);
-                    out.push(Command::Sound { id: DEATH_SOUND, at: b.pos, volume: sound_volume(species), pitch });
-                }
+                // It died this tick: its death sound (the body is silent), and no mind any more.
+                let pitch = voice_pitch(&mut self.random, b.baby);
+                out.push(Command::Sound { id: DEATH_SOUND, at: b.pos, volume: sound_volume(species), pitch });
                 continue;
             }
             seen.insert(b.id);
@@ -734,7 +803,6 @@ impl FaunaLive {
                     alarm: AnimalAlarm::default(),
                     flight: None,
                     bout: Activity::MOVE,
-                    bout_until: 0,
                     bark: Default::default(),
                     snort: Default::default(),
                     rooting: Default::default(),
@@ -743,6 +811,7 @@ impl FaunaLive {
                     fleeing: false,
                     ground,
                     jay: Jay::new(b.hurt.map(|h| h.stamp)),
+                    squirrel: Squirrel::new(b.hurt.map(|h| h.stamp)),
                 }
             });
             m.pos = b.pos;
@@ -800,7 +869,7 @@ impl FaunaLive {
         }
 
         // A body outside the entity ticking range does not tick in the game (its age and its navigation stand still):
-        // the mind of a ground animal or a jay waits with it, as the entity of Java does.
+        // its mind waits with it, as the entity of Java does.
         let waiting: HashSet<u32> = input
             .bodies
             .iter()
@@ -839,20 +908,15 @@ impl FaunaLive {
         let mut files: Vec<u32> = Vec::new();
         for b in &input.bodies {
             let Some(m) = self.minds.get_mut(&b.id) else { continue };
-            // An animal without AI stands as it is (`serverTick` and the brain do not run).
-            if b.no_ai {
+            // An animal without AI stands as it is (`serverTick` and the brain do not run), and so does one outside
+            // the entity ticking range.
+            if b.no_ai || waiting.contains(&b.id) {
                 continue;
             }
-            if ground(m.tag.species) {
-                if !waiting.contains(&b.id) {
-                    think_ground(m, b, &cx, &mut alarms, &mut files, &mut out);
-                }
-            } else if flies(m.tag.species) {
-                if !waiting.contains(&b.id) {
-                    think_jay(m, b, &cx, &mut alarms, &mut out);
-                }
-            } else {
-                think(m, b, input, sub, day_time, &mut out);
+            match m.tag.species {
+                Species::RoeDeer | Species::WildBoar => think_ground(m, b, &cx, &mut alarms, &mut files, &mut out),
+                Species::EurasianJay => think_jay(m, b, &cx, &mut alarms, &mut out),
+                Species::RedSquirrel => think_squirrel(m, b, &cx, &mut out),
             }
         }
         // `PolishAnimal.formFile`: the sounders whose leader started a flight line up behind it.
@@ -1028,74 +1092,7 @@ fn voice(m: &mut Mind, b: &Body, day_time: i64, fleeing: bool, out: &mut Vec<Com
     }
 }
 
-/// One tick of the mind of a squirrel (R7-2): the flight a push away from the threat, the action of a bout drawn from
-/// the schedule; the vanilla body walks on its own.
-fn think(m: &mut Mind, b: &Body, input: &TickInput, sub: SubSeason, day_time: i64, out: &mut Vec<Command>) {
-    let now = input.now;
-    let species = m.tag.species;
-    let profile = species.profile();
-    let params = flee::params(species);
-    let flee_of = |p: &Player| flee::flee_distance(profile, p);
-
-    // The flight.
-    if let Some(f) = m.flight {
-        let player = f.player.and_then(|e| input.players.iter().find(|p| p.entity_id == e));
-        let d = player.map_or(0.0, |p| flee_of(p));
-        let running = now - f.started < flee::MAX_TICKS && flee::flee_keep_running(true, &f.start, now, b.pos, player, d, params.beyond.max(4.0));
-        if running {
-            let from = player.map_or(f.from, |p| p.pos);
-            m.flight = Some(Flight { from, ..f });
-            m.alarm.mark_fleeing(flee::FLEE_MARK, now);
-            push_away(b, from, out);
-        } else {
-            m.flight = None;
-        }
-    } else {
-        let threat = flee::nearest_threat(b.pos, &input.players, &flee_of);
-        if let Some(start) = flee::flee_start(true, threat, &m.alarm, now) {
-            let (from, player) = match start.from {
-                flee::FleeFrom::Player(i) => (input.players[i].pos, Some(input.players[i].entity_id)),
-                flee::FleeFrom::Alarm(s) => (s, None),
-            };
-            if start.alarm_until.is_some() {
-                m.alarm.clear_alarm();
-            }
-            m.flight = Some(Flight { start, player, from, started: now });
-            // The squirrel has no warning of its own at the start of a flight (`onFlightStart`).
-            m.alarm.mark_fleeing(flee::FLEE_MARK, now);
-            push_away(b, from, out);
-        }
-    }
-    let fleeing = m.alarm.is_fleeing(now);
-    m.fleeing = fleeing;
-
-    // The reduced daily routine: a bout drawn from the schedule of the hour.
-    if now >= m.bout_until {
-        let r = rhythm::rhythm(species, day_time, Some(sub));
-        m.bout = Period::new(r.from_tick, r.feed, r.rest, r.move_).pick(m.random.next_float());
-        m.bout_until = now + BOUT_MIN + i64::from(m.random.next_int((BOUT_MAX - BOUT_MIN + 1) as i32));
-    }
-    let action = if fleeing {
-        Action::NONE
-    } else {
-        match m.bout {
-            Activity::FEED => Action::EAT,
-            Activity::REST => Action::REST,
-            Activity::MOVE => Action::NONE,
-        }
-    };
-
-    voice(m, b, day_time, fleeing, out);
-
-    // The look: renamed when it changed.
-    m.tag.look = body::look(species, m.tag.traits, b.baby, sub, action, false);
-    let name = m.tag.name();
-    if name != b.name {
-        out.push(Command::Rename { id: b.id, name });
-    }
-}
-
-/// What the mind of a ground animal or a jay reads of the tick.
+/// What a mind reads of the tick.
 struct Cx<'a> {
     input: &'a TickInput,
     w: &'a dyn FaunaWorld,
@@ -1499,18 +1496,6 @@ fn near(p: Vec3, at: Vec3, radius: f64) -> bool {
     (p.y - at.y).abs() <= 64.0 && (p.x - at.x).powi(2) + (p.z - at.z).powi(2) <= radius * radius
 }
 
-/// The squirrel's push of a flight away from `from` along the ground (a hop when it stands stuck).
-fn push_away(b: &Body, from: Vec3, out: &mut Vec<Command>) {
-    let away = Vec3::new(b.pos.x - from.x, 0.0, b.pos.z - from.z).normalize();
-    let away = if away == Vec3::ZERO { Vec3::new(1.0, 0.0, 0.0) } else { away };
-    if !b.on_ground {
-        return;
-    }
-    // Stuck against a step: a jump (vanilla's jump power 0.42).
-    let up = if b.velocity.horizontal_length() < FLIGHT_PUSH * 0.5 && b.velocity.y.abs() < 0.01 { 0.42 } else { 0.0 };
-    out.push(Command::Push { id: b.id, velocity: Vec3::new(away.x * FLIGHT_PUSH, up, away.z * FLIGHT_PUSH) });
-}
-
 // ------------------------------------------------------------------ the Eurasian jay
 
 /// The body of a jay as its mind sees it in a tick ([`jay::JayBody`]): the snapshot of the game, the state the mind
@@ -1712,11 +1697,239 @@ fn think_jay(m: &mut Mind, b: &Body, cx: &Cx, alarms: &mut Vec<ForestAlarm>, out
     }
 }
 
+// ------------------------------------------------------------------ the red squirrel
+
+/// The body of a squirrel as its mind sees it in a tick ([`squirrel::SquirrelBody`]): the snapshot of the game, the
+/// state the mind keeps between ticks, its tree motion with the body that motion moves, and what the tick asks of
+/// the game's navigation.
+struct SquirrelOf<'a> {
+    b: &'a Body,
+    cx: &'a Cx<'a>,
+    alarm: &'a mut AnimalAlarm,
+    motion: &'a mut TreeMotion,
+    action: &'a mut Action,
+    bout: &'a mut Activity,
+    /// `RedSquirrel.cone` (the trait of its tag).
+    cone: &'a mut bool,
+    home: Vec3,
+    /// The body of this tick as the tree motion left it.
+    body: TreeBody,
+    /// The walk target set in this tick, and whether the navigation stops first.
+    walk: Option<Want>,
+    stop: bool,
+}
+
+impl SquirrelOf<'_> {
+    /// `TreeMotion.enter`: a move that began the tree mode stopped the navigation and cleared its walk target.
+    fn entered(&mut self) {
+        if std::mem::take(&mut self.body.entered) {
+            self.stop = true;
+            self.walk = None;
+        }
+    }
+}
+
+impl squirrel::SquirrelBody for SquirrelOf<'_> {
+    fn entity_id(&self) -> i32 {
+        self.b.id as i32
+    }
+    fn pos(&self) -> Vec3 {
+        self.body.pos
+    }
+    fn home(&self) -> Vec3 {
+        self.home
+    }
+    fn time_of_day(&self) -> i64 {
+        self.cx.day_time
+    }
+    fn sub_season(&self) -> Option<SubSeason> {
+        Some(self.cx.sub)
+    }
+    fn nearest_threat(&self) -> Option<Vec3> {
+        let players = &self.cx.input.players;
+        let profile = Species::RedSquirrel.profile();
+        flee::nearest_threat(self.body.pos, players, &|p| flee::flee_distance(profile, p)).map(|i| players[i].pos)
+    }
+    fn alarm(&mut self) -> &mut AnimalAlarm {
+        self.alarm
+    }
+    fn action(&self) -> Action {
+        *self.action
+    }
+    fn set_action(&mut self, a: Action) {
+        *self.action = a;
+    }
+    fn set_bout(&mut self, a: Activity) {
+        *self.bout = a;
+    }
+    fn set_cone(&mut self, cone: bool) {
+        *self.cone = cone;
+    }
+    fn path_in_progress(&self) -> bool {
+        // A path the tree mode stopped in this tick is gone.
+        self.b.path_in_progress && !self.stop
+    }
+    fn set_walk_target(&mut self, target: Vec3, speed: f32, close_enough: i32) {
+        self.walk = Want::one(target, speed, close_enough, Walker::Routine);
+    }
+    fn pos_away(&mut self, from: Vec3, horizontal: i32, vertical: i32, r: &mut dyn FaunaRandom) -> Option<Vec3> {
+        flee::land_pos_away(self.cx.w, self.body.pos, horizontal, vertical, from, r)
+    }
+    fn motion_active(&self) -> bool {
+        self.motion.active()
+    }
+    fn motion_busy(&self) -> bool {
+        self.motion.busy()
+    }
+    fn trunk(&self) -> Option<squirrel::Trunk> {
+        self.motion.trunk()
+    }
+    fn side(&self) -> squirrel::Side {
+        self.motion.side()
+    }
+    fn height_on_trunk(&self) -> f64 {
+        self.motion.height_on_trunk(&self.body)
+    }
+    fn climb(&mut self, to_y: f64, speed: f64) -> f64 {
+        self.motion.climb(self.cx.w, &self.body, to_y, speed)
+    }
+    fn switch_side(&mut self, to: squirrel::Side) -> bool {
+        self.motion.switch_side(self.cx.w, &self.body, to)
+    }
+    fn leap(&mut self, to: squirrel::Trunk) -> bool {
+        self.motion.leap(self.cx.w, &self.body, to)
+    }
+    fn grab(&mut self, radius: i32) -> bool {
+        let took = self.motion.grab(self.cx.w, &mut self.body, radius);
+        self.entered();
+        took
+    }
+    fn hop_onto(&mut self, top: Vec3) -> bool {
+        let hops = self.motion.hop_onto(self.cx.w, &mut self.body, top);
+        self.entered();
+        hops
+    }
+    fn attach(&mut self, t: squirrel::Trunk, side: squirrel::Side) -> bool {
+        let took = self.motion.attach(self.cx.w, &mut self.body, t, side);
+        self.entered();
+        took
+    }
+    fn descend(&mut self, speed: f64) -> bool {
+        self.motion.descend(self.cx.w, &self.body, speed)
+    }
+    fn jump_down(&mut self) -> bool {
+        self.motion.jump_down(self.cx.w, &self.body)
+    }
+    fn drop_off(&mut self) {
+        self.motion.drop(self.cx.w, &mut self.body);
+    }
+}
+
+/// One tick of the mind of a red squirrel (R7-3c; Java `RedSquirrel`): a new blow (`hurtServer`), the calendar of
+/// `PolishAnimal.serverTick`, `LeaveWater` of its brain, then `onServerTick`: a trunk caught in a fall or a rescue
+/// out of the leaves, the tick of its tree mode ([`TreeMotion::tick`]) and of its mind
+/// ([`squirrel::SquirrelMind::tick`]). Then what the navigation is asked, where the tree mode keeps the body, and
+/// its look.
+fn think_squirrel(m: &mut Mind, b: &Body, cx: &Cx, out: &mut Vec<Command>) {
+    let now = cx.input.now;
+    let w = cx.w;
+    let species = m.tag.species;
+    // `serverTick`: the home is where it was first seen.
+    let home = *m.squirrel.home.get_or_insert(b.pos);
+    // In the tree mode the body is where the motion put it last and turned as it turned it, whatever the game did
+    // to it since (a blow's knockback, a push, its weight).
+    let (pos, yaw) = m.squirrel.held.filter(|_| m.squirrel.motion.active()).unwrap_or((b.pos, b.yaw));
+
+    // A new blow: the hurt sound (the body is silent), and the flight from it (`SquirrelMind.hurt`).
+    if let Some(h) = b.hurt.filter(|h| m.squirrel.seen_hurt != Some(h.stamp)) {
+        m.squirrel.seen_hurt = Some(h.stamp);
+        let pitch = voice_pitch(&mut m.random, b.baby);
+        out.push(Command::Sound { id: HURT_SOUND, at: pos, volume: sound_volume(species), pitch });
+        m.squirrel.mind.hurt(h.from, pos, now, &mut m.random);
+    }
+
+    // `PolishAnimal.serverTick`, the calendar: a young one out of its season grows up (the squirrel has no season
+    // of young and no group).
+    if rhythm::calendar_due(now, b.id as i32) && rhythm::out_of_season_young(species, cx.sub, b.baby, b.age_locked) {
+        out.push(Command::SetAge { id: b.id, age: 0 });
+    }
+
+    // `LeaveWater`: one tick, then its cooldown; a squirrel on a trunk is not the navigation's.
+    let mut walk: Option<Want> = None;
+    if b.in_water && !m.squirrel.motion.active() && !m.alarm.is_fleeing(now) && now >= m.squirrel.leave_water_at {
+        m.squirrel.leave_water_at = now + 1 + i64::from(world::LEAVE_WATER_COOLDOWN);
+        if let Some(p) = world::leave_water_target(w, b.pos.block()) {
+            walk = Want::one(Vec3::bottom_center(p[0], p[1], p[2]), flee::params(species).leave_water_speed, 0, Walker::LeaveWater);
+        }
+    }
+
+    // `onServerTick`: the tree motion, then the mind over the body of this tick.
+    let (width, height) = species.size(b.baby);
+    let mut body = TreeBody { pos, yaw, on_ground: b.on_ground, fall_distance: b.fall_distance, age: b.age, id: b.id as i32, width, height, placed: false, entered: false };
+    let (walk, stop, body) = {
+        let Mind { tag, random, alarm, bout, squirrel: state, .. } = &mut *m;
+        let Squirrel { mind, motion, action, .. } = state;
+        // A fall beside a trunk is caught; else, every `RESCUE_CHECK` ticks, a body inside leaves on the ground
+        // mode (after a load, a fall) takes the trunk next to it or gets out.
+        if !motion.active() && !motion.try_catch(w, &mut body) && (b.age + i64::from(b.id)).rem_euclid(i64::from(squirrel::RESCUE_CHECK)) == 0 {
+            motion.rescue(w, &mut body);
+        }
+        motion.tick(w, &mut body);
+        let mut s = SquirrelOf { b, cx, alarm, motion, action, bout, cone: &mut tag.traits.cone, home, body, walk, stop: false };
+        s.entered();
+        mind.tick(now, &mut s, w, random);
+        (s.walk, s.stop, s.body)
+    };
+
+    m.fleeing = m.alarm.is_fleeing(now);
+    m.squirrel.walking = b.path_in_progress;
+
+    // The body: stop, walk.
+    if stop {
+        out.push(Command::Stop { id: b.id });
+        m.squirrel.walk_to = None;
+    }
+    if let Some(want) = walk {
+        // `MoveToWalkTarget.tick`: while it walks, a new target within two blocks of the last one changes nothing.
+        let to = want.to[0];
+        let kept = !stop && b.path_in_progress && m.squirrel.walk_to.is_some_and(|last| block_distance_sqr(to, last) <= 4);
+        if !kept {
+            m.squirrel.walk_to = Some(to);
+            out.push(Command::Walk { id: b.id, to: want.to, speed: want.speed, reach: want.reach });
+        }
+    }
+    // The tree mode: the body put where the motion has it and kept at rest there, each tick (the game's own tick
+    // moves a body by its velocity and only then lets its weight change that, so a body at rest stays). Its end: the
+    // body put on its free place once, the game's physics takes over.
+    match m.squirrel.motion.step(&body) {
+        TreeStep::Ground => m.squirrel.held = None,
+        TreeStep::Release { at } => {
+            out.push(Command::Place { id: b.id, at });
+            m.squirrel.held = None;
+        }
+        TreeStep::Hold { at, yaw } => {
+            out.push(Command::Place { id: b.id, at });
+            out.push(Command::Fly { id: b.id, velocity: Vec3::ZERO, yaw: Some(yaw) });
+            m.squirrel.held = Some((at, yaw));
+        }
+    }
+
+    // The look: renamed when it changed (the action, the food it holds, the kind of the leg of its tree mode).
+    let mut look = body::look(species, m.tag.traits, b.baby, cx.sub, m.squirrel.action, false);
+    look.motion = m.squirrel.motion.kind();
+    m.tag.look = look;
+    let name = m.tag.name();
+    if name != b.name {
+        out.push(Command::Rename { id: b.id, name });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use super::super::habitat::plan_biome;
     use super::super::jay_flight;
+    use super::super::{report, State};
     use super::super::super::settings::PolandSettings;
     use super::super::super::vanilla_forests::{self as vf, VanillaForestWorld};
     use super::super::super::world::PolandWorld;
@@ -2136,6 +2349,353 @@ mod tests {
                     .any(|y| cells(b.min.z, b.max.z).any(|z| self.block(x, y, z).collision_top.is_some_and(|top| f64::from(y) + top > b.min.y)))
             })
         }
+    }
+
+    // -------------------------------------------------------------- the red squirrel
+
+    /// A stand of trees on the flat ground of [`Flat`], in a habitat biome: upright logs ten blocks tall (y 65 to 74)
+    /// in the columns of `trunks`, a closed crown of leaves at y 72 to 76 around and over them, and stone at the
+    /// places of `stones`. The collisions are those of whole blocks, the leaves left out where the squirrel's tree
+    /// mode asks so.
+    struct Stand {
+        biome: HabitatBiome,
+        trunks: fn(i32, i32) -> bool,
+        stones: fn(i32, i32, i32) -> bool,
+    }
+
+    impl Stand {
+        fn of(trunks: fn(i32, i32) -> bool) -> Stand {
+            Stand { biome: HabitatBiome::OAK_HORNBEAM_FOREST, trunks, stones: |_, _, _| false }
+        }
+    }
+
+    impl FaunaWorld for Stand {
+        fn loaded(&self, _: i32, _: i32) -> bool {
+            true
+        }
+        fn ground_y(&self, _: i32, _: i32) -> i32 {
+            65
+        }
+        fn canopy_y(&self, _: i32, _: i32) -> i32 {
+            77
+        }
+        fn biome(&self, _: i32, _: i32, _: i32) -> Option<HabitatBiome> {
+            Some(self.biome)
+        }
+        fn block(&self, x: i32, y: i32, z: i32) -> Block {
+            let solid = Block { kind: BlockKind::Other, collision_top: Some(1.0), sturdy_top: true, replaceable: false, ..Block::AIR };
+            if (65..=74).contains(&y) && (self.trunks)(x, z) {
+                Block { log: Some(world::Log { radius_px: None, orientation: world::LogOrientation::Upright }), ..solid }
+            } else if y >= 65 && (self.stones)(x, y, z) {
+                solid
+            } else if (72..=76).contains(&y) {
+                Block { leaves: true, sturdy_top: false, ..solid }
+            } else {
+                Flat.block(x, y, z)
+            }
+        }
+        fn raw_brightness(&self, _: i32, _: i32, _: i32) -> i32 {
+            15
+        }
+        fn box_has_fluid(&self, _: &Aabb) -> bool {
+            false
+        }
+        fn box_blocked(&self, b: &Aabb, through_leaves: bool) -> bool {
+            let cells = |lo: f64, hi: f64| lo.floor() as i32..=(hi - 1.0e-7).floor() as i32;
+            cells(b.min.x, b.max.x).any(|x| {
+                cells(b.min.y, b.max.y).any(|y| {
+                    cells(b.min.z, b.max.z).any(|z| {
+                        let block = self.block(x, y, z);
+                        !(through_leaves && block.leaves) && block.collision_top.is_some_and(|top| f64::from(y) + top > b.min.y)
+                    })
+                })
+            })
+        }
+    }
+
+    /// The kind of the leg of a squirrel's tree mode, as the census reads it.
+    fn leg(sim: &Sim, id: u32) -> squirrel::MotionKind {
+        sim.live.mind_facts(id).squirrel.expect("a squirrel's mind").kind
+    }
+
+    /// One tick of a squirrel's life in a stand, with what the tree mode must keep: while it lasts the body is put
+    /// at its place and held there in every tick, never pushed, never walked, and never moved by more than a leap's
+    /// step; the place is clear of every block but the leaves.
+    fn squirrel_step(sim: &mut Sim, w: &Stand, model: &dyn HabitatModel, id: u32, players: Vec<Player>) -> Vec<Command> {
+        let before = sim.at(id);
+        let was = leg(sim, id);
+        let out = sim.step(w, model, players);
+        let kind = leg(sim, id);
+        assert!(!out.iter().any(|c| matches!(c, Command::Push { .. })), "{out:?}");
+        let placed = out.iter().find_map(|c| match c {
+            Command::Place { id: i, at } if *i == id => Some(*at),
+            _ => None,
+        });
+        let held = out.iter().any(|c| matches!(c, Command::Fly { id: i, velocity, yaw: Some(_) } if *i == id && *velocity == Vec3::ZERO));
+        if kind != squirrel::MotionKind::GROUND {
+            let at = placed.unwrap_or_else(|| panic!("in the tree without a place: {out:?}"));
+            assert!(held, "not held: {out:?}");
+            assert!(!out.iter().any(|c| matches!(c, Command::Walk { id: i, .. } if *i == id)), "{out:?}");
+            assert!(squirrel::clear(w, &Aabb::at_feet(at, 0.4, 0.45)), "inside a block at {at:?}");
+            if was != squirrel::MotionKind::GROUND {
+                assert!(at.distance_to(before) < 0.6, "a jump from {before:?} to {at:?}");
+            }
+            assert_eq!(sim.at(id), at);
+        } else {
+            assert!(!held, "held on the ground: {out:?}");
+        }
+        // The name carries the kind for the clients.
+        let name = &sim.bodies.iter().find(|b| b.id == id).unwrap().name;
+        assert_eq!(Tag::parse(name).unwrap().look.motion, kind, "{name}");
+        out
+    }
+
+    #[test]
+    fn a_squirrel_flees_up_a_trunk_and_around_it_away_from_a_player() {
+        let model = level_model();
+        // A trunk two blocks east of the squirrel, with a stone against its west side three blocks up (a branch).
+        let w = Stand { stones: |x, y, z| (x, y, z) == (2, 68, 0), ..Stand::of(|x, z| (x, z) == (3, 0)) };
+        let mut sim = Sim::new(6000, vec![squirrel(9, 1.5, 0.5)]);
+        // Its first tick alone: it may take the trunk beside it at once, for its bout.
+        let first = sim.step(&w, &model, vec![]);
+        // A player runs up from the west and stays (within the flight distance of the squirrel wherever it climbs).
+        let threat = || vec![player(7, -0.5, 0.5, true)];
+        let (mut climbed, mut fled, mut east, mut run) = (false, false, false, false);
+        let mut stops = first.iter().filter(|c| matches!(c, Command::Stop { id: 9 })).count();
+        let mut states = HashSet::new();
+        for t in 0..400 {
+            let out = squirrel_step(&mut sim, &w, &model, 9, threat());
+            let at = sim.at(9);
+            let kind = leg(&sim, 9);
+            stops += out.iter().filter(|c| matches!(c, Command::Stop { id: 9 })).count();
+            climbed |= kind == squirrel::MotionKind::CLIMB;
+            run |= kind == squirrel::MotionKind::RUN && at.y > 66.0;
+            fled |= sim.live.fleeing(9);
+            east |= at.x > 4.0;
+            let b = &sim.bodies[0];
+            let state = report::animal_snapshot(9, &b.name, b.pos, b.velocity, b.on_ground, false, sim.live.mind_facts(9), sub_season(6000)).unwrap().animal.unwrap().state;
+            states.insert(state);
+            // It never comes down while the player stands there.
+            assert!(!climbed || kind != squirrel::MotionKind::GROUND, "tick {t}: back on the ground at {at:?}");
+        }
+        // Up the side it reached the trunk by as far as the branch lets it, round the trunk to the far side, and up
+        // there to a safe height, where it watches.
+        assert!(climbed && fled && run && east, "climbed {climbed}, fled {fled}, ran round {run}, east {east}");
+        assert_eq!(stops, 1, "the navigation stops once, when the tree mode begins");
+        let at = sim.at(9);
+        assert!(at.y - 65.0 >= squirrel::SAFE_HEIGHT && at.x > 4.0, "{at:?}");
+        assert_eq!((leg(&sim, 9), action_of(&sim.bodies[0])), (squirrel::MotionKind::CLING, Action::ALERT));
+        assert!(states.contains(&State::CLIMBING) && states.contains(&State::FLEEING) && states.contains(&State::ALERT), "{states:?}");
+        // The clients play the climb, frozen while it clings.
+        let tag = Tag::parse(&sim.bodies[0].name).unwrap();
+        assert_eq!(body::tag_animation(&tag, 0.0, false, Vec3::ZERO), "move.climb");
+        assert!(body::animation_frozen(&tag));
+    }
+
+    #[test]
+    fn a_squirrel_leaps_to_another_tree_when_the_threat_comes_close() {
+        let model = level_model();
+        // Two trunks three blocks apart.
+        let w = Stand::of(|x, z| (x, z) == (3, 0) || (x, z) == (7, 0));
+        let mut sim = Sim::new(6000, vec![squirrel(9, 1.5, 0.5)]);
+        sim.step(&w, &model, vec![]);
+        // A player on the ground to the west: up the first trunk to a safe height.
+        for _ in 0..200 {
+            squirrel_step(&mut sim, &w, &model, 9, vec![player(7, -0.5, 0.5, true)]);
+        }
+        let low = sim.at(9);
+        assert!(low.x < 3.0 && low.y - 65.0 >= squirrel::SAFE_HEIGHT && action_of(&sim.bodies[0]) == Action::ALERT, "{low:?}");
+        // The threat comes close, as high as the crown (a player on a scaffold west of the trunk): higher up the
+        // trunk, round to its far side, and when that is not far enough over to the next crown.
+        let close = Player { pos: Vec3::new(0.5, 73.0, 0.5), ..player(7, 0.5, 0.5, false) };
+        let (mut leapt, mut higher) = (false, false);
+        for _ in 0..600 {
+            squirrel_step(&mut sim, &w, &model, 9, vec![close]);
+            higher |= sim.at(9).y > low.y + 0.9;
+            if leg(&sim, 9) == squirrel::MotionKind::LEAP {
+                leapt = true;
+            } else if leapt {
+                break;
+            }
+        }
+        assert!(higher && leapt, "higher {higher}, leapt {leapt}");
+        // It landed on the side of the second trunk that faced it, in its crown.
+        let at = sim.at(9);
+        assert!((at.x - (7.5 - 0.72)).abs() < 1e-6 && (at.z - 0.5).abs() < 1e-6 && at.y > 70.0, "{at:?}");
+        assert_eq!(leg(&sim, 9), squirrel::MotionKind::CLING);
+    }
+
+    #[test]
+    fn a_squirrel_feeds_on_the_ground_climbs_a_tree_and_comes_down() {
+        let model = level_model();
+        // A few trunks around its home; a summer morning, nobody near.
+        let w = Stand::of(|x, z| x.rem_euclid(6) == 3 && z.rem_euclid(6) == 0 && x.abs() < 20 && z.abs() < 20);
+        let mut sim = Sim::new(clock_at(SubSeason::MID_SUMMER, 500), vec![squirrel(9, 0.5, 0.5)]);
+        sim.step(&w, &model, vec![]);
+        let home = sim.at(9);
+        let mut kinds = HashSet::new();
+        let (mut ground_meals, mut forage_walks, mut tree_walks, mut ascents, mut descents, mut far) = (0, 0, 0, 0, 0, 0.0_f64);
+        let mut last = squirrel::MotionKind::GROUND;
+        let mut rested_high = false;
+        for _ in 0..12000 {
+            let out = squirrel_step(&mut sim, &w, &model, 9, vec![]);
+            let kind = leg(&sim, 9);
+            let action = action_of(&sim.bodies[0]);
+            kinds.insert(format!("{kind:?}"));
+            ground_meals += usize::from(kind == squirrel::MotionKind::GROUND && action == Action::EAT);
+            forage_walks += out.iter().filter(|c| matches!(c, Command::Walk { id: 9, speed, .. } if *speed == 1.3)).count();
+            tree_walks += out.iter().filter(|c| matches!(c, Command::Walk { id: 9, speed, reach: 1, .. } if *speed == 1.2)).count();
+            ascents += usize::from(last == squirrel::MotionKind::GROUND && kind != squirrel::MotionKind::GROUND);
+            descents += usize::from(last != squirrel::MotionKind::GROUND && kind == squirrel::MotionKind::GROUND);
+            rested_high |= kind == squirrel::MotionKind::CLING && action == Action::REST && sim.at(9).y > 68.0;
+            far = far.max(sim.at(9).horizontal(home));
+            assert!(!sim.live.fleeing(9));
+            // A descent ends on the ground, nowhere else.
+            if last == squirrel::MotionKind::DESCEND && kind == squirrel::MotionKind::GROUND {
+                assert!(sim.at(9).y < 65.2, "left in the air at {:?}", sim.at(9));
+            }
+            last = kind;
+        }
+        assert!(ground_meals > 100 && forage_walks >= 1, "ticks eating on the ground {ground_meals}, hops between stops {forage_walks}");
+        assert!(tree_walks >= 1 && ascents >= 2 && descents >= 2, "walks to a tree {tree_walks}, up {ascents}, down {descents}");
+        for kind in ["GROUND", "RUN", "CLIMB", "DESCEND", "CLING"] {
+            assert!(kinds.contains(kind), "never {kind}: {kinds:?}");
+        }
+        assert!(rested_high, "no rest in a crown");
+        assert!(far <= f64::from(Species::RedSquirrel.profile().home_range) + 12.0, "{far} blocks from home");
+    }
+
+    #[test]
+    fn a_squirrel_moves_along_the_crowns_by_leaps() {
+        let model = level_model();
+        let w = Stand::of(|x, z| x.rem_euclid(4) == 3 && z == 0 && x.abs() < 20);
+        let mut sim = Sim::new(clock_at(SubSeason::MID_SUMMER, 500), vec![squirrel(9, 1.5, 0.5)]);
+        let mut trunks = HashSet::new();
+        let mut leaps = 0;
+        let mut last = squirrel::MotionKind::GROUND;
+        sim.step(&w, &model, vec![]);
+        for _ in 0..24000 {
+            squirrel_step(&mut sim, &w, &model, 9, vec![]);
+            let kind = leg(&sim, 9);
+            leaps += usize::from(kind == squirrel::MotionKind::LEAP && last != squirrel::MotionKind::LEAP && sim.at(9).y > 68.0);
+            if kind == squirrel::MotionKind::CLING {
+                trunks.insert(sim.live.minds[&9].squirrel.motion.trunk().map(|t| t.x));
+            }
+            last = kind;
+        }
+        assert!(leaps >= 1 && trunks.len() >= 2, "leaps {leaps}, trunks {trunks:?}");
+    }
+
+    #[test]
+    fn a_blow_makes_a_squirrel_cry_and_flee_and_its_death_has_its_sound() {
+        let model = level_model();
+        let w = Stand::of(|x, z| (x, z) == (3, 0));
+        let mut sim = Sim::new(6000, vec![squirrel(9, -1.5, 0.5)]);
+        sim.step(&w, &model, vec![]);
+        // It may be on its way to the trunk already (a walk that is kept: `MoveToWalkTarget` takes no new path to
+        // the same place).
+        let walking = sim.paths.contains_key(&9);
+        // A blow from the west.
+        let age = sim.body(9).age;
+        sim.body(9).hurt = Some(Hurt { stamp: age, from: Some(Vec3::new(-4.5, 65.0, 0.5)), panics: true });
+        let cries = |out: &[Command]| out.iter().filter(|c| matches!(c, Command::Sound { id: HURT_SOUND, volume, .. } if *volume == 1.0)).count();
+        let out = squirrel_step(&mut sim, &w, &model, 9, vec![]);
+        assert_eq!(cries(&out), 1, "{out:?}");
+        // It runs to the trunk at the flight's speed and up it, and is not cried about again.
+        let (mut ran, mut fled, mut top) = (false, false, 65.0_f64);
+        for t in 0..200 {
+            let out = squirrel_step(&mut sim, &w, &model, 9, vec![]);
+            assert_eq!(cries(&out), 0, "tick {t}: {out:?}");
+            ran |= out.iter().any(|c| matches!(c, Command::Walk { id: 9, speed, reach: 1, .. } if *speed == 2.2));
+            fled |= sim.live.fleeing(9);
+            top = top.max(sim.at(9).y);
+        }
+        assert!((ran || walking) && fled && top - 65.0 >= squirrel::SAFE_HEIGHT, "ran {ran}, fled {fled}, up to {top}");
+        // Its death: vanilla's sound, and its mind is gone.
+        sim.body(9).alive = false;
+        let out = sim.step(&w, &model, vec![]);
+        assert_eq!(out.iter().filter(|c| matches!(c, Command::Sound { id: DEATH_SOUND, volume, .. } if *volume == 1.0)).count(), 1, "{out:?}");
+        assert_eq!(sim.live.animals(), 0);
+    }
+
+    #[test]
+    fn a_squirrel_with_no_tree_near_runs_away_on_the_ground() {
+        let model = level_model();
+        let land = Land::of(HabitatBiome::OAK_HORNBEAM_FOREST);
+        let mut sim = Sim::new(6000, vec![squirrel(9, 0.5, 0.5)]);
+        sim.step(&land, &model, vec![]);
+        let mut away = None;
+        for t in 0..60 {
+            let out = sim.step(&land, &model, vec![player(7, 3.5, 0.5, false)]);
+            assert!(!out.iter().any(|c| matches!(c, Command::Push { .. } | Command::Fly { .. } | Command::Place { .. })), "tick {t}: {out:?}");
+            away = away.or(out.iter().find_map(|c| match c {
+                Command::Walk { id: 9, to, speed, reach: 0 } if *speed == 2.0 => Some(to[0]),
+                _ => None,
+            }));
+        }
+        let away = away.expect("a walk away");
+        assert!(away.x < 0.5, "away from the player: {away:?}");
+        assert!(sim.live.fleeing(9) && sim.at(9).x < 0.0 && leg(&sim, 9) == squirrel::MotionKind::GROUND);
+    }
+
+    #[test]
+    fn a_squirrel_in_the_air_beside_a_trunk_catches_it_and_one_in_the_leaves_gets_out() {
+        let model = level_model();
+        let w = Stand::of(|x, z| (x, z) == (3, 0));
+        // Loaded from a save on a trunk: the tree mode is not saved, so it falls, and catches the trunk again.
+        let mut live = FaunaLive::new(1);
+        let mut b = squirrel(9, 2.7, 0.5);
+        b.pos.y = 69.3;
+        b.on_ground = false;
+        let out = live.tick(&input(1, vec![], vec![b.clone()]), &w, &model, &|_, _, _| true);
+        assert!(!out.iter().any(|c| matches!(c, Command::Place { .. } | Command::Fly { .. })), "not yet: {out:?}");
+        b.pos.y = 67.6;
+        b.fall_distance = 1.7;
+        b.age = 1;
+        let out = live.tick(&input(2, vec![], vec![b.clone()]), &w, &model, &|_, _, _| true);
+        let at = Vec3::new(3.5 - 0.72, 67.6, 0.5);
+        assert!(out.iter().any(|c| matches!(c, Command::Place { id: 9, at: p } if p.distance_to(at) < 1e-9)), "{out:?}");
+        assert!(out.contains(&Command::Fly { id: 9, velocity: Vec3::ZERO, yaw: Some(squirrel::climb_yaw(squirrel::Side::WEST)) }), "{out:?}");
+        assert!(out.contains(&Command::Stop { id: 9 }), "{out:?}");
+        assert_eq!(live.mind_facts(9).squirrel.unwrap().kind, squirrel::MotionKind::CLING);
+        // A blow knocks the body off the bark for a tick: it is put back where it clung.
+        b.pos = Vec3::new(2.3, 67.5, 0.9);
+        b.age = 2;
+        let out = live.tick(&input(3, vec![], vec![b.clone()]), &w, &model, &|_, _, _| true);
+        assert!(out.iter().any(|c| matches!(c, Command::Place { id: 9, at: p } if p.distance_to(at) < 1e-9)), "{out:?}");
+
+        // Inside the leaves of a crown on the ground mode, far from any trunk: out onto a free place.
+        let mut live = FaunaLive::new(1);
+        let mut b = squirrel(4, 12.5, 12.5);
+        b.pos.y = 75.5;
+        b.on_ground = false;
+        let mut placed = None;
+        for t in 1..=10 {
+            b.age = t;
+            let out = live.tick(&input(t, vec![], vec![b.clone()]), &w, &model, &|_, _, _| true);
+            placed = placed.or(out.iter().find_map(|c| match c {
+                Command::Place { id: 4, at } => Some(*at),
+                _ => None,
+            }));
+            assert!(!out.iter().any(|c| matches!(c, Command::Fly { .. })), "{out:?}");
+        }
+        // The top of the crown is its free place.
+        assert_eq!(placed, Some(Vec3::new(12.5, 77.0, 12.5)));
+    }
+
+    #[test]
+    fn a_squirrel_in_water_walks_out_of_it() {
+        let model = level_model();
+        let land = Land { water: |x, _| x >= 0, ..Land::of(HabitatBiome::OAK_HORNBEAM_FOREST) };
+        let mut live = FaunaLive::new(1);
+        let mut b = squirrel(9, 0.5, 0.5);
+        b.in_water = true;
+        let out = live.tick(&input(1, vec![], vec![b.clone()]), &land, &model, &|_, _, _| true);
+        let to = walk_of(&out, 9, flee::params(Species::RedSquirrel).leave_water_speed).expect("a walk out of the water");
+        assert_eq!(to[0], Vec3::new(-0.5, 65.0, 0.5));
+        // Its cooldown: not again at once.
+        let out = live.tick(&input(2, vec![], vec![b]), &land, &model, &|_, _, _| true);
+        assert!(walk_of(&out, 9, flee::params(Species::RedSquirrel).leave_water_speed).is_none(), "{out:?}");
     }
 
     /// What stands under a jay's feet in the [`Wood`]: the leaves of a perch, or the ground.
@@ -3011,11 +3571,11 @@ mod tests {
     fn a_ground_animal_outside_the_ticking_range_waits() {
         let w = world();
         let mut live = FaunaLive::new(1);
-        // The range ends at x = 100: the deer and the jay beyond it do not move in the game, so their minds do
-        // nothing; the squirrel beside them lives as before (R7-2), and so does a jay within the range.
+        // The range ends at x = 100: the deer, the squirrel and the jay beyond it do not move in the game, so their
+        // minds do nothing; those within the range live.
         let ticking = |x: i32, _: i32, _: i32| x < 100;
-        let bodies = vec![deer(1, 0.5, 0.5), deer(2, 200.5, 0.5), squirrel(3, 200.5, 4.5), jay(4, 200.5, 2.5), jay(5, 0.5, 4.5)];
-        let mut seen = [false; 6];
+        let bodies = vec![deer(1, 0.5, 0.5), deer(2, 200.5, 0.5), squirrel(3, 200.5, 4.5), jay(4, 200.5, 2.5), jay(5, 0.5, 4.5), squirrel(6, 0.5, 8.5)];
+        let mut seen = [false; 7];
         for t in 1..=300 {
             for c in live.tick(&input(t, vec![player(7, 203.5, 0.5, true)], bodies.clone()), &Flat, &*w, &ticking) {
                 match c {
@@ -3026,13 +3586,13 @@ mod tests {
                     | Command::SetAge { id, .. }
                     | Command::Fly { id, .. }
                     | Command::Place { id, .. } => seen[id as usize] = true,
-                    Command::Sound { at, .. } => assert!(at.x < 100.0 || at.z == 4.5, "{at:?}"),
+                    Command::Sound { at, .. } => assert!(at.x < 100.0, "{at:?}"),
                     _ => {}
                 }
             }
         }
-        assert_eq!(seen, [false, true, false, true, false, true]);
-        assert!(!live.fleeing(2) && !live.fleeing(4));
+        assert_eq!(seen, [false, true, false, false, false, true, true]);
+        assert!(!live.fleeing(2) && !live.fleeing(3) && !live.fleeing(4));
     }
 
     #[test]
@@ -3044,12 +3604,19 @@ mod tests {
         d.hurt = Some(Hurt { stamp: 0, from: None, panics: true });
         let mut j = jay(43, 0.5, 2.5);
         j.no_ai = true;
+        // A squirrel without AI in the air beside nothing: it neither catches a trunk nor flees.
+        let mut s = squirrel(44, 0.5, 4.5);
+        s.no_ai = true;
+        s.on_ground = false;
+        s.fall_distance = 3.0;
         for t in 1..=120 {
             d.age = t;
             d.hurt = Some(Hurt { stamp: t, from: None, panics: true });
             j.age = t;
             j.hurt = d.hurt;
-            let out = live.tick(&input(t, vec![player(7, 3.5, 0.5, true)], vec![d.clone(), j.clone()]), &Flat, &*w, &|_, _, _| true);
+            s.age = t;
+            s.hurt = d.hurt;
+            let out = live.tick(&input(t, vec![player(7, 3.5, 0.5, true)], vec![d.clone(), j.clone(), s.clone()]), &Flat, &*w, &|_, _, _| true);
             assert!(out.is_empty(), "tick {t}: {out:?}");
         }
     }

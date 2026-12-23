@@ -626,6 +626,14 @@ mod tests {
             if s == Species::EurasianJay {
                 assert!(rig.animation("move.fly").is_some() && rig.animation("move.glide").is_some());
             }
+            if s == Species::RedSquirrel {
+                // The legs of its tree mode.
+                use squirrel::MotionKind::*;
+                for kind in [RUN, CLIMB, DESCEND, LEAP, CLING] {
+                    let name = squirrel::animation(kind, false, 0.0, Action::NONE);
+                    assert!(rig.animation(name).is_some(), "{s:?} {name}");
+                }
+            }
         }
         // The bones the renderers hide exist.
         let bones = |s: Species, list: &str| list.split(',').all(|b| rig(s).unwrap().bone(b).is_some());

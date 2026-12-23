@@ -81,14 +81,23 @@ pub struct EntitySnapshot {
 }
 
 /// What the mind of an animal adds to its body for the census ([`super::live::FaunaLive::mind_facts`]): whether its
-/// flight runs, whether it walks a path, the mob id of the leader of its group (`None`: it leads itself), and what
-/// the mind of a jay knows (`None` for a jay without a mind: it then flies when it is off the ground).
+/// flight runs, whether it walks a path, the mob id of the leader of its group (`None`: it leads itself), what
+/// the mind of a jay knows (`None` for a jay without a mind: it then flies when it is off the ground), and what the
+/// mind of a squirrel knows (`None` for a squirrel without a mind: the kind of its leg is then the one of its tag).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct MindFacts {
     pub fleeing: bool,
     pub walking: bool,
     pub herd: Option<u32>,
     pub jay: Option<JayFacts>,
+    pub squirrel: Option<SquirrelFacts>,
+}
+
+/// The state of a squirrel's mind for the census (`RedSquirrel.state`): the kind of the leg of its tree mode
+/// (`TreeMotion.kind`; `GROUND` on the ground).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SquirrelFacts {
+    pub kind: super::squirrel::MotionKind,
 }
 
 /// The state of a jay's mind for the census (`EurasianJay.state`): a route flown (`JayFlight.active`), an acorn in
@@ -103,8 +112,10 @@ pub struct JayFacts {
 /// The snapshot of a mob that carries one of the mod's animals (its custom name is the animal's tag,
 /// [`super::body`]): the census counts it as `entity.polishforests.<species>` with its state (`PolishAnimal.state()`:
 /// moving when its horizontal speed² is above 1e-4 or it walks a path, fleeing when its flight runs; a jay on a route
-/// flies, one with an acorn caches, one on a perch is perched; else the state of the tag's action), its looks in the sub-season `sub` and its group (`herdId`: its
-/// leader's id, or its own). `None` for any other name.
+/// flies, one with an acorn caches, one on a perch is perched; a squirrel in its tree mode climbs, moves or flees on
+/// a run or a leap, and clinging it is in the tree unless it eats, rests or watches; else the state of the tag's
+/// action), its looks in the sub-season `sub` and its group (`herdId`: its leader's id, or its own). `None` for any
+/// other name.
 pub fn animal_snapshot(
     id: u32,
     name: &str,
@@ -124,6 +135,10 @@ pub fn animal_snapshot(
             let facts = mind.jay.unwrap_or(JayFacts { flying: !on_ground, ..Default::default() });
             let flight = if facts.flying { super::jay::FlightKind::FLY } else { super::jay::FlightKind::GROUND };
             super::jay::state(flight, fleeing, facts.carrying, facts.perched, moving, tag.look.action)
+        }
+        Species::RedSquirrel => {
+            let kind = mind.squirrel.map_or(tag.look.motion, |s| s.kind);
+            super::squirrel::state(kind, moving, fleeing, tag.look.action)
         }
         _ => State::of(moving, fleeing, tag.look.action),
     };
@@ -319,6 +334,7 @@ mod tests {
     use super::*;
     use super::super::body::{self, Tag, Traits};
     use super::super::profile::Species;
+    use super::super::squirrel::MotionKind;
     use super::super::{Action, SubSeason};
 
     #[test]
@@ -355,6 +371,26 @@ mod tests {
         assert_eq!(of(false, true, Action::NONE, JayFacts { flying: true, ..none }), State::FLEEING);
         assert_eq!(of(true, false, Action::NONE, JayFacts { perched: true, ..none }), State::PERCHED);
         assert_eq!(of(true, false, Action::EAT, JayFacts { carrying: true, ..none }), State::CACHING);
+        // A squirrel: on the ground as the others; in its tree mode by the kind of its leg (its mind's, or without a
+        // mind the one of its tag).
+        let squirrel = |action: Action, tag_kind: MotionKind, facts: MindFacts| {
+            let mut look = body::look(Species::RedSquirrel, Traits::default(), false, sub, action, false);
+            look.motion = tag_kind;
+            let name = Tag { species: Species::RedSquirrel, traits: Traits::default(), look }.name();
+            animal_snapshot(3, &name, at, Vec3::ZERO, false, false, facts, sub).unwrap().animal.unwrap().state
+        };
+        let kind = |kind: MotionKind| MindFacts { squirrel: Some(SquirrelFacts { kind }), ..calm };
+        assert_eq!(squirrel(Action::EAT, MotionKind::GROUND, calm), State::GRAZING);
+        assert_eq!(squirrel(Action::NONE, MotionKind::GROUND, kind(MotionKind::CLIMB)), State::CLIMBING);
+        assert_eq!(squirrel(Action::NONE, MotionKind::GROUND, kind(MotionKind::DESCEND)), State::CLIMBING);
+        assert_eq!(squirrel(Action::NONE, MotionKind::GROUND, kind(MotionKind::CLING)), State::IN_TREE);
+        assert_eq!(squirrel(Action::EAT, MotionKind::GROUND, kind(MotionKind::CLING)), State::GRAZING);
+        assert_eq!(squirrel(Action::REST, MotionKind::GROUND, kind(MotionKind::CLING)), State::RESTING);
+        assert_eq!(squirrel(Action::ALERT, MotionKind::GROUND, kind(MotionKind::CLING)), State::ALERT);
+        assert_eq!(squirrel(Action::NONE, MotionKind::GROUND, kind(MotionKind::LEAP)), State::MOVING);
+        assert_eq!(squirrel(Action::NONE, MotionKind::GROUND, MindFacts { fleeing: true, ..kind(MotionKind::RUN) }), State::FLEEING);
+        assert_eq!(squirrel(Action::NONE, MotionKind::CLING, calm), State::IN_TREE);
+        assert_eq!(squirrel(Action::NONE, MotionKind::CLIMB, kind(MotionKind::GROUND)), State::IDLE);
         let census = census(&[boar], Vec3::new(0.0, 64.0, 0.0), 16);
         assert_eq!((census.total, census.lines[0].is_mod), (1, true));
         assert!(body::looks(Species::RedSquirrel, Traits::default(), true, SubSeason::MID_WINTER).starts_with(&["young".to_owned(), "red_morph".to_owned()]));
