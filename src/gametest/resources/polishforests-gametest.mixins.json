@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"FrogTimingMixin",
+		"HiddenWindowMixin",
 		"IntegratedServerHaltMixin",
 		"ModelBlockRendererMixin",
 		"WorldCreationCavesMixin"

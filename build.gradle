@@ -741,6 +741,15 @@ tasks.named('runClientGameTest') {
 		}
 	}
 	jvmArgs "-Dpolishforests.gametest=${project.findProperty('gametest') ?: 'all'}"
+	// Batch RC1 of 1.1: the tests run on the computer the user works and plays on, so the game window stays hidden and the
+	// sound goes to the null driver of OpenAL (the sound engine itself works as usual). The measuring runs keep the window
+	// and the sound, so their numbers compare with older versions. -PgametestWindow=visible|hidden decides for any run.
+	def measuringRun = ['performance', 'stages', 'views', 'probes', 'all'].contains(project.findProperty('gametest')?.toString() ?: 'all')
+	def hiddenWindow = (project.findProperty('gametestWindow')?.toString() ?: (measuringRun ? 'visible' : 'hidden')) == 'hidden'
+	jvmArgs "-Dpolishforests.gametest.window=${hiddenWindow ? 'hidden' : 'visible'}"
+	if (hiddenWindow) {
+		environment 'ALSOFT_DRIVERS', 'null'
+	}
 	jvmArgs "-Dpolishforests.sites=${project.findProperty('sites') ?: ''}"
 	jvmArgs "-Dpolishforests.scales=${project.findProperty('scales') ?: ''}"
 	jvmArgs "-Dpolishforests.modes=${project.findProperty('modes') ?: ''}"
