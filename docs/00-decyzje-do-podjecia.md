@@ -2305,3 +2305,12 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **AB1-i (W1 bez wniosku):** przebieg kontrolny W1 to jeden przebieg na sesję; ilorazy 1,020 / 1,103 i 0,898 / 0,966 różnią się między sesjami o ok. 0,1–0,14 — raport bez wniosku; DP-276 (koszt opcji gleb wł./wył.) zostaje otwarte.
 - **AB1-j (zaostrzenia próbnika zostają):** dopisane w trakcie nocy warunki ciszy (wczytany `llama-server` Ollamy, zajęty obcy Gradle lub Python, Unreal i kompilator C++; I.40 AB1-d) zostają w `games.ps1` dla DR-R i A/B nr 2 — tylko zaostrzają ciszę, a sesja 2 czekała łącznie 437 s.
 - **AB1-k (DP-211):** w 66 ważnych przebiegach jeden alarm próbnika przy starcie (`stages_r2_head` sesji 1: `java.exe` bez wiersza poleceń, rodzic = demon Gradle 9.7.1 bez folderu w wierszu poleceń), najpewniej własny klient testu; przebieg powtórzony, wynik bez wpływu. Adnotacja przy DP-211 w `docs/04`, sprawa zostaje otwarta (do kroku porządkowego).
+
+### I.42 Organizacja prac po A/B nr 1: DR-R, H3 i rc.1 (2026-12-23; termin CP-M3-1)
+
+Źródło: reguła DR-R z `docs/05` §5.3 (I.41), plan 1.1 `docs/07` §2.2 i §4. Drobne wybory sesji głównej.
+
+- **RC1-a (jedna partia):** DR-R (krok DRR, tor DR) i drobne poprawki H3 (tor HG: DP-238, DP-275, DP-277 … DP-282 bez DP-276) idą równolegle, a potem jedna partia RC1 scala oba kroki i robi przegląd przed wydaniem. DR-R nie zmienia świata, więc osobna partia przed rc.1 powtarzałaby te same długie przebiegi.
+- **RC1-b (rc.1 nie czeka na kolejną noc):** pomiar DR-R (bramka `costTest` przed/po, jedna sesja `load`, `stages` przed/po, na końcu DP-276 — gleby W1 wł./wył.; razem ok. 3,5–4 h) idzie w pierwszą noc po scaleniu. Jeśli noc się nie uda, rc.1 i tak powstaje do wieczoru gry, a pomiar zostaje warunkiem przed wydaniem 1.1.0.
+- **RC1-c (co blokuje):** świat inny niż w referencji Q4 blokuje DRR (poprawka albo cofnięcie scalenia). Zysk mniejszy niż w `docs/05` (`costTest` ≤ 0,90, FEATURES ≥ 3%) przy tym samym świecie nie blokuje: krok zostaje, liczby idą do „Stan po DR-R”.
+- **RC1-d (zakres DRR):** najpierw profil, potem cztery metody z planu (`columns`, `countLeaves`, `distances`, `hollowAt`). Inne miejsca ścieżki drzew wolno przyspieszyć tylko z dowodem identyczności: stary kod zostaje w testach jako wyrocznia i jest porównywany z nowym na co najmniej 20 tys. losowych drzew.
