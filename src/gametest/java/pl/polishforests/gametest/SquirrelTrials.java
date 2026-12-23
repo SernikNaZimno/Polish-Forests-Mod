@@ -41,6 +41,8 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  * <li><b>Flight up a tree</b> ({@link #flight}): a squirrel on the ground {@value #FLIGHT_FROM_TRUNK} blocks from a trunk
  * of at least 6 blocks, a visible standing player 5 blocks from it on the other side: within {@value #FLIGHT_TICKS} ticks
  * it must flee and be at least 4 blocks up a trunk; the climb time (ticks from the start of the flight to 4 blocks up) is reported.
+ * <li><b>A trunk at a rim</b> ({@link #rim}, step H3 of 1.1, DP-282; only with {@code -PfaunaOnly=squirrel_board}): no
+ * descent on the side of a trunk over a deep pit, no fall into it.
  * <li><b>MSPT</b> ({@link #mspt}): 40 squirrels around the player in the trees and on the ground, their server ticks timed:
  * at most {@value FaunaTrials#MSPT_BUDGET} ms per squirrel and tick (report only with {@code -PtimingsReportOnly}).
  * </ol>
@@ -99,6 +101,7 @@ final class SquirrelTrials {
 		TreeMotion.resetCounters();
 		SquirrelMind.resetCounters();
 		RedSquirrel.FALL_HURT.reset();
+		RedSquirrel.FALLS.clear();
 	}
 
 	/** The counters of the movement now, in the order of {@link #counters(long[])}: a trial reports the differences. */
@@ -112,6 +115,12 @@ final class SquirrelTrials {
 	/** Falls with damage since the mark. */
 	static long fallsSince(long[] since) {
 		return RedSquirrel.FALL_HURT.sum() - since[14];
+	}
+
+	/** Step H3 (DP-282): the falls with damage after the first {@code from} of them, each with its place, depth and trunk. */
+	static String falls(long from) {
+		List<String> all = List.copyOf(RedSquirrel.FALLS);
+		return String.join("; ", all.subList((int) Math.min(from, all.size()), all.size()));
 	}
 
 	/** The counters of the squirrels' movement since the census of the world began, as one line. */
@@ -128,7 +137,8 @@ final class SquirrelTrials {
 		return String.format(Locale.ROOT, "climbs %d (%d ticks up), leaps %d (over a gap %d), runs onto a log %d, drops %d, jumps down %d,"
 				+ " aborted legs %d, trunks taken from the crown %d, rescues from the leaves %d, flights %d (up a tree %d, mean climb %.1f"
 				+ " ticks; on the ground %d), runs to a trunk not taken %d (time over %d), falls with damage %d", n[0], n[1], n[2], n[3], n[4],
-				n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[11] == 0 ? Double.NaN : n[12] / (double) n[11], n[13], n[15], n[16], n[14]);
+				n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[11] == 0 ? Double.NaN : n[12] / (double) n[11], n[13], n[15], n[16], n[14])
+				+ (n[14] > 0 ? " (" + falls(since[14]) + ")" : "");
 	}
 
 	// ------------------------------------------------------------------ life in the trees
@@ -240,7 +250,7 @@ final class SquirrelTrials {
 		}
 		long hurt = fallsSince(since);
 		if (hurt > 0) {
-			census.fail("%s: %d falls of squirrels with damage", label, hurt);
+			census.fail("%s: %d falls of squirrels with damage: %s", label, hurt, falls(since[14]));
 		}
 		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
 	}
@@ -266,7 +276,8 @@ final class SquirrelTrials {
 					level.getChunk(cx, cz);
 				}
 			}
-			int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			// Step H3: the ground, not the top of a trunk in the column (the board would float in the crowns of the forest)
+			int top = BoarTrials.groundY(level, x, z);
 			BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 			for (int dx = -BOARD_HALF; dx <= BOARD_HALF; dx++) {
 				for (int dz = -BOARD_HALF; dz <= BOARD_HALF; dz++) {
@@ -320,7 +331,7 @@ final class SquirrelTrials {
 				}
 			}
 		});
-		watch(sp, label + " squirrels on the board of 5 aspens and 2 sessile oaks at " + x + " " + z + " (step DR2)", label, squirrels,
+		watch(sp, label + " squirrels on the board of 5 aspens and 2 sessile oaks at " + x + " " + y + " " + z + " (step DR2)", label, squirrels,
 				since, count);
 		census.line("%s squirrels on the board of step DR2: %d samples on an aspen stem", label, onAspen[0]);
 		if (onAspen[0] == 0) {
@@ -328,29 +339,138 @@ final class SquirrelTrials {
 		}
 	}
 
-	// ------------------------------------------------------------------ flight up a tree
+	/** Step H3 (DP-238): the board and the trunk at a rim alone, at the mixed pine forest nearest to the place. */
+	void boardOnly(TestSingleplayerContext sp, String label, int x, int z) {
+		int[] at = mixedPine(sp, x, z);
+		FaunaCensus.teleport(sp, at[0], at[1]);
+		context.waitTicks(200);
+		board(sp, label, at[0], at[1]);
+		rim(sp, label, at[0], at[1]);
+	}
+
+	/** Step H3: the trunk at the rim of a pit: its place from the center of the board, its height, the depth of the pit. */
+	private static final int RIM_AT = 12;
+	private static final int RIM_TRUNK = 12;
+	private static final int RIM_PIT = 50;
+	private static final int RIM_COUNT = 6;
+	private static final int RIM_TICKS = 400;
 
 	/**
-	 * A trunk of at least 6 blocks 6-16 blocks from the player with a place on the ground {@value #FLIGHT_FROM_TRUNK}
+	 * Step H3 of track HG (1.1, DP-282): a trunk at the rim of a pit deeper than a harmless fall, dug into the board of
+	 * {@link #board} on the east side of a trunk of vanilla logs. Squirrels hold on to the trunk over the pit and are told
+	 * to go down on that side: the descent must be refused there. Then their mind has them for {@value #RIM_TICKS} ticks:
+	 * none may fall with damage and none may end in the pit.
+	 */
+	void rim(TestSingleplayerContext sp, String label, int x, int z) {
+		int tx = x + RIM_AT;
+		int tz = z + RIM_AT;
+		long[] since = sp.getServer().computeOnServer(s -> mark());
+		int[] base = {0};
+		List<RedSquirrel> squirrels = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			int y0 = BoarTrials.groundY(level, tx, tz);
+			base[0] = y0;
+			BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+			// the pit, 3 x 3 columns right beside the trunk, in a shell of stone (no water or cave opens into it)
+			for (int dx = 0; dx <= 4; dx++) {
+				for (int dz = -2; dz <= 2; dz++) {
+					boolean pit = dx >= 1 && dx <= 3 && Math.abs(dz) <= 1;
+					for (int y = y0 - RIM_PIT - 1; y < y0; y++) {
+						level.setBlock(p.set(tx + dx, y, tz + dz), (pit && y >= y0 - RIM_PIT ? net.minecraft.world.level.block.Blocks.AIR
+								: net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(), 2);
+					}
+				}
+			}
+			// air around the trunk (a crown of the board may reach here), then the trunk
+			for (int dx = -2; dx <= 4; dx++) {
+				for (int dz = -2; dz <= 2; dz++) {
+					for (int y = y0; y < y0 + RIM_TRUNK + 3; y++) {
+						level.setBlock(p.set(tx + dx, y, tz + dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+			}
+			for (int y = y0; y < y0 + RIM_TRUNK; y++) {
+				level.setBlock(p.set(tx, y, tz), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), 2);
+			}
+			TreeSpace.Trunk trunk = TreeSpace.trunkAt(level, new BlockPos(tx, y0, tz));
+			List<RedSquirrel> out = new ArrayList<>();
+			for (int i = 0; i < RIM_COUNT; i++) {
+				RedSquirrel q = ModEntities.redSquirrel().create(level, EntitySpawnReason.COMMAND);
+				q.snapTo(tx + 1.5, y0 + 1 + i, tz + 0.5, 0, 0);
+				level.addFreshEntity(q);
+				if (trunk == null || !q.motion().attach(trunk, net.minecraft.core.Direction.EAST)) {
+					q.discard();
+					continue;
+				}
+				out.add(q);
+			}
+			return out;
+		});
+		int[] told = {0};
+		int[] taken = {0};
+		java.util.Set<RedSquirrel> done = new java.util.HashSet<>();
+		double[] lowest = {Double.MAX_VALUE};
+		for (int t = 0; t < RIM_TICKS; t++) {
+			context.waitTicks(1);
+			sp.getServer().runOnServer(s -> {
+				for (RedSquirrel q : squirrels) {
+					lowest[0] = Math.min(lowest[0], q.getY());
+					TreeMotion m = q.motion();
+					if (!done.contains(q) && m.active() && !m.busy() && m.side() == net.minecraft.core.Direction.EAST) {
+						done.add(q);
+						told[0]++;
+						taken[0] += m.descend(TreeMotion.CLIMB_SPEED) ? 1 : 0;
+					}
+				}
+			});
+		}
+		String end = sp.getServer().computeOnServer(s -> {
+			Map<String, Integer> where = new TreeMap<>();
+			squirrels.forEach(q -> where.merge(q.isAlive() ? where(s.overworld(), q) : "dead", 1, Integer::sum));
+			return where.toString();
+		});
+		census.line("%s squirrels at the rim of a pit of %d blocks at %d %d %d: %d on the trunk over the pit, told to go down %d, went %d,"
+				+ " lowest %.1f blocks from the rim in %d ticks, at the end %s; %s", label, RIM_PIT, tx, base[0], tz, squirrels.size(), told[0],
+				taken[0], lowest[0] - base[0], RIM_TICKS, end, counters(since));
+		if (told[0] == 0) {
+			census.fail("%s squirrels at the rim: no squirrel could be told to go down over the pit", label);
+		}
+		if (taken[0] > 0 || lowest[0] < base[0] - RedSquirrel.SAFE_FALL || fallsSince(since) > 0) {
+			census.fail("%s squirrels at the rim: %d went down over the pit, lowest %.1f blocks from the rim, falls with damage %d: %s", label,
+					taken[0], lowest[0] - base[0], fallsSince(since), falls(since[14]));
+		}
+		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
+	}
+
+	// ------------------------------------------------------------------ flight up a tree
+
+	/** Step H3 (DP-281): the largest distance of the trunk of the flight trial from the place, and the step to other places. */
+	private static final int FLIGHT_RADIUS = 28;
+	private static final int FLIGHT_ELSEWHERE = 96;
+
+	/**
+	 * A trunk of at least 6 blocks 6-{@value #FLIGHT_RADIUS} blocks from the player with a place on the ground {@value #FLIGHT_FROM_TRUNK}
 	 * blocks from it at its base, nearest first, or null. Every column of the ring is looked at (trunksNear stops one ring
-	 * after the nearest trunk, which in a forest is closer than 6 blocks), its base within 3 blocks of the player's feet, and
+	 * after the nearest trunk, which in a forest is closer than 6 blocks), its base within 4 blocks of the ground at the player's
+	 * column (step H3: not of his feet, he may stand on the top of a trunk, where no base was near: DP-281), and
 	 * the ground 5 blocks further out (where the trial player stands) within 2 blocks of the squirrel's.
 	 */
 	private static int @Nullable [] flightSpot(ServerLevel level, ServerPlayer p) {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-		for (int r = 6; r <= 16; r++) {
+		int ground = BoarTrials.groundY(level, p.getBlockX(), p.getBlockZ());
+		for (int r = 6; r <= FLIGHT_RADIUS; r++) {
 			for (int dx = -r; dx <= r; dx++) {
 				for (int dz = -r; dz <= r; dz++) {
 					if (Math.max(Math.abs(dx), Math.abs(dz)) != r) {
 						continue;
 					}
-					for (int dy = -3; dy <= 3; dy++) {
-						pos.set(p.getBlockX() + dx, p.getBlockY() + dy, p.getBlockZ() + dz);
+					for (int dy = -4; dy <= 4; dy++) {
+						pos.set(p.getBlockX() + dx, ground + dy, p.getBlockZ() + dz);
 						if (!TreeSpace.upright(level.getBlockState(pos))) {
 							continue;
 						}
 						TreeSpace.Trunk t = TreeSpace.trunkAt(level, pos);
-						if (t == null || t.height() < 6 || Math.abs(t.baseY() - p.getBlockY()) > 3) {
+						if (t == null || t.height() < 6 || Math.abs(t.baseY() - ground) > 4) {
 							break;
 						}
 						for (int[] side : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
@@ -378,10 +498,27 @@ final class SquirrelTrials {
 		context.waitTicks(200);
 		long[] since = sp.getServer().computeOnServer(s -> mark());
 		int[] spot = sp.getServer().computeOnServer(s -> flightSpot(s.overworld(), s.overworld().players().getFirst()));
+		for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+			if (spot != null) {
+				break;
+			}
+			// Step H3 (DP-281): the next mixed pine forest place that way
+			int[] at = mixedPine(sp, x + d[0] * FLIGHT_ELSEWHERE, z + d[1] * FLIGHT_ELSEWHERE);
+			census.line("%s squirrel flight: no trunk with a place next to it near, on to %d %d", label, at[0], at[1]);
+			FaunaCensus.teleport(sp, at[0], at[1]);
+			context.waitTicks(200);
+			spot = sp.getServer().computeOnServer(s -> flightSpot(s.overworld(), s.overworld().players().getFirst()));
+		}
 		if (spot == null) {
-			census.fail("%s squirrel flight: no trunk of 6 blocks with a place next to it within 16 blocks of %d %d", label, x, z);
+			census.fail("%s squirrel flight: no trunk of 6 blocks with a place next to it within %d blocks of %d %d and of four places %d"
+					+ " blocks off", label, FLIGHT_RADIUS, x, z, FLIGHT_ELSEWHERE);
 			return;
 		}
+		flightAt(sp, label, x, z, spot, since);
+	}
+
+	/** The flight trial at its spot (the squirrel's column and the trunk's); then back to the place (x, z). */
+	private void flightAt(TestSingleplayerContext sp, String label, int x, int z, int[] spot, long[] since) {
 		// The player 5 blocks from the squirrel on the side away from the trunk, visible and standing (flight distance 8).
 		double dx = spot[0] - spot[2];
 		double dz = spot[1] - spot[3];

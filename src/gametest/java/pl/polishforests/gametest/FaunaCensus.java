@@ -165,8 +165,13 @@ final class FaunaCensus {
 		this.part = partMatch.find() ? Integer.parseInt(partMatch.group(1)) : 0;
 		this.trials = new FaunaTrials(context, this);
 		this.habitats = sites.contains("habitats") ? new FaunaHabitatCensus(context, this) : null;
-		this.reportName = aggression && !behaviour && !mspt ? "aggression.txt" : habitatsOnly && !behaviour && !mspt ? "habitats.txt"
+		this.reportName = aggression && !behaviour && !mspt ? "aggression.txt" : boardOnly() ? "squirrel_board.txt" : habitatsOnly && !behaviour && !mspt ? "habitats.txt"
 				: "census.txt";
+	}
+
+	/** Whether only the board of the red squirrel runs ({@code -PfaunaOnly=squirrel_board}, step H3, DP-238). */
+	private static boolean boardOnly() {
+		return FaunaTrials.SQUIRREL_BOARD_ONLY;
 	}
 
 	/** Runs every part and returns the failures (the report is written to build/fauna/census.txt). */
@@ -196,6 +201,11 @@ final class FaunaCensus {
 				WildBoar.PROFILE.spawnerDensityPerBlock(), WildBoar.PROFILE.spawnerFactor(),
 				WildBoar.PROFILE.generationDensityPerBlock() / RoeDeer.PROFILE.generationDensityPerBlock(),
 				WildBoar.PROFILE.spawnerDensityPerBlock() / RoeDeer.PROFILE.spawnerDensityPerBlock());
+		if (boardOnly()) {
+			squirrelBoardWorld();
+			write();
+			return failures;
+		}
 		if (mspt && !places && !behaviour) {
 			msptWorld();
 			write();
@@ -807,7 +817,7 @@ final class FaunaCensus {
 			fail("%s: no Eurasian jay within %d blocks of any place at its last sample (KFA-5)", label, CHECK_RADIUS);
 		}
 		if (RedSquirrel.FALL_HURT.sum() > 0) {
-			fail("%s: %d falls of red squirrels with damage", label, RedSquirrel.FALL_HURT.sum());
+			fail("%s: %d falls of red squirrels with damage: %s", label, RedSquirrel.FALL_HURT.sum(), SquirrelTrials.falls(0));
 		}
 		if (places && worldBoars < 1) {
 			fail("%s: no wild boar within %d blocks of any place at its last sample (KFA-5)", label, CHECK_RADIUS);
@@ -870,6 +880,23 @@ final class FaunaCensus {
 			prepare(sp, true);
 			sp.getServer().runCommand("gamerule polishforests:forest_fauna false");
 			trials.boars.aggression(sp, "gameplay/natural " + first.name(), first.x(), first.z());
+		}
+	}
+
+	/**
+	 * Step H3 of track HG (1.1, DP-238): only the board of step DR2 and the trunk at a rim ({@link SquirrelTrials#boardOnly})
+	 * in one gameplay world of the natural mode, the spawners off ({@code -PfaunaOnly=squirrel_board}, under 10 minutes).
+	 */
+	private void squirrelBoardWorld() {
+		ResourceKey<WorldPreset> preset = ResourceKey.create(Registries.WORLD_PRESET, PolishForests.id("poland_gameplay"));
+		SliceSites.Place first = SliceSites.of(false, false).stream().filter(p -> !p.transect() && p.name().endsWith("_1")).findFirst()
+				.orElseThrow();
+		resetCounters();
+		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(ui -> SliceClientGameTest.select(ui, preset, false))
+				.create()) {
+			prepare(sp, true);
+			sp.getServer().runCommand("gamerule polishforests:forest_fauna false");
+			trials.squirrels.boardOnly(sp, "gameplay/natural", first.x(), first.z());
 		}
 	}
 

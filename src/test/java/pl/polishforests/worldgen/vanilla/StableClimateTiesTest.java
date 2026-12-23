@@ -3,12 +3,28 @@ package pl.polishforests.worldgen.vanilla;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderOwner;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import pl.polishforests.block.GameRegistries;
 
 /**
  * Step W1S2, stage 2 (docs/00 I.33 Q3-g, docs/04 DP-270): the vanilla R-tree of a climate parameter list keeps the leaf
@@ -19,6 +35,11 @@ import org.junit.jupiter.api.Test;
  * {@link StableClimateTies} gives the same biome in any order and on any thread.
  */
 class StableClimateTiesTest {
+	@BeforeAll
+	static void bootstrap() {
+		GameRegistries.bootstrap();
+	}
+
 	/** Two biomes whose temperature ranges touch at 0, so a point at temperature 0 lies in both (fitness 0 for both). */
 	private static Climate.ParameterList<String> tiedList() {
 		List<Pair<Climate.ParameterPoint, String>> values = new ArrayList<>();
@@ -33,6 +54,25 @@ class StableClimateTiesTest {
 					Climate.Parameter.point(0), Climate.Parameter.point(0), Climate.Parameter.point(0), 0), "other" + i));
 		}
 		return new Climate.ParameterList<>(values);
+	}
+
+	/** A holder of a biome that no forest of the mod replaces, without a value (only its key is read). */
+	private static Holder<Biome> biome(String path) {
+		HolderOwner<Biome> owner = new HolderOwner<>() {
+		};
+		return Holder.Reference.createStandAlone(owner, ResourceKey.create(Registries.BIOME, Identifier.withDefaultNamespace(path)));
+	}
+
+	private static final Holder<Biome> COLD_BIOME = biome("plains");
+	private static final Holder<Biome> WARM_BIOME = biome("desert");
+
+	/** The vanilla multi-noise source over {@link #tiedList}: the cold and the warm biome tie at {@link #TIE}. */
+	private static MultiNoiseBiomeSource tiedSource() {
+		List<Pair<Climate.ParameterPoint, Holder<Biome>>> values = new ArrayList<>();
+		for (Pair<Climate.ParameterPoint, String> v : tiedList().values()) {
+			values.add(Pair.of(v.getFirst(), "plains".equals(v.getSecond()) ? WARM_BIOME : COLD_BIOME));
+		}
+		return MultiNoiseBiomeSource.createFromList(new Climate.ParameterList<>(values));
 	}
 
 	private static final Climate.TargetPoint TIE = Climate.target(0, 0, 0, 0, 0, 0);
@@ -79,5 +119,58 @@ class StableClimateTiesTest {
 		t.join();
 		assertEquals(reference, other[0]);
 		assertEquals(reference, other[1]);
+	}
+
+	/** DP-278: the path of the game, the hint through the private {@code MultiNoiseBiomeSource.parameters()}. */
+	@Test
+	void theHintIsReachedThroughTheBiomeSource() throws ReflectiveOperationException {
+		assertEquals(Climate.ParameterList.class, MultiNoiseBiomeSource.class.getDeclaredMethod("parameters").getReturnType());
+		MultiNoiseBiomeSource source = tiedSource();
+		ThreadLocal<?> hint = StableClimateTies.hint(source);
+		assertNotNull(hint, "the hint through the biome source");
+		assertSame(hint, StableClimateTies.hint(source), "the same R-tree each time");
+		source.getNoiseBiome(COLD);
+		assertNotNull(hint.get(), "a lookup of the source sets this hint");
+		StableClimateTies.clear(hint);
+		assertNull(hint.get());
+		assertTrue(StableClimateTies.EFFECT.contains("biome ties may differ between runs"));
+	}
+
+	/** The biome at the tie after a cold and after a warm lookup of the same thread, through a resolver of the mod's source. */
+	private static List<Holder<Biome>> tieAfterColdAndWarm(boolean modSoils, boolean stable) {
+		MultiNoiseBiomeSource source = tiedSource();
+		VanillaForestsBiomeSource forests = new VanillaForestsBiomeSource(source, null, new W1Options(modSoils));
+		BiomeResolver resolver = new VanillaForestsBiomeSource.SwappedResolver(forests, (x, y, z) -> source.getNoiseBiome(TIE), stable);
+		source.getNoiseBiome(COLD);
+		Holder<Biome> afterCold = resolver.getNoiseBiome(0, 0, 0);
+		source.getNoiseBiome(WARM);
+		return List.of(afterCold, resolver.getNoiseBiome(0, 0, 0));
+	}
+
+	/** DP-278: the stable resolver forgets the hint in a world with the mod soils only; the chunk resolvers always keep it. */
+	@Test
+	void onlyTheStableResolverOfAWorldWithTheModSoilsForgetsTheHint() {
+		List<Holder<Biome>> on = tieAfterColdAndWarm(true, true);
+		assertSame(on.get(0), on.get(1), "the option on: the tie does not depend on the lookup before");
+		for (List<Holder<Biome>> kept : List.of(tieAfterColdAndWarm(false, true), tieAfterColdAndWarm(true, false))) {
+			assertSame(COLD_BIOME, kept.get(0));
+			assertSame(WARM_BIOME, kept.get(1), "the hint is kept as in vanilla");
+		}
+	}
+
+	/** DP-278: {@code stableResolver} is the stable kind and forgets the hint before its lookup, the plain one is not. */
+	@Test
+	void theSourceWiresItsResolvers() {
+		var registries = VanillaRegistries.createWorldLookup();
+		RandomState state = RandomState.create(registries.lookupOrThrow(Registries.NOISE), 1L, registries.lookupOrThrow(
+				Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value());
+		VanillaForestsBiomeSource forests = new VanillaForestsBiomeSource(tiedSource(), null, W1Options.NEW_WORLD);
+		var stable = (VanillaForestsBiomeSource.SwappedResolver) forests.stableResolver(state);
+		assertTrue(stable.stable());
+		assertSame(forests, stable.owner());
+		assertNotNull(stable.getNoiseBiome(0, 0, 0));
+		var plain = (VanillaForestsBiomeSource.SwappedResolver) forests.createResolver(state.createClimateSampler(
+				net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED));
+		assertEquals(false, plain.stable());
 	}
 }

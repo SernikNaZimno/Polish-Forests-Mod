@@ -22,10 +22,22 @@ import pl.polishforests.PolishForests;
  * <p>{@link #clear} forgets the hint before a lookup, so the search runs from the root and a tie goes to the first leaf
  * of the tree's fixed order: the result is a function of the climate point alone. The hint field is read by reflection
  * once per parameter list (the names are those of the unobfuscated game; the JUnit test pins them).
+ *
+ * <p><b>What still depends on the thread</b> (DP-275): the biomes a chunk is filled with come from the vanilla chunk
+ * resolver ({@code createResolverForChunk}), which keeps the hint, so the terrain and the biomes stay vanilla. At an exact
+ * tie the biome a chunk holds may therefore depend on what its generation thread looked up before. The forests read a
+ * chunk's own quarts from the chunk ({@code getNoiseBiome}) and its neighbors' from the stable resolver, so at such a tie
+ * the codes of a chunk may differ from the view its neighbor has of it. It is rarer than the case above (three runs of the
+ * determinism test found none); when the determinism test in a fixed order differs again, look first for ties in the biomes
+ * the chunks hold.
  */
 public final class StableClimateTies {
 	private StableClimateTies() {
 	}
+
+	/** What the player gets without the hint (DP-277), the end of every error message; a constant, so set before the fields below. */
+	static final String EFFECT = "biome ties may differ between runs: at the borders of some biomes a new chunk of a world with"
+			+ " the mod soils may get other trees and floor plants than in another run (another mod may have changed the biome lookup)";
 
 	private static final @Nullable Method PARAMETERS = method(MultiNoiseBiomeSource.class, "parameters");
 	private static final @Nullable Field INDEX = field(Climate.ParameterList.class, "index");
@@ -40,7 +52,7 @@ public final class StableClimateTies {
 		try {
 			return hint((Climate.ParameterList<?>) PARAMETERS.invoke(source));
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			PolishForests.LOG.error("Polish Forests: no stable biome ties for {} ({})", source, e.toString());
+			PolishForests.LOG.error("Polish Forests: no stable biome ties for {} ({}); {}", source, e.toString(), EFFECT);
 			return null;
 		}
 	}
@@ -53,7 +65,7 @@ public final class StableClimateTies {
 		try {
 			return (ThreadLocal<?>) LAST_RESULT.get(INDEX.get(list));
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			PolishForests.LOG.error("Polish Forests: no stable biome ties ({})", e.toString());
+			PolishForests.LOG.error("Polish Forests: no stable biome ties ({}); {}", e.toString(), EFFECT);
 			return null;
 		}
 	}
@@ -78,7 +90,7 @@ public final class StableClimateTies {
 			m.setAccessible(true);
 			return m;
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			PolishForests.LOG.error("Polish Forests: no method {}.{} for stable biome ties ({})", owner.getName(), name, e.toString());
+			PolishForests.LOG.error("Polish Forests: no method {}.{} for stable biome ties ({}); {}", owner.getName(), name, e.toString(), EFFECT);
 			return null;
 		}
 	}
@@ -89,7 +101,7 @@ public final class StableClimateTies {
 			f.setAccessible(true);
 			return f;
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			PolishForests.LOG.error("Polish Forests: no field {}.{} for stable biome ties ({})", owner.getName(), name, e.toString());
+			PolishForests.LOG.error("Polish Forests: no field {}.{} for stable biome ties ({}); {}", owner.getName(), name, e.toString(), EFFECT);
 			return null;
 		}
 	}

@@ -426,9 +426,7 @@ final class BoarTrials {
 					return null;
 				}
 				Vec3 at = p.position().add(to.scale(STEP / d));
-				int bx = (int) Math.floor(at.x);
-				int bz = (int) Math.floor(at.z);
-				return new double[] {at.x, groundY(s.overworld(), bx, bz), at.z};
+				return freeColumn(s.overworld(), at.x, at.z);
 			});
 			if (move != null && !warned) {
 				sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.2f %.0f %.2f", move[0], move[1], move[2]));
@@ -813,9 +811,7 @@ final class BoarTrials {
 	 */
 	private static boolean onGround(ServerLevel level, BlockPos feet) {
 		net.minecraft.world.level.block.state.BlockState below = level.getBlockState(feet.below());
-		if (below.getBlock() instanceof pl.polishforests.block.TrunkBlock || below.getBlock() instanceof pl.polishforests.block.RootFlareBlock
-				|| below.is(net.minecraft.tags.BlockTags.LOGS) || below.is(net.minecraft.tags.BlockTags.LEAVES)
-				|| below.getCollisionShape(level, feet.below()).isEmpty()) {
+		if (wood(below) || below.getCollisionShape(level, feet.below()).isEmpty()) {
 			return false;
 		}
 		return level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
@@ -823,19 +819,45 @@ final class BoarTrials {
 	}
 
 	/**
-	 * Batch Q3 of the 1.1 plan (INT, stage 2): the feet height of the ground of column (x, z): the top of the heightmap
-	 * without leaves, or under it the first place {@link #onGround} within 24 blocks (under the trunk tops of young trees,
-	 * branch piles and branches; the third INT run saw the walking player of the warning stop more than 10 blocks from the
-	 * sow), else the top of the heightmap.
+	 * Batch Q3 of the 1.1 plan (INT, stage 2), step H3 of track HG (DP-280): the feet height of the ground of column (x, z):
+	 * down from the top of the heightmap without leaves past every trunk, root flare, log, leaf and block without a
+	 * collision, however deep, to the first other block. (Until H3 it looked only 24 blocks down, and a tall trunk put the
+	 * walking player of the warning on its top.) It stops at that block, so it never goes on into a cave under it; in the
+	 * column of a trunk it is the foot of the trunk ({@link #freeColumn}). The top of the heightmap when there is no such block.
 	 */
-	private static int groundY(ServerLevel level, int x, int z) {
+	static int groundY(ServerLevel level, int x, int z) {
 		int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-		for (int y = top; y > top - 24 && y > level.getMinY(); y--) {
-			if (onGround(level, new BlockPos(x, y, z))) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int y = top; y > level.getMinY(); y--) {
+			p.set(x, y - 1, z);
+			BlockState below = level.getBlockState(p);
+			if (!wood(below) && !below.getCollisionShape(level, p).isEmpty()) {
 				return y;
 			}
 		}
 		return top;
+	}
+
+	/** A block of a tree, standing or lying: a trunk, a root flare, a log or leaves. */
+	private static boolean wood(BlockState state) {
+		return state.getBlock() instanceof pl.polishforests.block.TrunkBlock || state.getBlock() instanceof pl.polishforests.block.RootFlareBlock
+				|| state.is(net.minecraft.tags.BlockTags.LOGS) || state.is(net.minecraft.tags.BlockTags.LEAVES);
+	}
+
+	/**
+	 * Step H3 (DP-280): the place on the ground at (x, z), or a block beside it when a trunk or a low crown stands in that
+	 * column (the first of the four sides where the player fits); the column itself when none is free.
+	 */
+	private static double[] freeColumn(ServerLevel level, double x, double z) {
+		for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+			int bx = (int) Math.floor(x) + d[0];
+			int bz = (int) Math.floor(z) + d[1];
+			int y = groundY(level, bx, bz);
+			if (onGround(level, new BlockPos(bx, y, bz))) {
+				return new double[] {x + d[0], y, z + d[1]};
+			}
+		}
+		return new double[] {x, groundY(level, (int) Math.floor(x), (int) Math.floor(z)), z};
 	}
 
 	/**
@@ -881,9 +903,7 @@ final class BoarTrials {
 			Vec3 away = new Vec3(p.getX() - boar.getX(), 0, p.getZ() - boar.getZ());
 			Vec3 dir = away.lengthSqr() < 1.0E-6 ? new Vec3(1, 0, 0) : away.normalize();
 			Vec3 to = boar.position().add(dir.scale(dist));
-			int bx = (int) Math.floor(to.x);
-			int bz = (int) Math.floor(to.z);
-			return new double[] {to.x, groundY(s.overworld(), bx, bz), to.z};
+			return freeColumn(s.overworld(), to.x, to.z);
 		});
 	}
 

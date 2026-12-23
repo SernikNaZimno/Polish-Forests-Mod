@@ -92,6 +92,11 @@ final class FaunaTrials {
 	 * (life in the trees, the flight, the board of aspens and sessile oaks, the MSPT scene).
 	 */
 	static final boolean SQUIRRELS_ONLY = "squirrel".equals(System.getProperty("polishforests.fauna.only", ""));
+	/**
+	 * Step H3 of track HG (1.1, DP-238): {@code -PfaunaOnly=squirrel_board} runs only the board of aspens and sessile oaks
+	 * and the trunk at a rim in one world ({@link SquirrelTrials#boardOnly}), whatever {@code -Psites} says of the census.
+	 */
+	static final boolean SQUIRREL_BOARD_ONLY = "squirrel_board".equals(System.getProperty("polishforests.fauna.only", ""));
 	/** Times of day of the activity trial: dawn 6:30, noon, dusk 18:30, midnight. */
 	static final int[] TIMES = {500, 6000, 12500, 18000};
 	static final String[] TIME_NAMES = {"dawn", "noon", "dusk", "night"};
