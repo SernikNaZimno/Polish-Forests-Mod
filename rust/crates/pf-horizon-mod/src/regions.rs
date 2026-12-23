@@ -16,9 +16,15 @@
 //!
 //! Each tick does a bounded part of this ([`SORT_TIME`], [`PLANT_TIME`]); the rest waits for the next.
 //!
+//! The fauna and the commands of the mod work in the habitat biomes of such a world too. They ask here whether the
+//! open world holds the region ([`region_world`], [`region_world_at`]: a cell of a habitat biome was read, or the
+//! game's biome search finds a habitat biome near a player), which chunks were planted ([`take_planted`]) and for
+//! the land of cells of their own ([`read_cells`]).
+//!
 //! What only a running game can confirm is marked "In game:" where the code relies on it.
 
 use crate::parts;
+use crate::place::biomes;
 use crate::place::blocks as names;
 use crate::place::forest::ForestWorld;
 use crate::place::regions as region;
@@ -27,8 +33,8 @@ use crate::place::vanilla_forests::{self as vf, VanillaChunk, VanillaForestWorld
 use crate::regions_world::Snapshot;
 use crate::running;
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, BiomePoint, BiomeRegion, ChunkLoadEvent, ChunkUnloadEvent, Compound,
-    DimensionKey, Heightmap, Holder, LevelRef, Registrar, ServerHost, Tag,
+    AttachmentCodec, AttachmentError, AttachmentType, BiomePoint, BiomeRegion, BiomeSearch, ChunkLoadEvent, ChunkUnloadEvent,
+    Compound, DimensionKey, Heightmap, Holder, LevelRef, Registrar, ServerHost, Tag,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -81,6 +87,16 @@ const CELLS_KEPT: usize = 1 << 18;
 const UNKNOWN_BASE: f32 = 0.8;
 /// How many refusals of the game are logged in one world.
 const COMPLAINTS: u32 = 8;
+/// Every so many ticks a world that has shown no forest of the region is asked for one.
+const REGION_LOOK: i64 = 100;
+/// The biome search that asks: the columns [`REGION_STEP`] blocks apart within [`REGION_REACH`] blocks of a player
+/// (17 x 17 columns a habitat biome at most; the areas of a region are about 512 blocks wide).
+const REGION_REACH: i32 = 2048;
+const REGION_STEP: i32 = 256;
+/// How far around its place a command asks (65 x 65 columns a habitat biome at most).
+const COMMAND_REACH: i32 = 8192;
+/// The planted chunks kept for the fauna between two of its ticks.
+const PLANTED_KEPT: usize = 4096;
 
 // --------------------------------------------------------------------------------------------- the wait of a chunk
 
@@ -137,6 +153,64 @@ pub fn chunk_unloaded(event: &ChunkUnloadEvent<'_>) {
 pub fn forget() {
     EVENTS.lock().unwrap_or_else(|p| p.into_inner()).clear();
     *PLANTING.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    forget_region();
+}
+
+// ------------------------------------------------------------------------------- what the fauna and the commands ask
+
+/// The forests of the open vanilla Overworld once it has shown to hold the mod's biome region. Apart from
+/// [`PLANTING`]: it is read from hooks that may run while a tick of the planting holds that.
+static REGION: Mutex<Option<Arc<VanillaForestWorld>>> = Mutex::new(None);
+/// The chunks planted since the fauna last asked.
+static PLANTED: Mutex<Vec<[i32; 2]>> = Mutex::new(Vec::new());
+
+fn forget_region() {
+    *REGION.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    PLANTED.lock().unwrap_or_else(|p| p.into_inner()).clear();
+}
+
+/// The forests of the server's Overworld when it is a vanilla world that holds the mod's biome region: `None` in a
+/// "Poland" world, in a vanilla world without the region, and until the region has shown (a tick or two into a
+/// world whose player stands near a forest of the mod).
+pub fn region_world() -> Option<Arc<VanillaForestWorld>> {
+    REGION.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+/// [`region_world`] for a command run at `at`: a world that has not shown the region is asked for it once more,
+/// farther around the command's place (the console's, or a player's with no forest near).
+pub fn region_world_at(host: &dyn ServerHost, at: [f64; 3]) -> Option<Arc<VanillaForestWorld>> {
+    if let Some(world) = region_world() {
+        return Some(world);
+    }
+    {
+        // A command does not run inside a tick of the planting; if one ever does, it gets what is known.
+        let mut planting = PLANTING.try_lock().ok()?;
+        let planting = planting.as_mut()?;
+        let level = host.level(OVERWORLD)?;
+        let near = planting.habitat_near(host, level, at, COMMAND_REACH);
+        planting.region |= near;
+        planting.tell_region();
+    }
+    region_world()
+}
+
+/// The chunks planted since the last call, for the animals that come with a chunk's forest. Their habitats are
+/// kept ([`VanillaForestWorld::chunk`]).
+pub fn take_planted() -> Vec<[i32; 2]> {
+    std::mem::take(&mut *PLANTED.lock().unwrap_or_else(|p| p.into_inner()))
+}
+
+/// The habitat codes of the land of quart cells, read from the generator for a reader that keeps them itself (a
+/// search): the planting keeps none of them. `Err` with no vanilla Overworld open and where the game refuses the
+/// read (outside the Overworld's tick).
+pub fn read_cells(host: &dyn ServerHost, level: LevelRef, cells: &[(i32, i32)]) -> Result<Vec<i32>, String> {
+    let mut planting = PLANTING.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(planting) = planting.as_mut() else {
+        return Err("no vanilla Overworld is open".to_owned());
+    };
+    let codes = planting.read_cells(host, level, cells);
+    planting.tell_region();
+    codes
 }
 
 // ------------------------------------------------------------------------------------------------- the land around
@@ -221,6 +295,10 @@ struct Planting {
     /// A chunk came or was sorted since the ready chunks were last looked for.
     stale: bool,
     biomes: HashMap<String, Biome>,
+    /// The world holds the mod's biome region: a cell of a habitat biome was read, or the game found one.
+    region: bool,
+    /// The game time the game was last asked for a habitat biome.
+    looked: Option<i64>,
     /// Block name: whether it carries vegetation.
     soils: HashMap<String, bool>,
     /// Whether the game's tags have the vegetation ground tag.
@@ -255,14 +333,16 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     let mut planting = PLANTING.lock().unwrap_or_else(|p| p.into_inner());
     if !planting.as_ref().is_some_and(|p| (p.seed, p.min_y, p.height) == (seed, min_y, height)) {
         *planting = Some(Planting::new(seed, min_y, height, sea_level));
+        forget_region();
     }
     let planting = planting.as_mut().expect("just set");
     planting.note(events);
-    if planting.broken {
-        return;
+    planting.look_for_region(&*host, level);
+    if !planting.broken {
+        planting.sort(host, level, started);
+        planting.plant(host, level, started);
     }
-    planting.sort(host, level, started);
-    planting.plant(host, level, started);
+    planting.tell_region();
 }
 
 fn holder((x, z): (i32, i32)) -> Holder {
@@ -297,6 +377,8 @@ impl Planting {
             ready: VecDeque::new(),
             stale: false,
             biomes: HashMap::new(),
+            region: false,
+            looked: None,
             soils: HashMap::new(),
             substrate_known: None,
             broken: false,
@@ -423,9 +505,75 @@ impl Planting {
     /// The land of a cell whose biome is `biome` (none: the void).
     fn cell(&mut self, host: &dyn ServerHost, level: LevelRef, biome: Option<&str>) -> Cell {
         match biome.map(|name| self.biome(host, level, name)) {
-            Some(biome) => Cell { code: biome.code, planted: planting::planted(biome.code) },
+            Some(biome) => {
+                let planted = planting::planted(biome.code);
+                // A habitat biome in the generator's land: the world holds the region.
+                self.region |= planted;
+                Cell { code: biome.code, planted }
+            }
             None => Cell { code: vf::foreign_code(vf::Foreign::Land), planted: false },
         }
+    }
+
+    // -------------------------------------------------------------------------------------------- the region
+
+    /// Asks the game for a habitat biome of the region near a player, every [`REGION_LOOK`] ticks until the world
+    /// has shown one: a world whose loaded chunks were all planted in an earlier game sorts no chunk that would.
+    fn look_for_region(&mut self, host: &dyn ServerHost, level: LevelRef) {
+        if self.region {
+            return;
+        }
+        let Some(now) = level.game_time(host) else {
+            return;
+        };
+        if self.looked.is_some_and(|last| (0..REGION_LOOK).contains(&(now - last))) {
+            return;
+        }
+        self.looked = Some(now);
+        let players = level.online_players(host).unwrap_or_default();
+        let at = players.into_iter().find_map(|player| player.entity().position(host)).unwrap_or([0.0; 3]);
+        self.region = self.habitat_near(host, level, at, REGION_REACH);
+    }
+
+    /// Whether the game's biome search finds a habitat biome of the region within `reach` blocks of a place, on
+    /// the columns [`REGION_STEP`] apart. A world without the region costs eight refused searches.
+    ///
+    /// In game: `find_closest_biome` answers `None` at once for a biome the level's biome source cannot place
+    /// (Horizon `worldgen/generator.rs`, `find_closest_biome`: the candidates are the source's possible biomes, and
+    /// a region's biomes are among them), and samples the generator, loaded or not, for one it can; a vertical step
+    /// above the level's height samples the origin's height alone.
+    fn habitat_near(&self, host: &dyn ServerHost, level: LevelRef, at: [f64; 3], reach: i32) -> bool {
+        // The top of the level: the biome of the surface, whatever lies under it.
+        let origin = [at[0].floor() as i32, self.min_y + self.height - 1, at[2].floor() as i32];
+        let whole_column = self.height.saturating_mul(2).max(1);
+        region::habitats().into_iter().any(|biome| {
+            let search = BiomeSearch::new(origin, reach, REGION_STEP, whole_column);
+            level.find_closest_biome(host, &biomes::own_id(biome), search).is_some()
+        })
+    }
+
+    /// Hands the forests of a world that holds the region to the fauna and the commands.
+    fn tell_region(&self) {
+        if self.region {
+            let mut told = REGION.lock().unwrap_or_else(|p| p.into_inner());
+            if told.is_none() {
+                *told = Some(self.world.clone());
+            }
+        }
+    }
+
+    /// The habitat codes of the land of cells, read from the generator and not kept.
+    fn read_cells(&mut self, host: &dyn ServerHost, level: LevelRef, cells: &[(i32, i32)]) -> Result<Vec<i32>, String> {
+        let mut codes = Vec::with_capacity(cells.len());
+        for part in cells.chunks(TERRAIN_COLUMNS) {
+            let columns: Vec<(i32, i32)> = part.iter().map(|&(x, z)| (planting::cell_center(x), planting::cell_center(z))).collect();
+            let read = host.terrain_surface(OVERWORLD, &columns)?;
+            if read.len() != part.len() {
+                return Err("the terrain read has another length than was asked for".to_owned());
+            }
+            codes.extend(read.iter().map(|column| self.cell(host, level, column.as_ref().map(|c| c.biome.as_str())).code));
+        }
+        Ok(codes)
     }
 
     fn biome(&mut self, host: &dyn ServerHost, level: LevelRef, name: &str) -> Biome {
@@ -561,6 +709,11 @@ impl Planting {
         }
         let _ = WAITING.remove(&mut *host, holder(chunk));
         self.waiting.remove(&chunk);
+        // The fauna's animals of the chunk come now that its forest stands.
+        let mut planted = PLANTED.lock().unwrap_or_else(|p| p.into_inner());
+        if planted.len() < PLANTED_KEPT {
+            planted.push([chunk.0, chunk.1]);
+        }
         Step::Next
     }
 

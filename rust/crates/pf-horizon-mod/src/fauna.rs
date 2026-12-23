@@ -7,7 +7,8 @@
 //! the bodies and answers with commands for the bodies ([`apply`]). The spawner and the despawn are the mind's too.
 //! The window draws the animal's own model in place of the vanilla one (`fauna_draw`).
 //!
-//! Only a "Poland" Overworld has the mod's animals (`running::poland`). The state lives in [`KEPT`]; no host is
+//! The animals live in the Overworld of a world that has the mod's habitats ([`Model`]): a "Poland" world, and a
+//! vanilla world that holds the mod's biome region, in its habitat biomes. The state lives in [`KEPT`]; no host is
 //! called while it is locked, because a write to the game may come back into one of these hooks.
 //!
 //! What the game's API does not give, and so is not here: a frog's skin (the frog variants are vanilla's own
@@ -28,8 +29,9 @@ use crate::place::fauna::{Vec3, body, carried, flee, report, spawn};
 use crate::place::live::parse_state;
 use crate::place::season::ambience::JAY_NEAR;
 use crate::place::settings::Scale;
+use crate::place::vanilla_forests::VanillaForestWorld;
 use crate::place::{blocks::BlockKey as Name, customize};
-use crate::{running, worlds};
+use crate::{regions, running, worlds};
 use mod_api::{
     BlockClick, BlockFace, BlockShapeKind, BlockState, BlockUpdateFlags, ChunkLoadEvent, CommandInvocation, Compound, DimensionKey,
     EntityInteractEvent, EntityJoinLevelEvent, EntityLeaveLevelEvent, EntityRef, EntitySizeEvent, EquipmentSlot, Flow, GameRuleValue,
@@ -168,6 +170,41 @@ fn finite(p: Vec3) -> bool {
     p.x.is_finite() && p.y.is_finite() && p.z.is_finite()
 }
 
+/// The world whose habitats the fauna reads.
+enum Model {
+    /// A "Poland" Overworld of this seed and scale: the habitats of its plan.
+    Poland(i64, Scale),
+    /// A vanilla Overworld that holds the mod's biome region: the level's habitat biomes, and the habitats of the
+    /// chunks planted in this game.
+    Region(Arc<VanillaForestWorld>),
+}
+
+impl Model {
+    /// The model of the Overworld of the server in this process: `None` with no server here and in a world
+    /// without the mod's habitats, which gets no animal of the mod.
+    fn open() -> Option<Model> {
+        match running::poland() {
+            Some((seed, scale)) => Some(Model::Poland(seed, scale)),
+            None => regions::region_world().map(Model::Region),
+        }
+    }
+
+    fn seed(&self) -> i64 {
+        match self {
+            Model::Poland(seed, _) => *seed,
+            Model::Region(world) => world.seed(),
+        }
+    }
+
+    /// Runs `f` with the habitat model. `f` may call the game (`worlds::with_world`).
+    fn with<T>(&self, f: impl FnOnce(&dyn HabitatModel) -> T) -> T {
+        match self {
+            Model::Poland(seed, scale) => worlds::with_world(*seed, *scale, |world| f(world)),
+            Model::Region(world) => f(&**world),
+        }
+    }
+}
+
 /// A boolean game rule of vanilla, on where the game does not know it.
 fn rule(host: &dyn Host, level: LevelRef, name: &str) -> bool {
     !matches!(level.game_rule(host, name), Ok(Some(GameRuleValue::Bool(false))))
@@ -203,7 +240,9 @@ pub fn joined(host: &mut dyn ServerHost, event: &EntityJoinLevelEvent<'_>) {
         return;
     };
     let mut carried = Carried::new(species);
-    carried.owned = running::poland().is_some() && own(host, entity, species, true);
+    // In a world of the region the model shows a tick or two into the game: a body that joined before is made
+    // the mod's own by the tick.
+    carried.owned = Model::open().is_some() && own(host, entity, species, true);
     kept(|k| k.bodies.insert(event.entity, carried));
 }
 
@@ -346,8 +385,9 @@ fn egg_click(host: &dyn Host, click: &BlockClick<'_>) -> Option<Species> {
 /// `use_item_on_block`: a spawn egg of one of the mod's animals used on a block (`SpawnEggItem.useOn`). The eggs
 /// are plain items, so their use is here: the place is the clicked block when it has no collision shape, else the
 /// block on the clicked face; the animal is the fauna's (its body, its tag and its traits, at the next tick), and
-/// the egg is used up outside creative mode. The click is taken even where no animal can come (outside a "Poland"
-/// Overworld only the body would come, a silent cow). Not here: an egg on a spawner, on water, in a dispenser.
+/// the egg is used up outside creative mode. The click is taken even where no animal can come (outside an
+/// Overworld with the mod's habitats only the body would come, a silent cow). Not here: an egg on a spawner, on
+/// water, in a dispenser.
 ///
 /// In game: a cancel in the `ItemAfterBlock` phase keeps the game's own use of an item named `..._spawn_egg` away
 /// on both sides, and `Success` swings the arm.
@@ -370,8 +410,8 @@ pub fn use_egg(host: HostSide, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
         return Flow::Continue;
     };
     *event.cancellation_result = InteractionResult::Success;
-    let poland = running::poland().is_some() && click.dimension.key().id() == OVERWORLD;
-    let level = host.level(OVERWORLD).filter(|_| poland);
+    let habitats = Model::open().is_some() && click.dimension.key().id() == OVERWORLD;
+    let level = host.level(OVERWORLD).filter(|_| habitats);
     let (Some(level), Some(stack), Some(player)) = (level, click.stack, host.player(click.player)) else {
         return Flow::Cancel;
     };
@@ -521,8 +561,8 @@ pub fn census(host: &dyn ServerHost, invocation: &CommandInvocation, line: &str)
 
 // ------------------------------------------------------------------------------------------------------ the tick
 
-/// `level_tick_post` of a server level: one tick of the fauna of a "Poland" Overworld, after the level's entities
-/// have ticked.
+/// `level_tick_post` of a server level: one tick of the fauna of an Overworld with the mod's habitats, after the
+/// level's entities have ticked. Any other world ends here at once.
 ///
 /// In game: at this hook every mob of the level resolves (`host.mob`), `surface_heights` reads the level, and a
 /// write to a mob made here holds until the mob's next tick.
@@ -530,9 +570,10 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     if level.dimension() != DimensionKey::OVERWORLD {
         return;
     }
-    let Some((seed, scale)) = running::poland() else {
+    let Some(model) = Model::open() else {
         return;
     };
+    let seed = model.seed();
     let (Some(now), Some(clock), Some(height)) = (level.game_time(&*host), level.day_time(&*host), level.height(&*host)) else {
         return;
     };
@@ -548,9 +589,9 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     });
     let spawn_mobs = rule(&*host, level, "spawn_mobs");
     let players = players(&*host, level);
-    mark_frogs(host, seed, scale);
+    mark_frogs(host, level, &model);
     if frog::tick_due(now) {
-        frog_round(host, level, seed, scale, &players, clock, spawn_mobs);
+        frog_round(host, level, &model, &players, clock, spawn_mobs);
     }
     if now.rem_euclid(RESCAN) == 0 {
         find_bodies(&*host, level);
@@ -578,6 +619,14 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
         }
         fauna
     });
+    // A chunk of the region comes bare and is planted some ticks later (`regions`): its animals come with its
+    // forest, when its habitats are kept. Java spawns them at the end of the chunk's generation, forest and all.
+    // In game: the trees of the planting's bulk edit, and the heights over them, are the level's by this tick,
+    // the one after the edit.
+    let generated = match &model {
+        Model::Poland(..) => generated,
+        Model::Region(_) => regions::take_planted(),
+    };
     for chunk in generated {
         fauna_ref.chunk_generated(chunk);
     }
@@ -586,7 +635,7 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     }
     let commands = {
         let world = World::new(&*host, level, height.0);
-        worlds::with_world(seed, scale, |model| fauna_ref.tick(&input, &world, model, &|x, y, z| world.ticking(x, y, z)))
+        model.with(|model| fauna_ref.tick(&input, &world, model, &|x, y, z| world.ticking(x, y, z)))
     };
     kept(|k| k.live = fauna.map(|fauna| (seed, fauna)));
     apply(host, level, commands);
@@ -938,8 +987,8 @@ fn turn(host: &mut dyn ServerHost, entity: EntityRef, yaw: f32) {
 ///
 /// In game: `loaded_from_disk` is false for a frog that is new; the frogs a generated chunk comes with join the
 /// level within [`FROG_LOOKS`] ticks of the chunk's `chunk_load`; a frog's saved data has `CustomName` only when
-/// it is named.
-fn mark_frogs(host: &mut dyn ServerHost, seed: i64, scale: Scale) {
+/// it is named; `biome_at` is the level's biome at the frog (`level.getBiome`).
+fn mark_frogs(host: &mut dyn ServerHost, level: LevelRef, model: &Model) {
     let (pending, fresh) = kept(|k| (std::mem::take(&mut k.new_frogs), k.fresh.iter().map(|(chunk, _)| *chunk).collect::<HashSet<_>>()));
     let mut later = Vec::new();
     for (id, looks, new) in pending {
@@ -956,7 +1005,11 @@ fn mark_frogs(host: &mut dyn ServerHost, seed: i64, scale: Scale) {
             }
             continue;
         }
-        if worlds::with_world(seed, scale, |world| frog::variant_for(world.column_biome(x, z))).is_none() {
+        // The habitat of the plan, or, where the model has none, of the level's biome at the frog.
+        let habitat = model.with(|model| model.column_biome(x, z)).or_else(|| {
+            level.biome_at(&*host, [x, pos[1].floor() as i32, z]).as_deref().and_then(habitat_of)
+        });
+        if frog::variant_for(habitat).is_none() {
             continue;
         }
         // A frog whose data cannot be read is left as it is.
@@ -973,7 +1026,8 @@ fn mark_frogs(host: &mut dyn ServerHost, seed: i64, scale: Scale) {
 /// A round of the frog spawner (`FrogSpawner.tick`): the far frogs of the spawner go, then groups come near the
 /// players. A spawned frog is a vanilla frog with `finalizeSpawn`, named as the spawner's: the name keeps it with
 /// its chunk and out of the game's despawn (Java: `MobPersistenceMixin`).
-fn frog_round(host: &mut dyn ServerHost, level: LevelRef, seed: i64, scale: Scale, players: &[flee::Player], clock: i64, spawn_mobs: bool) {
+fn frog_round(host: &mut dyn ServerHost, level: LevelRef, model: &Model, players: &[flee::Player], clock: i64, spawn_mobs: bool) {
+    let seed = model.seed();
     let ids: Vec<u32> = kept(|k| k.frogs.iter().copied().collect());
     let frogs: Vec<FrogBody> = ids
         .into_iter()
@@ -1001,7 +1055,7 @@ fn frog_round(host: &mut dyn ServerHost, level: LevelRef, seed: i64, scale: Scal
     let commands = {
         let world = World::new(&*host, level, level.height(&*host).map_or(-64, |(min_y, _)| min_y));
         let ticking = |x, y, z| world.ticking(x, y, z);
-        worlds::with_world(seed, scale, |model| {
+        model.with(|model| {
             live::with_habitats(&world, model, |w| spawner.round(w, &ticking, &players, &frogs, live::sub_season(clock), spawn_mobs))
         })
     };

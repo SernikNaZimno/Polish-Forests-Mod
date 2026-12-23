@@ -19,6 +19,7 @@ mod fauna_draw;
 mod habitat_line;
 mod options;
 mod parts;
+mod region_search;
 mod regions;
 mod regions_world;
 mod running;

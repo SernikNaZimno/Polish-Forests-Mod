@@ -12,8 +12,9 @@
 //! - `here`: the terrain at the player's position and its habitat ([`here`]).
 //!
 //! `find`, `elevation` and `highest` need operator level 2 (step HG1, V1-d4); `list` and `here` are open to everyone.
-//! The world type "Default + Polish Forests" has its own branches ([`vanilla`], Java `VanillaTargets`, R8b-2); `fauna`
-//! is `super::fauna::report`.
+//! The world type "Default + Polish Forests" has its own branches ([`vanilla`], Java `VanillaTargets`, R8b-2), and a
+//! vanilla world that holds the mod's biome region those with its own differences ([`region`]); `fauna` is
+//! `super::fauna::report`.
 //!
 //! A search runs in two halves, as Java `runSearch`: [`start`] answers at once ("Searching for …" or a failure) and
 //! returns the [`Search`], whose [`Search::run`] may run on another thread; it checks a cancellation flag and the
@@ -23,6 +24,7 @@ pub mod grid_search;
 pub mod habitat_targets;
 pub mod here;
 pub mod parallel;
+pub mod region;
 pub mod targets;
 pub mod text;
 pub mod transect;
