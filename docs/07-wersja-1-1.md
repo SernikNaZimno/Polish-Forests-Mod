@@ -440,3 +440,43 @@ Pomiar według `docs/05` §5.2–5.4 i §5 tego planu. Kod 1.1 = `44f7b09` (zamk
 **Tatry** (KT-6, opis): bez jaskiń 118–190 chunków/s, z jaskiniami 57–85; koszt jaskiń 5,3–9,5 ms na chunk.
 
 **Co dalej:** DR-R (OP3: szybszy kształt drzewa bez zmiany świata, `docs/05` „DR-R”, 2–3 dni pracy + bramka ABBA i jedna sesja `load`, ok. 4 h nocą) w torze DR **przed rc.1**; potem rc.1 i CP-M3-1 (harmonogram §4 przesuwa się o ok. 4–5 dni: przerwa 12–16.12 i trzy noce bez pomiaru). Norma wraca do oceny dopiero w A/B nr 2 (dwie sesje). W tym kroku kod gry bez zmian (nowy test JUnit i dokumenty).
+
+## Stan po partii RC1 (etap 1: scalenie i przygotowanie przebiegów 2026-12-23; szkic, ocena w etapie 2)
+
+Baza partii: `c3a56a37` (`main` po A/B nr 1 i decyzjach I.42, I.43). Ostatnia partia przed paczką `1.1.0-rc.1`: dwa kroki i przegląd przed wydaniem. Scalone (`git merge --no-ff`, bez konfliktów; `docs/00` I.46 RC1-f):
+
+| Tor | Krok | Commit | Scalenie | Propozycja | Stan w dokumentach |
+|---|---|---|---|---|---|
+| DR | DRR (DR-R: szybszy kształt drzewa bez zmiany świata) | `c2621f1e` (kod gry `8969a367`), koniec gałęzi `f47fcba7` | `7214009d`, `ea263051` | `docs/research/v11/tory/dr/DRR.md` | `docs/05` „Stan po DR-R”, `docs/00` I.44, nowe DP-283 … DP-285 |
+| HG | H3 (zejścia wiewiórki nad przepaścią, próby fauny, porządki) | `2487bb62` (kod `8dbaf74f`) | `0719250a` | `docs/research/v11/tory/hg/H3.md` | `docs/00` I.45; DP-238, DP-275, DP-277 … DP-279 zamknięte; DP-280 … DP-282 poprawione, czekają na spis |
+
+**DR-R w skrócie:** planer drzewa liczy na wierszach bitów, a terytoria koron, korzenie, kody drzew i mapa wydzieleń szukają krócej. Tożsamość świata: stary kod jako wyrocznia w testach (30 001 drzew, 6 033 terytoria, 6 032 systemy korzeni, ok. 2,9 mln kolumn) i zawężony `determinism` z 0 różnic. Koszt tylko jako wskaźnik dzienny: `costTest` 0,576 [0,559–0,592] × bazy. **Werdykt kosztu DR-R: otwarty do nocy** (próg ≤ 0,90 i zysk FEATURES ≥ 3%); zysk w grze niezmierzony. W nocy 23/24.12 pomiaru nie ma (decyzja użytkownika, `docs/00` I.43); pomiar zostaje warunkiem przed wydaniem 1.1.0, nie przed rc.1.
+
+**H3 w skrócie:** wiewiórka nie schodzi z pnia ani nie puszcza się nad przepaścią głębszą niż 10 bloków; spis opisuje każdy upadek z obrażeniami; próby dzika i wiewiórki liczą grunt pod pniami; nowy filtr `-PfaunaOnly=squirrel_board` (246 s). Generacja, rejestr i dane bez zmian.
+
+**Zrobione w etapie 1 (INT):**
+
+- `runDatagen`: 0 zmienionych plików; `checkDatagen` zielony (4844 pliki); migawka rejestru bez zmian.
+- Kompilacja wszystkich zestawów źródeł i JUnit (light, 47 klas z `test_plan.py c3a56a37` i klas pamięci, map i planera): 239 testów, 0 porażek, 0 pominiętych, 6 min 57 s — m.in. `TreeShapePlanDrrTest` w pełnym zakresie (30 001 drzew równych), `CrownTerritoriesDrrTest`, `RootPlanDrrTest`, `EcotoneProvableDrrTest`, `StandPlanHashTest`, `GoldenTerrainTest`, `RegistrySnapshotTest`, `PerformanceThresholdsTest` (w głównym repo zielony). `fastTest` osobno nie uruchomiony: pełny zestaw to nr 1.
+- Teksty (G11-7): `CHANGELOG.md` [1.1.0] z punktami H3 i DR-R (bez obietnicy szybkości) i z „Known issues” z A/B nr 1 oraz DP-242, DP-250, DP-259, DP-267; README i opis Modrinth z opcją „Gleby moda”; wolniejsze chunki opisane wobec 0.2.0 alpha, „jak w 1.0.0” (`docs/00` I.46 RC1-h). `gradle.properties` bez zmian (wersję daje `-Pmod_version`).
+- Mapa testów pkt 12f i `tools/dev/test_plan.py`: wyrocznie DR-R w obszarze `stand`, zawężony `determinism`, `costTest -PstandCostSet=norm`, `squirrel_board`, `SquirrelGeometryTest`.
+
+**Przebiegi etapu 2** (`handoff/v11/INT/RC1/runs.md`; nr 1–4 rozstrzygają o DR-R): 1 pełny `run-tests test`; 2 `determinism` bez paczki i 3 z C2ME wobec referencji Q4 (0 różnic; C2ME w limitach J1-q); 4 okna W1 z glebami bez paczki i z C2ME; 5 `vanilla_forests` i `-Psites=soils`; 6 `ui`; 7 `snow_under_trees` z pełną paczką; 8 `squirrel_board` i `aggression`; 9 karta norm (✗ ≤ 238 z Q3); 10 `census,part3` i `census,part2`; 11 `tatra`, `seasons`, `determinism` ze spawnem i spis fauny według siedlisk (nie było ich w Q2–Q4); 12 `checkDatagen`, `checkArt`, `checkSound`; 13 R-13. Różnica świata w nr 2–4 blokuje DR-R (poprawka albo cofnięcie scalenia, I.42 RC1-c). Serwera dedykowanego nie uruchamiamy (EULA) — punkt opcjonalny dla użytkownika.
+
+**R-13:** `r13.sh` nie został naprawiony w H1, więc świat z 1.0.0 otwiera w rc.1 użytkownik podczas wieczoru gry (`docs/00` I.46 RC1-i).
+
+**Definicja „1.1 gotowe” (§1) — stan po etapie 1:**
+
+| # | Stan | Dowód albo co brakuje |
+|---|---|---|
+| G11-1 | spełnione | `docs/05` „Stan po DR4R”, „Stan po DR2”, „Stan po DR3”; bramki kosztu DR2 i DR3 PASS w nocy N1 (dla grądu w DR3 dowód słaby) |
+| G11-2 | spełnione w Q2–Q4, powtórka w RC1 nr 5 | `vanilla_forests`: `find biome` 18 z 18, 0 kłód wanilii (Q2–Q4) |
+| G11-3 | otwarte do RC1 nr 2–4 | w Q2–Q4 teren 0 różnic, dekoracja „Polski” tylko w strefach DR2 i DR3; dla 5 okien W1 bez referencji z 1.0 (DP-229) |
+| G11-4 | częściowo: A/B nr 1 i DR-R wykonane, **werdykt kosztu DR-R otwarty do nocy** | `docs/wycinek/v11/ab_v11.md` (norma 14 / 16); normę po DR-R oceni A/B nr 2 |
+| G11-5 | otwarte do RC1 nr 1 i 12 | `checkDatagen` i migawka zielone w etapie 1 |
+| G11-6 | otwarte | wieczór gry CP-M3-1 na rc.1 |
+| G11-6b | spełnione w Q2–Q4, powtórka w RC1 nr 4, 5, 8 | `MeatTest`, `fauna -Psites=aggression` 2 × 6/6, `determinism` W1 z opcją i bez, spis gleb 84% |
+| G11-7 | zrobione w etapie 1, do potwierdzenia po przebiegach | `CHANGELOG.md`, `README.md`, `docs/modrinth/description.md` |
+| G11-8 | otwarte | zgoda CP-1.1-1 |
+
+**Otwarte z etapu 1:** wyniki przebiegów; pomiar DR-R z DP-276 w cichą noc (termin ustala użytkownik); DP-280 … DP-282 do oceny po spisie; lista wieczoru gry CP-M3-1 i paczka rc.1 w etapie 2; DRR-a … DRR-d, H3-a … H3-c, RC1-a … RC1-j do CP-M3-1.

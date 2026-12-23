@@ -406,7 +406,8 @@ tasks.withType(Test).configureEach {
 	// -PstandCostThreads=<n> planning threads (default 1), -PstandCostSites=<name,...> only these sites,
 	// -PstandCostReport=<file> where the report goes (default build/stand-cost/report.txt), -PcostJfr a JFR recording
 	// of the cost test JVM to build/stand-cost/cost.jfr (profile settings; for finding the hot methods, not for timing).
-	// Step DR0: -PstandCostSet=gate|all, the eight sites of OP2 (default) or one site of each of the 18 forests per scale.
+	// Step DR0: -PstandCostSet=gate|all, the eight sites of OP2 (default) or one site of each of the 18 forests per scale;
+	// step DR3: young, the sites of the young stages; step DR-R: norm, the four sites of the DR-R rule of A/B no. 1.
 	['standCostSide': 'side', 'standCostThreads': 'threads', 'standCostSites': 'sites', 'standCostReport': 'report',
 	 'standCostSet': 'set'].each { p, k ->
 		if (project.hasProperty(p)) {

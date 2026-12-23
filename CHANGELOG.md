@@ -19,13 +19,19 @@ The mod's trees now grow in every biome of the *Default + Polish Forests* world,
 - **Thin lying trunks.** A thin trunk or branch lying on the ground (fallen logs, windthrows) no longer floats in the middle of the block: it rests on the ground, and its outline and collision follow.
 - **Serene Seasons and Snow Under Trees.** The modpack and the tested versions move to Serene Seasons 26.1.2.0.12 and Snow Under Trees 1.7.1. Snow Under Trees 1.7.1 needs Serene Seasons 26.1.2.0.11 or newer; with an older Serene Seasons keep Snow Under Trees 1.7.
 - **Option *Mod Soils* in the *Default + Polish Forests* world.** A switch on the Customize screen of this world type, on by default for new worlds, lays the full soils of the mod under its forests and on the open land (sands under pine forests, loams and brown soils under oak-hornbeam and beech forests, peat and muck in alder carrs and bog woodlands, alluvial soils in floodplain forests) instead of only the top soil block. The shape of the terrain, caves, structures, deserts, snow, seas and mountain rock stay vanilla. With the switch off, and in worlds made before 1.1, only the top soil block changes, as in 1.0. On a dedicated server the option is always on.
+- **Squirrels keep off drops.** A squirrel no longer climbs down or lets go of a trunk that stands over a drop (a canyon, a cave shaft, a cliff): it takes another side of the trunk, jumps to another tree or stays in the tree.
+- **Less work per tree.** The mod plans the shapes, crowns and roots of its trees with less computation when new chunks are generated. The trees and the worlds stay exactly the same.
 
 ### Known issues
 
 - Where a new forest of the *Default + Polish Forests* world replaces a non-forest biome, that biome's creatures and ores are missing on the patch: no mountain goats or emeralds on the patches of dwarf pine scrub on snowy slopes, no llamas where upland fir forest covers windswept hills, and no horses or donkeys on the patches of pine forest on plains.
 - The ten new forests of the *Default + Polish Forests* world cannot be found with `/locate biome`; use `/polishforests find biome <id>`.
-- A charging boar may fail to hit a player who stands one block higher. A hit on a piglet can bring up to three sows at once, which hurts on Hard. A boar rushing at close range does not check the ground, so it can run into a hole or a fire.
-- The known issues of 1.0.0 that are not mentioned above still apply, for example the slower loading of new chunks, the lower frame rate without Sodium and the freeze of a faraway `/locate structure`.
+- New chunks still load more slowly than in the 0.2.0 alphas, about as slowly as in 1.0.0. The dense broadleaved forests (lowland beech and oak-hornbeam) take the longest. Pre-generating the world (for example with Chunky) avoids this.
+- With *Mod Soils* on, sand can show in the steep walls of savanna plateaus and windswept savannas, where vanilla has dirt.
+- In a managed stand in a young stage, `/polishforests here` names the stage also where old trees still stand: between the nests of young beeches and firs, in the groups of trees left on a clear-cut and along water.
+- A charging boar may fail to hit a player who stands one block higher. A hit on a piglet can bring up to three sows at once, which hurts on Hard. A boar rushing at close range does not check the ground, so it can run into a hole or a fire. Armor with Thorns that hurts a charging sow can make up to two more sows attack.
+- A thin trunk placed sideways on a lying trunk, with no ground below it, stays in the middle of its block.
+- The known issues of 1.0.0 that are not mentioned above still apply, for example the lower frame rate without Sodium and the freeze of a faraway `/locate structure`.
 
 ## [1.0.0]
 

@@ -6,7 +6,7 @@
 
 ## Features
 
-- **Three world types.** *Poland (1:1 Scale)* with real distances and heights, *Poland (Gameplay Scale)* with smaller landscapes and lower mountains for normal play, and *Default + Polish Forests*: the vanilla terrain, caves and structures, with the mod's forests in place of the vanilla ones. No biome there plants vanilla trees any more: every biome that had trees gets the mod's trees instead, from lone trees and copses on plains, meadows, savannas and groves to stands of the mod's forests in jungles, cherry groves and pale gardens, and all 18 forest types of the mod occur in this world (find them with `/polishforests find biome`).
+- **Three world types.** *Poland (1:1 Scale)* with real distances and heights, *Poland (Gameplay Scale)* with smaller landscapes and lower mountains for normal play, and *Default + Polish Forests*: the vanilla terrain, caves and structures, with the mod's forests in place of the vanilla ones. No biome there plants vanilla trees any more: every biome that had trees gets the mod's trees instead, from lone trees and copses on plains, meadows, savannas and groves to stands of the mod's forests in jungles, cherry groves and pale gardens, and all 18 forest types of the mod occur in this world (find them with `/polishforests find biome`). The option *Mod Soils* (on by default) also lays the full soils of the mod under its forests and on the open land there.
 - **Landscapes of Poland.** Outwash plains with pine forests, moraine uplands with tunnel-valley lakes and kettle bogs, river valleys, foothills, the Beskids, and the Tatras with granite ridges, glacial cirques and valleys, tarns, waterfalls and the Podhale basin at their foot.
 - **Rivers and the coast.** Three orders of rivers with meanders and oxbow lakes, valley floors with willow scrub, reedbeds and floodplain forests; beaches, foredunes, gray dunes with crowberry pine forest, cliffs and lagoons with river mouths.
 - **38 habitat biomes.** Fresh, moist and dry pine forests, oak-hornbeam forests, lowland and montane beech forests, upland fir forest, montane spruce forest, ash-alder, elm-ash and willow-poplar floodplain forests, alder carrs, raised bogs and fens, dwarf pine scrub, alpine grassland, Tatra tarns and subnival rocks, and more.
@@ -31,6 +31,8 @@
 | Caves | Vanilla caves under the whole land (on by default); rivers, lakes and the sea keep a rock floor above them |
 | Loose Cover | Thin (Gameplay): stone and ores 4-10 blocks under the lowland soil, the default; or Realistic: sand and clay tens of blocks deep |
 | Tatras | Whether the Tatras rise in the mountain belt (on by default) |
+
+The *Customize* screen of *Default + Polish Forests* has one setting, *Mod Soils* (on by default): the full soils of the mod under its forests and on the open land, with the vanilla shape of the terrain, or, switched off, only the top soil block in the forests. On a dedicated server it is always on.
 
 **Game rules** (`/gamerule`):
 
@@ -75,8 +77,10 @@ The mod is needed on both the server and the client.
 
 - `/locate structure` for a structure that is not near can freeze the server for 5-30 seconds.
 - Without Sodium the frame rate in the new forests drops noticeably.
-- New chunks load slower than in earlier versions of the mod (roughly 0.7-0.8 times the speed without caves, less with them).
-- In *Default + Polish Forests*, the ten forests new in 1.1 are not found by `/locate biome` (use `/polishforests find biome`), and where one of them replaces a non-forest biome, that biome's creatures and ores are missing on the patch (for example mountain goats and emeralds under dwarf pine scrub).
+- New chunks load slower than in the 0.2.0 alphas (roughly 0.7-0.8 times the speed without caves, less with them), about as in 1.0.0; the dense beech and oak-hornbeam forests take the longest. Pregenerating the world avoids this.
+- In *Default + Polish Forests*, the ten forests new in 1.1 are not found by `/locate biome` (use `/polishforests find biome`), and where one of them replaces a non-forest biome, that biome's creatures and ores are missing on the patch (for example mountain goats and emeralds under dwarf pine scrub). With *Mod Soils* on, sand can show in the steep walls of savanna plateaus.
+- In a managed stand in a young stage, `/polishforests here` names the stage also where old trees still stand.
+- A charging boar may miss a player who stands one block higher, and it does not check the ground on the last blocks, so it can run into a hole or a fire. A hit on a piglet can bring up to three sows at once.
 - Worlds made before 1.1: the new trees, forests and young stages appear only in newly generated chunks, so a seam can show where they meet older ones.
 - Worlds made before 1.0: the terrain is the same, but where chunks generated before and after the update meet, the tree stand can change abruptly. Caves, the thin loose cover and the Tatras appear only in new worlds.
 - Without the modpack config, Serene Seasons starts in another sub-season unless you set the two values above.

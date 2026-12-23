@@ -2321,3 +2321,30 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 
 - **Decyzja:** w nocy 23/24.12 nie ma pomiaru, inne sesje i emulator pracują bez przerwy. Pomiar DR-R (z DP-276) zostaje warunkiem przed wydaniem 1.1.0; o termin pytamy użytkownika osobno.
 - **RC1-e (skutek dla partii RC1, wybór sesji głównej):** rc.1 powstaje bez pomiaru, więc przebiegi maszynowe idą o każdej porze, także po 23:00. Pliki i sterownik pomiaru powstają po paczce rc.1, na jej commicie. Werdykt DR-R w „Stan po partii RC1” to „otwarty do nocy”, ze wskaźnikiem dziennym z toru.
+
+### I.44 Drobne wybory kroku DR-R (DRR, tor DR, partia RC1, 2026-12-23; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/dr/DRR.md`; stan w `docs/05` „Stan po DR-R”.
+
+- **DRR-a (pamięć powierzchni podziału):** pamięć na wątek z O1 usunięta zamiast przyspieszana; przy wspólnej `SplitMemo` była dodatkowym haszem, a dla map tworzonych na żądanie czyszczono ją przy każdym drzewie.
+- **DRR-b (szerszy zakres):** oprócz czterech metod z planu także terytoria koron, korzenie, kody drzew i mapa wydzieleń, bo profil pokazał tam ok. 40% kosztu (w granicach I.42 RC1-d).
+- **DRR-c (wyrocznie na stałe):** kopie starego kodu `*BeforeDrr` zostają w testach; krok, który świadomie zmieni kształt drzew, usuwa je razem z testami `*DrrTest`.
+- **DRR-d (zawężony `determinism`):** `-Psites=<okna>` i `-Pmodes=natural|present_day`; bez nich jak dotąd, pusty wybór to porażka. Wcześniejsze okno „Polski” leżące bliżej niż 6 chunków jest dobierane samo; dla okien W1 nie (DP-284).
+
+### I.45 Drobne wybory kroku H3 (tor HG, partia RC1, 2026-12-23; termin CP-M3-1)
+
+Źródło: propozycja toru `docs/research/v11/tory/hg/H3.md`; zamyka DP-238, DP-275, DP-277, DP-278, DP-279, a DP-280 … DP-282 czekają na spis w partii RC1.
+
+- **H3-a (próg gruntu):** wiewiórka schodzi z pnia i puszcza go tylko, gdy grunt jest w 10 blokach (`SAFE_FALL`), a nie w 40 (granica obrażeń).
+- **H3-b (pień bez bezpiecznej strony):** wiewiórka zostaje na drzewie i próbuje znów po 100 tickach albo skacze na inne drzewo.
+- **H3-c (próba „pień na krawędzi”):** tylko z filtrem `-PfaunaOnly=squirrel_board`, nie w spisie.
+
+### I.46 Drobne wybory INT w etapie 1 partii RC1 (scalenie i przygotowanie przebiegów, 2026-12-23; termin CP-M3-1)
+
+Źródło: zlecenie partii RC1, zasady I.42 i I.43; stan w `docs/07` „Stan po partii RC1”.
+
+- **RC1-f (commity scalenia):** DR `c2621f1e` i HG `2487bb62` według zlecenia, potem koniec gałęzi DR `f47fcba7` (jak Q2-a … Q4-a): różni się tylko plikiem propozycji (gotowe polecenia i trzy drobne uwagi, DP-283 … DP-285).
+- **RC1-g (datagen i rejestr):** `runDatagen` bez zmian w plikach, migawka rejestru bez zmian (żaden krok nie dodaje bloków, przedmiotów ani danych).
+- **RC1-h (teksty):** wolniejsze wczytywanie nowych chunków opisane wobec wersji 0.2.0 alpha i „jak w 1.0.0” (etapy 1.1 / 1.0.0 w A/B nr 1: mediany 1,00), ze wskazaniem buczyny niżowej i grądu; przyspieszenie z DR-R opisane bez obietnicy szybkości, bo zysk w grze niezmierzony. Opcja „Gleby moda” dopisana do README i opisu Modrinth (WY1-a z I.37 wstrzymywał ją do wejścia W1S2). Do „Known issues” z otwartych DP trafiły tylko rzeczy widoczne dla gracza: DP-242, DP-250, DP-259, DP-267.
+- **RC1-i (R-13):** H1 nie naprawił `r13.sh` (w propozycji H1 nie ma o nim słowa, jedyna wersja to P5b z dawną ścieżką projektu), więc otwarcie świata z 1.0.0 w rc.1 jest punktem wieczoru gry, bez przebiegu automatycznego.
+- **RC1-j (obszary spoza Q2–Q4):** w nr 11 idą `tatra`, `slice -Psites=seasons`, `determinism -PdeterminismSpawnMobs` i `fauna -Psites=habitats`. Pominięte: `probes` (żaden mixin renderu się nie zmienił), `fauna -Psites=model` (model bez zmian), zrzuty (G.36), `costTest` i `performance` (I.43).

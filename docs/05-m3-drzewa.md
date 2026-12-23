@@ -904,3 +904,22 @@ Dwie sesje według §5.4 na kodzie 1.1 po partii Q4 (`44f7b09`: DR2, DR3, DR4R, 
 - **Etapy 1.1 / 1.0.0** w tych samych sesjach: mediany ilorazów 1,001 / 1,003 / 1,001 (zakres 0,92–1,06) — kroki DR2–DR4 kosztowo obojętne w 20 obszarach wycinka, jak zakładały bramki ABBA.
 - **Reguła DR-R (§5.3): wchodzi** — mediana 12 par rund < 0,70 w 2 miejscach (0,693, 0,685) i < 0,71 w 4 (do tego GAMEPLAY `fresh_pine_1` 0,700, `alder_carr_1` 0,705). Trzecia sesja z §5.4 (oba miejsca pod 0,70 ją kwalifikują) nie zlecona (I.41 AB1-g). **DR-R teraz, przed rc.1**: bramka + jedna sesja `load`; norma wraca do werdyktu w A/B nr 2.
 - **W1** (raport): 1,020 / 1,103 w sesji 1, 0,898 / 0,966 w sesji 2 (`w1_plains`, `w1_oak_hornbeam`), rozrzut ±0,1 bez wniosku.
+
+## Stan po DR-R (plan 1.1, tor DR, krok DRR, scalone w partii RC1 2026-12-23; werdykt kosztu otwarty do nocy)
+
+Propozycja toru `docs/research/v11/tory/dr/DRR.md` (profil, wyrocznie, przebiegi); kod gry `8969a367`, poprawka gametestu `0a3fa12a`, koniec gałęzi `f47fcba7`; drobne wybory `docs/00` I.44, zasady partii I.42 i I.43.
+
+- **Zakres:** szerszy niż cztery metody z planu, bo profil pokazał ok. 40% kosztu poza nimi. Planer drzewa (`TreeShapePlan`) liczy na wierszach bitów zamiast tablic komórek; krótsze szukanie w `CrownTerritories`, `RootPlan`, `Ecotone.provableTrees`; kafle 4 × 4 kolumn w `ForestStandMap`; stany liści raz na odległość w `ProceduralTreeFeature.writeCounted`.
+- **Świat bez zmian — dowód w torze:** stary kod zostaje w `src/test` jako wyrocznia (`*BeforeDrr`): 30 001 drzew blok w blok, 6 033 terytoria, 6 032 systemy korzeni, 1 492 992 kolumny kodów drzew, 1 382 400 kolumn mapy wydzieleń. Hasze planów i złote pliki z niezmienionymi wartościami. Zawężony `determinism` wobec referencji Q4: 0 różnic w 4 oknach REAL i 4 GAMEPLAY (N i D) oraz w 4 dalszych lasach GAMEPLAY (N); trzy kolumny `bog_woodland` w pierwszym przebiegu były skutkiem zawężenia (brak wcześniejszego okna obok), nie kodu.
+- **Koszt — tylko wskaźnik dzienny:** `costTest` ABBA, 2 rundy × 15 przebiegów, w dzień przy drugiej pracy na maszynie: 0,576 [0,559–0,592] × bazy (1,881 → 1,082 ms na chunk), każde z 8 miejsc 0,55–0,64. To nie jest werdykt: próg ≤ 0,90 i zysk FEATURES ≥ 3% w grze ocenia cicha noc. **Zysk w grze niezmierzony.**
+
+| „Ukończony, gdy” | Stan |
+|---|---|
+| hasz planów i złote pliki bit w bit | spełnione w torze; pełny `test` w RC1 nr 1 |
+| `determinism` 0 różnic | w torze 12 okien „Polski”; całość bez paczki, z C2ME i W1 w RC1 nr 2–4 |
+| `costTest` ≤ 0,90 × bazy | **otwarte do nocy** (wskaźnik dzienny 0,576) |
+| zysk FEATURES ≥ 3%, jedna sesja `load` | **otwarte do nocy**; warunek przed wydaniem 1.1.0 (`docs/00` I.43) |
+
+Nowe wpisy porządkowe: DP-283, DP-284 (zawężony `determinism`), DP-285 (Javadoc) w `docs/04`.
+
+**Do sprawdzenia w grze (DR-R):** drzewa wyglądają dokładnie jak przedtem. `/polishforests find biome lowland_beech_forest`, potem lot w trybie widza przez nowe chunki — doczytywanie nie wolniejsze niż w poprzedniej paczce, bez przycięć; to samo w `/polishforests find biome oak_hornbeam_forest` w świecie „Polska” w skali gry; korony na granicach chunków całe, bez uciętych ścian liści.
