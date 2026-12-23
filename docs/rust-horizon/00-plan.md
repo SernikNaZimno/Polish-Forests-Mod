@@ -193,7 +193,7 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 | 4 | Wysoki świat (Y do 2031 i 767) i dwa typy świata „Poland” (1:1, Gameplay) | zrobione (R5d-1), niesprawdzone w grze |
 | 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | zrobione (R5c-2, paczka danych świata), niesprawdzone w grze |
 | 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2), głazy narzutowe (R5c-3b); cechy jaskiń z jaskiniami (R5d-2) |
-| 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | na forku zrobione (R5d-2a, R5d-2b); na Nightly `11cd443` **brak**: publiczne API nie daje gęstości wanilii; opcje do decyzji w `04-nightly-nowy-model.md` §11 |
+| 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | na forku zrobione (R5d-2a, R5d-2b); na Nightly `11cd443` własne jaskinie moda zamiast wanilii (R9-8, decyzja użytkownika z 2026-12-24, `04-nightly-nowy-model.md` §11): tunele i komory, suche, z lawą na dnie, opcja *Caves* działa; biomów jaskiniowych i pasm siarki **brak**; niesprawdzone w grze |
 | 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3; wysokości startów i reguła wiosek *present day* w 02-adapter.md sekcja 29); na Nightly struktury naziemne tylko w biomach otwartych i bez wyrównania gruntu (`04-nightly-nowy-model.md` §3); niesprawdzone w grze |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | zrobione jako plik konfiguracji (R5d-4): Horizon nie ma edytora typu świata moda |
 | 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | zrobione (R6a-1, R6a-2): wzrost, siekiera, liście, borówki; pień bez ramion do sąsiadów; niesprawdzone w grze |
@@ -236,6 +236,10 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
   „Poland”, typy świata, punkt startu, bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja, fauna. Pakiet dla
   launchera buduje `pf-content build --native`. Otwarte: typ „Default + Polish Forests”. Straty i stan:
   `04-nightly-nowy-model.md` §3, §9, §10. Nic nie było uruchomione w grze.
+- 2026-12-24: R9-8: własne jaskinie moda w świecie „Poland” (decyzja użytkownika): `own_caves.rs` (szum 3D, tunele,
+  komory, okrywa z rzadkimi wejściami, strop pod wodą, lawa na dnie, kras Tatr), wpięte w `build_terrain` i w plan
+  chunka (kolumny otwarte dla dekoracji); porost świecący i źródła wanilii w paczce bez bramki moda. Opis i braki:
+  `04-nightly-nowy-model.md` §11. Nic nie było uruchomione w grze.
 - 2026-12-23: R9-7: odzyskane na Nightly: stada zwierząt wanilii przy generacji chunka w świecie „Poland” (mod
   losuje je sam z listy biomu), barwy liści na gatunek według krzywych Javy i sezonowe barwy borówki i orlicy
   (źródła barw bloków), gołe gałązki bezlistnych koron i grona jarzębiny (ukryty stan liści i własna geometria sekcji), sezonowe

@@ -50,7 +50,7 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 | Rzecz | Powód | Możliwa droga |
 | --- | --- | --- |
 | Daleki teren (LOD) w świecie „Poland” | generator moda nie dostaje próbnika dalekiego terenu | droga natywna: własny próbnik w `make_streaming`; albo prośba do Horizon |
-| Jaskinie szumowe wanilii pod lądem, biomy jaskiniowe, pasma siarki | wypełnianie terenu jest nasze, API nie daje gęstości wanilii | decyzja użytkownika, patrz §11 |
+| Jaskinie wanilii pod lądem (ich kształt, wodonośce i jeziora podziemne), biomy jaskiniowe, pasma siarki | wypełnianie terenu jest nasze, API nie daje gęstości wanilii | zamiast nich własne jaskinie moda (decyzja użytkownika z 2026-12-24, §11); biomów jaskiniowych i siarki nie ma |
 | Grunt wyrównany pod strukturami (`StructureGround`) | generator nie zna kawałków struktur przy wypełnianiu | brak drogi publicznej |
 | Struktury naziemne w biomach leśnych (wioski tajgowe, dwór leśny, obozy, ruiny szlaku, posterunek w lesie) | gra stawia struktury po zapisaniu drzew i czyta wysokość razem z koronami, więc ulice wioski leżałyby na drzewach; generator nie może oczyścić miejsca | tagi `has_structure` w pakiecie zostawiają tym strukturom tylko biomy otwarte (łąka, pole, wrzosowisko, wydmy…); powrót, gdy API da etap po strukturach |
 | Skrzynia bonusowa w świecie „Poland” | gra pomija ją, gdy mod sam wskazał punkt startu | brak (albo rezygnacja z własnego punktu startu) |
@@ -114,8 +114,8 @@ Nic z tego nie było uruchomione w grze. Budowę natywną i zgodę na kod natywn
   moda (`horizon-mod-data/polishforests/world-options.toml`, razem z wersją generatora). Świat otwierany ponownie
   czyta własny plik, więc zmiana konfiguracji nie zmienia istniejącego świata. Plik jest czytany w haku
   `level_load` pierwszego poziomu serwera: zapis jest wtedy otwarty, a żaden chunk nie jest jeszcze generowany.
-  Opcja `caves` nie ma skutku (jaskiń nie ma). Świat innego typu nie dostaje pliku.
-- **Jaskinie** nie są generowane (patrz tabela strat w §3).
+  Opcja `caves` włącza albo wyłącza własne jaskinie moda (§11). Świat innego typu nie dostaje pliku.
+- **Jaskinie** są własne moda: tunele i komory z własnych wzorów, suche, z lawą na dnie świata (§11).
 
 ## 7. Bloki w działającym świecie (R9-3)
 
@@ -268,15 +268,17 @@ wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na cz
 | R9-4 fauna | zrobione (tabela w §9) |
 | R9-5 lasy moda w światach wanilii | zrobione regionem biomów (decyzja użytkownika, §8), z fauną i komendami w biomach regionu |
 | R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |
+| R9-8 jaskinie | własne jaskinie moda w świecie „Poland” (§11), z porostem świecącym i źródłami wanilii |
 | R9-7 odzyskane po R9-5 | stada zwierząt wanilii przy generacji w świecie „Poland” (§9), barwy liści na gatunek, sezonowe barwy runa, gołe gałązki, grona jarzębiny i sezonowe opadanie liści (§7), teksty komend dla regionu (§8) |
 
 Wszystko sprawdzone kontrolą typów względem API `11cd443` i testami czystych modułów. Nic nie było uruchomione
 w grze: lista założeń do potwierdzenia jest w kodzie pod znacznikiem „In game:” i w `03-pierwsza-gra.md`.
 
-## 11. Jaskinie w świecie „Poland”: dlaczego ich nie ma i co można zrobić
+## 11. Jaskinie w świecie „Poland”: własne wzory moda (R9-8)
 
-Java buduje jaskinie z funkcji gęstości wanilii (ser, spaghetti, makaron, filary, wejścia), które bierze z rejestru
-gry po identyfikatorach, i z wodonośca wanilii. Na publicznym API Horizon `11cd443` tej drogi nie ma:
+**Dlaczego nie jaskinie wanilii.** Java buduje jaskinie z funkcji gęstości wanilii (ser, spaghetti, makaron,
+filary, wejścia), które bierze z rejestru gry po identyfikatorach, i z wodonośca wanilii. Na publicznym API Horizon
+`11cd443` tej drogi nie ma:
 
 - generator moda (`build_terrain`) dostaje tylko chunk; nie może policzyć funkcji gęstości z rejestru ani routera;
 - własny typ funkcji gęstości nie może brać innych funkcji jako wejścia;
@@ -285,13 +287,48 @@ gry po identyfikatorach, i z wodonośca wanilii. Na publicznym API Horizon `11cd
 - etap drążenia wanilii (`carvers`) działa po naszym wypełnieniu i po naszych drzewach: zostawiałby wiszące drzewa
   i przecinał koryta rzek, a bez wodonośca zalewałby wszystko poniżej poziomu morza.
 
-Możliwe drogi, do decyzji użytkownika:
+Wpisanie wzorów i stałych jaskiń wanilii do kodu odpada, bo to dane Mojanga. Użytkownik wybrał 2026-12-24 własne
+jaskinie moda zamiast czekania na API Horizon.
 
-1. **Własne jaskinie moda.** Tunele i komory z własnych wzorów szumu (nie z danych wanilii), pisane przez
-   generator razem z terenem. Czysta połowa już jest (`pf-horizon-place/src/caves.rs`: kolumny modelu, strop pod
-   wodą, zapis wydrążonych bloków, wykończenie stropów i den, poziom lawy). Kształt jaskiń byłby podobny w rodzaju,
-   ale nie taki sam jak w Javie. Bez jezior podziemnych wanilii (prosta reguła: sucho, lawa na dnie).
-2. **Czekać na API.** Prośba do Horizon o próbkowanie funkcji gęstości rejestru z generatora moda. Wtedy jaskinie
-   byłyby takie jak w Javie.
-3. **Wpisać wzory i stałe jaskiń wanilii do kodu.** Odradzam: to dane Mojanga, a zasada portu mówi, żeby ich nie
-   kopiować.
+**Jak są zbudowane** (`pf-horizon-place/src/own_caves.rs`, wpięte w `build_terrain` po terenie, przed obiektami):
+
+- **Tunele.** Dwa pola szumu 3D (fala 56 bloków, w pionie spłaszczona do 0,7). Blok jest tunelem tam, gdzie oba pola
+  są blisko zera. Szerokość zmienia się z miejscem (szum 2D), tunele zwężają się ku powierzchni.
+- **Komory.** Trzecie pole szumu 3D (fala 72 bloki, w pionie 0,5). Komora jest tam, gdzie pole jest wysokie, nie
+  płycej niż 24 bloki pod wierzchem. W głąb, do 90 bloków, komory są coraz większe i częstsze.
+- **Okrywa.** Górne 10 bloków gruntu zostaje zamknięte. Otwiera je tylko pole wejść (szum 2D, około 3% powierzchni
+  lądu), a w strefie wejścia tunele do 40 bloków głębokości są szersze. Pomiar na 1 km² świata w skali gry
+  (ziarno 20260523): jaskinie zajmują 2,3% gruntu (0,5% w górnych 16 blokach, około 3% od 80 bloków w dół),
+  wejścia są w 14 chunkach, razem 521 kolumn.
+- **Obszary bez jaskiń.** Pole obfitości (szum 2D, fala 420 bloków) wygasza jaskinie na części lądu.
+- **Woda.** Jaskinie są suche. Strop pod dnem każdej wody (4 bloki, z sąsiednimi kolumnami) zostaje z Javy, więc
+  jaskinia nie przebija rzeki, jeziora ani morza. Na dole świata, do 10 bloków nad dnem, wydrążone bloki to lawa.
+  Najniższe 5 bloków nad dnem zostaje nietknięte.
+- **Kras Tatr.** W wapieniu tunele są szersze, komory częstsze, a wejść jest więcej (ta sama miara krasu co w Javie).
+- **Wykończenie** jak w Javie: strop z piasku staje się piaskowcem, ze żwiru kamieniem, a dno otwartego szybu pod
+  trawą albo bielicą dostaje ten sam blok wierzchni.
+
+Pola szumu są próbkowane na siatce co 4 bloki, wyrównanej do świata, i interpolowane. Każdy blok zależy tylko od
+ziarna i położenia, więc chunki łączą się bez szwów w dowolnej kolejności generacji. Koszt: około 1 ms na chunk.
+
+**Dekoracja.** Plan chunka niesie jaskinie tylko tam, gdzie otwierają grunt (`ChunkPlan::caves`). Siedliska
+dostają z nich kolumny otwarte (`cave_opened`, jak w Javie), więc na otworze nic nie rośnie, a planowanie obiektów
+widzi w otworze powietrze. Jaskinie pod okrywą liczy dopiero generator, bo żaden obiekt ich nie widzi.
+
+**Cechy wanilii w jaskiniach.** Biomy w paczce zachowują trzy cechy Javy z grupy `cave/`: porost świecący, źródła
+wody i źródła lawy. Paczka niesie ich kopie bez bramki `polishforests:caves` (to modyfikator moda, którego Horizon
+nie zdekoduje). Stawia je etap cech wanilii, który czyta już wydrążony chunk.
+
+**Czego nie ma:**
+
+- kształtu jaskiń Javy (to inne wzory) i jaskiń makaronowych, filarów, kanionów;
+- wodonośców: nie ma podziemnych jezior ani zalanych jaskiń, woda pojawia się tylko ze źródeł;
+- biomów jaskiniowych wanilii (bujne, naciekowe, siarkowe, głęboki mrok) i pasm siarki, więc także starożytnych
+  miast: reguła biomów Javy czyta klimat wanilii, którego API nie daje;
+- jaskiń w funkcji gęstości terenu, którą czytają struktury wanilii: kopalnia albo wioska nie wie o jaskini;
+- pozostałych cech `cave/` Javy (podziemne jeziora lawy z odstępem od wód, magma pod wodą, skamieliny): mają
+  modyfikatory moda.
+
+**Do potwierdzenia w grze:** czy etap cech wanilii stawia porost i źródła w naszych jaskiniach (zależy od mapy
+wysokości chunka po `build_terrain`), czy lawa na dnie stoi, czy wejścia wyglądają naturalnie i czy jest ich tyle,
+ile trzeba. Liczby (szerokość tuneli, udział wejść, okrywa) to stałe na początku `own_caves.rs`.

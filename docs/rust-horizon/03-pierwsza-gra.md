@@ -91,12 +91,16 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 - Teren, gleby, rzeki i jeziora, wybrzeże. Tatry sięgają powyżej Y 319 i mają wodospady (§13).
 - Drzewostany różnych siedlisk, runo, martwe drewno, korzenie, mrowiska, głazy narzutowe (§10, §16).
 - Śnieg i lód na wierzchu w górach (§14). F3 pokazuje biomy `polishforests:...` (§15).
-- Rudy, geody i lochy pod ziemią są (stawia je gra z list biomów). Jaskiń szumowych pod lądem w tej wersji nie
-  ma: to znana strata (`04-nightly-nowy-model.md` §3).
+- Rudy, geody i lochy pod ziemią są (stawia je gra z list biomów).
+- Jaskinie (własne moda, `04-nightly-nowy-model.md` §11): pod lądem są tunele i komory, suche, na samym dole
+  świata z lawą. Na powierzchni wejścia są rzadkie (kilkanaście na kilometr kwadratowy): opisz, jak wygląda wejście
+  i czy przy nim nie wiszą drzewa ani runo. Pod rzeką, jeziorem i morzem jaskinia nie przebija dna. W jaskiniach
+  powinien być porost świecący i gdzieniegdzie źródło wody albo lawy: napisz, czy są. Granice chunków w jaskini nie
+  powinny być widoczne. Jeśli jaskiń jest za dużo, za mało albo są za ciasne, napisz: to kilka stałych.
 - Struktury wanilii: wioski są tylko w biomach otwartych (łąka, pole, wrzosowisko), bo w lesie gra stawiałaby je
   na koronach drzew. Sprawdź, czy wioska stoi na ziemi. Grunt pod nią nie jest wyrównywany: opisz, jak to wygląda.
   Kopalnie i komnaty prób pod ziemią są wszędzie.
-- Zwierząt wanilii (krowy, owce) w świeżo wygenerowanym terenie nie ma od razu; pojawiają się z czasem.
+- Zwierzęta wanilii (krowy, owce, lisy) stoją stadami w części nowych chunków: szczegóły w punkcie E.
 - Daleki teren (poza zasięgiem chunków): w tej wersji generator moda nie daje dalekiego terenu, więc horyzont
   może być pusty albo inny niż blisko. Opisz, co widać.
 - Granice chunków: czy korony drzew przechodzą przez granicę bez ucięcia i czy nie ma pustych pasów.
