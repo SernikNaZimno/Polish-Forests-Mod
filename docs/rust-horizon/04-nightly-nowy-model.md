@@ -108,7 +108,12 @@ Nic z tego nie było uruchomione w grze. Budowę natywną i zgodę na kod natywn
 - **Rozpoznanie świata.** Horizon podaje modowi zakres budowy i ziarno poziomu, ale nie jego generator. Świat
   „Poland” jest rozpoznawany po zakresie budowy (żaden poziom wanilii nie ma 2096 ani 832 bloków wysokości).
 - **Punkt startu** nowego świata: pierwsza sucha kolumna modelu na spirali wokół (0, 0), jak w Javie.
-- **Opcje świata** (udział lasów gospodarczych, rolnictwo, epoka) to na razie wartości domyślne typu świata.
+- **Opcje świata** (ekran *Customize* Javy: skala regionów, rolnictwo, udział lasów gospodarczych, okrywa luźna,
+  Tatry): nowy świat bierze je z `config/polishforests-common.toml` i zapisuje w swoim zapisie, w folderze danych
+  moda (`horizon-mod-data/polishforests/world-options.toml`, razem z wersją generatora). Świat otwierany ponownie
+  czyta własny plik, więc zmiana konfiguracji nie zmienia istniejącego świata. Plik jest czytany w haku
+  `level_load` pierwszego poziomu serwera: zapis jest wtedy otwarty, a żaden chunk nie jest jeszcze generowany.
+  Opcja `caves` nie ma skutku (jaskiń nie ma). Świat innego typu nie dostaje pliku.
 - **Jaskinie** nie są generowane (patrz tabela strat w §3).
 
 ## 7. Bloki w działającym świecie (R9-3)
@@ -173,7 +178,7 @@ wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na cz
 | --- | --- |
 | R9-1 szkielet i kontrola typów | zrobione (`check-package.sh`) |
 | R9-2 generator „Poland”, typy świata, punkt startu | zrobione; przegląd względem źródeł Horizon bez błędu blokującego; struktury naziemne tylko w biomach otwartych |
-| R9-3 bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja | zrobione |
+| R9-3 bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja, opcje nowego świata | zrobione |
 | R9-4 fauna | zrobione (tabela w §9) |
 | R9-5 typ „Default + Polish Forests” | otwarte, czeka na decyzję (§8) |
 | R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |

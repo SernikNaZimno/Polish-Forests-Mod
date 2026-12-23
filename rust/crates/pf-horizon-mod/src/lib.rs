@@ -17,6 +17,7 @@ mod config;
 mod fauna;
 mod fauna_draw;
 mod habitat_line;
+mod options;
 mod parts;
 mod running;
 mod seasons;
@@ -27,7 +28,7 @@ mod worlds;
 use mod_api::{
     BiomeColorsEvent, ChunkLoadEvent, ClientHost, ClientTickPostEvent, ConfigLoadingEvent, ConfigReloadingEvent,
     CreateSpawnPositionEvent, DebugEntryLinesEvent, EntityInteractEvent, EntityJoinLevelEvent, EntityLeaveLevelEvent,
-    EntitySizeEvent, Flow, Hooks, Host, HostSide, InteractionResult, LevelRandomHost, LevelRef, LevelTickPostEvent,
+    EntitySizeEvent, Flow, Hooks, Host, HostSide, InteractionResult, LevelRandomHost, LevelLoadEvent, LevelRef, LevelTickPostEvent,
     LevelUnloadEvent, LivingConversionPreEvent, LivingDamagePostEvent, LivingDropsEvent, PlayLevelSoundAtPositionEvent,
     PlayerToggleEntityAgeLockEvent, RegisterCommandsEvent, RegisterConfigsEvent, RegisterDebugEntriesEvent, Registrar,
     RegistrationContext, RenderLivingPreEvent, RenderNameTagEvent, RightClickBlockEvent, RunModCommandEvent,
@@ -74,7 +75,7 @@ impl Hooks for Mod {
     fn server_about_to_start(&self, host: &mut dyn ServerHost, _: &mut ServerAboutToStartEvent) {
         // Before the server opens its worlds: the whole block table, and no world of an earlier game.
         blocks::resolve(host);
-        worlds::forget();
+        options::server_about_to_start();
         forget_server_world();
     }
 
@@ -86,6 +87,10 @@ impl Hooks for Mod {
 
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         forget_server_world();
+    }
+
+    fn level_load(&self, host: &mut dyn ServerHost, _: &mut LevelLoadEvent<'_>) {
+        options::level_loaded(host);
     }
 
     fn level_unload(&self, _: &mut dyn ServerHost, event: &mut LevelUnloadEvent<'_>) {

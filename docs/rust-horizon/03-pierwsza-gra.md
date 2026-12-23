@@ -102,6 +102,10 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 - Granice chunków: czy korony drzew przechodzą przez granicę bez ucięcia i czy nie ma pustych pasów.
 - Wydajność: czy teren ładuje się płynnie przy locie (każdy chunk liczy plan dziewięciu chunków).
 - Po *Re-Create* świata typ świata to nadal *Poland*.
+- Opcje nowego świata: ustaw `agriculture = true` w `config/polishforests-common.toml` (folder instancji) i utwórz
+  nowy świat *Poland (Gameplay Scale)*: na nizinach mają być pola i łąki zamiast samych lasów. W zapisie świata
+  jest wtedy plik `horizon-mod-data/polishforests/world-options.toml`. Przywróć `agriculture = false` i otwórz
+  ten sam świat: ma dalej generować pola (nowe chunki pasują do starych, bez szwu).
 - Bloki moda mają tekstury (z `--vanilla-jar` także drzwi, klapy, znaki, półki).
 
 **C. Bloki w grze (§25)**

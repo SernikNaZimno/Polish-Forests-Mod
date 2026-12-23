@@ -5,12 +5,13 @@
 //! through a slot of their own, without the lock.
 
 use crate::place::cave_biomes;
+use crate::place::customize;
 use crate::place::pull::Pull;
 use crate::place::settings::{PolandSettings, Scale};
 use crate::place::world::PolandWorld;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 struct Entry {
     seed: i64,
@@ -27,12 +28,36 @@ static WORLDS: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 /// Counts the times the worlds were forgotten: a thread's slot is of one of them.
 static EPOCH: AtomicU64 = AtomicU64::new(1);
 
-/// The settings of a new world of a scale.
-pub fn settings(scale: Scale) -> PolandSettings {
+/// The preset of a world type.
+pub fn preset(scale: Scale) -> PolandSettings {
     match scale {
         Scale::Realistic => PolandSettings::PRESET,
         Scale::Gameplay => PolandSettings::PRESET_GAMEPLAY,
     }
+}
+
+/// The options of the open world as it keeps them (`customize::world_text`): `None` until the world is read
+/// (`options::level_loaded`) and for a world that keeps none.
+static OPTIONS: RwLock<Option<String>> = RwLock::new(None);
+
+/// The settings of the open world of a scale: its preset with the options the world keeps.
+pub fn settings(scale: Scale) -> PolandSettings {
+    let base = preset(scale);
+    let options = OPTIONS.read().unwrap_or_else(|p| p.into_inner());
+    match options.as_deref().map(|text| customize::of_world(text, base)) {
+        Some(Ok(settings)) => settings,
+        // `options` checks the text before it sets it, so this is a text of the other scale's making at worst.
+        Some(Err(_)) | None => base,
+    }
+}
+
+/// Sets the options the open world keeps and drops what was computed without them. Returns whether a world had
+/// been computed already (terrain may have been generated from the preset alone).
+pub fn set_options(text: Option<String>) -> bool {
+    *OPTIONS.write().unwrap_or_else(|p| p.into_inner()) = text;
+    let used = !WORLDS.lock().unwrap_or_else(|p| p.into_inner()).is_empty();
+    forget();
+    used
 }
 
 /// Drops every world (a server is about to start: its world may have other options, and the old one is closed).
