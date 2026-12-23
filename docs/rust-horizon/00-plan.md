@@ -187,17 +187,17 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 
 | # | Funkcja 1.0 | Stan |
 |---|---|---|
-| 1 | Teren, siedliska, powierzchnia, gleby, cienka okrywa luźna, LOD | zrobione (R2–R5a) |
+| 1 | Teren, siedliska, powierzchnia, gleby, cienka okrywa luźna, LOD | zrobione (R2–R5a); na Nightly `11cd443` bez dalekiego terenu (LOD): generator moda go nie dostaje (`04-nightly-nowy-model.md` §3) |
 | 2 | Drzewostany, warstwy roślin, martwe drewno, korzenie i nabiegi, mrowiska | zrobione (R3, R5b) |
 | 3 | Tatry: detale (wodospady, wywierzyska, wyloty jaskiń, szałasy, głazy) | zrobione (R5c-1) |
 | 4 | Wysoki świat (Y do 2031 i 767) i dwa typy świata „Poland” (1:1, Gameplay) | zrobione (R5d-1), niesprawdzone w grze |
 | 5 | 38 biomów siedlisk moda zamiast zastępczych biomów wanilii (nazwy, kolory, klimat) | zrobione (R5c-2, paczka danych świata), niesprawdzone w grze |
 | 6 | Dekoracja wanilii z ziarnami Javy: rudy, geody, głazy narzutowe, porost jaskiń; `freeze_top_layer` z klimatem moda | zamarzanie (R5c-3a), rudy, geody, lochy i jeziora lawy (R5c-2), głazy narzutowe (R5c-3b); cechy jaskiń z jaskiniami (R5d-2) |
-| 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | zrobione (R5d-2a, R5d-2b), niesprawdzone w grze |
-| 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3; wysokości startów i reguła wiosek *present day* w 02-adapter.md sekcja 29); niesprawdzone w grze |
+| 7 | Jaskinie wanilii pod lądem z dnem skalnym pod wodą, opcja *Caves*; biomy jaskiniowe i pasma siarki | na forku zrobione (R5d-2a, R5d-2b); na Nightly `11cd443` **brak**: publiczne API nie daje gęstości wanilii; opcje do decyzji w `04-nightly-nowy-model.md` §11 |
+| 8 | Struktury wanilii na naszym terenie | zrobione (R5d-3; wysokości startów i reguła wiosek *present day* w 02-adapter.md sekcja 29); na Nightly struktury naziemne tylko w biomach otwartych i bez wyrównania gruntu (`04-nightly-nowy-model.md` §3); niesprawdzone w grze |
 | 9 | Opcje ekranu *Customize* (skala, Tatry, jaskinie, okrywa luźna, rolnictwo…) | zrobione jako plik konfiguracji (R5d-4): Horizon nie ma edytora typu świata moda |
 | 10 | Bloki: cienkie pnie (kształt, kolizja, obrys), ścieranie i ścienianie siekierą, sadzonki rosnące w drzewa moda | zrobione (R6a-1, R6a-2): wzrost, siekiera, liście, borówki; pień bez ramion do sąsiadów; niesprawdzone w grze |
-| 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | kalendarz, owoce i kolor liści biomów (R6b-1, R6b-2); bez koloru na gatunek, faz liści i opadania liści (Horizon); niesprawdzone w grze |
+| 11 | Pory roku: kalendarz od maja, kolory biomów, fazy liści, opadanie liści, owoce | kalendarz i owoce (R6b-1), barwy liści na gatunek z fazami drzew i sezonowe barwy runa (R9-7, źródła barw bloków); bez gołych gałązek, gron jarzębiny i sezonowych modeli runa (API nie ma modelu zależnego od miejsca); niesprawdzone w grze |
 | 12 | Dźwięk lasu według biomu, pory roku i doby, reguła `polishforests:forest_ambience` | zrobione (R6c-1, R6c-2), reguła jako przełącznik w pliku konfiguracji; niesprawdzone w grze |
 | 13 | Fauna: sarna, dzik, wiewiórka, sójka, żaba trawna; rytm doby, pory roku, reakcje; reguły `forest_fauna`, `boar_rooting` | logika (R7-1); w świecie (R7-2): ciała wanilii z modelami GeckoLib, spawn przy generacji i spawner, ucieczka, alarmy, głosy, buchtowanie, reguły jako przełączniki w pliku konfiguracji; sarna i dzik z własnym umysłem na ścieżkach Horizon (R7-3a, 02-adapter.md sekcja 30): ucieczka i panika, rytm doby z gęstwiną, stada i szyk watahy, babranie w błocie, szarża lochy; sójka z własnym umysłem i lotem Javy (R7-3b, 02-adapter.md sekcja 32): trasy pod koronami między gałęziami, ucieczka lotem, żer skokami po ziemi, chowanie żołędzi jesienią, skrzek na widok biegnącego gracza; wiewiórka z własnym umysłem i trybem drzewa Javy (R7-3c, 02-adapter.md sekcja 34): ucieczka na pień i na jego drugą stronę, wspinaczka i zejście głową w dół, skoki z drzewa na drzewo, żer na ziemi i w koronie, na ziemi chód królika (skokami); żaba trawna i spawner żab (R7-3d, 02-adapter.md sekcja 35): wariant jako ukryta nazwa żaby wanilii, tekstura i rechot moda, do 6 żab przy graczu w mokrych lasach od marca do października; niesprawdzone w grze |
 | 14 | Komendy `/polishforests` (find, elevation, highest, fauna, list, here) i siedlisko w F3 | zrobione (R8a-1–R8a-3); `fauna` liczy zwierzęta moda jako ich gatunki (R8b-2) |
@@ -236,6 +236,10 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
   „Poland”, typy świata, punkt startu, bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja, fauna. Pakiet dla
   launchera buduje `pf-content build --native`. Otwarte: typ „Default + Polish Forests”. Straty i stan:
   `04-nightly-nowy-model.md` §3, §9, §10. Nic nie było uruchomione w grze.
+- 2026-12-23: R9-7: odzyskane na Nightly: stada zwierząt wanilii przy generacji chunka w świecie „Poland” (mod
+  losuje je sam z listy biomu), barwy liści na gatunek według krzywych Javy i sezonowe barwy borówki i orlicy
+  (źródła barw bloków), teksty komend nazywające region biomów. Jaskinie: brak drogi publicznej, opcje do decyzji
+  w `04-nightly-nowy-model.md` §11. Nic nie było uruchomione w grze.
 - 2026-12-23: R9-5: zamiast typu świata „Default + Polish Forests” region biomów (decyzja użytkownika). Osiem
   siedlisk leśnych moda pojawia się na lądzie w około połowie obszarów każdego nowego zwykłego świata; mod sadzi
   drzewostany po wygenerowaniu chunka (odczyty i zapis hurtowy na takcie serwera). Fauna i komendy

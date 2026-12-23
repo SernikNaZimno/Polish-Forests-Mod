@@ -120,12 +120,21 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 
 **D. Pory roku i dźwięk lasu (§25)**
 
-- Kolor liści w biomach moda zmienia się w ciągu roku (`/time add` o kilka dni przyspiesza sprawdzenie).
+- Kolor liści zmienia się w ciągu roku osobno dla każdego gatunku (`/time add` o kilka dni przyspiesza
+  sprawdzenie): jesienią brzoza żółknie wcześniej niż dąb, buk i grab brązowieją, sosna i świerk zostają zielone
+  i tylko ciemnieją zimą. Drzewa jednego gatunku nie zmieniają barwy wszystkie naraz (cztery fazy).
+- Zimą korony liściaste zostają z liśćmi w szarobrązowej barwie (gołych gałązek Javy nie ma: znana strata).
+- Borówka i orlica zmieniają odcień zieleni z porą roku; łodygi kwiatów runa mają kolor trawy, kwiaty swój.
+- Jeśli liście moda są szare albo białe, źródła barw nie działają: napisz to.
 - W lesie słychać ptaki w dzień i sowy w nocy. `forest_ambience = false` w pliku
   `config/polishforests-common.toml` (w folderze instancji) je wyłącza.
 - Zmiana koloru liści przebudowuje widoczny teren (36 razy w roku gry): czy widać wtedy przycięcie obrazu.
 
 **E. Fauna (§26, §30, §31, §32, §34, §35)**
+
+Zwierzęta wanilii: w nowo wygenerowanych chunkach świata *Poland* stoją czasem stada lisów, wilków i królików
+(w lesie) albo krów, świń, owiec i kur (na łąkach i polach), mniej więcej w co dziesiątym chunku. Jeśli nie ma
+żadnych, napisz to; jeśli stoją w wodzie, w drzewie albo pod ziemią, też.
 
 W tej wersji Horizon fauna działa na publicznych hakach (`04-nightly-nowy-model.md` §9). Najpierw trzy rzeczy,
 od których zależy reszta:
@@ -261,7 +270,9 @@ wanilii. Lasy wanilii zostają w pozostałych obszarach.
 - W logu nie ma linii „Polish Forests: the forest asked for the land at ...” ani „... cannot be read”.
 - Stary świat sprzed moda otwiera się bez zmian. Region dostaje dopiero po *Edit World* → *Use Installed Biome
   Regions*, i tylko w nowych chunkach.
-- W biomie moda słychać dźwięk lasu, a kolory trawy i liści zmieniają się z porami roku jak w świecie *Poland*.
+- W biomie moda słychać dźwięk lasu, a liście drzew moda zmieniają barwę z porami roku jak w świecie *Poland*.
+- `/polishforests here` w zwykłym świecie nazywa go „zwykły świat z regionem biomów polskich lasów”, nie
+  „Domyślny + polskie lasy”.
 - W lesie moda są zwierzęta moda (sarna, dzik, wiewiórka, sójka, żaba trawna). Przychodzą razem z drzewami, po
   posadzeniu chunka; w biomach wanilii ich nie ma.
 - `/polishforests here` w lesie moda pokazuje biom, klimat i linię siedliska; w biomie wanilii tylko biom i klimat.

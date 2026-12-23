@@ -50,13 +50,13 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 | Rzecz | Powód | Możliwa droga |
 | --- | --- | --- |
 | Daleki teren (LOD) w świecie „Poland” | generator moda nie dostaje próbnika dalekiego terenu | droga natywna: własny próbnik w `make_streaming`; albo prośba do Horizon |
-| Jaskinie szumowe wanilii pod lądem, biomy jaskiniowe, pasma siarki | wypełnianie terenu jest nasze, API nie daje gęstości wanilii | własny port gęstości jaskiń w `pf-core` |
+| Jaskinie szumowe wanilii pod lądem, biomy jaskiniowe, pasma siarki | wypełnianie terenu jest nasze, API nie daje gęstości wanilii | decyzja użytkownika, patrz §11 |
 | Grunt wyrównany pod strukturami (`StructureGround`) | generator nie zna kawałków struktur przy wypełnianiu | brak drogi publicznej |
 | Struktury naziemne w biomach leśnych (wioski tajgowe, dwór leśny, obozy, ruiny szlaku, posterunek w lesie) | gra stawia struktury po zapisaniu drzew i czyta wysokość razem z koronami, więc ulice wioski leżałyby na drzewach; generator nie może oczyścić miejsca | tagi `has_structure` w pakiecie zostawiają tym strukturom tylko biomy otwarte (łąka, pole, wrzosowisko, wydmy…); powrót, gdy API da etap po strukturach |
 | Skrzynia bonusowa w świecie „Poland” | gra pomija ją, gdy mod sam wskazał punkt startu | brak (albo rezygnacja z własnego punktu startu) |
-| Zwierzęta wanilii przy generacji chunka | Horizon nie stawia ich na terenie generatora moda | hak `chunk_load` z `new` |
 | Osobny typ świata „Default + Polish Forests”, kępy drzew moda na równinach wanilii, zwierzęta przy generacji w chunkach wczytanych z zapisu | region biomów dotyczy wszystkich nowych światów wanilii, a mod sadzi tylko we własnych biomach (§8) | prośba do Horizon o listę cech biomu zależną od typu świata |
-| Typ świata moda na serwerze dedykowanym z `level-type` | serwer zna tylko typy wbudowane | paczka danych z `dimension/overworld.json` |
+| Typ świata moda na serwerze dedykowanym z `level-type` | serwer zna tylko typy wbudowane; SDK tej wersji ma serwer tylko dla Linuksa x86-64 | świat utworzony w grze jednoosobowej i skopiowany na serwer, albo paczka danych z `dimension/overworld.json` |
+| Gołe gałązki bezlistnych koron, grona jarzębiny, sezonowe modele runa | API nie ma modelu zależnego od miejsca i pory roku | brak drogi publicznej (§7) |
 
 ## 4. Układ kodu
 
@@ -123,6 +123,21 @@ Zachowanie sadzonek, liści, borówek i siekiery jest w czystym module `pf-horiz
 `LiveLevel`, która mówi nazwami bloków i właściwościami (bez identyfikatorów stanu gry), i jest testowane na
 poziomie trzymanym w mapie. Po stronie gry części bloków (`BlockPart`) tylko podają mu poziom z haka.
 
+**Barwy pór roku** (`pf-horizon-mod/src/seasons.rs`, krzywe w `pf-horizon-place/src/season/`). Liście każdego
+gatunku moda idą własną krzywą barw Javy (`FoliageCurve`): blok liści ma źródło barwy
+(`register_block_tint_sources`), które liczy kolor z gatunku, fazy drzewa (`phase`), suchych liści (`marcescent`)
+i surowego koloru liści biomów wokół bloku (własny resolver `register_color_resolvers`, mieszany przez grę jak
+kolory wanilii). Borówka i orlica mają sezonową barwę nad surowym kolorem trawy. Biomy moda nie zmieniają już
+koloru liści z porą roku (tak było w R6b-2, gdy Horizon nie miał barw na blok); liście wanilii w biomach moda
+zostają zielone, jak w Javie.
+
+Gra przebudowuje siatki sekcji tylko wtedy, gdy zmienił się kolor biomu. Przy zmianie kroku barw (36 razy w roku)
+mod prosi o ponowne pobranie kolorów biomów i oznacza krok w najniższych bitach koloru suchych liści swoich biomów
+(różnica do 7/255 na kanał, niewidoczna). To wymusza przebudowę, a przebudowa pyta źródła barw od nowa.
+
+Czego nie ma, bo API nie daje modelu zależnego od miejsca i pory roku: gołych gałązek bezlistnej korony (liście
+zostają i biorą zimową barwę swojej krzywej), gron jarzębiny, sezonowych modeli runa i liści konwalii.
+
 ## 8. Lasy moda w światach wanilii: region biomów (R9-5)
 
 W Javie i w porcie na `62e533e` typ świata „Default + Polish Forests” podmieniał lasy wanilii na drzewostany
@@ -188,8 +203,8 @@ promieniu 2048 bloków od gracza; w świecie bez regionu gra odmawia od razu). D
   obszarze moda, więc mod nie rusza żadnego biomu wanilii;
 - linii siedliska w F3 nie ma (jak w Javie w typie „Default + Polish Forests”). Dźwięk lasu, kolory pór roku
   i zachowanie bloków moda (opadanie liści, owoce) zależą od biomu i bloku, więc działają też w biomach regionu;
-- teksty komend (`vanilla_here`, `vanilla_absent`, `vanilla_no_target`) nazywają świat „Default + Polish Forests”,
-  bo pochodzą z plików językowych Javy;
+- teksty komend `vanilla_here` i `vanilla_absent` nazywają region biomów: pakowacz podmienia je w plikach
+  językowych paczki (`pf-content/src/worldgen.rs`, `REGION_TEXTS`); reszta tekstów jest z Javy;
 - chunk posadzony w późniejszej grze widzi pnie sąsiadów jako kolumny bez gleby, więc układ drzew przy tej
   granicy może się lekko różnić od sadzenia w jednej grze;
 - temperatura z wysokością (szron i śnieg) jest policzona według wzoru wanilii, bez porównania z grą;
@@ -218,6 +233,7 @@ Zwierzęta moda to nadal ciała wanilii (krowa, świnia, królik, papuga) z gatu
 | Spis | `/polishforests fauna [promień]` | |
 | Dźwięk lasu | skrzek sójki z dźwięku lasu alarmuje zwierzęta | działa tylko tam, gdzie serwer jest w tym samym procesie |
 | Przełączniki | `forest_fauna` i `boar_rooting` w `config/polishforests-common.toml` | |
+| Stada wanilii przy generacji | w świecie „Poland” mod sam losuje stada z listy `creature` biomu (lisy, wilki, króliki, zwierzęta gospodarskie) dla każdego nowego chunka, z ziarnem dekoracji chunka i regułami miejsca wanilii (grunt z tagu gatunku, światło, miejsce na pudełko); czysta część w `fauna/packs.rs`; wyłącza je tylko reguła gry `spawn_mobs` | wspólnych danych stada (młode jako drugi i dalszy członek), sprawdzania innych bytów |
 
 Dokumentacja Horizon pokazuje też mod treści z własnym typem zwierzęcia (`template` i `attributes`). Prawdziwe
 typy dałyby prawdziwe jaja spawnu, rozmiary i brak stanu w nazwie; szablonów jest jednak tylko kilka (kot, papuga,
@@ -233,6 +249,30 @@ wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na cz
 | R9-4 fauna | zrobione (tabela w §9) |
 | R9-5 lasy moda w światach wanilii | zrobione regionem biomów (decyzja użytkownika, §8), z fauną i komendami w biomach regionu |
 | R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |
+| R9-7 odzyskane po R9-5 | stada zwierząt wanilii przy generacji w świecie „Poland” (§9), barwy liści na gatunek i sezonowe barwy runa (§7), teksty komend dla regionu (§8) |
 
 Wszystko sprawdzone kontrolą typów względem API `11cd443` i testami czystych modułów. Nic nie było uruchomione
 w grze: lista założeń do potwierdzenia jest w kodzie pod znacznikiem „In game:” i w `03-pierwsza-gra.md`.
+
+## 11. Jaskinie w świecie „Poland”: dlaczego ich nie ma i co można zrobić
+
+Java buduje jaskinie z funkcji gęstości wanilii (ser, spaghetti, makaron, filary, wejścia), które bierze z rejestru
+gry po identyfikatorach, i z wodonośca wanilii. Na publicznym API Horizon `11cd443` tej drogi nie ma:
+
+- generator moda (`build_terrain`) dostaje tylko chunk; nie może policzyć funkcji gęstości z rejestru ani routera;
+- własny typ funkcji gęstości nie może brać innych funkcji jako wejścia;
+- hak `data_pack_files` tylko dokłada pliki, niczego nie czyta, a rejestry paczek danych, które mod czyta, to tylko
+  jego własne;
+- etap drążenia wanilii (`carvers`) działa po naszym wypełnieniu i po naszych drzewach: zostawiałby wiszące drzewa
+  i przecinał koryta rzek, a bez wodonośca zalewałby wszystko poniżej poziomu morza.
+
+Możliwe drogi, do decyzji użytkownika:
+
+1. **Własne jaskinie moda.** Tunele i komory z własnych wzorów szumu (nie z danych wanilii), pisane przez
+   generator razem z terenem. Czysta połowa już jest (`pf-horizon-place/src/caves.rs`: kolumny modelu, strop pod
+   wodą, zapis wydrążonych bloków, wykończenie stropów i den, poziom lawy). Kształt jaskiń byłby podobny w rodzaju,
+   ale nie taki sam jak w Javie. Bez jezior podziemnych wanilii (prosta reguła: sucho, lawa na dnie).
+2. **Czekać na API.** Prośba do Horizon o próbkowanie funkcji gęstości rejestru z generatora moda. Wtedy jaskinie
+   byłyby takie jak w Javie.
+3. **Wpisać wzory i stałe jaskiń wanilii do kodu.** Odradzam: to dane Mojanga, a zasada portu mówi, żeby ich nie
+   kopiować.
