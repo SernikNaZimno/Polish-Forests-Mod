@@ -5,8 +5,8 @@
 //! of the surface biome as the sampler of the forest blend) and the decoration of a chunk in Java's order.
 //!
 //! What needs Horizon (the terrain, the biome sampling, the base temperatures of the vanilla biomes) comes in as plain
-//! values and closures, so everything here is pure and tested without the game. The bundle binds it in
-//! `rust/horizon-bundle/polish_forests/vanilla_pipeline.rs`.
+//! values and closures, so everything here is pure and tested without the game. Nothing binds it to the game on
+//! Horizon's mod API yet (docs/rust-horizon/04-nightly-nowy-model.md, section 8).
 
 use super::decoration::{DecorationStats, ObjectWorld};
 use super::forest::{Forest, ForestParams, ForestWorld};

@@ -2,6 +2,11 @@
 
 Stan na 2026-12-09 (R5a). Plan całości: `00-plan.md`. Mod treści: `01-mod-tresci.md`.
 
+**Uwaga (2026-12-23):** ten dokument opisuje warstwę po stronie gry dla forka Horizon `62e533e` (wstrzykiwanie kodu
+do klienta: `rust/horizon-bundle`, `rust/crates/pf-horizon`). W oficjalnym Horizon `11cd443` tej drogi nie ma i ta
+warstwa została usunięta z gałęzi; obowiązuje `04-nightly-nowy-model.md`. Opisy zachowań (co robi blok, zwierzę,
+komenda) pozostają aktualne, ścieżki plików i nazwy haków już nie.
+
 ## 1. Cel
 
 Świat „Poland” liczony naszym kodem Rust (`pf-core`) wewnątrz Horizon: teren, woda, biomy, gleby, drzewa,

@@ -16,7 +16,7 @@
 //! Enum orders, constants and the floating-point arithmetic are Java's (golden test `tests/season.rs` against
 //! `pf-core/tests/golden/season.txt`, dumped by `rust/golden/regen.sh season`).
 //!
-//! Source rule: no `crate::` paths (the native bundle inlines this crate, `pf-horizon/pack.py`).
+//! Source rule: no `crate::` paths (the mod folder holds this crate as a module, `pf-content/src/native.rs`).
 
 pub mod ambience;
 pub mod calendar;

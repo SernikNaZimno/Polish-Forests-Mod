@@ -1,8 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/pf-core", "crates/pf-content", "crates/pf-horizon-place"]
-# Needs the pinned Horizon source (rust/.horizon, gitignored): standalone, checked on its own (docs/rust-horizon/02-adapter.md).
-exclude = ["crates/pf-horizon", "crates/pf-horizon-mod"]
+# Needs the pinned Horizon source (rust/.horizon, gitignored): standalone, checked on its own
+# (crates/pf-horizon-mod/check-package.sh, docs/rust-horizon/04-nightly-nowy-model.md).
+exclude = ["crates/pf-horizon-mod"]
 
 [workspace.package]
 edition = "2024"

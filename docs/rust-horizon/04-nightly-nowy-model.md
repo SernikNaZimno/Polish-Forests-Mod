@@ -72,8 +72,9 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
   i nie potrzebuje pliku `Cargo.lock`.
 - `rust/crates/pf-horizon-mod/check-package.sh` buduje ten folder i sprawdza typy spakowanego kodu względem API
   z `rust/.horizon` (bez gry i bez launchera).
-- `rust/horizon-bundle/`, `rust/crates/pf-horizon`: stara warstwa dla `62e533e`; zostaje do czasu, aż nowa ją
-  pokryje, potem do usunięcia.
+- `rust/horizon-bundle/`, `rust/crates/pf-horizon`: stara warstwa dla `62e533e`, usunięta z gałęzi 2026-12-23
+  (jest w historii gita do commita „Port the fauna to Horizon's mod API”). Jej projekt i opis zachowań zostaje
+  w `02-adapter.md`.
 
 ## 5. Kolejność prac (R9)
 
@@ -138,3 +139,44 @@ Możliwe drogi, każda wymaga decyzji albo osobnej pracy:
    typu świata.
 
 Do czasu decyzji typ „Default + Polish Forests” nie jest w pakiecie: lista typów świata ma dwa wpisy „Poland”.
+
+## 9. Fauna na publicznych hakach (R9-4)
+
+Zwierzęta moda to nadal ciała wanilii (krowa, świnia, królik, papuga) z gatunkiem i stanem w nazwie własnej
+(D-RH9). Umysł i reguły są w czystym module `pf-horizon-place/src/fauna/`; po stronie gry są dwa pliki:
+`pf-horizon-mod/src/fauna.rs` (serwer) i `fauna_draw.rs` (okno).
+
+| Rzecz | Jak jest zrobiona | Czego nie ma |
+| --- | --- | --- |
+| Tick umysłu | `level_tick_post` Overworldu świata „Poland”, raz na tick gry; migawka graczy i ciał z rejestru identyfikatorów (wejście i wyjście z poziomu, przegląd co 100 ticków) | upadek, ostatni cios, blokada wieku i śmierć śledzi mod, bo API ich nie podaje |
+| Polecenia umysłu | przywołanie, nazwa, stop, spojrzenie, skok, wiek, pchnięcie, lot, przeniesienie, usunięcie, dźwięk, blok | marsz: `move_to` szuka i idzie w jednym wywołaniu, więc ciało idzie do pierwszego miejsca, do którego jest ścieżka |
+| Cele wanilii | zdejmowane przy wejściu do poziomu, po przywołaniu i co 20 ticków (zostaje tylko pływanie); atrybuty gatunku ustawiane na ciele | nawigacja po ziemi dla papugi (sójka skacze krótkimi lotami) |
+| Rysowanie | `render_living_pre` rysuje model GeckoLib z `fauna::geo` i odwołuje rysowanie ciała wanilii | cień, płomienie i smycz zwierzęcia (znikają razem z ciałem wanilii) |
+| Tabliczki z nazwą | `render_name_tag` chowa nazwy ciał moda i żab trawnych | |
+| Spawn | chunk świeżo wygenerowany (`chunk_load` z `new`) trafia do kolejki umysłu; runda spawnera i znikanie są w ticku | spawn tylko w świecie „Poland” |
+| Jaja spawnu | `use_item_on_block`: zwierzę dorosłe, jajo zużyte poza trybem kreatywnym | jajo na wodzie, na spawnerze i w dozowniku; tryb przygodowy |
+| Interakcje | `entity_interact` zjada kliknięcia wiadrem, siodłem, znacznikiem, ciastkiem, nasionami i karmą ciała | lista karmy jest stała (paczki danych jej nie zmienią) |
+| Przemiany i łupy | `living_conversion_pre` odwołuje przemianę (piorun), `living_drops` czyści łup ciała wanilii | |
+| Żaba trawna | znakowanie nowych żab w siedlisku, runda spawnera, rechot moda zamiast rechotu wanilii | tekstura żaby trawnej (rejestr wariantów żaby czyta tylko warianty wanilii) |
+| Rozmiary | `entity_size` daje pudełka sójki i wiewiórki po stronie serwera | pudełko po stronie okna zostaje wanilii |
+| Spis | `/polishforests fauna [promień]` | |
+| Dźwięk lasu | skrzek sójki z dźwięku lasu alarmuje zwierzęta | działa tylko tam, gdzie serwer jest w tym samym procesie |
+| Przełączniki | `forest_fauna` i `boar_rooting` w `config/polishforests-common.toml` | |
+
+Dokumentacja Horizon pokazuje też mod treści z własnym typem zwierzęcia (`template` i `attributes`). Prawdziwe
+typy dałyby prawdziwe jaja spawnu, rozmiary i brak stanu w nazwie; szablonów jest jednak tylko kilka (kot, papuga,
+wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na czym stanąć. To możliwa dalsza praca.
+
+## 10. Stan R9 (2026-12-23)
+
+| Krok | Stan |
+| --- | --- |
+| R9-1 szkielet i kontrola typów | zrobione (`check-package.sh`) |
+| R9-2 generator „Poland”, typy świata, punkt startu | zrobione; przegląd względem źródeł Horizon bez błędu blokującego; struktury naziemne tylko w biomach otwartych |
+| R9-3 bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja | zrobione |
+| R9-4 fauna | zrobione (tabela w §9) |
+| R9-5 typ „Default + Polish Forests” | otwarte, czeka na decyzję (§8) |
+| R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |
+
+Wszystko sprawdzone kontrolą typów względem API `11cd443` i testami czystych modułów. Nic nie było uruchomione
+w grze: lista założeń do potwierdzenia jest w kodzie pod znacznikiem „In game:” i w `03-pierwsza-gra.md`.

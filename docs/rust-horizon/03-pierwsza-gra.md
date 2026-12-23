@@ -121,13 +121,17 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
   `config/polishforests-common.toml` (w folderze instancji) je wyłącza.
 - Zmiana koloru liści przebudowuje widoczny teren (36 razy w roku gry): czy widać wtedy przycięcie obrazu.
 
-**D2. Komendy i F3 (§27)**
-
-- `/polishforests here`, `list`, `elevation`, `highest`, `find biome <biom>`, `find <cel>` odpowiadają w świecie
-  *Poland*. Wyszukiwanie (`find`, `highest`) liczy się w tle i odpowiada po chwili.
-- F3 ma linię siedliska moda (tylko w grze jednoosobowej i u gospodarza LAN; na zdalnym serwerze jej nie ma).
-
 **E. Fauna (§26, §30, §31, §32, §34, §35)**
+
+W tej wersji Horizon fauna działa na publicznych hakach (`04-nightly-nowy-model.md` §9). Najpierw trzy rzeczy,
+od których zależy reszta:
+
+- Czy zwierzęta w ogóle są i mają własne modele. Jeśli w lesie stoją krowy, świnie, króliki i papugi z dziwną
+  nazwą, mod nie rysuje modeli: napisz to. Jeśli zwierzęta są niewidoczne, tekstura modelu nie trafiła do gry.
+- Czy stoją w miejscu jak posągi, czy zachowują się jak krowa i świnia (wtedy gra nie oddała modowi celów zwierząt).
+- Znane różnice tej wersji: zwierzęta moda nie mają cienia pod sobą ani płomieni, gdy się palą, i nie widać na nich
+  smyczy; żaba trawna ma teksturę żaby wanilii (brak drogi do własnej); sójka po ziemi przemieszcza się krótkimi
+  lotami zamiast skoków; sarna i dzik idą do pierwszego miejsca, do którego gra znajdzie ścieżkę.
 
 - Sarny, dziki, wiewiórki i sójki są w lasach i wyglądają jak w modzie Javy (własne modele, nie krowa czy świnia).
 - Uciekają przed graczem przodem do kierunku biegu, mają własne głosy, dzik ryje ziemię.
@@ -136,7 +140,8 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
   oswoić).
   Inny przedmiot w ręce (np. miecz, blok) użyty przy zwierzęciu działa zwykle, bez dodatkowego machnięcia ręką.
 - Jaja spawnu moda (zakładka *Polish Forests*): użyte na bloku w świecie moda przywołują dorosłe zwierzę, poza
-  trybem kreatywnym jajo się zużywa (§31).
+  trybem kreatywnym jajo się zużywa (§31). Jajo użyte na wodzie albo na spawnerze: opisz, co się dzieje (gra może
+  je potraktować jak jajo nieznanego zwierzęcia).
 - Wyjście do menu i ponowne wejście do tego samego świata bez zamykania gry: zwierzęta zostają tym, czym były
   (dzik nie staje się sarną, samica samcem) (§33).
 - Znacznik z nazwą nie działa na zwierzęta moda; złoty mniszek użyty na młodym zatrzymuje je w wieku młodym (§33).
@@ -213,10 +218,9 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
     LAN widzi ją płynnie na pniu.
 
 - Żaba trawna (§35):
-  - w olsie, łęgu albo grądzie przy wodzie od marca do października po kilku minutach widać żaby; mają brązową
-    teksturę żaby trawnej (nie pomarańczową żaby wanilii) i nie mają tabliczki z nazwą;
+  - w olsie, łęgu albo grądzie przy wodzie od marca do października po kilku minutach widać żaby; nie mają
+    tabliczki z nazwą (brązowej tekstury żaby trawnej w tej wersji nie ma, żaba wygląda jak żaba wanilii);
   - rechot to dźwięk moda, nie rechot wanilii; zranienie i śmierć brzmią jak u żaby wanilii;
-  - jeśli żaba jest niewidoczna albo biało-fioletowa, atlas nie ma tekstury pod oczekiwaną nazwą: to do zgłoszenia;
   - żaba z jaja spawnu żaby i z kijanki w lesie moda też jest trawna; w świecie wanilii żaby są zwykłe;
   - przy graczu nie zbiera się więcej niż 6 żab; żaby spawnera znikają dalej niż 128 bloków od graczy;
   - żabę trawną da się nakarmić kulką szlamu i rozmnożyć; znacznik z nazwą na nią nie działa.
@@ -224,8 +228,10 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 **F. Komendy i F3 (§19, §25)**
 
 - `/polishforests here`, `/polishforests list`, `/polishforests find <cel>`, `find biome`, `find zone`, `find stand`,
-  `elevation`, `highest`, `fauna`.
-- Z otwartym F3 w lewym dolnym rogu jest linia siedliska.
+  `elevation`, `highest`, `fauna` odpowiadają w świecie *Poland*. Wyszukiwanie (`find`, `highest`) liczy się w tle
+  i odpowiada po chwili.
+- Z otwartym F3 jest linia siedliska moda (tylko w grze jednoosobowej i u gospodarza LAN; na zdalnym serwerze jej
+  nie ma).
 
 **G. Świat *Default + Polish Forests* (§27, §28)**
 

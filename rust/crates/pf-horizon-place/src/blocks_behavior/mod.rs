@@ -15,7 +15,7 @@
 //! - [`plants`]: `GroundPlant`, `GroundCoverBlock`, `SeasonalPlantBlock`, `SeasonalHerbBlock`, `SeasonalTallHerbBlock`,
 //!   `BerryShrubBlock`, `ClimberBlock`, `AnthillBlock`, `FloorCulling`.
 //!
-//! Source rule (packing, `pf-horizon/pack.py`): only `super::` paths.
+//! Source rule (packing, `pf-content/src/native.rs`): only `super::` paths.
 
 pub mod leaves;
 pub mod plants;

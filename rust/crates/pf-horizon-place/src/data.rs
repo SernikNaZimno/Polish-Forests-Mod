@@ -1,5 +1,5 @@
 //! The mod's generated data the decoration needs, embedded at compile time (the game has no access to the
-//! repository; `pf-horizon/pack.py` inlines these files into the native bundle's module).
+//! repository; `pf-content/src/native.rs` inlines these files into the mod folder's source).
 
 /// The frozen snapshot of the mod's registry (`RegistrySnapshotTest`): every block of the mod with its properties.
 pub const REGISTRY_SNAPSHOT: &str = include_str!("../../../../src/test/resources/registry_snapshot.txt");

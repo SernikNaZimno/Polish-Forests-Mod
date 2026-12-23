@@ -231,3 +231,8 @@ czego nie da się sprawdzić bez gry, trafia na listę dla użytkownika (`03-pie
 - 2026-12-11: R5d-4: opcje nowego świata w pliku konfiguracji moda; R6b/R6c-1: logika pór roku i dźwięku lasu z danymi złotymi Javy.
 - 2026-12-11: R6a-1: logika zachowań bloków (pnie, siekiera, sadzonki, liście, rośliny) z testami.
 - 2026-12-11: R6a-2, R6b-2, R6c-2: bloki, pory roku i dźwięk lasu wpięte w hooki; R8a-3: siedlisko w F3; komenda `fauna`.
+- 2026-12-23: R9: przejście na oficjalny Horizon Nightly 2026-12-06 (`11cd443`), w którym mod natywny jest osobnym
+  crate'em na publicznym API. Warstwa po stronie gry napisana od nowa w `rust/crates/pf-horizon-mod`: generator
+  „Poland”, typy świata, punkt startu, bloki, pory roku, dźwięk lasu, komendy, F3, konfiguracja, fauna. Pakiet dla
+  launchera buduje `pf-content build --native`. Otwarte: typ „Default + Polish Forests”. Straty i stan:
+  `04-nightly-nowy-model.md` §3, §9, §10. Nic nie było uruchomione w grze.

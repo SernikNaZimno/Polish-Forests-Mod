@@ -3,11 +3,11 @@
 //! Everything here depends on `pf-core` only: block keys (names and properties of our content mod's and vanilla
 //! blocks), the biome table, the world settings and the world preset's level stem as JSON, the chunk plan (habitat
 //! codes and the surface plan of a chunk) with its block runs, and the writers that turn the core's object plans into
-//! block writes through a small world trait. `pf-horizon` binds these to Horizon types (block state ids, the biome
-//! mapper, the external feature, the generator).
+//! block writes through a small world trait. The native mod (`pf-horizon-mod`) binds these to Horizon's mod API (block
+//! states, the biome source, the chunk generator, the hooks of a running level).
 //!
-//! Source rule: no `crate::` paths, only `super::`, because the native bundle compiles these files as an inline
-//! module inside Horizon's `horizon-world` (`pf-horizon/pack.py`).
+//! Source rule: no `crate::` paths, only `super::`, because the mod folder the launcher compiles holds these files
+//! as the module `place` of the mod's crate (`pf-content/src/native.rs`).
 
 pub mod anthills;
 pub mod biomes;
