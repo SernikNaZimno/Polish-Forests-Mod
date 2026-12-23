@@ -49,6 +49,26 @@ class SquirrelGeometryTest {
 		assertEquals(-2.5, east[1], 1e-12);
 	}
 
+	/** Step H3 of track HG (1.1, DP-282): the ground under a side of a trunk, from a floor at a height. */
+	@Test
+	void theFallUnderASideOfATrunkStopsAtItsGround() {
+		double safe = RedSquirrel.SAFE_FALL;
+		// Ground at the base of the trunk: the feet at 64.0 fit, a step lower they do not.
+		assertEquals(0.25, TreeGeometry.fallBelow(64, safe, y -> y >= 64), 1e-12);
+		// Ground higher than the base (the uphill side): no fall at all.
+		assertEquals(0.0, TreeGeometry.fallBelow(64, safe, y -> y >= 66), 1e-12);
+		// A slope of 6 blocks under the downhill side: found, within the safe fall.
+		assertEquals(6.25, TreeGeometry.fallBelow(64, safe, y -> y >= 58), 1e-12);
+		// The rim of a canyon 45 blocks deep, and one just deeper than the safe fall: no ground in reach.
+		assertEquals(Double.POSITIVE_INFINITY, TreeGeometry.fallBelow(64, safe, y -> y >= 64 - 45));
+		assertEquals(Double.POSITIVE_INFINITY, TreeGeometry.fallBelow(64, safe, y -> y >= 64 - safe));
+		// A thin floor (a layer of 1/16 block) is not stepped over: the hitbox (0.45) is higher than a step.
+		double floor = 57.4;
+		assertTrue(TreeGeometry.fallBelow(64, safe, y -> !(y < floor + 1.0 / 16 && y + 0.45 > floor)) < 7);
+		// A fall it may take is far below the one that hurts it.
+		assertTrue(RedSquirrel.SAFE_FALL < RedSquirrel.HARMLESS_FALL);
+	}
+
 	@Test
 	void facingTheTrunkUpAndAwayFromItDown() {
 		// Minecraft yaw: 0 faces +z (south), 90 faces -x (west).

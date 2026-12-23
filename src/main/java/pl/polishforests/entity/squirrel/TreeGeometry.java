@@ -34,6 +34,8 @@ public final class TreeGeometry {
 	public static final int MIN_LEAP_TICKS = 6;
 	/** Tolerance of {@link #blockHalfOver} (blocks). */
 	static final double SHAPE_EPS = 1.0E-6;
+	/** Step (blocks) of the heights {@link #fallBelow} looks at (less than the height of the hitbox: no floor is missed). */
+	static final double FALL_STEP = 0.25;
 
 	private TreeGeometry() {
 	}
@@ -144,6 +146,26 @@ public final class TreeGeometry {
 	public static Vec3 arc(Vec3 a, Vec3 b, double t, double height) {
 		double y = a.y + (b.y - a.y) * t + 4.0 * height * t * (1.0 - t);
 		return new Vec3(a.x + (b.x - a.x) * t, y, a.z + (b.z - a.z) * t);
+	}
+
+	/** Whether the hitbox with its feet at a height fits there ({@link #fallBelow}). */
+	@FunctionalInterface
+	public interface ClearAt {
+		boolean at(double y);
+	}
+
+	/**
+	 * Step H3 of track HG (1.1, DP-282): how far (blocks) a squirrel with its feet at {@code y} would fall straight down: the
+	 * first height, every {@value #FALL_STEP} blocks, at which its hitbox no longer fits, at most {@code maxFall} blocks
+	 * down; infinite when it still fits there (a cliff or the shaft of a cave under it).
+	 */
+	public static double fallBelow(double y, double maxFall, ClearAt clear) {
+		for (int i = 0; i * FALL_STEP <= maxFall; i++) {
+			if (!clear.at(y - i * FALL_STEP)) {
+				return i * FALL_STEP;
+			}
+		}
+		return Double.POSITIVE_INFINITY;
 	}
 
 	/** Horizontal distance of two points. */

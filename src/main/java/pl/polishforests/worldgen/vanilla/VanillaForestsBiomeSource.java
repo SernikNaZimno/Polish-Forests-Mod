@@ -213,7 +213,9 @@ public final class VanillaForestsBiomeSource extends BiomeSource {
 
 	/**
 	 * Step W1S2 (stage 2): an uncached resolver for the forests' own lookups, with the stable ties of {@link #stableTie}
-	 * (the vanilla chunk resolvers of {@link #createResolver} and {@link #createResolverForChunk} keep the hint).
+	 * (the vanilla chunk resolvers of {@link #createResolver} and {@link #createResolverForChunk} keep the hint, so at an
+	 * exact tie the biome a chunk holds may differ from the one this resolver gives its neighbors; DP-275,
+	 * {@link StableClimateTies}).
 	 */
 	public BiomeResolver stableResolver(RandomState randomState) {
 		return new SwappedResolver(this, source.createUncachedResolver(randomState), true);

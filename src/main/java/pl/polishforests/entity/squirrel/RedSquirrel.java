@@ -106,6 +106,13 @@ public class RedSquirrel extends PolishAnimal<RedSquirrel> {
 	private static final int RESCUE_CHECK = 10;
 	/** Falls with damage (the fauna game test needs none). */
 	public static final LongAdder FALL_HURT = new LongAdder();
+	/**
+	 * Step H3 of track HG (1.1, DP-282): the first {@value #FALLS_KEPT} falls with damage, one line each in the order of
+	 * {@link #FALL_HURT}: the depth, the place, the block it fell onto and how it had left the trees (the species is that of
+	 * the trunk's block). For the report of the fauna game test.
+	 */
+	public static final List<String> FALLS = java.util.Collections.synchronizedList(new ArrayList<>());
+	private static final int FALLS_KEPT = 32;
 
 	/** The sub-seasons of the winter coat with the ear tufts (moult in autumn and in spring; report 07, Lurz et al. 2005). */
 	public static final Set<SubSeason> WINTER_COAT = EnumSet.of(SubSeason.MID_AUTUMN, SubSeason.LATE_AUTUMN, SubSeason.EARLY_WINTER,
@@ -420,6 +427,11 @@ public class RedSquirrel extends PolishAnimal<RedSquirrel> {
 		boolean hurt = super.causeFallDamage(fallDistance, damageModifier, damageSource);
 		if (hurt) {
 			FALL_HURT.increment();
+			if (FALLS.size() < FALLS_KEPT) {
+				FALLS.add(String.format(java.util.Locale.ROOT, "fell %.1f blocks (%s) to %.1f %.1f %.1f onto %s; %s", fallDistance,
+						damageSource.getMsgId(), getX(), getY(), getZ(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+								getBlockStateOn().getBlock()).getPath(), motion.lastExit()));
+			}
 		}
 		return hurt;
 	}

@@ -40,6 +40,11 @@ import pl.polishforests.entity.squirrel.TreeSpace.Trunk;
  * ({@link #jumpDown}) to a free place on the ground. Nothing of the tree mode is saved: a squirrel loaded in the air falls
  * and catches the nearest trunk ({@link #tryCatch}); one loaded inside the leaves of a crown takes the trunk next to it or
  * climbs out ({@link #rescue}).
+ *
+ * <p>Step H3 of track HG (1.1, DP-282): a squirrel does not let go over a deep drop. The trees at the rim of a canyon, a
+ * cave shaft or a cliff have no ground under one of their sides; a descent there used to run on past the base of the trunk
+ * in the open air and end in a fall. {@link #descend} now refuses such a side (the mind tries another one) and
+ * {@link #land} keeps the hold on the trunk over a drop of more than {@value RedSquirrel#SAFE_FALL} blocks.
  */
 public final class TreeMotion {
 	/** The kind of the current leg, synchronized to the client for the animation (new kinds only at the end). */
@@ -91,6 +96,13 @@ public final class TreeMotion {
 	private Vec3 legFrom = Vec3.ZERO;
 	private int legTick;
 	private double speed = CLIMB_SPEED;
+	/** How it last left the tree mode ({@link #lastExit}); not saved. */
+	private @Nullable Trunk lastTrunk;
+	private @Nullable Exit lastExit;
+
+	/** The end of the tree mode: from which leg, where, when ({@code tickCount}) and off which trunk (its lowest block). */
+	private record Exit(Kind from, Vec3 at, int tick, @Nullable Trunk trunk, String block) {
+	}
 
 	TreeMotion(RedSquirrel squirrel) {
 		this.squirrel = squirrel;
@@ -130,6 +142,18 @@ public final class TreeMotion {
 		return trunk == null ? 0 : squirrel.getY() - trunk.baseY();
 	}
 
+	/** How it last left the trees, for the report of a fall with damage ({@link RedSquirrel#FALLS}; numbers only). */
+	String lastExit() {
+		Exit e = lastExit;
+		if (e == null) {
+			return "never in a tree since it was loaded";
+		}
+		Trunk t = e.trunk();
+		return String.format(java.util.Locale.ROOT, "left the trees %d ticks before from %s at %.1f %.1f %.1f, %s", squirrel.tickCount - e.tick(),
+				e.from(), e.at().x, e.at().y, e.at().z, t == null ? "no trunk" : "trunk " + e.block() + " at " + t.x() + " " + t.z() + " from "
+						+ t.baseY() + " to " + t.topY());
+	}
+
 	// ------------------------------------------------------------------ planning
 
 	private Level level() {
@@ -159,6 +183,12 @@ public final class TreeMotion {
 			}
 		}
 		return true;
+	}
+
+	/** Whether something stops a fall straight down from the feet within {@link RedSquirrel#SAFE_FALL} blocks. */
+	private boolean groundWithinReach(Vec3 feet) {
+		return TreeGeometry.fallBelow(feet.y, RedSquirrel.SAFE_FALL, y -> TreeSpace.clear(level(), boxAt(new Vec3(feet.x, y, feet.z))))
+				<= RedSquirrel.SAFE_FALL;
 	}
 
 	private boolean arcClear(Vec3 a, Vec3 b, double arc, int ticks) {
@@ -229,13 +259,19 @@ public final class TreeMotion {
 		return reach;
 	}
 
-	/** Head first down the trunk to the ground (or onto a bush there); false when even the first step is blocked. */
+	/**
+	 * Head first down the trunk to the ground (or onto a bush there); false when even the first step is blocked, or when
+	 * there is no ground under this side of the trunk (step H3, DP-282: a tree at the rim of a canyon or a cliff).
+	 */
 	public boolean descend(double climbSpeed) {
 		Trunk t = trunk;
 		if (t == null || busy()) {
 			return false;
 		}
 		if (!TreeSpace.clear(level(), boxAt(clingPoint(t, side, squirrel.getY() - CHECK_STEP)))) {
+			return false;
+		}
+		if (!groundWithinReach(clingPoint(t, side, Math.min(squirrel.getY(), t.baseY())))) {
 			return false;
 		}
 		speed = climbSpeed;
@@ -529,18 +565,20 @@ public final class TreeMotion {
 
 	/**
 	 * Ends the tree mode at a free place near ({@link #freeNear}: on top of the leaves of a bush when its box is in one, or a
-	 * little aside). With no free place near it keeps clinging to its trunk when the trunk is there (the mind tries again
-	 * later); only without a trunk it lets go where it is ({@link #rescue} takes over on the ground).
+	 * little aside). With no free place near, or with a deep drop under that place (step H3, DP-282), it keeps clinging to its
+	 * trunk when the trunk is there (the mind tries again later); only without a trunk it lets go where it is ({@link #rescue} takes over on the ground).
 	 */
 	private void land() {
 		Vec3 p = freeNear(squirrel.position(), true);
-		if (p != null) {
+		Trunk t = trunk;
+		boolean held = t != null && TreeSpace.holds(level(), t, squirrel.getY() + 0.2)
+				&& TreeSpace.clear(level(), boxAt(squirrel.position()));
+		if (p != null && (!held || groundWithinReach(p))) {
 			squirrel.setPos(p);
 			exit();
 			return;
 		}
-		Trunk t = trunk;
-		if (t != null && TreeSpace.holds(level(), t, squirrel.getY() + 0.2) && TreeSpace.clear(level(), boxAt(squirrel.position()))) {
+		if (held) {
 			legs.clear();
 			leg = null;
 			setKind(Kind.CLING);
@@ -550,6 +588,9 @@ public final class TreeMotion {
 	}
 
 	private void exit() {
+		Trunk last = trunk != null ? trunk : lastTrunk;
+		lastExit = new Exit(kind, squirrel.position(), squirrel.tickCount, last, last == null ? "" : net.minecraft.core.registries.BuiltInRegistries.BLOCK
+				.getKey(level().getBlockState(new BlockPos(last.x(), last.baseY(), last.z())).getBlock()).getPath());
 		legs.clear();
 		leg = null;
 		trunk = null;
@@ -652,6 +693,9 @@ public final class TreeMotion {
 		}
 		squirrel.resetFallDistance();
 		squirrel.setOnGround(false);
+		if (trunk != null) {
+			lastTrunk = trunk;
+		}
 		if (leg == null) {
 			leg = legs.poll();
 			legFrom = squirrel.position();

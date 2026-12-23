@@ -4,9 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
 import java.util.List;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
@@ -111,7 +112,7 @@ class BoarAggressionTest {
 	@Test
 	void theStrikeReachesAPlayerOnAStepOfOneBlockButNotHigher() throws ReflectiveOperationException {
 		// The sideways reach is vanilla's (Mob.DEFAULT_ATTACK_REACH).
-		java.lang.reflect.Field f = Mob.class.getDeclaredField("DEFAULT_ATTACK_REACH");
+		Field f = Mob.class.getDeclaredField("DEFAULT_ATTACK_REACH");
 		f.setAccessible(true);
 		assertEquals(f.getDouble(null), BoarAggression.REACH, 1e-12);
 		AABB boar = box(0, 64, 0, 0.9, 0.95);
