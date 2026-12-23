@@ -126,6 +126,8 @@ Najważniejsze są punkty A i B: jeśli świat się nie tworzy, reszty nie ma ja
 - Zimą (grudzień–marzec kalendarza gry) korony liściaste pokazują gołe gałązki zamiast liści; młode dęby, graby
   i buki zostają z suchymi brązowymi liśćmi. Jeśli w miejscu liści jest pusto (widać tylko pień i gałęzie),
   tekstury gałązek nie trafiły do atlasu: napisz to. Jeśli gałązki są czarne albo jaskrawe, też.
+- Jarzębina od połowy sierpnia ma na części liści grona owoców (pomarańczowe, od września czerwone), także po
+  zrzuceniu liści. Czy grona nie migoczą na tle liści.
 - Jesienią spod koron liściastych lecą liście w barwie korony, najgęściej tuż przed zrzuceniem liści; latem nie
   lecą wcale, zimą bardzo rzadko. Czy gra nie zwalnia w gęstym lesie (mod czyta wtedy około 1300 bloków na takt).
 - Borówka i orlica zmieniają odcień zieleni z porą roku; łodygi kwiatów runa mają kolor trawy, kwiaty swój.

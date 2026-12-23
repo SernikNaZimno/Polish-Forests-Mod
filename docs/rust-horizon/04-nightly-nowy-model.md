@@ -56,7 +56,7 @@ Szczegółowe notatki z odczytu źródeł (z numerami linii) są poza repozytori
 | Skrzynia bonusowa w świecie „Poland” | gra pomija ją, gdy mod sam wskazał punkt startu | brak (albo rezygnacja z własnego punktu startu) |
 | Osobny typ świata „Default + Polish Forests”, kępy drzew moda na równinach wanilii, zwierzęta przy generacji w chunkach wczytanych z zapisu | region biomów dotyczy wszystkich nowych światów wanilii, a mod sadzi tylko we własnych biomach (§8) | prośba do Horizon o listę cech biomu zależną od typu świata |
 | Typ świata moda na serwerze dedykowanym z `level-type` | serwer zna tylko typy wbudowane; SDK tej wersji ma serwer tylko dla Linuksa x86-64 | świat utworzony w grze jednoosobowej i skopiowany na serwer, albo paczka danych z `dimension/overworld.json` |
-| Grona jarzębiny, sezonowe modele runa, gałązki i opadanie liści na liściach wanilii | API nie ma modelu zależnego od miejsca i pory roku, a bloków wanilii mod nie przejmuje | brak drogi publicznej (§7) |
+| Sezonowe modele runa, gałązki i opadanie liści na liściach wanilii | API nie ma modelu zależnego od miejsca i pory roku, a bloków wanilii mod nie przejmuje | brak drogi publicznej (§7) |
 
 ## 4. Układ kodu
 
@@ -148,8 +148,13 @@ gra robi to dla swoich bloków (667 w zasięgu 16 i 667 w zasięgu 32), i dla li
 z szansą Javy (`LeafFall.chance`: nic w lecie, coraz więcej jesienią, rzadki suchy liść zimą, rzadka igła)
 w barwie, którą blok właśnie ma. Bez kropli wody z liści w deszczu.
 
-Czego nie ma, bo API nie daje modelu zależnego od miejsca i pory roku: gron jarzębiny, sezonowych modeli runa
-(ich fazy zależą od miejsca, nie od stanu) i liści konwalii. Liście wanilii w świecie „Poland” zostają jak
+**Grona jarzębiny.** Nakładka owoców Javy (`template_fruit_overlay`: sześcian o 0,1 piksela większy od bloku)
+jest dorysowana w siatce sekcji nad tymi blokami liści jarzębiny, które niosą owoce (22% pozycji, ta sama funkcja
+pozycji co w Javie), od połowy sierpnia niedojrzałe, od września dojrzałe, także na gołych gałązkach. Ściana
+nakładki wystająca poza sekcję jest rysowana przez sąsiednią sekcję, bo kwadrat musi leżeć w swojej sekcji.
+
+Czego nie ma, bo API nie daje modelu zależnego od miejsca i pory roku: sezonowych modeli runa (zawilec bez
+kwiatów i schowany pod ziemią, kwiaty borówki; ich fazy zależą od miejsca, nie od stanu) i liści konwalii. Liście wanilii w świecie „Poland” zostają jak
 w grze bez moda (Java daje im gałązki i sezonowe opadanie).
 
 ## 8. Lasy moda w światach wanilii: region biomów (R9-5)
@@ -263,7 +268,7 @@ wieśniak, wędrowny handlarz, wilk, zombie), więc sarna i dzik nie mają na cz
 | R9-4 fauna | zrobione (tabela w §9) |
 | R9-5 lasy moda w światach wanilii | zrobione regionem biomów (decyzja użytkownika, §8), z fauną i komendami w biomach regionu |
 | R9-6 pakiet, instrukcja, usunięcie starej warstwy | pakiet i instrukcja zrobione; stara warstwa usunięta z gałęzi |
-| R9-7 odzyskane po R9-5 | stada zwierząt wanilii przy generacji w świecie „Poland” (§9), barwy liści na gatunek, sezonowe barwy runa, gołe gałązki i sezonowe opadanie liści (§7), teksty komend dla regionu (§8) |
+| R9-7 odzyskane po R9-5 | stada zwierząt wanilii przy generacji w świecie „Poland” (§9), barwy liści na gatunek, sezonowe barwy runa, gołe gałązki, grona jarzębiny i sezonowe opadanie liści (§7), teksty komend dla regionu (§8) |
 
 Wszystko sprawdzone kontrolą typów względem API `11cd443` i testami czystych modułów. Nic nie było uruchomione
 w grze: lista założeń do potwierdzenia jest w kodzie pod znacznikiem „In game:” i w `03-pierwsza-gra.md`.

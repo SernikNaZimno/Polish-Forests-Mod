@@ -15,9 +15,12 @@
 //!
 //! The falling leaves by the season are `crate::leaf_fall`, run from the tick here.
 //!
-//! What the game's API does not give, and so is not here: a model by position and season. The rowan shows no fruit
-//! clusters, the herbs keep one model all year (their phases are drawn per position), the lily of the valley keeps
-//! vanilla's, and vanilla's leaves keep their leaves.
+//! The fruit clusters of the rowan (Java's overlay model on the bearing leaf blocks) are section geometry too: the
+//! overlay cube of `place::season::twigs::overlay` over the leaf blocks that bear fruit (`place::season::fruit`).
+//!
+//! What the game's API does not give, and so is not here: a model by position and season. The herbs keep one model
+//! all year (their phases are drawn per position), the lily of the valley keeps vanilla's, and vanilla's leaves
+//! keep their leaves.
 
 use crate::pf_core::habitat::Species;
 use crate::parts;
@@ -25,13 +28,15 @@ use crate::place::blocks_behavior::leaves::{leaves_id, leaves_species};
 use crate::place::season::calendar::{self, SeasonState, SubSeason};
 use crate::place::season::colors;
 use crate::place::season::foliage;
+use crate::place::season::fruit::{self, FruitLook};
 use crate::place::season::ground::{GroundPlant, Kind};
 use crate::place::season::twigs;
 use crate::place::trees::has_leaves;
 use crate::running;
 use mod_api::{
     AddSectionGeometryEvent, BiomeColorResolver, BiomeColorsEvent, BlockAndTintGetter, BlockKey, BlockMetadata,
-    BlockRenderVisibilityEvent, BlockState, BlockTintSource, ClientHost, ColorResolver, LightLayer, RegisterBlockTintSourcesEvent,
+    BlockRenderVisibilityEvent, BlockState, BlockTintSource, ClientHost, ColorResolver, Direction, LightLayer,
+    RegisterBlockTintSourcesEvent,
     RegisterColorResolversEvent, ResolverBiome, SectionGeometry, SectionGeometryContext, SectionQuad, TintLayer, VanillaTint,
 };
 use std::collections::HashMap;
@@ -251,6 +256,8 @@ struct Leaves {
     blocks: HashMap<BlockKey, Option<Species>>,
     /// The leaf states hidden at the step shown.
     bare: HashMap<BlockState, Bare>,
+    /// The leaf states of the species that bear fruit (the rowan), by species and phase.
+    fruiting: HashMap<BlockState, (Species, i32)>,
 }
 
 static LEAVES: RwLock<Option<Leaves>> = RwLock::new(None);
@@ -284,10 +291,18 @@ pub fn render_visibility(host: &dyn ClientHost, event: &mut BlockRenderVisibilit
     let phase = name.property("phase").and_then(|phase| phase.parse().ok()).unwrap_or(0);
     let marcescent = name.property("marcescent") == Some("true");
     let bare = foliage::leafless(species, curve_step(), phase, marcescent);
-    let was = LEAVES.read().is_ok_and(|leaves| leaves.as_ref().is_some_and(|leaves| leaves.bare.contains_key(&event.state)));
-    if bare != was {
+    let fruiting = fruit::fruiting(species);
+    let (was, known) = LEAVES.read().ok().map_or((false, false), |leaves| {
+        leaves.as_ref().map_or((false, false), |leaves| {
+            (leaves.bare.contains_key(&event.state), leaves.fruiting.contains_key(&event.state))
+        })
+    });
+    if bare != was || fruiting != known {
         if let Ok(mut leaves) = LEAVES.write() {
             let leaves = leaves.get_or_insert_with(Leaves::default);
+            if fruiting {
+                leaves.fruiting.insert(event.state, (species, phase));
+            }
             match twigs::sprite(species).filter(|_| bare) {
                 Some(sprite) => leaves.bare.insert(event.state, Bare { species, sprite }),
                 None => leaves.bare.remove(&event.state),
@@ -299,8 +314,83 @@ pub fn render_visibility(host: &dyn ClientHost, event: &mut BlockRenderVisibilit
     }
 }
 
+/// The light of a face: that of the block it looks at.
+fn face_light(level: &dyn BlockAndTintGetter, pos: [i32; 3], toward: [i32; 3]) -> [u8; 2] {
+    let at = [pos[0] + toward[0], pos[1] + toward[1], pos[2] + toward[2]];
+    [LightLayer::Sky, LightLayer::Block].map(|layer| level.brightness(layer, at).clamp(0, 15) as u8)
+}
+
+fn direction(toward: [i32; 3]) -> Direction {
+    match toward {
+        [0, -1, 0] => Direction::Down,
+        [0, 1, 0] => Direction::Up,
+        [0, 0, -1] => Direction::North,
+        [0, 0, 1] => Direction::South,
+        [-1, 0, 0] => Direction::West,
+        _ => Direction::East,
+    }
+}
+
+/// The fruit clusters over the bearing leaf blocks of a section and of the blocks next to it (the overlay stands
+/// out of its block, `twigs::overlay`), as Java's `template_fruit_overlay` draws them: cut out, untinted, shaded
+/// by the side they face.
+fn add_fruit(origin: [i32; 3], context: &mut dyn SectionGeometryContext, fruiting: &HashMap<BlockState, (Species, i32)>) {
+    let step = curve_step();
+    if !fruiting.values().any(|(species, _)| fruit::in_season(*species, step)) {
+        return;
+    }
+    let mut sprites: HashMap<(Species, FruitLook), String> = HashMap::new();
+    let mut last: Option<(BlockState, Option<(Species, i32)>)> = None;
+    for y in -1..=16 {
+        for z in -1..=16 {
+            for x in -1..=16 {
+                // A block across an edge or a corner of the section has no face in it.
+                if [x, y, z].iter().filter(|v| !(0..16).contains(*v)).count() > 1 {
+                    continue;
+                }
+                let pos = [origin[0] + x, origin[1] + y, origin[2] + z];
+                let level = context.level();
+                let state = level.block_state(pos);
+                let found = match last {
+                    Some((before, found)) if before == state => found,
+                    _ => {
+                        let found = fruiting.get(&state).copied();
+                        last = Some((state, found));
+                        found
+                    }
+                };
+                let Some((species, phase)) = found else {
+                    continue;
+                };
+                let look = fruit::look(species, step, phase, pos[0], pos[1], pos[2]);
+                if look == FruitLook::NONE {
+                    continue;
+                }
+                let quads: Vec<SectionQuad> = twigs::overlay([x, y, z])
+                    .map(|face| {
+                        let shade = (level.shade(direction(face.toward)).clamp(0.0, 1.0) * 255.0) as u32;
+                        let color = 0xFF00_0000 | shade << 16 | shade << 8 | shade;
+                        let light = face_light(level, pos, face.toward);
+                        SectionQuad { positions: face.corners, uvs: face.uvs, color, light, translucent: false }
+                    })
+                    .collect();
+                let Some(sprite) = fruit::sprite(species, look) else {
+                    continue;
+                };
+                let sprite = sprites.entry((species, look)).or_insert(sprite);
+                for quad in quads {
+                    if !context.add(sprite, quad) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The twig cubes of the hidden leaf blocks of a section, as Java's `template_twigs` draws them: unshaded, cut
 /// out, in the twig colour of the species over the raw foliage colour, each face lit by the block it looks at.
+/// And the fruit clusters ([`add_fruit`]).
 struct Twigs;
 
 impl SectionGeometry for Twigs {
@@ -308,7 +398,13 @@ impl SectionGeometry for Twigs {
         let Ok(leaves) = LEAVES.read() else {
             return;
         };
-        let Some(bare) = leaves.as_ref().map(|leaves| &leaves.bare).filter(|bare| !bare.is_empty()) else {
+        let Some(leaves) = leaves.as_ref() else {
+            return;
+        };
+        if !leaves.fruiting.is_empty() {
+            add_fruit(origin, context, &leaves.fruiting);
+        }
+        let Some(bare) = Some(&leaves.bare).filter(|bare| !bare.is_empty()) else {
             return;
         };
         // Most blocks of a section repeat the state before them.
@@ -332,10 +428,7 @@ impl SectionGeometry for Twigs {
                     };
                     let color = colors::twig_tint(twig.species, Some(raw_foliage(level, pos))).unwrap_or(WHITE);
                     let faces = twigs::cube([x, y, z], twigs::turn(pos));
-                    let lights = faces.map(|face| {
-                        let at = [pos[0] + face.toward[0], pos[1] + face.toward[1], pos[2] + face.toward[2]];
-                        [LightLayer::Sky, LightLayer::Block].map(|layer| level.brightness(layer, at).clamp(0, 15) as u8)
-                    });
+                    let lights = faces.map(|face| face_light(level, pos, face.toward));
                     for (face, light) in faces.iter().zip(lights) {
                         let quad = SectionQuad { positions: face.corners, uvs: face.uvs, color, light, translucent: false };
                         // Refused (a budget, a sprite the atlas lacks): the game draws none of the mod's quads here.
@@ -349,10 +442,12 @@ impl SectionGeometry for Twigs {
     }
 }
 
-/// `add_section_geometry`: the twigs of the leafless crowns.
+/// `add_section_geometry`: the twigs of the leafless crowns and the fruit clusters of the rowan.
 ///
-/// In game: the block atlas holds the twig textures (`textures/block/<species>_twigs.png`, which no block model
-/// of the packed mod names); a face of a section quad is lit as a block face with that light is.
+/// In game: the block atlas holds the twig and fruit textures (`textures/block/<species>_twigs.png`,
+/// `rowan_fruit.png`, `rowan_fruit_unripe.png`, which no block model of the packed mod names); a face of a section
+/// quad is lit as a block face with that light is; a quad a tenth of a pixel in front of a leaf face does not
+/// flicker against it.
 pub fn register_twigs(event: &mut AddSectionGeometryEvent<'_>) {
     event.renderers.register(Arc::new(Twigs));
 }

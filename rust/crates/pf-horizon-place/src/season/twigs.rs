@@ -81,9 +81,95 @@ pub fn cube(at: [i32; 3], turn: u32) -> [Face; 6] {
     faces
 }
 
+/// How far the fruit overlay stands out of its block (`template_fruit_overlay`: a tenth of a pixel on every side).
+pub const OVERLAY_OUT: f32 = 0.1 / 16.0;
+
+/// The faces of the fruit overlay of the block at `at` that lie in the section the position is given in (its
+/// blocks are `0..16` on each axis; `at` may be a block next to it). The overlay is a cube a little larger than
+/// its block, and a quad of a section must stay inside it: a face that stands out of the section is left to the
+/// neighbouring section, which draws it for the block next to it, and the edges of the others are cut at the
+/// section's side (by a tenth of a pixel). So every face of every overlay is drawn once.
+pub fn overlay(at: [i32; 3]) -> impl Iterator<Item = Face> {
+    let half = 0.5 + OVERLAY_OUT;
+    FACES.into_iter().filter_map(move |(toward, right, up)| {
+        let corner = |r: f32, u: f32| {
+            let mut point = [0.0_f32; 3];
+            for axis in 0..3 {
+                point[axis] = at[axis] as f32 + 0.5 + half * toward[axis] as f32 + r * right[axis] as f32 + u * up[axis] as f32;
+            }
+            point
+        };
+        let mut corners = [corner(-half, -half), corner(half, -half), corner(half, half), corner(-half, half)];
+        for axis in 0..3 {
+            if toward[axis] != 0 {
+                // The plane of the face: inside the section or not at all.
+                if !(0.0..=16.0).contains(&corners[0][axis]) {
+                    return None;
+                }
+                continue;
+            }
+            for corner in &mut corners {
+                corner[axis] = corner[axis].clamp(0.0, 16.0);
+            }
+            // What is left of a face of a block outside the section is a sliver or nothing.
+            let (low, high) = corners.iter().fold((16.0_f32, 0.0_f32), |(low, high), c| (low.min(c[axis]), high.max(c[axis])));
+            if high - low < 0.5 {
+                return None;
+            }
+        }
+        Some(Face { toward, corners, uvs: UVS })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_face_of_a_fruit_overlay_is_drawn_once_and_inside_its_section() {
+        // A block in the middle of a section: its six faces, a tenth of a pixel outside the block.
+        let inner: Vec<Face> = overlay([5, 6, 7]).collect();
+        assert_eq!(inner.len(), 6);
+        for face in &inner {
+            for corner in face.corners {
+                for axis in 0..3 {
+                    let low = [5.0, 6.0, 7.0][axis] - OVERLAY_OUT;
+                    assert!((corner[axis] - low).abs() < 1e-5 || (corner[axis] - (low + 1.0 + 2.0 * OVERLAY_OUT)).abs() < 1e-5, "{face:?}");
+                }
+            }
+            let normal = cross(minus(face.corners[1], face.corners[0]), minus(face.corners[2], face.corners[0]));
+            for axis in 0..3 {
+                assert_eq!(normal[axis] > 0.5, face.toward[axis] > 0, "{face:?}");
+                assert_eq!(normal[axis] < -0.5, face.toward[axis] < 0, "{face:?}");
+            }
+        }
+        // A block in the corner of a section: the three faces that stand out of it are the neighbours' to draw.
+        for (at, kept) in [([15, 3, 3], 5), ([0, 3, 3], 5), ([15, 15, 0], 3), ([0, 0, 0], 3)] {
+            let faces: Vec<Face> = overlay(at).collect();
+            assert_eq!(faces.len(), kept, "{at:?}");
+            for face in &faces {
+                assert!(face.corners.iter().flatten().all(|v| (0.0..=16.0).contains(v)), "{face:?}");
+            }
+        }
+        // The block next to a section gives it the one face that stands into it.
+        let east: Vec<Face> = overlay([-1, 3, 3]).collect();
+        assert_eq!(east.len(), 1);
+        assert_eq!(east[0].toward, [1, 0, 0]);
+        assert!(east[0].corners.iter().all(|c| (c[0] - OVERLAY_OUT).abs() < 1e-5));
+        let down: Vec<Face> = overlay([3, 16, 3]).collect();
+        assert_eq!(down.len(), 1);
+        assert_eq!(down[0].toward, [0, -1, 0]);
+        assert!(down[0].corners.iter().all(|c| (c[1] - (16.0 - OVERLAY_OUT)).abs() < 1e-5));
+        // A block across an edge or a corner gives nothing.
+        assert_eq!(overlay([-1, 16, 3]).count(), 0);
+        assert_eq!(overlay([16, 16, 16]).count(), 0);
+        assert_eq!(overlay([-2, 3, 3]).count(), 0);
+        // Two sections side by side draw the six faces of a block at their common side between them.
+        let here = overlay([15, 8, 8]).map(|f| f.toward).collect::<Vec<_>>();
+        let there = overlay([-1, 8, 8]).map(|f| f.toward).collect::<Vec<_>>();
+        assert_eq!(here.len() + there.len(), 6);
+        assert!(there.iter().all(|toward| !here.contains(toward)));
+    }
 
     fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
         [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]

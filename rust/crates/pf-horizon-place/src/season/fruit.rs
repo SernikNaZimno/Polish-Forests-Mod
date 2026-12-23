@@ -35,6 +35,22 @@ pub fn fruiting(species: Species) -> bool {
     species == Species::ROWAN
 }
 
+/// The block atlas sprite of the fruit clusters of a species (`ClientSeasonModels.fruit`: the texture of the model
+/// `<species>_fruit` or `<species>_fruit_unripe`), `None` for no fruit.
+pub fn sprite(species: Species, look: FruitLook) -> Option<String> {
+    let suffix = match look {
+        FruitLook::NONE => return None,
+        FruitLook::UNRIPE => "_fruit_unripe",
+        FruitLook::RIPE => "_fruit",
+    };
+    fruiting(species).then(|| format!("polishforests:block/{}{suffix}", species.id()))
+}
+
+/// Whether any tree of a species shows fruit at a color step (some phase of its trees does).
+pub fn in_season(species: Species, step: i32) -> bool {
+    fruiting(species) && (0..foliage::PHASES).any(|phase| look_at(foliage::cyclic(foliage::position(step, phase))) != FruitLook::NONE)
+}
+
 /// `TreeFruit.bearing`: whether the leaf block at a position carries a fruit cluster (a pure hash of the position).
 pub fn bearing(x: i32, y: i32, z: i32) -> bool {
     let h = (x as i64)
