@@ -33,7 +33,8 @@ use mod_api::{
     CreateSpawnPositionEvent, DebugEntryLinesEvent, EntityInteractEvent, EntityJoinLevelEvent, EntityLeaveLevelEvent,
     EntitySizeEvent, Flow, Hooks, Host, HostSide, InteractionResult, LevelRandomHost, LevelLoadEvent, LevelRef, LevelTickPostEvent,
     LevelUnloadEvent, LivingConversionPreEvent, LivingDamagePostEvent, LivingDropsEvent, PlayLevelSoundAtPositionEvent,
-    PlayerToggleEntityAgeLockEvent, RegisterCommandsEvent, RegisterConfigsEvent, RegisterDebugEntriesEvent, Registrar,
+    PlayerToggleEntityAgeLockEvent, RegisterBlockTintSourcesEvent, RegisterColorResolversEvent, RegisterCommandsEvent, RegisterConfigsEvent,
+    RegisterDebugEntriesEvent, Registrar,
     RegistrationContext, RenderLivingPreEvent, RenderNameTagEvent, RightClickBlockEvent, RunModCommandEvent,
     ServerAboutToStartEvent, ServerHost, ServerStartedEvent, ServerStoppedEvent, UseItemOnBlockEvent,
 };
@@ -201,8 +202,16 @@ impl Hooks for Mod {
         config::loaded(event.config);
     }
 
-    fn biome_colors(&self, host: &dyn ClientHost, event: &mut BiomeColorsEvent<'_>) {
-        seasons::biome_colors(host, event);
+    fn biome_colors(&self, _: &dyn ClientHost, event: &mut BiomeColorsEvent<'_>) {
+        seasons::biome_colors(event);
+    }
+
+    fn register_color_resolvers(&self, _: &RegistrationContext, event: &mut RegisterColorResolversEvent<'_>) {
+        seasons::register_resolvers(event);
+    }
+
+    fn register_block_tint_sources(&self, _: &RegistrationContext, event: &mut RegisterBlockTintSourcesEvent<'_>) {
+        seasons::register_tints(event);
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {

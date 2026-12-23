@@ -103,46 +103,61 @@ pub fn lily_tint(curve_step: i32, x: i32, z: i32, raw_grass: Option<u32>) -> u32
     }
 }
 
-/// Horizon only (R6b-2): the foliage color of a biome of the mod at a curve step. Horizon tints leaves by the biome's
-/// foliage color alone (no tint per block, so no species curve per leaf block): a broadleaf biome takes the oak's
-/// curve over its raw color, a mixed one half of it, a conifer one keeps its raw color (Java's conifers ignore the
-/// season). Through `native_biome_colors`, refreshed when the curve step changes.
-pub fn biome_foliage(biome: HabitatBiome, curve_step: i32) -> u32 {
-    use super::ambience::{kind, ForestKind};
-    let raw = foliage_color(biome) & 0x00FF_FFFF;
-    let Some(oak) = leaf_tint(Species::OAK, curve_step, 0, false, raw).map(|c| c & 0x00FF_FFFF) else {
-        return raw;
-    };
-    match kind(Some(biome)) {
-        Some(ForestKind::CONIFER) => raw,
-        Some(ForestKind::MIXED) => blend(raw, oak),
-        _ => oak,
+/// Horizon only: the dry foliage color of a biome of the mod with a mark in the lowest bits of its channels: the curve
+/// step and which of two turns a world was opened in. The game builds its section meshes again (and asks the block
+/// tints again) only when a biome color changed, and the season changes none of the mod's biome colors: so every step
+/// shows a color of its own, at most 7 of 255 a channel from the biome's, and so does a world opened after another.
+pub fn dry_foliage_marked(dry_foliage: u32, curve_step: i32, turn: bool) -> u32 {
+    let mark = curve_step.rem_euclid(64) as u32 | u32::from(turn) << 6;
+    (dry_foliage & 0x00FC_F8FC) | ((mark >> 5) & 3) << 16 | ((mark >> 2) & 7) << 8 | (mark & 3)
+}
+
+/// The raw foliage color a color resolver gives for a biome by its id: the fixed color of a biome of the mod, else
+/// the color the game has for the biome (`given`).
+pub fn raw_foliage_of(biome: &str, given: u32) -> u32 {
+    match biome.strip_prefix("polishforests:").and_then(HabitatBiome::by_id) {
+        Some(b) => foliage_color(b),
+        None => given & 0x00FF_FFFF,
     }
 }
 
-/// [`biome_foliage`] of a biome by its id (`polishforests:pine_forest`); `None` for a biome not the mod's.
-pub fn biome_foliage_of(biome: &str, curve_step: i32) -> Option<u32> {
-    let b = HabitatBiome::by_id(biome.strip_prefix("polishforests:")?)?;
-    Some(biome_foliage(b, curve_step))
-}
-
-/// The mean of two RGB colors, channel by channel.
-fn blend(a: u32, b: u32) -> u32 {
-    let ch = |s: u32| (((a >> s) & 0xFF) + ((b >> s) & 0xFF)) / 2 << s;
-    ch(16) | ch(8) | ch(0)
+/// [`raw_foliage_of`] for the grass.
+pub fn raw_grass_of(biome: &str, given: u32) -> u32 {
+    match biome.strip_prefix("polishforests:").and_then(HabitatBiome::by_id) {
+        Some(b) => grass_color(b),
+        None => given & 0x00FF_FFFF,
+    }
 }
 
 #[cfg(test)]
 mod horizon_tests {
     use super::*;
+    use super::super::calendar::STEPS;
 
     #[test]
-    fn biome_foliage_follows_the_oak_through_the_year() {
-        let broadleaf = HabitatBiome::ALL.iter().copied().find(|&b| super::super::ambience::kind(Some(b)) == Some(super::super::ambience::ForestKind::BROADLEAF)).unwrap();
-        let summer = biome_foliage(broadleaf, 15);
-        let autumn = biome_foliage(broadleaf, 27);
-        assert!(summer <= 0xFF_FFFF && autumn <= 0xFF_FFFF);
-        assert_ne!(summer, autumn);
-        assert_eq!(blend(0x000000, 0xFEFEFE), 0x7F7F7F);
+    fn every_step_marks_the_dry_foliage_with_a_color_of_its_own_close_to_the_biomes() {
+        let dry = 0xA3_7546;
+        // Step 63 is the mark before the first tick of a world.
+        let steps = (0..STEPS).chain([63]);
+        let marked: std::collections::HashSet<u32> =
+            steps.flat_map(|step| [false, true].map(|turn| dry_foliage_marked(dry, step, turn))).collect();
+        assert_eq!(marked.len(), 2 * (STEPS as usize + 1));
+        for &color in &marked {
+            for shift in [0, 8, 16] {
+                let (a, b) = ((color >> shift) & 0xFF, (dry >> shift) & 0xFF);
+                assert!(a.abs_diff(b) <= 7, "{color:06x}");
+            }
+            assert_eq!(color >> 24, 0);
+        }
+    }
+
+    #[test]
+    fn the_raw_colors_of_a_biome_of_the_mod_are_its_own() {
+        let b = HabitatBiome::ALL[0];
+        let id = format!("polishforests:{}", b.id());
+        assert_eq!(raw_foliage_of(&id, 0x123456), foliage_color(b));
+        assert_eq!(raw_grass_of(&id, 0x123456), grass_color(b));
+        assert_eq!(raw_foliage_of("minecraft:forest", 0xFF12_3456), 0x12_3456);
+        assert_eq!(raw_grass_of("polishforests:no_such_biome", 0x65_4321), 0x65_4321);
     }
 }
