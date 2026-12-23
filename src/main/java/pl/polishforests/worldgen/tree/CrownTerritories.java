@@ -304,12 +304,30 @@ public final class CrownTerritories {
 		 * what may grow at the trunk candidates around a tree, {@link RootPlan.Kinds}).
 		 */
 		public @Nullable Site candidateSite(int x, int z) {
-			for (Site s : tile(x >> 4, z >> 4)) {
-				if (s.x() == x && s.z() == z) {
-					return s;
+			// Step DR-R: the sites of a tile are in the order of the cells of the pattern, one a cell, so a cell is searched for by halves.
+			Site[] sites = tile(x >> 4, z >> 4);
+			int cell = cell(x, z);
+			int lo = 0;
+			int hi = sites.length - 1;
+			while (lo <= hi) {
+				int mid = lo + hi >>> 1;
+				Site s = sites[mid];
+				int c = cell(s.x(), s.z());
+				if (c == cell) {
+					return s.x() == x && s.z() == z ? s : null;
+				}
+				if (c < cell) {
+					lo = mid + 1;
+				} else {
+					hi = mid - 1;
 				}
 			}
 			return null;
+		}
+
+		/** The place of the cell of the candidate pattern that holds a column in the order of its chunk ({@link #tile}). */
+		private static int cell(int x, int z) {
+			return ((x & 15) / TreeStandPlan.CELL) * (16 / TreeStandPlan.CELL) + (z & 15) / TreeStandPlan.CELL;
 		}
 
 		/** The kinds of the trunk candidates for the root planner (step I1), from their sites. */
@@ -340,13 +358,14 @@ public final class CrownTerritories {
 		 * vacancy of the candidates of the chunks within radius 1 only, so the decoration of the trunk's chunk computes it.
 		 */
 		public CrownTerritory territory(int x, int z, @Nullable Vacancies vacancies) {
-			if (!candidates.kept(x, z)) {
+			Site site = candidateSite(x, z);
+			if (site == null) {
 				throw new IllegalArgumentException("no trunk candidate at " + x + ", " + z);
 			}
 			if (vacancies != null && vacancies.vacant(x, z)) {
 				throw new IllegalArgumentException("vacant trunk candidate at " + x + ", " + z);
 			}
-			return territory(site(x, z), vacancies);
+			return territory(site, vacancies);
 		}
 
 		private CrownTerritory territory(Site t, @Nullable Vacancies vacancies) {
@@ -354,11 +373,18 @@ public final class CrownTerritories {
 			int cz = t.z() >> 4;
 			n = 0;
 			edge = false;
+			double search = search(t);
+			int search2 = (int) Math.min(SEARCH * SEARCH, Math.ceil(search * search));
 			for (int ti = -TILE_REACH; ti <= TILE_REACH; ti++) {
 				for (int tj = -TILE_REACH; tj <= TILE_REACH; tj++) {
 					// Exact vacancies only in the trunk's chunk, sure ones within radius 1 (round 2 of the V5 review).
 					int ring = Math.max(Math.abs(ti), Math.abs(tj));
-					pairs(t, tile(cx + ti, cz + tj), vacancies, ring <= exactChunks, ring <= sureChunks);
+					// Step DR-R: no site of a chunk farther away than the search of the tree matters.
+					int gx = gap(t.x(), cx + ti);
+					int gz = gap(t.z(), cz + tj);
+					if (gx * gx + gz * gz <= search2) {
+						pairs(t, tile(cx + ti, cz + tj), vacancies, ring <= exactChunks, ring <= sureChunks, search2);
+					}
 				}
 			}
 			double reach = Math.min(MAX_REACH, edge ? EDGE_REACH * t.radius() : t.radius());
@@ -385,6 +411,27 @@ public final class CrownTerritories {
 			return new CrownTerritory(t.x(), t.z(), t.layer(), t.radius(), (float) reach, edge, rows);
 		}
 
+		/** The blocks between a column and the nearest one of a chunk along an axis (0 within it). */
+		private static int gap(int x, int chunk) {
+			return Math.max(0, Math.max(chunk * 16 - x, x - (chunk * 16 + 15)));
+		}
+
+		/**
+		 * The distance beyond which no site matters to tree t (step DR-R): with the largest reach L the tree can have (its
+		 * edge reach) and the largest crown radius r of its layer, the boundary with a tree of the layer at distance d lies at
+		 * least (d² − r²) / 2d from t, beyond L for d &gt; L + √(L² + r²); the boundary with a marker lies at least d / 2 away,
+		 * beyond L for d &gt; 2L, the smaller bound. Such a pair is dropped and cannot set the edge ({@link #pairs}). One
+		 * block of margin for the rounded weights.
+		 */
+		private static double search(Site t) {
+			double most = Math.min(MAX_REACH, EDGE_REACH * t.radius());
+			double widest = 0;
+			for (double r : RADIUS[t.layer().ordinal()]) {
+				widest = Math.max(widest, Math.min(MAX_REACH / EDGE_REACH, r * JITTER_MAX));
+			}
+			return most + Math.sqrt(most * most + widest * widest) + 1;
+		}
+
 		/**
 		 * Whether a pair of tree t with a partner at (dx, dz) of squared distance d2 and weights a (of t) and b (of the
 		 * partner) is dropped by {@link #territory}: its boundary lies beyond {@code limit} (the largest reach t can have
@@ -398,9 +445,9 @@ public final class CrownTerritories {
 
 		/**
 		 * Adds the pairs of tree t (not vacant) with the sites of one chunk, asking {@code vacancies} for the exact or the
-		 * sure vacancy of the sites, or neither.
+		 * sure vacancy of the sites, or neither; the sites beyond √{@code search2} blocks are left out ({@link #search}).
 		 */
-		private void pairs(Site t, Site[] sites, @Nullable Vacancies vacancies, boolean exact, boolean sure) {
+		private void pairs(Site t, Site[] sites, @Nullable Vacancies vacancies, boolean exact, boolean sure, int search2) {
 			CrownLayer layer = t.layer();
 			double edgeLimit = EDGE_REACH * t.radius();
 			// Step O1: a site of another layer can only be a marker, and a marker pair matters only within twice the largest
@@ -418,7 +465,7 @@ public final class CrownTerritories {
 				int dx = u.x() - t.x();
 				int dz = u.z() - t.z();
 				int d2 = dx * dx + dz * dz;
-				if (d2 == 0 || d2 > SEARCH * SEARCH) {
+				if (d2 == 0 || d2 > search2) {
 					continue;
 				}
 				if (u.layer() != layer && d2 > markerLimit2) {

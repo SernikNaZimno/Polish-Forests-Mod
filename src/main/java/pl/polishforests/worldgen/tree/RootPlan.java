@@ -320,6 +320,7 @@ public final class RootPlan {
 		private int[] kd = new int[128];
 		private byte[] kk = new byte[128];
 		private int candidates;
+		private int[] keys = new int[128];
 		// Output lists.
 		private int flares;
 		private int[] fPos = new int[32];
@@ -413,40 +414,43 @@ public final class RootPlan {
 			}
 			int reach = 2 * REACH + 1;
 			r.trunks().forEach(r.x() - reach, r.z() - reach, r.x() + reach, r.z() + reach, (cx, cz) -> {
-				if (cx == r.x() && cz == r.z()) {
+				int x = cx - r.x();
+				int z = cz - r.z();
+				if (x == 0 && z == 0) {
 					return;
 				}
-				if (candidates == kx.length) {
-					kx = Arrays.copyOf(kx, 2 * candidates);
-					kz = Arrays.copyOf(kz, 2 * candidates);
-					kd = Arrays.copyOf(kd, 2 * candidates);
-					kk = Arrays.copyOf(kk, 2 * candidates);
+				if (candidates == keys.length) {
+					keys = Arrays.copyOf(keys, 2 * candidates);
 				}
-				kx[candidates] = cx - r.x();
-				kz[candidates] = cz - r.z();
-				kd[candidates] = (cx - r.x()) * (cx - r.x()) + (cz - r.z()) * (cz - r.z());
-				kk[candidates] = (byte) (r.kinds() == null ? Kinds.FLARES : r.kinds().kind(cx, cz));
-				candidates++;
+				keys[candidates++] = x * x + z * z << 16 | x + 128 << 8 | z + 128;
 			});
-			// Sort by distance (then x, then z) for the early exit of the region tests; a simple insertion sort.
-			for (int i = 1; i < candidates; i++) {
-				int x = kx[i];
-				int z = kz[i];
-				int d = kd[i];
-				byte k = kk[i];
-				int j = i - 1;
-				while (j >= 0 && (kd[j] > d || kd[j] == d && (kx[j] > x || kx[j] == x && kz[j] > z))) {
-					kx[j + 1] = kx[j];
-					kz[j + 1] = kz[j];
-					kd[j + 1] = kd[j];
-					kk[j + 1] = kk[j];
-					j--;
-				}
-				kx[j + 1] = x;
-				kz[j + 1] = z;
-				kd[j + 1] = d;
-				kk[j + 1] = k;
+			// Sorted by distance (then x, then z) for the early exit of the region tests. Step DR-R: as one number each, and
+			// the kinds asked for only where they decide ({@link #kind}).
+			Arrays.sort(keys, 0, candidates);
+			if (kx.length < candidates) {
+				kx = new int[keys.length];
+				kz = new int[keys.length];
+				kd = new int[keys.length];
+				kk = new byte[keys.length];
 			}
+			for (int i = 0; i < candidates; i++) {
+				int key = keys[i];
+				kx[i] = (key >> 8 & 0xFF) - 128;
+				kz[i] = (key & 0xFF) - 128;
+				kd[i] = key >> 16;
+				kk[i] = -1;
+			}
+		}
+
+		/** What may grow at candidate i ({@link Kinds}), asked for once. */
+		private int kind(int i) {
+			int k = kk[i];
+			if (k < 0) {
+				Kinds kinds = request.kinds();
+				k = kinds == null ? Kinds.FLARES : kinds.kind(request.x() + kx[i], request.z() + kz[i]);
+				kk[i] = (byte) k;
+			}
+			return k;
 		}
 
 		/**
@@ -483,13 +487,10 @@ public final class RootPlan {
 				if (kd[i] > 4 * dt) {
 					break;
 				}
-				if (kk[i] < kind) {
-					continue;
-				}
 				int ex = dx - kx[i];
 				int ez = dz - kz[i];
 				int dk = ex * ex + ez * ez;
-				if (dk < dt || dk == dt && (kx[i] < 0 || kx[i] == 0 && kz[i] < 0)) {
+				if ((dk < dt || dk == dt && (kx[i] < 0 || kx[i] == 0 && kz[i] < 0)) && kind(i) >= kind) {
 					return false;
 				}
 			}

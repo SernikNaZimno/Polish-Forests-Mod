@@ -328,13 +328,22 @@ public record ProceduralTreeFeature(Species species, CrownLayer layer, AgeClass 
 		int dryBelow = dryBelow(level.getSeed(), v, species, layer, age);
 		BlockState dry = dryBelow == Integer.MIN_VALUE ? leaf : leaf.setValue(MarcescentLeavesBlock.MARCESCENT, true);
 		int placed = 0;
+		// Step DR-R: the states of the leaves by distance once, not a change of the state for each leaf.
+		BlockState[] green = new BlockState[TreeVoxels.MAX_DISTANCE + 1];
+		BlockState[] brown = dry == leaf ? green : new BlockState[TreeVoxels.MAX_DISTANCE + 1];
 		for (int i = 0; i < leaves; i++) {
 			int d = distances == null ? v.leafDistance(i) : distances[i];
 			if (d < 1 || !placeable[i]) {
 				continue;
 			}
 			pos.set(v.x() + v.leafX(i), v.y() + v.leafY(i), v.z() + v.leafZ(i));
-			level.setBlock(pos, (v.leafY(i) < dryBelow ? dry : leaf).setValue(LeavesBlock.DISTANCE, d), FLAGS);
+			boolean marcescent = v.leafY(i) < dryBelow;
+			BlockState[] states = marcescent ? brown : green;
+			BlockState state = states[d];
+			if (state == null) {
+				state = states[d] = (marcescent ? dry : leaf).setValue(LeavesBlock.DISTANCE, d);
+			}
+			level.setBlock(pos, state, FLAGS);
 			placed++;
 		}
 		return (long) count << 32 | placed;
