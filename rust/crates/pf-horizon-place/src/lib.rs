@@ -34,6 +34,7 @@ pub mod preset;
 pub mod pull;
 pub mod random;
 pub mod regions;
+pub mod regions_planting;
 pub mod season;
 pub mod settings;
 pub mod shrubs;

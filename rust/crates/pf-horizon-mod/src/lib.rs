@@ -19,6 +19,8 @@ mod fauna_draw;
 mod habitat_line;
 mod options;
 mod parts;
+mod regions;
+mod regions_world;
 mod running;
 mod seasons;
 mod spawn;
@@ -26,7 +28,7 @@ mod worldgen;
 mod worlds;
 
 use mod_api::{
-    BiomeColorsEvent, ChunkLoadEvent, ClientHost, ClientTickPostEvent, ConfigLoadingEvent, ConfigReloadingEvent,
+    BiomeColorsEvent, ChunkLoadEvent, ChunkUnloadEvent, ClientHost, ClientTickPostEvent, ConfigLoadingEvent, ConfigReloadingEvent,
     CreateSpawnPositionEvent, DebugEntryLinesEvent, EntityInteractEvent, EntityJoinLevelEvent, EntityLeaveLevelEvent,
     EntitySizeEvent, Flow, Hooks, Host, HostSide, InteractionResult, LevelRandomHost, LevelLoadEvent, LevelRef, LevelTickPostEvent,
     LevelUnloadEvent, LivingConversionPreEvent, LivingDamagePostEvent, LivingDropsEvent, PlayLevelSoundAtPositionEvent,
@@ -62,6 +64,7 @@ fn forget_server_world() {
     parts::forget();
     commands::forget();
     fauna::forget();
+    regions::forget();
 }
 
 #[mod_api::horizon_mod]
@@ -70,6 +73,7 @@ impl Hooks for Mod {
         blocks::request(registrar);
         parts::register(registrar);
         worldgen::register(registrar);
+        regions::register(registrar);
     }
 
     fn server_about_to_start(&self, host: &mut dyn ServerHost, _: &mut ServerAboutToStartEvent) {
@@ -103,6 +107,7 @@ impl Hooks for Mod {
         if let HostSide::Server(host) = host {
             server_level(host, event.level);
             fauna::level_tick(host, event.level);
+            regions::level_tick(host, event.level);
         }
     }
 
@@ -117,6 +122,11 @@ impl Hooks for Mod {
 
     fn chunk_load(&self, _: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
         fauna::chunk_loaded(event);
+        regions::chunk_loaded(event);
+    }
+
+    fn chunk_unload(&self, _: &mut dyn ServerHost, event: &mut ChunkUnloadEvent<'_>) {
+        regions::chunk_unloaded(event);
     }
 
     fn living_damage_post(&self, _: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {

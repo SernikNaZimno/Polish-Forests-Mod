@@ -103,7 +103,7 @@ const SNOWY_PLAINS: Land = Land::Vanilla("snowy_plains");
 
 /// The lowlands by temperature (rows, frozen to hot) and humidity (columns, dry to wet): spruce in the frost, pines
 /// in the cold and on the dry ground, oak and hornbeam in the middle, beech where it is wet; the driest ground of
-/// the mild climates is open (vanilla's plains, where the mod plants its copses).
+/// the mild climates is open (vanilla's plains, which stay as vanilla makes them).
 const LOWLAND: [[Land; 5]; 5] = [
     [SNOWY_PLAINS, SNOWY_PLAINS, SPRUCE, SPRUCE, SPRUCE],
     [PLAINS, FRESH_PINE, FRESH_PINE, MIXED_PINE, MIXED_PINE],

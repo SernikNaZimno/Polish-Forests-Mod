@@ -57,7 +57,7 @@ thread_local! {
 const STATES_KEPT: usize = 16384;
 
 /// The name of a state; `text` prints the state as the block state parser does.
-fn name_of(state: BlockState, text: impl FnOnce(BlockState) -> Option<String>) -> Option<Arc<Name>> {
+pub(crate) fn name_of(state: BlockState, text: impl FnOnce(BlockState) -> Option<String>) -> Option<Arc<Name>> {
     MATCHED.with(|cell| {
         let mut matched = cell.borrow_mut();
         if let Some(name) = matched.names.get(&state) {
@@ -76,7 +76,7 @@ fn name_of(state: BlockState, text: impl FnOnce(BlockState) -> Option<String>) -
 }
 
 /// The state of a name; `parse` reads a state's text (properties left out take the block's defaults).
-fn state_of(name: &Name, parse: impl FnOnce(&str) -> Option<BlockState>) -> Option<BlockState> {
+pub(crate) fn state_of(name: &Name, parse: impl FnOnce(&str) -> Option<BlockState>) -> Option<BlockState> {
     MATCHED.with(|cell| {
         let mut matched = cell.borrow_mut();
         if let Some(state) = matched.states.get(name) {
@@ -92,7 +92,7 @@ fn state_of(name: &Name, parse: impl FnOnce(&str) -> Option<BlockState>) -> Opti
 }
 
 /// The key of a block by its name (a block whose state was named before is known without parsing).
-fn block_of(block: &str, parse: impl FnOnce(&str) -> Option<BlockState>) -> Option<BlockKey> {
+pub(crate) fn block_of(block: &str, parse: impl FnOnce(&str) -> Option<BlockState>) -> Option<BlockKey> {
     MATCHED.with(|cell| {
         let mut matched = cell.borrow_mut();
         if let Some(key) = matched.blocks.get(block) {
