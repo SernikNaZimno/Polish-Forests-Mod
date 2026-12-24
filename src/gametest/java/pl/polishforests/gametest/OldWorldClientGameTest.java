@@ -152,10 +152,14 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		return FabricLoader.getInstance().getModContainer(PolishForests.MOD_ID).orElseThrow().getMetadata().getVersion().getFriendlyString();
 	}
 
-	/** The code that runs: the version number, the commit and how many blocks and items of the mod it has. */
+	/**
+	 * The code that runs: the version number, the commit and how many blocks and items of the mod it has. In a finished pack the
+	 * mod is a jar, and only the tests are of that commit.
+	 */
 	private static String code() {
-		return "polishforests " + version() + ", code " + CODE + " with " + ofTheMod(BuiltInRegistries.BLOCK) + " blocks and "
-				+ ofTheMod(BuiltInRegistries.ITEM) + " items of the mod";
+		return "polishforests " + version() + (FabricLoader.getInstance().isDevelopmentEnvironment() ? ", code " : " (its jar, tests of ")
+				+ CODE + (FabricLoader.getInstance().isDevelopmentEnvironment() ? "" : ")") + " with " + ofTheMod(BuiltInRegistries.BLOCK)
+				+ " blocks and " + ofTheMod(BuiltInRegistries.ITEM) + " items of the mod";
 	}
 
 	private static long ofTheMod(Registry<?> registry) {

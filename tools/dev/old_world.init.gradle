@@ -10,7 +10,8 @@
 // -PoldWorldMake opens the made worlds in the older version itself. That run is the baseline: it shows which screens and
 // changes are not new, and its report folder (build/old_world of that worktree) goes to -PoldWorldBase of the run that
 // opens the worlds in this version. A value the older version changes in its own world does not fail the baseline run.
-// The added files lie in build/old_world_test of that worktree (ignored by git); delete the folder afterwards.
+// The added files lie in build/old_world_test of that worktree (ignored by git); delete the folder afterwards. The next build
+// there without this script takes the test out of the compiled classes and resources as well.
 def script = gradle.startParameter.initScripts.find { it.name == 'old_world.init.gradle' }
 def tests = new File(script.canonicalFile.parentFile.parentFile.parentFile, 'src/gametest/java')
 def folder = 'pl/polishforests/gametest'
@@ -35,6 +36,8 @@ gradle.rootProject { project ->
 		project.sourceSets.gametest.java.srcDir(added)
 		project.tasks.named('processGametestResources') {
 			outputs.upToDateWhen { false }
+			// Without this script the task has other inputs, so Gradle writes the files of the older version again.
+			inputs.property('old_world', newMixins.join(' '))
 			filesMatching('fabric.mod.json') {
 				filter { line ->
 					line.contains('"pl.polishforests.gametest.UiAndCommandsClientGameTest"')
