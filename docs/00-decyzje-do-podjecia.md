@@ -2356,3 +2356,15 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **RC1-k (zakleszczenie przy zamykaniu świata):** naprawione od razu, bo zawieszało `determinism` bez paczki i z C2ME, czyli przebiegi, które rozstrzygają o DR-R (I.42 RC1-c). Zmiana tylko w `src/gametest` (`IntegratedServerHaltMixin`); kod moda i paczka bez zmian.
 - **RC1-l (co powtarzamy):** oba przebiegi `determinism` w całości, na kodzie z poprawką. Przebiegi z wynikiem EXIT 0 zostają, bo poprawka działa tylko przy zamykaniu świata. Pełny `run-tests test` też zostaje: JUnit używa z `src/gametest` tylko klas pomocniczych, nie mixinów; te klasy testów powtórzone po poprawce.
 - **RC1-m (testy bez okna i dźwięku):** `runClientGameTest` domyślnie ukrywa okno gry i wysyła dźwięk do pustego sterownika OpenAL, bo okna testów zasłaniały ekran przy zwykłej pracy na tym komputerze. Zmiana tylko w kodzie testów (`HiddenWindowMixin`) i w `build.gradle`; kod moda i paczka bez zmian. Przebiegi pomiarowe (`performance`, `stages`, `views`, `probes`, `all`) zostają z oknem i dźwiękiem, żeby ich liczby dały się porównać z wcześniejszymi. Sprawdzone: `vanilla_forests -Psites=soils`, `fauna -Psites=model` i `ui` przeszły, okno ani razu nie było widoczne ani na wierzchu, dźwięk szedł do „No Output”; raport `model` (sylwetki zwierząt ze zrzutów wobec wzorca) jest wiersz w wiersz taki sam jak z oknem (2026-11-20), a gra trzyma 20 ticków na sekundę tak jak z oknem. Wcześniejszych przebiegów nie powtarzamy.
+
+### I.48 Drobne wybory INT w etapie 2 partii RC1 (ocena i zamknięcie, 2026-12-24; termin CP-M3-1)
+
+Źródło: zlecenie etapu 2 partii RC1; wyniki `handoff/v11/INT/RC1/results.md`; stan w `docs/07` „Stan po partii RC1”, etap 2.
+
+- **RC1-n (DR-R zostaje):** 0 różnic świata wobec Q4 w przebiegach nr 2–4, więc scalenia nie cofamy (I.42 RC1-c). Werdykt kosztu zostaje otwarty do cichej nocy (I.43); wskaźnik dzienny 0,576 × bazy podajemy tylko jako wskaźnik.
+- **RC1-o (DP-280 … DP-282):** dwa pierwsze zamknięte po `census,part3`. DP-282 zostaje otwarte pod obserwacją, bo poprawiony mechanizm potwierdzono tylko na sztucznej krawędzi, a upadku z Q4 nie odtworzono.
+- **RC1-p (dzik ×52,9 w presecie W1):** drobne, bez zmiany gęstości i bez powtórki: 9 zwierząt to za mała próba na zmianę spawnu, a „Polska” jest w paśmie (DP-287).
+- **RC1-q (`StackOverflowError` przy zamykaniu świata):** drobne i nieblokujące, bo stos to sama wanilia, a zdarzył się raz po 125 s bez ticku; zapisane jako DP-286, bo urywa zapis przy zamykaniu.
+- **RC1-r (pełny `test` drugi raz):** RC1-l go nie wymagał, ale commit zamykający partię ma mieć pełny zestaw na własnym drzewie, a od nr 1 zmieniły się `build.gradle` i `src/gametest`.
+- **RC1-s (referencje `determinism`):** zostają pliki Q4 (I.39 Q4-h); wyniki RC1 są z nimi identyczne.
+- **RC1-t (lista CP-M3-1):** 25 punktów, z tego 10 najważniejszych w części A, reszta „jeśli starczy czasu”; V11-d6 zakładał ≤ 10.

@@ -905,7 +905,7 @@ Dwie sesje według §5.4 na kodzie 1.1 po partii Q4 (`44f7b09`: DR2, DR3, DR4R, 
 - **Reguła DR-R (§5.3): wchodzi** — mediana 12 par rund < 0,70 w 2 miejscach (0,693, 0,685) i < 0,71 w 4 (do tego GAMEPLAY `fresh_pine_1` 0,700, `alder_carr_1` 0,705). Trzecia sesja z §5.4 (oba miejsca pod 0,70 ją kwalifikują) nie zlecona (I.41 AB1-g). **DR-R teraz, przed rc.1**: bramka + jedna sesja `load`; norma wraca do werdyktu w A/B nr 2.
 - **W1** (raport): 1,020 / 1,103 w sesji 1, 0,898 / 0,966 w sesji 2 (`w1_plains`, `w1_oak_hornbeam`), rozrzut ±0,1 bez wniosku.
 
-## Stan po DR-R (plan 1.1, tor DR, krok DRR, scalone w partii RC1 2026-12-23; werdykt kosztu otwarty do nocy)
+## Stan po DR-R (plan 1.1, tor DR, krok DRR, scalone w partii RC1 2026-12-23; świat potwierdzony 2026-12-24, werdykt kosztu otwarty do nocy)
 
 Propozycja toru `docs/research/v11/tory/dr/DRR.md` (profil, wyrocznie, przebiegi); kod gry `8969a367`, poprawka gametestu `0a3fa12a`, koniec gałęzi `f47fcba7`; drobne wybory `docs/00` I.44, zasady partii I.42 i I.43.
 
@@ -915,10 +915,12 @@ Propozycja toru `docs/research/v11/tory/dr/DRR.md` (profil, wyrocznie, przebiegi
 
 | „Ukończony, gdy” | Stan |
 |---|---|
-| hasz planów i złote pliki bit w bit | spełnione w torze; pełny `test` w RC1 nr 1 |
-| `determinism` 0 różnic | w torze 12 okien „Polski”; całość bez paczki, z C2ME i W1 w RC1 nr 2–4 |
+| hasz planów i złote pliki bit w bit | **spełnione**: w torze i w pełnym `test` (RC1 nr 1, 932 testy, 0 porażek) |
+| `determinism` 0 różnic | **spełnione** (RC1 nr 2–4): bez paczki teren 77 z 77 i 0 różnych kolumn dekoracji, W1 z glebami 9 z 9 i 0; z C2ME w limitach J1-q, liczby identyczne z Q4 |
 | `costTest` ≤ 0,90 × bazy | **otwarte do nocy** (wskaźnik dzienny 0,576) |
 | zysk FEATURES ≥ 3%, jedna sesja `load` | **otwarte do nocy**; warunek przed wydaniem 1.1.0 (`docs/00` I.43) |
+
+**Werdykt partii RC1 (2026-12-24):** krok zostaje, bo świat jest ten sam. Kosztu nie oceniono: pomiaru w nocy 23/24.12 nie było (`docs/00` I.43), a wskaźnik dzienny 0,576 to nie dowód. Zysk mniejszy od progu nie cofa kroku (I.42 RC1-c). Wydanie 1.1.0 czeka na pomiar, rc.1 nie.
 
 Nowe wpisy porządkowe: DP-283, DP-284 (zawężony `determinism`), DP-285 (Javadoc) w `docs/04`.
 

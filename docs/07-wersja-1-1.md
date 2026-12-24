@@ -441,7 +441,7 @@ Pomiar według `docs/05` §5.2–5.4 i §5 tego planu. Kod 1.1 = `44f7b09` (zamk
 
 **Co dalej:** DR-R (OP3: szybszy kształt drzewa bez zmiany świata, `docs/05` „DR-R”, 2–3 dni pracy + bramka ABBA i jedna sesja `load`, ok. 4 h nocą) w torze DR **przed rc.1**; potem rc.1 i CP-M3-1 (harmonogram §4 przesuwa się o ok. 4–5 dni: przerwa 12–16.12 i trzy noce bez pomiaru). Norma wraca do oceny dopiero w A/B nr 2 (dwie sesje). W tym kroku kod gry bez zmian (nowy test JUnit i dokumenty).
 
-## Stan po partii RC1 (etap 1: scalenie i przygotowanie przebiegów 2026-12-23; szkic, ocena w etapie 2)
+## Stan po partii RC1 (etap 1: scalenie i przygotowanie przebiegów 2026-12-23; etap 2: przebiegi 23–24.12, ocena i zamknięcie 2026-12-24)
 
 Baza partii: `c3a56a37` (`main` po A/B nr 1 i decyzjach I.42, I.43). Ostatnia partia przed paczką `1.1.0-rc.1`: dwa kroki i przegląd przed wydaniem. Scalone (`git merge --no-ff`, bez konfliktów; `docs/00` I.46 RC1-f):
 
@@ -465,18 +465,54 @@ Baza partii: `c3a56a37` (`main` po A/B nr 1 i decyzjach I.42, I.43). Ostatnia pa
 
 **R-13:** `r13.sh` nie został naprawiony w H1, więc świat z 1.0.0 otwiera w rc.1 użytkownik podczas wieczoru gry (`docs/00` I.46 RC1-i).
 
-**Definicja „1.1 gotowe” (§1) — stan po etapie 1:**
+### Etap 2 (INT; przebiegi 2026-12-23 10:45 – 12-24 10:41, ocena i zamknięcie 2026-12-24)
+
+Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3, `census,part2`, `det_mobs`, część nr 11 i nr 12). Między nimi na `main` weszły tylko testy, `build.gradle` i dokumenty (`docs/00` I.47); `src/main` i `src/client` są takie same. Wyniki: `handoff/v11/INT/RC1/results.md`. **Usterek blokujących nie ma: bez rundy poprawek i bez cofnięć.**
+
+| Nr | Przebieg | Wynik |
+|---|---|---|
+| 1 | pełny `run-tests test` (43 min 57 s) | PASS: 932 testy, 6 pominiętych, 0 porażek (Q4: 921) |
+| 2 | `determinism` bez paczki wobec Q4 | teren 77 z 77 porównań identyczny, 0 różnych kolumn dekoracji („Polska” w 2 skalach, N i D, i 9 okien W1) |
+| 3 | to samo z C2ME | w limitach J1-q, liczby identyczne z Q4 (154 wiersze bez różnic): `w1 plains` 10 883 ≤ 13 059, `w1 taiga` 2 050 ≤ 2 460; bez błędów mixinów i palety |
+| 4 | okna W1 z glebami | bez paczki teren 9 z 9 i 0 różnych kolumn; z C2ME w limitach |
+| 5 | `vanilla_forests`, `-Psites=soils` | 18 z 18 lasów, 0 kłód wanilii jako pni, kolejność odwrócona: teren 0, dekoracja 3,92% (limit 5%); gleby: kształt 0, obce zmiany 0, profil moda 84,0% |
+| 6 | `ui` | zakładka 449 przedmiotów, cele `find stand` jak w Q4 |
+| 7 | `snow_under_trees` z pełną paczką | śnieg pod koronami 305, bloki moda zamienione w śnieg 0 |
+| 8 | `squirrel_board`, `aggression` | wiewiórki 12 z 12 żywe, utknięte 0, upadki z obrażeniami 0, nad krawędzią 0 z 6 zeszło; agresja 6 z 6 prób, *Peaceful* i reguła wył. 0 ataków |
+| 9 | karta norm | ✗ 238 (Q3: 238), nowe 0 |
+| 10 | `census,part3`, `census,part2` | obie EXIT 0; próby „wild boar warning” i „squirrel flight” przeszły (DP-280, DP-281 zamknięte); upadki z obrażeniami 0 (DP-282 zostaje pod obserwacją) |
+| 11 | `tatra`, `seasons`, `determinism` ze spawnem, `fauna habitats` | wszystkie EXIT 0; Tatry bez wycieków i braków bloków; zwierzęta świata 1 = świata 2 w 77 z 77; `habitats`: 11 z 12 gęstości w paśmie ×20–50, dzik w presecie W1 ×52,9 (niżej) |
+| 12 | `checkDatagen`, `checkArt`, `checkSound` | zielone (4844 pliki, 254 tekstury) |
+| 13 | R-13 | bez przebiegu, punkt wieczoru gry (`docs/00` I.46 RC1-i) |
+
+**Werdykty kroków:**
+
+- **DR-R: zostaje.** Świat jest ten sam co w Q4 bez paczki, z C2ME i w W1 z glebami, więc warunek blokujący (I.42 RC1-c) jest spełniony. **Werdykt kosztu: otwarty do nocy.** Pomiaru w nocy 23/24.12 nie było z decyzji użytkownika (I.43). Jest tylko wskaźnik dzienny z toru, 0,576 [0,559–0,592] × bazy w `costTest`: to wskaźnik, nie dowód, a zysk w grze jest niezmierzony. Pomiar jest warunkiem przed wydaniem 1.1.0, nie przed rc.1.
+- **H3: zamknięty.** DP-280 i DP-281 potwierdzone w spisie. DP-282 bez zamknięcia: 0 upadków w `part2` i `part3` oraz na sztucznej krawędzi, ale upadku z Q4 nie odtworzono, a jeden przebieg bez niego to słaby dowód.
+
+**Ocena uwag z przebiegów (`docs/00` I.48):**
+
+- **Dzik ×52,9 w presecie `default_polish_forests`** (pasmo ×20–50): 9 zwierząt na 9,5 ha, czyli kilka watah; jedna mniej zmienia wynik o kilkanaście jednostek. Wcześniej ×35,8 i ×43,0 przy 5–6 zwierzętach na 6,5 ha i innym zestawie miejsc. Krok RC1 nie zmienia spawnu, a „Polska” jest w paśmie (×33,7 i ×49,3). Drobne: bez zmiany gęstości, DP-287.
+- **`StackOverflowError` przy zamykaniu pierwszego świata w nr 2** (jeden raz, test przeszedł, porównania zgodne): w stosie tylko klasy wanilii. Kod gry 26.3 ustawia `stopped` przed `stopServer()`, a od tej chwili zadania wątku serwera wykonują się od razu zamiast trafiać do kolejki, więc długa kolejka zadań chunków schodzi rekurencyjnie. Kolejka urosła najpewniej dlatego, że test trzymał serwer 125 s bez ticku; w zwykłej grze takiej przerwy nie widzieliśmy. Błąd urywa zapis przy zamykaniu, więc zostaje pod obserwacją: DP-286.
+
+**Nieudane starty (środowisko, wszystkie powtórzone):** zakleszczenie biblioteki testowej przy zamykaniu świata 3 razy (DP-212, naprawione w `090a4cb7`), `STALL` na zapisie świata 2 razy (DP-246), brak pamięci w `det_mobs` 2 razy (przeszedł za trzecim), fałszywy alarm straży 1 raz. Żaden nie dał różnicy świata ani porażki asercji.
+
+**Czekanie:** na grę użytkownika i jego prośbę o przerwę ok. 7 h (23.12 17:09 – 24.12 00:31); na sloty innych prac dodatkowo ponad 4 h.
+
+**Odstępstwa:** nr 2 i 3 mają wynik dopiero z powtórek po liście, na `17ed9ecb`; `det_mobs` miał jedną powtórkę więcej niż planowane „raz”; lista CP-M3-1 ma 25 punktów, z czego 10 najważniejszych osobno (V11-d6 mówi o ≤ 10). Pełny `run-tests test` powtórzony na drzewie zamykającym partię, bo po nr 1 zmieniły się `build.gradle` i `src/gametest` (I.48 RC1-r).
+
+**Definicja „1.1 gotowe” (§1) — stan po partii RC1:**
 
 | # | Stan | Dowód albo co brakuje |
 |---|---|---|
 | G11-1 | spełnione | `docs/05` „Stan po DR4R”, „Stan po DR2”, „Stan po DR3”; bramki kosztu DR2 i DR3 PASS w nocy N1 (dla grądu w DR3 dowód słaby) |
-| G11-2 | spełnione w Q2–Q4, powtórka w RC1 nr 5 | `vanilla_forests`: `find biome` 18 z 18, 0 kłód wanilii (Q2–Q4) |
-| G11-3 | otwarte do RC1 nr 2–4 | w Q2–Q4 teren 0 różnic, dekoracja „Polski” tylko w strefach DR2 i DR3; dla 5 okien W1 bez referencji z 1.0 (DP-229) |
-| G11-4 | częściowo: A/B nr 1 i DR-R wykonane, **werdykt kosztu DR-R otwarty do nocy** | `docs/wycinek/v11/ab_v11.md` (norma 14 / 16); normę po DR-R oceni A/B nr 2 |
-| G11-5 | otwarte do RC1 nr 1 i 12 | `checkDatagen` i migawka zielone w etapie 1 |
-| G11-6 | otwarte | wieczór gry CP-M3-1 na rc.1 |
-| G11-6b | spełnione w Q2–Q4, powtórka w RC1 nr 4, 5, 8 | `MeatTest`, `fauna -Psites=aggression` 2 × 6/6, `determinism` W1 z opcją i bez, spis gleb 84% |
-| G11-7 | zrobione w etapie 1, do potwierdzenia po przebiegach | `CHANGELOG.md`, `README.md`, `docs/modrinth/description.md` |
+| G11-2 | spełnione | RC1 nr 5: `find biome` 18 z 18, 0 kłód wanilii jako pni |
+| G11-3 | spełnione, z luką DP-229 | RC1 nr 2–4: 0 różnic wobec Q4; w Q2–Q4 teren 0 różnic, dekoracja „Polski” tylko w strefach DR2 i DR3; 5 z 9 okien W1 nie ma referencji z 1.0 |
+| G11-4 | **otwarte**: werdykt kosztu DR-R | A/B nr 1 wykonane (`docs/wycinek/v11/ab_v11.md`, norma 14 z 16), DR-R wykonany; brakuje cichej nocy (`costTest` ≤ 0,90, FEATURES ≥ 3%); normę po DR-R oceni A/B nr 2 |
+| G11-5 | spełnione | RC1 nr 1 i 12, pełny `test` powtórzony na drzewie zamykającym; `RegistrySnapshotTest` zielony, rejestr tylko z dopisami |
+| G11-6 | otwarte | wieczór gry CP-M3-1 na rc.1; lista `.dev-handoff/sprawdz/CP-M3-1.md` |
+| G11-6b | spełnione | `MeatTest` (nr 1), `fauna -Psites=aggression` 6 z 6, W1 z opcją gleb i bez 0 różnic, spis gleb 84,0% |
+| G11-7 | spełnione | `CHANGELOG.md`, `README.md`, `docs/modrinth/description.md`; zdanie, że po DR-R światy są takie same, potwierdzają nr 2–4 |
 | G11-8 | otwarte | zgoda CP-1.1-1 |
 
-**Otwarte z etapu 1:** wyniki przebiegów; pomiar DR-R z DP-276 w cichą noc (termin ustala użytkownik); DP-280 … DP-282 do oceny po spisie; lista wieczoru gry CP-M3-1 i paczka rc.1 w etapie 2; DRR-a … DRR-d, H3-a … H3-c, RC1-a … RC1-j do CP-M3-1.
+**Otwarte po partii:** paczka `1.1.0-rc.1` (następny krok); cicha noc na DR-R i DP-276 (ok. 4 h, termin ustala użytkownik) — warunek przed wydaniem 1.1.0; wieczór gry CP-M3-1 z R-13 i decyzjami; DP-282, DP-286, DP-287, DP-288 na liście porządkowej. Serwer dedykowany (R-17) nieuruchomiony, bo wymaga EULA — punkt opcjonalny dla użytkownika.
