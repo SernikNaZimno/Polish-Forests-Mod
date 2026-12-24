@@ -1018,6 +1018,27 @@ abstract class PackGameTestTask extends net.fabricmc.loom.task.prod.ClientProduc
 			exec.environment('ALSOFT_DRIVERS', 'null')
 		}
 	}
+
+	/**
+	 * What every launcher gives to Java for this version of the game: the "jvm" arguments of Mojang's version file that apply to
+	 * this system, without those with a place for the launcher's own values (${...}). Loom's production task leaves them out.
+	 * 26.3 has -XX:StackShadowPages=32 there: without it the shader compiler of the game runs past the end of the stack of its
+	 * thread, and the process ends before the menu without a message (most starts of the pack 1.1.0-rc.1, 2026-12-24).
+	 */
+	static List<String> launcherJvmArgs(Map arguments) {
+		def name = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+		def os = name.contains('win') ? 'windows' : name.contains('mac') ? 'osx' : 'linux'
+		def arch = System.getProperty('os.arch')
+		def fits = { rule -> !rule.os || ((rule.os.name ?: os) == os && (rule.os.arch ?: arch) == arch) }
+		def args = arguments.jvm
+				.findAll { !(it instanceof Map) || it.rules.every { rule -> (rule.action == 'allow') == fits(rule) } }
+				.collectMany { it instanceof Map ? [it.value].flatten() : [it] }
+				.findAll { it != '-cp' && !it.contains('${') }
+		if (args.isEmpty()) {
+			throw new GradleException("No Java options in Mojang's version file: ${arguments}")
+		}
+		return args
+	}
 }
 
 tasks.register('runClientGameTestPack', PackGameTestTask) {
@@ -1029,8 +1050,13 @@ tasks.register('runClientGameTestPack', PackGameTestTask) {
 	// Loom adds the jar of this checkout; the pack has its own in mods/.
 	mods.setFrom(tasks.named('gametestJar'), configurations.packTestMods)
 	def options = tasks.named('runClientGameTest').get().jvmArgs
-			.findAll { it.startsWith('-Dpolishforests.') || it.startsWith('-Dfabric.client.gametest') }
+			.findAll { it.startsWith('-Dpolishforests.') }
+	def launcherOptions = PackGameTestTask.launcherJvmArgs(loom.minecraftProvider.versionInfo.arguments() as Map)
+	jvmArgs.addAll(launcherOptions)
 	jvmArgs.addAll(options)
+	// Loom gives this property to runClientGameTest itself, not through its jvmArgs. Without it Fabric's test library stays off
+	// and the game only waits in the menu.
+	jvmArgs.add('-Dfabric.client.gametest')
 	jvmArgs.add("-Xmx${project.findProperty('packMemory') ?: '4G'}")
 	silent = options.contains('-Dpolishforests.gametest.window=hidden')
 	outputs.upToDateWhen { false }
@@ -1038,5 +1064,6 @@ tasks.register('runClientGameTestPack', PackGameTestTask) {
 		if (!new File(instance, 'pack_instance.json').exists()) {
 			throw new GradleException("No pack in ${instance}: python tools/dev/pack_instance.py <pack.mrpack> ${instance}")
 		}
+		logger.lifecycle("Options of Mojang's version file: ${launcherOptions.join(' ')}")
 	}
 }
