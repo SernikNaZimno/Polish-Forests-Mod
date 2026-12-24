@@ -30,7 +30,8 @@
 			"pl.polishforests.gametest.CaveBiomesClientGameTest",
 			"pl.polishforests.gametest.VanillaForestsClientGameTest",
 			"pl.polishforests.gametest.TatraClientGameTest",
-			"pl.polishforests.gametest.FaunaClientGameTest"
+			"pl.polishforests.gametest.FaunaClientGameTest",
+			"pl.polishforests.gametest.OldWorldClientGameTest"
 		]
 	},
 	"mixins": [

@@ -1,0 +1,733 @@
+package pl.polishforests.gametest;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.storage.RegionFileStorage;
+import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.presets.WorldPreset;
+import net.minecraft.world.phys.Vec3;
+import pl.polishforests.PolishForests;
+import pl.polishforests.client.screen.PolandPresetEditor;
+import pl.polishforests.season.SubSeason;
+import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
+
+/**
+ * R-13 (docs/07-wersja-1-1.md §2.3, batch RC2 of 1.1): a world made with an older version opens in this one and loses
+ * nothing, {@code -Pgametest=old_world} (only by name), in two stages.
+ *
+ * <p>{@code -PoldWorldMake=<folder>} makes the worlds with the code it runs on. For the older version use its checkout with
+ * the init script {@code tools/dev/old_world.init.gradle} of this one, which adds this test to it. Three worlds
+ * ({@link #WORLDS}): "Poland" in the gameplay scale and the present-day mode, "Poland" 1:1 in the natural mode and "Default +
+ * Polish Forests". Everything that changes a world with time is off; in the forest found by {@code /polishforests find
+ * biome} stands the board of {@link OldWorldBoard} (every block, item and entity type of the mod). The folder gets the save
+ * and its {@link OldWorldManifest} per world; a finished world already there is kept.
+ *
+ * <p>{@code -PoldWorldOpen=<folder>} opens a copy of each world as the button of the world list does and writes down
+ * every screen on the way ({@link OldWorldScreens}). Then it checks:
+ * <ol>
+ * <li>no block, biome cell, item, entity, chunk attachment, player field or setting is missing or different (a new block
+ * property with its default value, a new game rule and new fields are only reported);</li>
+ * <li>{@code /polishforests here} and {@code /polishforests find biome} answer;</li>
+ * <li>chunks beside the old ones (saved half-generated and not at all) and far from them generate;</li>
+ * <li>an old "Default + Polish Forests" keeps the soils of the mod off (a missing field means the older behavior);</li>
+ * <li>the log has no error of the mod and no message about lost or unknown data;</li>
+ * <li>after saving, a second opening shows the same world with the same screens or fewer.</li>
+ * </ol>
+ * The first opening presses "create backup and load", the second one "I know what I'm doing", so both buttons are tried.
+ * Report {@code build/old_world/report.txt} with what each opened world holds next to it; any difference fails the run.
+ */
+public final class OldWorldClientGameTest implements FabricClientGameTest {
+	private static final String SEED = "20261104";
+	/** Small, so that the save has few chunks and the new ones begin near. */
+	private static final int RENDER_DISTANCE = 8;
+	private static final long FIND_WAIT_NANOS = 150_000_000_000L;
+	private static final int AREA_WAIT_TICKS = 12_000;
+	/** How long an opened world runs before the comparison (ticks), so that what the newer version does to it shows. */
+	private static final int RUN_TICKS = 100;
+	private static final Pattern COORDINATES = Pattern.compile("\\[(-?\\d+), (-?\\d+), (-?\\d+)\\]");
+	private static final Pattern REGION = Pattern.compile("r\\.(-?\\d+)\\.(-?\\d+)\\.mca");
+	/** Messages of the game about saved data it could not read or did not know. */
+	private static final Pattern LOST = Pattern.compile("Recoverable errors when loading|Unknown registry|unknown registry|Missing registr"
+			+ "|Unable to read or access the world gen settings|Falling back to the default settings|Skipping Entity with id"
+			+ "|Skipping BlockEntity|Failed to create block entity|Tried to load invalid|Failed to (load|decode|read|parse|get element)"
+			+ "|Couldn't (load|parse|read)|Not a valid|No key |Unknown (block|item|biome|entity|key|element)|Exception (loading|generating|ticking)"
+			+ "|Error (loading|upgrading|executing task)|Chunk file at .* is|Missing data pack|Invalid (player data|statistic)"
+			+ "|Exception stopping the server");
+	private static final Pattern HEADER = Pattern.compile("^\\[[0-9:.]+] \\[(.*)/([A-Z]+)] (.*)$");
+
+	/** A world: its folder, the world type, the present-day mode and the forest the board stands in. */
+	private record World(String id, String preset, boolean presentDay, String forest) {
+	}
+
+	private static final List<World> WORLDS = List.of(new World("poland_gameplay_present_day", "poland_gameplay", true, "fresh_pine_forest"),
+			new World("poland_realistic_natural", "poland", false, "oak_hornbeam_forest"),
+			new World("default_polish_forests", "default_polish_forests", false, "oak_hornbeam_forest"));
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!"old_world".equals(System.getProperty("polishforests.gametest", "all"))) {
+			return;
+		}
+		String make = System.getProperty("polishforests.oldWorldMake", "");
+		String open = System.getProperty("polishforests.oldWorldOpen", "");
+		if (make.isBlank() == open.isBlank()) {
+			throw new AssertionError("old_world needs -PoldWorldMake=<folder> or -PoldWorldOpen=<folder>, one of the two");
+		}
+		boolean sync = context.computeOnClient(mc -> mc.options.syncWrites);
+		context.runOnClient(mc -> {
+			mc.options.renderDistance().set(RENDER_DISTANCE);
+			mc.options.syncWrites = false;
+		});
+		try {
+			if (open.isBlank()) {
+				make(context, Path.of(make));
+			} else {
+				open(context, Path.of(open), Path.of(System.getProperty("polishforests.oldWorld.out", "build/old_world")));
+			}
+		} finally {
+			context.runOnClient(mc -> mc.options.syncWrites = sync);
+		}
+	}
+
+	private static boolean selected(String id) {
+		String sites = System.getProperty("polishforests.sites", "");
+		return sites.isBlank() || Arrays.asList(sites.split(",")).contains(id);
+	}
+
+	private static String version() {
+		return FabricLoader.getInstance().getModContainer(PolishForests.MOD_ID).orElseThrow().getMetadata().getVersion().getFriendlyString();
+	}
+
+	// Stage 1: making the worlds
+
+	private static void make(ClientGameTestContext context, Path folder) {
+		for (World w : WORLDS) {
+			if (!selected(w.id)) {
+				continue;
+			}
+			Path target = folder.resolve(w.id);
+			if (Files.exists(target.resolve("manifest.json.gz"))) {
+				PolishForests.LOG.info("[old_world] {} is there already, kept", target);
+				continue;
+			}
+			long start = System.nanoTime();
+			Path save;
+			JsonObject manifest;
+			try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(ui -> select(ui, w)).create()) {
+				save = sp.getWorldSave().getSaveDirectory();
+				manifest = fill(context, sp, w);
+			}
+			// Without a manifest, which is written last, a save there is the rest of an interrupted run.
+			delete(target.resolve("save"));
+			copy(save, target.resolve("save"));
+			manifest.addProperty("save_digest", OldWorldManifest.digest(target.resolve("save")));
+			OldWorldManifest.write(target.resolve("manifest.json.gz"), manifest);
+			PolishForests.LOG.info("[old_world] made {} with {} in {} s: {}", target, version(), (System.nanoTime() - start) / 1_000_000_000L,
+					OldWorldManifest.contents(manifest));
+		}
+	}
+
+	private static void select(WorldCreationUiState ui, World w) {
+		ResourceKey<WorldPreset> preset = ResourceKey.create(Registries.WORLD_PRESET, PolishForests.id(w.preset));
+		ui.setName(w.id);
+		ui.setSeed(SEED);
+		ui.setAllowCommands(true);
+		ui.setGenerateStructures(true);
+		ui.setWorldType(ui.getNormalPresetList().stream().filter(e -> e.preset() != null && e.preset().is(preset)).findFirst()
+				.orElseThrow(() -> new AssertionError("Missing world type " + preset.identifier())));
+		if (w.presentDay) {
+			if (!(ui.getSettings().selectedDimensions().overworld() instanceof PolandChunkGenerator gen)) {
+				throw new AssertionError("The preset " + preset.identifier() + " has no Poland generator");
+			}
+			// What the button "Done" of the mod's customize screen does.
+			ui.updateDimensions(PolandPresetEditor.apply(gen.settings().withAgriculture(true)));
+		}
+	}
+
+	/** Stops what changes with time, goes to the forest, builds the board and writes down everything once the area is calm. */
+	private static JsonObject fill(ClientGameTestContext context, TestSingleplayerContext sp, World w) {
+		for (String rule : List.of("advance_time false", "advance_weather false", "random_tick_speed 0", "spawn_mobs false",
+				"mob_griefing false", "fire_spread_radius_around_player 0", "polishforests:boar_rooting false",
+				"polishforests:forest_ambience false")) {
+			sp.getServer().runCommand("gamerule " + rule);
+		}
+		sp.getServer().runCommand("weather clear");
+		sp.getServer().runCommand("gamemode spectator @a");
+		sp.getServer().runCommand("xp set @a 7 levels");
+		// Not the date a new world starts with, so that a lost date shows.
+		SeasonDates.set(sp, SubSeason.MID_SUMMER, 3, "old_world");
+		BlockPos spawn = sp.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().blockPosition());
+		String find = "polishforests find biome " + w.forest;
+		List<Component> found = search(context, sp, spawn, find);
+		Matcher at = COORDINATES.matcher(found.isEmpty() ? "" : found.getLast().getString());
+		if (!at.find()) {
+			throw new AssertionError("/" + find + " found nothing: " + found);
+		}
+		BlockPos place = new BlockPos(Integer.parseInt(at.group(1)), Integer.parseInt(at.group(2)), Integer.parseInt(at.group(3)));
+		ChunkPos center = ChunkPos.containing(place);
+		teleport(sp, center, place.getY() + 60);
+		waitForArea(context, sp, center);
+		calm(context, sp, center, null);
+		OldWorldBoard board = sp.getServer().computeOnServer(s -> OldWorldBoard.build(s.overworld(), center));
+		PolishForests.LOG.info("[old_world] {}: {} in the {} around {}", w.id, board, w.forest, center);
+		teleport(sp, center, board.viewY());
+		sp.getServer().runOnServer(s -> {
+			List<Item> items = BuiltInRegistries.ITEM.stream().filter(i -> BuiltInRegistries.ITEM.getKey(i).getNamespace().equals(PolishForests.MOD_ID)).toList();
+			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+			for (int slot = 0; slot < 36; slot++) {
+				player.getInventory().setItem(slot, new ItemStack(items.get(slot * 7 % items.size())));
+			}
+			player.getInventory().setSelectedSlot(4);
+		});
+		waitForArea(context, sp, center);
+		calm(context, sp, center, board);
+		JsonObject manifest = sp.getServer().computeOnServer(s -> {
+			s.tickRateManager().setFrozen(true);
+			return OldWorldManifest.capture(s, center);
+		});
+		manifest.addProperty("made_with", version());
+		manifest.addProperty("forest", w.forest);
+		manifest.addProperty("place", place.getX() + " " + place.getY() + " " + place.getZ());
+		manifest.addProperty("spawn", spawn.getX() + " " + spawn.getY() + " " + spawn.getZ());
+		manifest.addProperty("find", text(found));
+		manifest.addProperty("here", text(sp.getServer().computeOnServer(s -> messages(s, place, "polishforests here"))));
+		return manifest;
+	}
+
+	private static void teleport(TestSingleplayerContext sp, ChunkPos center, int y) {
+		sp.getServer().runCommand("tp @a " + (center.getMinBlockX() + 8) + " " + y + " " + (center.getMinBlockZ() + 8) + " 0 90");
+	}
+
+	/** Waits until the area and the chunks around it tick and their entities are there. */
+	private static void waitForArea(ClientGameTestContext context, TestSingleplayerContext sp, ChunkPos center) {
+		int r = OldWorldManifest.RADIUS + 1;
+		sp.getServer().waitFor(s -> {
+			ServerLevel level = s.overworld();
+			for (int x = center.x() - r; x <= center.x() + r; x++) {
+				for (int z = center.z() - r; z <= center.z() + r; z++) {
+					long key = ChunkPos.pack(x, z);
+					if (level.getChunkSource().getChunkNow(x, z) == null || !level.getChunkSource().isPositionTicking(key)
+							|| !level.areEntitiesLoaded(key)) {
+						return false;
+					}
+				}
+			}
+			return true;
+		}, AREA_WAIT_TICKS);
+		context.waitTicks(20);
+	}
+
+	/** Waits until the blocks of the area stay the same for three seconds and nothing is scheduled there. */
+	private static void calm(ClientGameTestContext context, TestSingleplayerContext sp, ChunkPos center, OldWorldBoard board) {
+		String last = "";
+		int same = 0;
+		for (int round = 0; round < 120 && same < 3; round++) {
+			context.waitTicks(20);
+			String now = sp.getServer().computeOnServer(s -> OldWorldManifest.blockHash(s.overworld(), center) + " " + scheduled(s.overworld(), center));
+			same = now.equals(last) && now.endsWith(" 0") ? same + 1 : 0;
+			last = now;
+		}
+		if (same < 3) {
+			PolishForests.LOG.warn("[old_world] the area around {} is not calm after two minutes (hash and scheduled ticks: {})", center, last);
+		}
+		if (board != null) {
+			List<String> changed = sp.getServer().computeOnServer(s -> board.changed(s.overworld()));
+			if (!changed.isEmpty()) {
+				throw new AssertionError(changed.size() + " blocks of the board changed by themselves, first: " + changed.getFirst());
+			}
+		}
+	}
+
+	private static int scheduled(ServerLevel level, ChunkPos center) {
+		int n = 0;
+		for (int x = center.x() - OldWorldManifest.RADIUS; x <= center.x() + OldWorldManifest.RADIUS; x++) {
+			for (int z = center.z() - OldWorldManifest.RADIUS; z <= center.z() + OldWorldManifest.RADIUS; z++) {
+				var ticks = level.getChunk(x, z).getTicksForSerialization(level.getGameTime());
+				n += ticks.blocks().size() + ticks.fluids().size();
+			}
+		}
+		return n;
+	}
+
+	// Stage 2: opening them
+
+	private static void open(ClientGameTestContext context, Path folder, Path out) {
+		OldWorldScreens.register();
+		List<Path> worlds;
+		try (Stream<Path> list = Files.list(folder)) {
+			worlds = list.filter(p -> Files.isRegularFile(p.resolve("manifest.json.gz")) && selected(p.getFileName().toString())).sorted().toList();
+		} catch (IOException e) {
+			throw new AssertionError("cannot read " + folder, e);
+		}
+		if (worlds.isEmpty()) {
+			throw new AssertionError("No world made by -PoldWorldMake in " + folder);
+		}
+		StringBuilder report = new StringBuilder();
+		report.append("old worlds of ").append(folder).append(" opened with polishforests ").append(version()).append('\n');
+		List<String> failures = new ArrayList<>();
+		for (Path w : worlds) {
+			String id = w.getFileName().toString();
+			List<String> own = new ArrayList<>();
+			report.append("\n== ").append(id).append(" ==\n");
+			boolean broken = false;
+			try {
+				openWorld(context, w, out, report, own);
+			} catch (AssertionError | RuntimeException e) {
+				PolishForests.LOG.error("[old_world] {} stopped", id, e);
+				own.add("stopped: " + e);
+				broken = context.computeOnClient(mc -> mc.level != null || mc.getSingleplayerServer() != null);
+			}
+			report.append(own.isEmpty() ? "PASS " : "FAIL ").append(id).append('\n');
+			own.forEach(f -> report.append("  FAILURE ").append(f).append('\n'));
+			own.forEach(f -> failures.add(id + ": " + f));
+			write(out.resolve("report.txt"), report + "\n(the run goes on)\n");
+			if (broken) {
+				report.append("the game is still in this world, the rest was not tried\n");
+				break;
+			}
+		}
+		report.append(failures.isEmpty() ? "\nPASS\n" : "\nFAIL\n");
+		write(out.resolve("report.txt"), report.toString());
+		PolishForests.LOG.info("[old_world] report {}\n{}", out.resolve("report.txt"), report);
+		if (!failures.isEmpty()) {
+			throw new AssertionError("old_world: " + failures.size() + " failures, first: " + failures.getFirst());
+		}
+	}
+
+	private static void openWorld(ClientGameTestContext context, Path from, Path out, StringBuilder report, List<String> failures) {
+		String id = from.getFileName().toString();
+		JsonObject old = OldWorldManifest.read(from.resolve("manifest.json.gz"));
+		String digest = OldWorldManifest.digest(from.resolve("save"));
+		if (!digest.equals(old.get("save_digest").getAsString())) {
+			throw new AssertionError("The save of " + from + " is not the one the manifest was written for");
+		}
+		Path save = context.computeOnClient(mc -> mc.getLevelSource().getBaseDir().resolve(id));
+		delete(save);
+		copy(from.resolve("save"), save);
+		Map<Long, String> saved = statuses(save);
+		Map<String, Integer> kinds = new TreeMap<>();
+		saved.values().forEach(s -> kinds.merge(s, 1, Integer::sum));
+		report.append("made with ").append(old.get("made_with").getAsString()).append("; ").append(OldWorldManifest.contents(old))
+				.append("; chunks in the save by status ").append(kinds).append('\n');
+		mods(old, report);
+		OldWorldScreens.listEntry(context, id).forEach(l -> report.append(l).append('\n'));
+		ChunkPos center = new ChunkPos(old.get("chunk_x").getAsInt(), old.get("chunk_z").getAsInt());
+		long log = logSize();
+
+		report.append("first opening (button \"create backup and load\" if asked)\n");
+		OldWorldScreens.Opened first = OldWorldScreens.open(context, id, true);
+		first.lines().forEach(l -> report.append("  ").append(l).append('\n'));
+		try (TestSingleplayerContext sp = first.world()) {
+			waitForArea(context, sp, center);
+			compare(context, sp, center, old, out.resolve(id + "_1.json.gz"), "first opening", report, failures);
+			commands(context, sp, old, report, failures);
+			long profiles = soilProfiles();
+			String chunks = sp.getServer().computeOnServer(s -> newChunks(s.overworld(), center, saved, failures));
+			report.append("  ").append(chunks).append('\n');
+			soils(sp, old, profiles, report, failures);
+			compare(context, sp, center, old, out.resolve(id + "_2.json.gz"), "after new chunks", report, failures);
+		}
+		backup(context, id, !first.choices().isEmpty(), report, failures);
+
+		report.append("second opening (button \"I know what I'm doing\" if asked)\n");
+		OldWorldScreens.Opened second = OldWorldScreens.open(context, id, false);
+		second.lines().forEach(l -> report.append("  ").append(l).append('\n'));
+		try (TestSingleplayerContext sp = second.world()) {
+			waitForArea(context, sp, center);
+			compare(context, sp, center, old, out.resolve(id + "_3.json.gz"), "second opening", report, failures);
+			soils(sp, old, soilProfiles(), report, failures);
+		}
+		if (!first.choices().containsAll(second.choices())) {
+			failures.add("the second opening asks something the first one did not: " + second.choices());
+		}
+		context.waitTicks(20);
+		checkLog(log, report, failures);
+		if (!digest.equals(OldWorldManifest.digest(from.resolve("save")))) {
+			failures.add("the original save changed during the test");
+		}
+	}
+
+	/** Lets the world run for a while, stops it and compares it with the manifest of the older version. */
+	private static void compare(ClientGameTestContext context, TestSingleplayerContext sp, ChunkPos center, JsonObject old, Path file, String when,
+			StringBuilder report, List<String> failures) {
+		sp.getServer().runOnServer(s -> s.tickRateManager().setFrozen(false));
+		context.waitTicks(RUN_TICKS);
+		JsonObject now = sp.getServer().computeOnServer(s -> {
+			s.tickRateManager().setFrozen(true);
+			return OldWorldManifest.capture(s, center);
+		});
+		OldWorldManifest.write(file, now);
+		OldWorldManifest.Result result = OldWorldManifest.compare(old, now);
+		report.append("  comparison, ").append(when).append(":\n").append(result.text("    "));
+		failures.addAll(result.failures(when));
+		sp.getServer().runOnServer(s -> s.tickRateManager().setFrozen(false));
+	}
+
+	private static void mods(JsonObject old, StringBuilder report) {
+		JsonObject before = old.getAsJsonObject("mods");
+		List<String> now = new ArrayList<>();
+		FabricLoader.getInstance().getAllMods().stream().filter(m -> m.getContainingMod().isEmpty()).forEach(m -> {
+			String version = m.getMetadata().getVersion().getFriendlyString();
+			JsonElement was = before.remove(m.getMetadata().getId());
+			if (was == null || !was.getAsString().equals(version)) {
+				now.add(m.getMetadata().getId() + " " + (was == null ? "(new)" : was.getAsString()) + " -> " + version);
+			}
+		});
+		report.append(FabricLoader.getInstance().getAllMods().stream().filter(m -> m.getContainingMod().isEmpty()).count())
+				.append(" mods; other versions than in the old world: ").append(now);
+		if (!before.isEmpty()) {
+			report.append("; missing now: ").append(before.keySet());
+		}
+		report.append('\n');
+	}
+
+	/** {@code here} in the old forest and {@code find biome} from the old spawn, next to the answers of the older version. */
+	private static void commands(ClientGameTestContext context, TestSingleplayerContext sp, JsonObject old, StringBuilder report, List<String> failures) {
+		BlockPos place = position(old.get("place").getAsString());
+		List<Component> here = sp.getServer().computeOnServer(s -> messages(s, place, "polishforests here"));
+		report.append("  /polishforests here: ").append(text(here)).append("\n    the older version: ").append(old.get("here").getAsString()).append('\n');
+		if (here.isEmpty() || !key(here.getFirst()).startsWith("polishforests.command.") || key(here.getFirst()).contains("not_poland")) {
+			failures.add("/polishforests here does not answer: " + text(here));
+		}
+		String find = "polishforests find biome " + old.get("forest").getAsString();
+		List<Component> found = search(context, sp, position(old.get("spawn").getAsString()), find);
+		report.append("  /").append(find).append(": ").append(text(found)).append("\n    the older version: ").append(old.get("find").getAsString()).append('\n');
+		if (found.isEmpty() || !key(found.getLast()).startsWith("polishforests.command.found")) {
+			failures.add("/" + find + " does not find it: " + text(found));
+		}
+	}
+
+	private static BlockPos position(String text) {
+		String[] p = text.split(" ");
+		return new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+	}
+
+	private static String key(Component text) {
+		return text.getContents() instanceof TranslatableContents t ? t.getKey() : "";
+	}
+
+	private static String text(List<Component> messages) {
+		return messages.isEmpty() ? "no message" : String.join(" | ", messages.stream().map(Component::getString).toList());
+	}
+
+	/** The answer of a search, which comes later from another thread. */
+	private static List<Component> search(ClientGameTestContext context, TestSingleplayerContext sp, BlockPos at, String command) {
+		List<Component> messages = sp.getServer().computeOnServer(s -> messages(s, at, command));
+		long start = System.nanoTime();
+		while (messages.size() < 2 && System.nanoTime() - start < FIND_WAIT_NANOS) {
+			context.waitTicks(10);
+		}
+		synchronized (messages) {
+			return List.copyOf(messages);
+		}
+	}
+
+	private static List<Component> messages(MinecraftServer server, BlockPos at, String command) {
+		List<Component> messages = Collections.synchronizedList(new ArrayList<>());
+		server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSource(new CommandSource() {
+			@Override
+			public void sendSystemMessage(Component message) {
+				messages.add(message);
+			}
+
+			@Override
+			public boolean acceptsSuccess() {
+				return true;
+			}
+
+			@Override
+			public boolean acceptsFailure() {
+				return true;
+			}
+
+			@Override
+			public boolean shouldInformAdmins() {
+				return false;
+			}
+		}).withLevel(server.overworld()).withPosition(Vec3.atCenterOf(at)), command);
+		return messages;
+	}
+
+	/**
+	 * Generates two rows of chunks from the old area to six chunks beyond the last saved one (first the saved full ones, then
+	 * the half-generated ones, then new ones) and 3 × 3 chunks far away; also the step of the ground between the last saved
+	 * and the first new chunk (median over the border columns), which shows a wall between the two versions if there is one.
+	 */
+	private static String newChunks(ServerLevel level, ChunkPos center, Map<Long, String> saved, List<String> failures) {
+		Map<String, Integer> counts = new TreeMap<>();
+		int withMod = 0;
+		int empty = 0;
+		long start = System.nanoTime();
+		List<Integer> steps = new ArrayList<>();
+		List<Integer> inside = new ArrayList<>();
+		for (int z = center.z(); z <= center.z() + 1; z++) {
+			int last = center.x();
+			for (long key : saved.keySet()) {
+				ChunkPos p = ChunkPos.unpack(key);
+				last = p.z() == z ? Math.max(last, p.x()) : last;
+			}
+			for (int x = center.x() + OldWorldManifest.RADIUS + 1; x <= last + 6; x++) {
+				String status = saved.getOrDefault(ChunkPos.pack(x, z), "new");
+				LevelChunk chunk = level.getChunk(x, z);
+				counts.merge(status, 1, Integer::sum);
+				withMod += holdsMod(chunk) ? 1 : 0;
+				empty += chunk.getHeight(Heightmap.Types.WORLD_SURFACE, 8, 8) <= level.getMinY() ? 1 : 0;
+				boolean border = !status.equals("minecraft:full") && "minecraft:full".equals(saved.get(ChunkPos.pack(x - 1, z)));
+				for (int i = 0; i < 16; i++) {
+					int west = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, chunk.getPos().getMinBlockX() - 1, chunk.getPos().getMinBlockZ() + i);
+					int east = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ() + i);
+					(border ? steps : inside).add(Math.abs(west - east));
+				}
+			}
+		}
+		int far = 0;
+		for (int x = center.x() + 200; x < center.x() + 203; x++) {
+			for (int z = center.z(); z < center.z() + 3; z++) {
+				LevelChunk chunk = level.getChunk(x, z);
+				far++;
+				empty += chunk.getHeight(Heightmap.Types.WORLD_SURFACE, 8, 8) <= level.getMinY() ? 1 : 0;
+				withMod += holdsMod(chunk) ? 1 : 0;
+			}
+		}
+		if (counts.getOrDefault("new", 0) == 0) {
+			failures.add("no new chunk beside the old ones was tried: " + counts);
+		}
+		if (empty > 0) {
+			failures.add(empty + " chunks without ground");
+		}
+		return String.format(Locale.ROOT, "chunks beside the old area by their status in the save: %s, far away %d; with blocks of the mod %d, without "
+				+ "ground %d; step of the surface at the border to chunks this version finished: median %d, largest %d (between the other chunks %d and %d); %.1f s",
+				counts, far, withMod, empty, median(steps), steps.stream().mapToInt(i -> i).max().orElse(0), median(inside),
+				inside.stream().mapToInt(i -> i).max().orElse(0), (System.nanoTime() - start) / 1e9);
+	}
+
+	private static int median(List<Integer> values) {
+		return values.isEmpty() ? 0 : values.stream().sorted().toList().get(values.size() / 2);
+	}
+
+	private static boolean holdsMod(LevelChunk chunk) {
+		for (LevelChunkSection section : chunk.getSections()) {
+			if (!section.hasOnlyAir() && section.maybeHas(state -> BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(PolishForests.MOD_ID))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The soil profiles laid so far in "Default + Polish Forests", or -1 in a version without that option (1.0). */
+	private static long soilProfiles() {
+		try {
+			return ((LongAdder) Class.forName("pl.polishforests.worldgen.vanilla.VanillaForestWorld").getField("SOIL_PROFILES").get(null)).sum();
+		} catch (ReflectiveOperationException e) {
+			return -1;
+		}
+	}
+
+	/** The option of the soils stays as the old world means it: a world without the field has them off, also in new chunks. */
+	private static void soils(TestSingleplayerContext sp, JsonObject old, long before, StringBuilder report, List<String> failures) {
+		List<String> was = new ArrayList<>();
+		values(old.getAsJsonObject("settings").get("world_gen"), "mod_soils", was);
+		if (!old.getAsJsonObject("settings").get("world_gen").toString().contains("polishforests:vanilla_forests")) {
+			return;
+		}
+		JsonObject settings = sp.getServer().computeOnServer(s -> OldWorldManifest.settings(s));
+		List<String> now = new ArrayList<>();
+		values(settings.get("world_gen"), "mod_soils", now);
+		long laid = soilProfiles() - before;
+		report.append("  soils of the mod: field in the old world ").append(was.isEmpty() ? "missing" : was).append(", now ")
+				.append(now.isEmpty() ? "missing" : now).append(", soil profiles laid in new chunks ").append(laid).append('\n');
+		String expected = was.isEmpty() ? "false" : was.getFirst();
+		if (now.stream().anyMatch(v -> !v.equals(expected)) || expected.equals("false") && laid > 0) {
+			failures.add("the soils of the mod changed: field " + was + " -> " + now + ", profiles laid " + laid);
+		}
+	}
+
+	private static void values(JsonElement json, String key, List<String> out) {
+		if (json instanceof JsonObject o) {
+			o.entrySet().forEach(e -> {
+				if (e.getKey().equals(key)) {
+					out.add(e.getValue().getAsString());
+				}
+				values(e.getValue(), key, out);
+			});
+		} else if (json instanceof JsonArray a) {
+			a.forEach(e -> values(e, key, out));
+		}
+	}
+
+	/** The backup the first button makes lies in the folder {@code backups} of the game. */
+	private static void backup(ClientGameTestContext context, String id, boolean asked, StringBuilder report, List<String> failures) {
+		Path folder = context.computeOnClient(mc -> mc.getLevelSource().getBackupPath());
+		List<String> found = new ArrayList<>();
+		if (Files.isDirectory(folder)) {
+			try (Stream<Path> files = Files.list(folder)) {
+				for (Path f : files.filter(p -> p.getFileName().toString().contains(id)).toList()) {
+					found.add(f.getFileName() + " (" + Files.size(f) / 1024 + " kB)");
+				}
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+		}
+		report.append("  backups made: ").append(found).append('\n');
+		if (asked == found.isEmpty()) {
+			failures.add("asked for a backup: " + asked + ", but backups made: " + found);
+		}
+	}
+
+	// Files
+
+	private static void copy(Path from, Path to) {
+		try (Stream<Path> files = Files.walk(from)) {
+			for (Path f : files.toList()) {
+				Path target = to.resolve(from.relativize(f).toString());
+				if (Files.isDirectory(f)) {
+					Files.createDirectories(target);
+				} else if (!f.getFileName().toString().equals("session.lock")) {
+					Files.copy(f, target);
+				}
+			}
+		} catch (IOException e) {
+			throw new AssertionError("cannot copy " + from + " to " + to, e);
+		}
+	}
+
+	private static void delete(Path folder) {
+		if (!Files.exists(folder)) {
+			return;
+		}
+		try (Stream<Path> files = Files.walk(folder)) {
+			for (Path f : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+				Files.delete(f);
+			}
+		} catch (IOException e) {
+			throw new AssertionError("cannot delete " + folder, e);
+		}
+	}
+
+	/** The status of every chunk in the region files of the overworld. */
+	private static Map<Long, String> statuses(Path save) {
+		Path region = DimensionType.getStorageFolder(Level.OVERWORLD, save).resolve("region");
+		Map<Long, String> out = new HashMap<>();
+		try (RegionFileStorage storage = new RegionFileStorage(new RegionStorageInfo("old_world", Level.OVERWORLD, "chunk"), region, false);
+				Stream<Path> files = Files.list(region)) {
+			for (Path f : files.toList()) {
+				Matcher m = REGION.matcher(f.getFileName().toString());
+				if (!m.matches()) {
+					continue;
+				}
+				for (int i = 0; i < 1024; i++) {
+					ChunkPos pos = new ChunkPos(Integer.parseInt(m.group(1)) * 32 + (i & 31), Integer.parseInt(m.group(2)) * 32 + (i >> 5));
+					CompoundTag tag = storage.read(pos);
+					if (tag != null) {
+						out.put(pos.pack(), tag.getStringOr("Status", "?"));
+					}
+				}
+			}
+		} catch (IOException e) {
+			throw new AssertionError("cannot read the chunks of " + save, e);
+		}
+		return out;
+	}
+
+	private static Path logFile() {
+		return FabricLoader.getInstance().getGameDir().resolve("logs").resolve("latest.log");
+	}
+
+	private static long logSize() {
+		try {
+			return Files.size(logFile());
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** Errors of the mod and messages about unreadable or unknown saved data fail the test; other errors are listed. */
+	private static void checkLog(long from, StringBuilder report, List<String> failures) {
+		String text;
+		try (RandomAccessFile file = new RandomAccessFile(logFile().toFile(), "r")) {
+			byte[] bytes = new byte[(int) (file.length() - from)];
+			file.seek(from);
+			file.readFully(bytes);
+			text = new String(bytes, StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+		Map<String, Integer> errors = new TreeMap<>();
+		int lines = 0;
+		boolean ours = false;
+		for (String line : text.split("\\R")) {
+			lines++;
+			Matcher m = HEADER.matcher(line);
+			String level = m.matches() ? m.group(2) : "";
+			if (m.matches()) {
+				ours = m.group(3).startsWith("(" + PolishForests.MOD_ID + ")");
+			}
+			if (ours && !level.equals("ERROR")) {
+				continue;
+			}
+			if (level.equals("ERROR") || LOST.matcher(line).find()) {
+				boolean lost = LOST.matcher(line).find() || line.contains(PolishForests.MOD_ID);
+				String kind = (lost ? "FAILS " : "other ") + line.substring(Math.min(line.length(), line.indexOf('/') + 1));
+				errors.merge(kind.length() > 400 ? kind.substring(0, 400) : kind, 1, Integer::sum);
+			}
+		}
+		report.append("  log: ").append(lines).append(" lines, errors and messages about lost data: ").append(errors.isEmpty() ? "none" : errors.size() + " kinds").append('\n');
+		errors.forEach((kind, n) -> {
+			report.append("    ").append(n).append(" × ").append(kind).append('\n');
+			if (kind.startsWith("FAILS ")) {
+				failures.add("log: " + n + " × " + kind.substring(6));
+			}
+		});
+	}
+
+	private static void write(Path file, String text) {
+		try {
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, text);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+}
