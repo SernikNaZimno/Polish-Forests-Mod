@@ -42,3 +42,14 @@ python tools/dev/test_plan.py --list                          # sama mapa
     - **otwarcie nową wersją:** `./gradlew runClientGameTest -Pgametest=old_world -PoldWorldOpen=<folder> -PoldWorldBase=<raport przebiegu kontrolnego> -PgametestStall=180`, zawsze na kopii. Raport `build/old_world/report.txt`: każdy ekran po drodze (tytuł, treść, przyciski, po angielsku i po polsku), porównanie bloków, biomów, przedmiotów, bytów, danych chunków, gracza i ustawień przy pierwszym i drugim otwarciu, komendy `here` i `find`, nowe chunki obok starych, błędy w logu. **Każda strata to porażka** (reguły: `docs/00` I.49 RC2-j … RC2-l). Zmiana, którą robi też stara wersja, oraz nowe pola i reguły gry są tylko wypisane; inna odpowiedź komendy ma w raporcie napis `OTHER ANSWER`. Pierwsza linia raportu mówi, jaki kod otworzył światy: wersja, commit oraz liczba bloków i przedmiotów moda (w gotowej paczce mod jest z jara, a commit dotyczy tylko testów).
 
     Z paczką dodaj w każdym przebiegu `-Poptimization -PtreeFelling=fallingtree -PfullPack` i trzymaj osobny komplet światów i raportów; `-Psites=<folder świata>` wybiera świat. Gdy zmieni się samo porównanie, nie trzeba uruchamiać gry: `./gradlew oldWorldCompare -PoldWorldMade=<folder światów> -PoldWorldOpened=<raport otwarcia> -PoldWorldBase=<raport przebiegu kontrolnego>` ocenia zapisane odczyty (`<świat>_1|2|3.json.gz`) i zapisuje `compare.txt` obok nich. Test bez gry: `OldWorldDiffTest`.
+12i. **Gotowa paczka (partia RC2 planu 1.1; `docs/00` I.49 RC2-i):** gametesty z `-Poptimization -PfullPack` mają te same mody co paczka, ale klasy moda biorą z kodu, w trybie deweloperskim. Czy sam plik `.mrpack` się uruchamia, sprawdza osobny przebieg, raz na każdą paczkę dla użytkownika i przed wydaniem:
+
+    ```bash
+    python tools/dev/pack_instance.py <paczka.mrpack> run/pack
+    ./gradlew runClientGameTestPack -Pgametest=ui -PgametestStall=180
+    ./gradlew runClientGameTestPack -Pgametest=old_world -PoldWorldOpen=<folder światów założonych z paczką> -PoldWorldBase=<ich raport przebiegu kontrolnego> -PgametestStall=180
+    ```
+
+    Skrypt układa folder gry tak jak launcher (wszystkie mody paczki, także opcjonalne Nvidium, Distant Horizons i FallingTree, oraz jej konfiguracja). Jary bierze z pamięci Gradle po sumie kontrolnej, bez sieci; plik, którego tam nie ma, jest błędem, bo żaden test z nim nie szedł. Zadanie uruchamia ten folder jak launcher: mod z jara paczki, bez trybu deweloperskiego, z opcjami Javy z pliku wersji Mojanga; dochodzą tylko testy i ich biblioteka. Raporty leżą w `build/` tego checkoutu. `ui` trwa ok. 3,5 min.
+
+    Gra, która znika bez komunikatu (kod wyjścia 0xC0000005 albo 0xC0000374, brak `hs_err_pid*.log`), nie zostawia zrzutu, gdy uruchomił ją Gradle: procesy z Gradle i Git Bash dziedziczą tryb błędów, który wyłącza raportowanie awarii w Windows. Ta sama komenda uruchomiona z flagą `CREATE_DEFAULT_ERROR_MODE` zapisuje zrzut w `%LOCALAPPDATA%\CrashDumps`.
