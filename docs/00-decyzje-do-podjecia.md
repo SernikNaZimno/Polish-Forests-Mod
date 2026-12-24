@@ -2368,3 +2368,16 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **RC1-r (pełny `test` drugi raz):** RC1-l go nie wymagał, ale commit zamykający partię ma mieć pełny zestaw na własnym drzewie, a od nr 1 zmieniły się `build.gradle` i `src/gametest`.
 - **RC1-s (referencje `determinism`):** zostają pliki Q4 (I.39 Q4-h); wyniki RC1 są z nimi identyczne.
 - **RC1-t (lista CP-M3-1):** 25 punktów, z tego 10 najważniejszych w części A, reszta „jeśli starczy czasu”; V11-d6 zakładał ≤ 10.
+
+### I.49 Drobne wybory zlecenia RC2-HG (podpowiedź typu świata, kolejka serwera w testach, stare światy; 2026-12-24; termin CP-M3-1)
+
+Źródło: zlecenie RC2-HG; DP-286 i DP-288 w `docs/04`, R-13 w `docs/07` §2.3, `docs/mapa-testow.md` pkt 12h.
+
+- **RC2-a (podpowiedź typu świata):** nie obiecuje już biomów „jak w zwykłym Minecrafcie”, bo lasy siedliskowe 1.1 zajmują też płaty biomów bez lasu. Z 18 typów lasu wymienione są dwa (łęgi, kosodrzewina), żeby tekst nie był dłuższy niż dotąd.
+- **RC2-b (miejsce opróżnienia kolejki):** tylko pierwszy z trzech zapisów `stopped = true` w `runServer`, czyli zwykłe wyjście z pętli; dwa dalsze są po awarii serwera i zostają bez zmian. Limit 30 s, żeby zadanie, które samo się odnawia, nie zatrzymało przebiegu.
+- **RC2-c (sonda do dowodu czerwone–zielone):** zadania sondy trwają po 20 µs, a nie są puste: 60 000 pustych zadań działający serwer opróżniłby najpewniej w jednym ticku (szacunek, nie pomiar), więc do zamknięcia świata nic by nie zostało. Sonda nie jest w gicie.
+- **RC2-d (stary kod bez zmian):** test trafia do worktree wersji 1.0.0 przez skrypt init Gradle (`tools/dev/old_world.init.gradle`), razem z ukrytym oknem i poprawkami zamykania świata; pliki pod gitem zostają nietknięte. Ten sam skrypt posłuży przy następnych wersjach.
+- **RC2-e (światy poza gitem):** zapisy z wersji 1.0.0 leżą w `build/old_world_made/` (bez paczki i z paczką osobno). Można je zawsze założyć od nowa z tagu, więc nie wchodzą do repozytorium.
+- **RC2-f (oba przyciski):** gdy gra pyta o wejście do świata, pierwsze otwarcie idzie przyciskiem z kopią zapasową, drugie przyciskiem bez kopii, żeby sprawdzić obie drogi gracza.
+- **RC2-g (przebieg kontrolny):** te same światy da się otworzyć tym samym testem także w 1.0.0. Różnica, która wychodzi i tam, jest zwykłym życiem świata, a nie winą nowej wersji.
+- **RC2-h (co nie jest różnicą):** nowe właściwości bloku z wartością domyślną, nowe pola i nowe reguły gry idą tylko do raportu, tak samo pola, które same się zmieniają (`Motion`, `OnGround`, `fall_distance`, czas gry). Każda inna zmiana to porażka testu.
