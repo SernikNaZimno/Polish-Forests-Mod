@@ -109,6 +109,7 @@ MAP = [
     ('src/gametest/java/pl/polishforests/gametest/YoungStandCensus', ['gametest_code', 'stand', 'norms']),
     # Batch RC2 of the 1.1 plan (R-13): worlds of an older version; everything whose names or fields the saves hold.
     ('src/gametest/java/pl/polishforests/gametest/OldWorld', ['gametest_code', 'old_world']),
+    ('src/test/java/pl/polishforests/gametest/OldWorld', ['old_world']),
     ('tools/dev/old_world.init.gradle', ['old_world']),
     ('src/test/resources/registry_snapshot', ['unit', 'blocks', 'old_world']),
     ('src/main/java/pl/polishforests/worldgen/vanilla/W1Options', ['unit', 'generation', 'vanilla_world', 'old_world']),
@@ -172,9 +173,10 @@ TESTS = {
                          ['./gradlew runClientGameTest -Pgametest=slice -Psites=snow_under_trees -Poptimization -PtreeFelling=fallingtree -PfullPack   # Snow Under Trees in winter: snow under the crowns, no mod block turned to snow (step F3, batch P6), about 10 min']),
     'deadwood': (["./gradlew test --tests '*DeadwoodPlanTest*'   # every lying block rests on the ground in the plan (step F2)"],
                  ['./gradlew runClientGameTest -Pgametest=slice -Psites=deadwood   # resting blocks in the world, unsupported 0 (step F2), about 6-10 min']),
-    'old_world': (['./gradlew runClientGameTest -Pgametest=old_world -PoldWorldOpen=<folder of the worlds made with 1.0.0> -PgametestStall=180   # R-13: every screen on the way, 0 lost blocks, biomes, items, entities and settings, twice: build/old_world/report.txt; the worlds come from -PoldWorldMake in a worktree of v1.0.0 with tools/dev/old_world.init.gradle (docs/mapa-testow.md pt 12h)'],
-                  ['./gradlew runClientGameTest -Pgametest=old_world -PoldWorldOpen=<folder of the worlds made with 1.0.0 and the pack> -Poptimization -PtreeFelling=fallingtree -PfullPack -PgametestStall=180   # the same with the whole mod pack, as the players have it']),
-    'pack': ([], ['python tools/dev/pack_instance.py build/distributions/<pack>.mrpack run/pack && ./gradlew runClientGameTestPack -Pgametest=ui -PgametestStall=180   # the finished pack starts and plays: its own jars and configuration, no classes of the checkout (docs/mapa-testow.md pt 12i); before a release also -Pgametest=old_world -PoldWorldOpen=<folder of the worlds made with the pack>']),
+    'old_world': (["./gradlew test --tests '*OldWorldDiffTest*'   # what the comparison of the old worlds calls a loss (R-13)",
+                   './gradlew runClientGameTest -Pgametest=old_world -PoldWorldOpen=<folder of the worlds made with 1.0.0> -PoldWorldBase=<report folder of the same worlds opened by 1.0.0 itself> -PgametestStall=180   # R-13: every screen on the way, 0 lost blocks, biomes, items, entities and settings, twice: build/old_world/report.txt; the worlds come from -PoldWorldMake in a worktree of v1.0.0 with tools/dev/old_world.init.gradle (docs/mapa-testow.md pt 12h)'],
+                  ['./gradlew runClientGameTest -Pgametest=old_world -PoldWorldOpen=<folder of the worlds made with 1.0.0 and the pack> -PoldWorldBase=<their report folder of 1.0.0 with the pack> -Poptimization -PtreeFelling=fallingtree -PfullPack -PgametestStall=180   # the same with the whole mod pack, as the players have it']),
+    'pack': ([], ['python tools/dev/pack_instance.py build/distributions/<pack>.mrpack run/pack && ./gradlew runClientGameTestPack -Pgametest=ui -PgametestStall=180   # the finished pack starts and plays: its own jars and configuration, no classes of the checkout (docs/mapa-testow.md pt 12i); before a release also -Pgametest=old_world -PoldWorldOpen=<folder of the worlds made with the pack> -PoldWorldBase=<their report folder of 1.0.0 with the pack>']),
     'gametest_code': (['./gradlew compileGametestJava   # plus the changed game test itself',
                        "./gradlew test --tests '*PerformanceThresholdsTest*'   # CP-D.5 thresholds on the F7 numbers (step C2)"], []),
 }
