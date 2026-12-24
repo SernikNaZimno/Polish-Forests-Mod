@@ -269,6 +269,19 @@ tasks.register('standPreview', JavaExec) {
 	jvmArgs = ['-Djava.awt.headless=true']
 }
 
+// R-13 (batch RC2 of 1.1): judges the saved captures of the game test old_world again, without the game:
+// ./gradlew oldWorldCompare -PoldWorldMade=<made worlds> -PoldWorldOpened=<report folder of the run that opened them>
+//     [-PoldWorldBase=<report folder of the older version itself>]; writes compare.txt into the second folder.
+tasks.register('oldWorldCompare', JavaExec) {
+	group = 'verification'
+	description = 'Compares the saved captures of -Pgametest=old_world with the manifests of the older version, without the game.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'pl.polishforests.gametest.OldWorldCompare'
+	args = ['oldWorldMade', 'oldWorldOpened', 'oldWorldBase'].collect { project.hasProperty(it) ? file(project.property(it)).absolutePath : '' }
+	// As in the unit tests: the main code has no access to the vanilla registration here.
+	systemProperty 'polishforests.unitTests', 'true'
+}
+
 // Unit tests (docs/BRIEF.md, "Komendy"). Test classes are tagged with JUnit 5 tags:
 //   @Tag("slow") - classes that take more than ~20 s (large terrain areas, golden test, continuity sweeps);
 //   @Tag("cost") - SampleCostTest, CrownTerritoryCostTest (wall-clock measurements without assertions) and
@@ -682,7 +695,9 @@ tasks.register('generateArt', ArtTask) {
 // -PoldWorldMake=<folder> makes three worlds with the code it runs on (for 1.0.0: in its worktree with the init script
 // tools/dev/old_world.init.gradle), -PoldWorldOpen=<folder> opens a copy of each as the world list does, writes down every
 // screen on the way and compares blocks, biomes, items, entities and settings, twice; -Psites=<world folders> picks some;
-// report build/old_world/report.txt)
+// report build/old_world/report.txt. -PoldWorldBase=<folder> with -PoldWorldOpen: the report folder of the run in which the
+// older version opened the same worlds itself; a value it changes in the same way is listed and does not fail. The task
+// oldWorldCompare judges the saved captures of a run again without the game)
 // (tatra: only by name; step TT1, the Tatra complexes of the gameplay preset: the Tatra targets of find, the chunks of the
 // patches of golden_terrain_tatra.txt against the model (top block, rock blocks, highest block below Y 720) and a load of
 // 81 chunks by the granite ridge; numbers only, report build/tatra/report.txt)
@@ -899,13 +914,21 @@ tasks.named('runClientGameTest') {
 	jvmArgs "-Dpolishforests.leaves.out=${layout.buildDirectory.dir('leaves').get().asFile.absolutePath}"
 	// Step G1: the results of -Pgametest=slice -Psites=felling (with -PtreeFelling=fallingtree|treeharvester).
 	jvmArgs "-Dpolishforests.felling.out=${layout.buildDirectory.dir('felling').get().asFile.absolutePath}"
-	// Batch RC2 of 1.1 (R-13): the folder of the worlds of an older version to make or to open, and the report.
-	['oldWorldMake', 'oldWorldOpen'].each { p ->
-		if (project.hasProperty(p)) {
-			jvmArgs "-Dpolishforests.${p}=${file(project.property(p)).absolutePath}"
+	// Batch RC2 of 1.1 (R-13): the folder of the worlds of an older version to make or to open, what they held when the older
+	// version opened them itself, and the report, which names the commit (the version number changes only at a release).
+	if (project.findProperty('gametest')?.toString() == 'old_world') {
+		['oldWorldMake', 'oldWorldOpen', 'oldWorldBase'].each { p ->
+			if (project.hasProperty(p)) {
+				jvmArgs "-Dpolishforests.${p}=${file(project.property(p)).absolutePath}"
+			}
 		}
+		jvmArgs "-Dpolishforests.oldWorld.out=${layout.buildDirectory.dir('old_world').get().asFile.absolutePath}"
+		def commit = providers.exec {
+			workingDir layout.projectDirectory
+			commandLine 'git', 'describe', '--tags', '--always', '--dirty'
+		}.standardOutput.asText.get().trim()
+		jvmArgs "-Dpolishforests.oldWorld.code=${commit}"
 	}
-	jvmArgs "-Dpolishforests.oldWorld.out=${layout.buildDirectory.dir('old_world').get().asFile.absolutePath}"
 	// Step TT1: the report of -Pgametest=tatra (build/tatra/report.txt).
 	jvmArgs "-Dpolishforests.tatra.out=${layout.buildDirectory.dir('tatra').get().asFile.absolutePath}"
 	// Step J1: the slices of -Pgametest=caves.

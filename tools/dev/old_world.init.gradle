@@ -7,7 +7,9 @@
 //       runClientGameTest -Pgametest=old_world -PoldWorldMake=<folder> -PgametestStall=180
 //
 // With the mod pack add -Poptimization -PtreeFelling=fallingtree -PfullPack. -PoldWorldOpen=<folder> instead of
-// -PoldWorldMake opens the made worlds in the older version itself (the baseline: which screens and changes are not new).
+// -PoldWorldMake opens the made worlds in the older version itself. That run is the baseline: it shows which screens and
+// changes are not new, and its report folder (build/old_world of that worktree) goes to -PoldWorldBase of the run that
+// opens the worlds in this version. A value the older version changes in its own world does not fail the baseline run.
 // The added files lie in build/old_world_test of that worktree (ignored by git); delete the folder afterwards.
 def script = gradle.startParameter.initScripts.find { it.name == 'old_world.init.gradle' }
 def tests = new File(script.canonicalFile.parentFile.parentFile.parentFile, 'src/gametest/java')
@@ -52,6 +54,12 @@ gradle.rootProject { project ->
 				}
 			}
 			jvmArgs "-Dpolishforests.oldWorld.out=${project.layout.buildDirectory.dir('old_world').get().asFile.absolutePath}"
+			jvmArgs '-Dpolishforests.oldWorld.olderVersion=true'
+			def commit = project.providers.exec {
+				workingDir project.projectDir
+				commandLine 'git', 'describe', '--tags', '--always', '--dirty'
+			}.standardOutput.asText.get().trim()
+			jvmArgs "-Dpolishforests.oldWorld.code=${commit}"
 		}
 	}
 }

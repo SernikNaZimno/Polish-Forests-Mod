@@ -27,6 +27,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -67,8 +68,8 @@ import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
  * <p>{@code -PoldWorldOpen=<folder>} opens a copy of each world as the button of the world list does and writes down
  * every screen on the way ({@link OldWorldScreens}). Then it checks:
  * <ol>
- * <li>no block, biome cell, item, entity, chunk attachment, player field or setting is missing or different (a new block
- * property with its default value, a new game rule and new fields are only reported);</li>
+ * <li>no block, biome cell, item, entity, chunk attachment, player field or setting is missing or different
+ * ({@link OldWorldDiff}; a new block property with its default value, a new game rule and new fields are only reported);</li>
  * <li>{@code /polishforests here} and {@code /polishforests find biome} answer;</li>
  * <li>chunks beside the old ones (saved half-generated and not at all) and far from them generate;</li>
  * <li>an old "Default + Polish Forests" keeps the soils of the mod off (a missing field means the older behavior);</li>
@@ -76,7 +77,11 @@ import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
  * <li>after saving, a second opening shows the same world with the same screens or fewer.</li>
  * </ol>
  * The first opening presses "create backup and load", the second one "I know what I'm doing", so both buttons are tried.
- * Report {@code build/old_world/report.txt} with what each opened world holds next to it; any difference fails the run.
+ * Report {@code build/old_world/report.txt} with what each opened world holds next to it; any loss fails the run.
+ *
+ * <p>The older version changes a few values of its own world too. To tell them apart, let it open the worlds first (the same
+ * property with the init script: the baseline run, in which such changes do not fail) and give the folder of that report
+ * here: {@code -PoldWorldBase=<folder>}. The first line of a report names the code that opened the worlds.
  */
 public final class OldWorldClientGameTest implements FabricClientGameTest {
 	private static final String SEED = "20261104";
@@ -97,6 +102,11 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			+ "|Exception stopping the server");
 	private static final Pattern HEADER = Pattern.compile("^\\[[0-9:.]+] \\[(.*)/([A-Z]+)] (.*)$");
 
+	/** The code that runs the test ({@code git describe}); the version number of the mod changes only at a release. */
+	private static final String CODE = System.getProperty("polishforests.oldWorld.code", "unknown");
+	/** Set by the init script: this is the older version itself, its run is the baseline. */
+	private static final boolean OLDER_VERSION = Boolean.getBoolean("polishforests.oldWorld.olderVersion");
+
 	/** A world: its folder, the world type, the present-day mode and the forest the board stands in. */
 	private record World(String id, String preset, boolean presentDay, String forest) {
 	}
@@ -112,6 +122,7 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		}
 		String make = System.getProperty("polishforests.oldWorldMake", "");
 		String open = System.getProperty("polishforests.oldWorldOpen", "");
+		String base = System.getProperty("polishforests.oldWorldBase", "");
 		if (make.isBlank() == open.isBlank()) {
 			throw new AssertionError("old_world needs -PoldWorldMake=<folder> or -PoldWorldOpen=<folder>, one of the two");
 		}
@@ -124,7 +135,8 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			if (open.isBlank()) {
 				make(context, Path.of(make));
 			} else {
-				open(context, Path.of(open), Path.of(System.getProperty("polishforests.oldWorld.out", "build/old_world")));
+				open(context, Path.of(open), base.isBlank() ? null : Path.of(base),
+						Path.of(System.getProperty("polishforests.oldWorld.out", "build/old_world")));
 			}
 		} finally {
 			context.runOnClient(mc -> mc.options.syncWrites = sync);
@@ -138,6 +150,16 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 
 	private static String version() {
 		return FabricLoader.getInstance().getModContainer(PolishForests.MOD_ID).orElseThrow().getMetadata().getVersion().getFriendlyString();
+	}
+
+	/** The code that runs: the version number, the commit and how many blocks and items of the mod it has. */
+	private static String code() {
+		return "polishforests " + version() + ", code " + CODE + " with " + ofTheMod(BuiltInRegistries.BLOCK) + " blocks and "
+				+ ofTheMod(BuiltInRegistries.ITEM) + " items of the mod";
+	}
+
+	private static long ofTheMod(Registry<?> registry) {
+		return registry.keySet().stream().filter(id -> id.getNamespace().equals(PolishForests.MOD_ID)).count();
 	}
 
 	// Stage 1: making the worlds
@@ -164,8 +186,8 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			copy(save, target.resolve("save"));
 			manifest.addProperty("save_digest", OldWorldManifest.digest(target.resolve("save")));
 			OldWorldManifest.write(target.resolve("manifest.json.gz"), manifest);
-			PolishForests.LOG.info("[old_world] made {} with {} in {} s: {}", target, version(), (System.nanoTime() - start) / 1_000_000_000L,
-					OldWorldManifest.contents(manifest));
+			PolishForests.LOG.info("[old_world] made {} with {} in {} s: {}", target, code(), (System.nanoTime() - start) / 1_000_000_000L,
+					OldWorldDiff.contents(manifest));
 		}
 	}
 
@@ -209,7 +231,7 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		ChunkPos center = ChunkPos.containing(place);
 		teleport(sp, center, place.getY() + 60);
 		waitForArea(context, sp, center);
-		calm(context, sp, center, null);
+		calm(context, sp, center, "before the board");
 		OldWorldBoard board = sp.getServer().computeOnServer(s -> OldWorldBoard.build(s.overworld(), center));
 		PolishForests.LOG.info("[old_world] {}: {} in the {} around {}", w.id, board, w.forest, center);
 		teleport(sp, center, board.viewY());
@@ -222,12 +244,18 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			player.getInventory().setSelectedSlot(4);
 		});
 		waitForArea(context, sp, center);
-		calm(context, sp, center, board);
+		String restless = calm(context, sp, center, "with the board");
+		List<String> changed = sp.getServer().computeOnServer(s -> board.changed(s.overworld()));
+		if (!changed.isEmpty()) {
+			throw new AssertionError(changed.size() + " blocks of the board changed by themselves, first: " + changed.getFirst());
+		}
 		JsonObject manifest = sp.getServer().computeOnServer(s -> {
 			s.tickRateManager().setFrozen(true);
 			return OldWorldManifest.capture(s, center);
 		});
 		manifest.addProperty("made_with", version());
+		manifest.addProperty("made_code", CODE);
+		manifest.addProperty("saved_calm", restless.isEmpty() ? "yes" : "no, " + restless);
 		manifest.addProperty("forest", w.forest);
 		manifest.addProperty("place", place.getX() + " " + place.getY() + " " + place.getZ());
 		manifest.addProperty("spawn", spawn.getX() + " " + spawn.getY() + " " + spawn.getZ());
@@ -259,41 +287,50 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		context.waitTicks(20);
 	}
 
-	/** Waits until the blocks of the area stay the same for three seconds and nothing is scheduled there. */
-	private static void calm(ClientGameTestContext context, TestSingleplayerContext sp, ChunkPos center, OldWorldBoard board) {
+	/**
+	 * Waits until the blocks of the area stay the same for three seconds and nothing is scheduled there. An area that is still
+	 * restless before the board stands does no harm (the wait with the board decides what the save and its manifest hold).
+	 *
+	 * @return empty when the area is calm, otherwise what is still going on there
+	 */
+	private static String calm(ClientGameTestContext context, TestSingleplayerContext sp, ChunkPos center, String when) {
 		String last = "";
+		Map<String, Integer> waiting = Map.of();
 		int same = 0;
+		int changes = 0;
 		for (int round = 0; round < 120 && same < 3; round++) {
 			context.waitTicks(20);
-			String now = sp.getServer().computeOnServer(s -> OldWorldManifest.blockHash(s.overworld(), center) + " " + scheduled(s.overworld(), center));
-			same = now.equals(last) && now.endsWith(" 0") ? same + 1 : 0;
+			String now = sp.getServer().computeOnServer(s -> OldWorldManifest.blockHash(s.overworld(), center));
+			waiting = sp.getServer().computeOnServer(s -> scheduled(s.overworld(), center));
+			changes += now.equals(last) ? 0 : 1;
+			same = now.equals(last) && waiting.isEmpty() ? same + 1 : 0;
 			last = now;
 		}
-		if (same < 3) {
-			PolishForests.LOG.warn("[old_world] the area around {} is not calm after two minutes (hash and scheduled ticks: {})", center, last);
+		if (same >= 3) {
+			return "";
 		}
-		if (board != null) {
-			List<String> changed = sp.getServer().computeOnServer(s -> board.changed(s.overworld()));
-			if (!changed.isEmpty()) {
-				throw new AssertionError(changed.size() + " blocks of the board changed by themselves, first: " + changed.getFirst());
-			}
-		}
+		// The first round always counts as a change.
+		String restless = "blocks changed in " + (changes - 1) + " of 120 seconds, still scheduled: " + waiting;
+		PolishForests.LOG.warn("[old_world] {}: the area around {} is not calm after two minutes ({})", when, center, restless);
+		return restless;
 	}
 
-	private static int scheduled(ServerLevel level, ChunkPos center) {
-		int n = 0;
+	/** The scheduled ticks of the area by block or fluid. */
+	private static Map<String, Integer> scheduled(ServerLevel level, ChunkPos center) {
+		Map<String, Integer> out = new TreeMap<>();
 		for (int x = center.x() - OldWorldManifest.RADIUS; x <= center.x() + OldWorldManifest.RADIUS; x++) {
 			for (int z = center.z() - OldWorldManifest.RADIUS; z <= center.z() + OldWorldManifest.RADIUS; z++) {
 				var ticks = level.getChunk(x, z).getTicksForSerialization(level.getGameTime());
-				n += ticks.blocks().size() + ticks.fluids().size();
+				ticks.blocks().forEach(t -> out.merge("block " + BuiltInRegistries.BLOCK.getKey(t.type()), 1, Integer::sum));
+				ticks.fluids().forEach(t -> out.merge("fluid " + BuiltInRegistries.FLUID.getKey(t.type()), 1, Integer::sum));
 			}
 		}
-		return n;
+		return out;
 	}
 
 	// Stage 2: opening them
 
-	private static void open(ClientGameTestContext context, Path folder, Path out) {
+	private static void open(ClientGameTestContext context, Path folder, Path base, Path out) {
 		OldWorldScreens.register();
 		List<Path> worlds;
 		try (Stream<Path> list = Files.list(folder)) {
@@ -305,7 +342,10 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			throw new AssertionError("No world made by -PoldWorldMake in " + folder);
 		}
 		StringBuilder report = new StringBuilder();
-		report.append("old worlds of ").append(folder).append(" opened with polishforests ").append(version()).append('\n');
+		report.append("old worlds of ").append(folder).append(", opened by ").append(code()).append('\n');
+		report.append(OLDER_VERSION ? "this is the older version itself (the baseline): the values it changes in its own world do not fail"
+				: base != null ? "baseline, the same worlds opened by the older version itself: " + base
+				: "no baseline (-PoldWorldBase): a value the older version changes in its own world too counts as a loss").append('\n');
 		List<String> failures = new ArrayList<>();
 		for (Path w : worlds) {
 			String id = w.getFileName().toString();
@@ -313,7 +353,7 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			report.append("\n== ").append(id).append(" ==\n");
 			boolean broken = false;
 			try {
-				openWorld(context, w, out, report, own);
+				openWorld(context, w, base, out, report, own);
 			} catch (AssertionError | RuntimeException e) {
 				PolishForests.LOG.error("[old_world] {} stopped", id, e);
 				own.add("stopped: " + e);
@@ -336,12 +376,17 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		}
 	}
 
-	private static void openWorld(ClientGameTestContext context, Path from, Path out, StringBuilder report, List<String> failures) {
+	private static void openWorld(ClientGameTestContext context, Path from, Path base, Path out, StringBuilder report, List<String> failures) {
 		String id = from.getFileName().toString();
 		JsonObject old = OldWorldManifest.read(from.resolve("manifest.json.gz"));
 		String digest = OldWorldManifest.digest(from.resolve("save"));
 		if (!digest.equals(old.get("save_digest").getAsString())) {
 			throw new AssertionError("The save of " + from + " is not the one the manifest was written for");
+		}
+		for (int i = 1; base != null && i <= 3; i++) {
+			if (!Files.isRegularFile(base.resolve(id + "_" + i + ".json.gz"))) {
+				throw new AssertionError("The baseline " + base + " has no " + id + "_" + i + ".json.gz");
+			}
 		}
 		Path save = context.computeOnClient(mc -> mc.getLevelSource().getBaseDir().resolve(id));
 		delete(save);
@@ -349,8 +394,11 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		Map<Long, String> saved = statuses(save);
 		Map<String, Integer> kinds = new TreeMap<>();
 		saved.values().forEach(s -> kinds.merge(s, 1, Integer::sum));
-		report.append("made with ").append(old.get("made_with").getAsString()).append("; ").append(OldWorldManifest.contents(old))
-				.append("; chunks in the save by status ").append(kinds).append('\n');
+		report.append("made with ").append(old.get("made_with").getAsString());
+		if (old.has("made_code")) {
+			report.append(" (code ").append(old.get("made_code").getAsString()).append("), calm when it was saved: ").append(old.get("saved_calm").getAsString());
+		}
+		report.append("; ").append(OldWorldDiff.contents(old)).append("; chunks in the save by status ").append(kinds).append('\n');
 		mods(old, report);
 		OldWorldScreens.listEntry(context, id).forEach(l -> report.append(l).append('\n'));
 		ChunkPos center = new ChunkPos(old.get("chunk_x").getAsInt(), old.get("chunk_z").getAsInt());
@@ -361,13 +409,13 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		first.lines().forEach(l -> report.append("  ").append(l).append('\n'));
 		try (TestSingleplayerContext sp = first.world()) {
 			waitForArea(context, sp, center);
-			compare(context, sp, center, old, out.resolve(id + "_1.json.gz"), "first opening", report, failures);
+			compare(context, sp, center, old, base, out, id + "_1.json.gz", "first opening", report, failures);
 			commands(context, sp, old, report, failures);
 			long profiles = soilProfiles();
 			String chunks = sp.getServer().computeOnServer(s -> newChunks(s.overworld(), center, saved, failures));
 			report.append("  ").append(chunks).append('\n');
 			soils(sp, old, profiles, report, failures);
-			compare(context, sp, center, old, out.resolve(id + "_2.json.gz"), "after new chunks", report, failures);
+			compare(context, sp, center, old, base, out, id + "_2.json.gz", "after new chunks", report, failures);
 		}
 		backup(context, id, !first.choices().isEmpty(), report, failures);
 
@@ -376,7 +424,7 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		second.lines().forEach(l -> report.append("  ").append(l).append('\n'));
 		try (TestSingleplayerContext sp = second.world()) {
 			waitForArea(context, sp, center);
-			compare(context, sp, center, old, out.resolve(id + "_3.json.gz"), "second opening", report, failures);
+			compare(context, sp, center, old, base, out, id + "_3.json.gz", "second opening", report, failures);
 			soils(sp, old, soilProfiles(), report, failures);
 		}
 		if (!first.choices().containsAll(second.choices())) {
@@ -390,16 +438,16 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Lets the world run for a while, stops it and compares it with the manifest of the older version. */
-	private static void compare(ClientGameTestContext context, TestSingleplayerContext sp, ChunkPos center, JsonObject old, Path file, String when,
-			StringBuilder report, List<String> failures) {
+	private static void compare(ClientGameTestContext context, TestSingleplayerContext sp, ChunkPos center, JsonObject old, Path base, Path out,
+			String file, String when, StringBuilder report, List<String> failures) {
 		sp.getServer().runOnServer(s -> s.tickRateManager().setFrozen(false));
 		context.waitTicks(RUN_TICKS);
 		JsonObject now = sp.getServer().computeOnServer(s -> {
 			s.tickRateManager().setFrozen(true);
 			return OldWorldManifest.capture(s, center);
 		});
-		OldWorldManifest.write(file, now);
-		OldWorldManifest.Result result = OldWorldManifest.compare(old, now);
+		OldWorldManifest.write(out.resolve(file), now);
+		OldWorldDiff.Result result = OldWorldDiff.compare(old, now, OLDER_VERSION ? now : base == null ? null : OldWorldManifest.read(base.resolve(file)));
 		report.append("  comparison, ").append(when).append(":\n").append(result.text("    "));
 		failures.addAll(result.failures(when));
 		sp.getServer().runOnServer(s -> s.tickRateManager().setFrozen(false));
@@ -427,16 +475,22 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 	private static void commands(ClientGameTestContext context, TestSingleplayerContext sp, JsonObject old, StringBuilder report, List<String> failures) {
 		BlockPos place = position(old.get("place").getAsString());
 		List<Component> here = sp.getServer().computeOnServer(s -> messages(s, place, "polishforests here"));
-		report.append("  /polishforests here: ").append(text(here)).append("\n    the older version: ").append(old.get("here").getAsString()).append('\n');
+		answer("polishforests here", text(here), old.get("here").getAsString(), report);
 		if (here.isEmpty() || !key(here.getFirst()).startsWith("polishforests.command.") || key(here.getFirst()).contains("not_poland")) {
 			failures.add("/polishforests here does not answer: " + text(here));
 		}
 		String find = "polishforests find biome " + old.get("forest").getAsString();
 		List<Component> found = search(context, sp, position(old.get("spawn").getAsString()), find);
-		report.append("  /").append(find).append(": ").append(text(found)).append("\n    the older version: ").append(old.get("find").getAsString()).append('\n');
+		answer(find, text(found), old.get("find").getAsString(), report);
 		if (found.isEmpty() || !key(found.getLast()).startsWith("polishforests.command.found")) {
 			failures.add("/" + find + " does not find it: " + text(found));
 		}
+	}
+
+	/** Another answer than in the older version is no loss (a newer version may know more forests and trees), so only reported. */
+	private static void answer(String command, String now, String older, StringBuilder report) {
+		report.append("  /").append(command).append(": ").append(now).append('\n');
+		report.append(now.equals(older) ? "    the older version answered the same" : "    OTHER ANSWER than the older version: " + older).append('\n');
 	}
 
 	private static BlockPos position(String text) {
