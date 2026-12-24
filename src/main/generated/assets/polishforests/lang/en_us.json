@@ -508,7 +508,7 @@
   "gamerule.polishforests.forest_ambience": "Forest sounds of Polish Forests (birds, owls, frogs)",
   "gamerule.polishforests.forest_fauna": "Spawn forest animals of Polish Forests",
   "generator.polishforests.default_polish_forests": "Default + Polish Forests",
-  "generator.polishforests.default_polish_forests.info": "The vanilla terrain, caves, structures and biomes, but the vanilla forests, taigas and swamps are replaced by the forests of Polish Forests: oak-hornbeam, beech, mixed and pine forests, montane spruce and beech forests, alder carrs.",
+  "generator.polishforests.default_polish_forests.info": "The vanilla terrain, caves and structures, but in every biome the trees of Polish Forests replace the vanilla ones: 18 forest types, among them floodplain forests and dwarf pine scrub. The mod's soils can be turned off in Customize.",
   "generator.polishforests.poland": "Poland (1:1 Scale)",
   "generator.polishforests.poland_gameplay": "Poland (Gameplay Scale)",
   "item.polishforests.ash_boat": "Ash Boat",

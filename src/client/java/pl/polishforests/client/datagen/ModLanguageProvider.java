@@ -440,9 +440,9 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("generator.polishforests.poland_gameplay", "Poland (Gameplay Scale)");
 		// Step W1: the world type "Default + Polish Forests" and its hint under the world type button.
 		b.add("generator.polishforests.default_polish_forests", "Default + Polish Forests");
-		b.add("generator.polishforests.default_polish_forests.info", "The vanilla terrain, caves, structures and biomes, "
-				+ "but the vanilla forests, taigas and swamps are replaced by the forests of Polish Forests: oak-hornbeam, "
-				+ "beech, mixed and pine forests, montane spruce and beech forests, alder carrs.");
+		b.add("generator.polishforests.default_polish_forests.info", "The vanilla terrain, caves and structures, but in every "
+				+ "biome the trees of Polish Forests replace the vanilla ones: 18 forest types, among them floodplain forests and "
+				+ "dwarf pine scrub. The mod's soils can be turned off in Customize.");
 		b.add("polishforests.options.title", "Poland World Customization");
 		b.add("polishforests.options.scale", "Scale");
 		b.add("polishforests.options.scale.realistic", "Real (1:1)");
@@ -619,9 +619,9 @@ abstract class ModLanguageProvider extends FabricLanguageProvider {
 		b.add("generator.polishforests.poland", "Polska (skala 1:1)");
 		b.add("generator.polishforests.poland_gameplay", "Polska (skala rozgrywki)");
 		b.add("generator.polishforests.default_polish_forests", "Domyślny + polskie lasy");
-		b.add("generator.polishforests.default_polish_forests.info", "Teren, jaskinie, budowle i biomy jak w zwykłym "
-				+ "Minecrafcie, ale zwykłe lasy, tajgi i bagna zastępują lasy Polish Forests: grądy, buczyny, lasy "
-				+ "mieszane i bory, górskie świerczyny i buczyny, olsy.");
+		b.add("generator.polishforests.default_polish_forests.info", "Teren, jaskinie i budowle jak w zwykłym Minecrafcie, ale "
+				+ "zamiast zwykłych drzew wszędzie rosną drzewa Polish Forests: 18 typów lasu, także łęgi i kosodrzewina. Gleby "
+				+ "moda wyłączysz w „Dostosuj”.");
 		b.add("polishforests.options.title", "Opcje generowania: Polska");
 		b.add("polishforests.options.scale", "Skala");
 		b.add("polishforests.options.scale.realistic", "Rzeczywista (1:1)");
