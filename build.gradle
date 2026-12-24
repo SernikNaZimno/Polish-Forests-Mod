@@ -981,3 +981,62 @@ tasks.named('runClientGameTest') {
 		jvmArgs "-XX:StartFlightRecording=filename=${layout.buildDirectory.file('profile.jfr').get().asFile.absolutePath},settings=profile"
 	}
 }
+
+// Batch RC2 of 1.1: a game test in the finished pack, as the players have it. tools/dev/pack_instance.py puts a .mrpack into
+// a game folder as a launcher does; this task starts that folder (-PpackDir, default run/pack) in the production setup of
+// Fabric: the mod is the jar of the pack, not the classes of this checkout, and there is no development mode. Only the
+// game tests and their library are added. Every option of runClientGameTest that a test reads works here too, for example
+//   python tools/dev/pack_instance.py <pack.mrpack> run/pack
+//   ./gradlew runClientGameTestPack -Pgametest=ui -PgametestStall=180
+// -PpackMemory=<size> sets the memory of the game (default 4G).
+configurations {
+	packTestMods {
+		transitive = false
+	}
+}
+
+dependencies {
+	packTestMods fabricApi.module('fabric-client-gametest-api-v1', project.fabric_api_version)
+}
+
+tasks.register('gametestJar', Jar) {
+	description = 'The game tests as a mod jar, for runClientGameTestPack'
+	archiveClassifier = 'gametest'
+	// Not build/libs: tools/build_mrpack.py puts the newest jar of that folder into the pack.
+	destinationDirectory = layout.buildDirectory.dir('pack-test')
+	from sourceSets.gametest.output
+}
+
+abstract class PackGameTestTask extends net.fabricmc.loom.task.prod.ClientProductionRunTask {
+	@Input
+	abstract Property<Boolean> getSilent()
+
+	@Override
+	protected void configureCommand(ExecSpec exec) {
+		super.configureCommand(exec)
+		if (getSilent().get()) {
+			exec.environment('ALSOFT_DRIVERS', 'null')
+		}
+	}
+}
+
+tasks.register('runClientGameTestPack', PackGameTestTask) {
+	group = 'verification'
+	description = 'Runs a game test in a finished pack (tools/dev/pack_instance.py), started as a launcher does it'
+	// Outside build/, where Gradle would delete a folder it did not make itself.
+	def instance = file(project.findProperty('packDir') ?: 'run/pack')
+	runDir = instance
+	// Loom adds the jar of this checkout; the pack has its own in mods/.
+	mods.setFrom(tasks.named('gametestJar'), configurations.packTestMods)
+	def options = tasks.named('runClientGameTest').get().jvmArgs
+			.findAll { it.startsWith('-Dpolishforests.') || it.startsWith('-Dfabric.client.gametest') }
+	jvmArgs.addAll(options)
+	jvmArgs.add("-Xmx${project.findProperty('packMemory') ?: '4G'}")
+	silent = options.contains('-Dpolishforests.gametest.window=hidden')
+	outputs.upToDateWhen { false }
+	doFirst {
+		if (!new File(instance, 'pack_instance.json').exists()) {
+			throw new GradleException("No pack in ${instance}: python tools/dev/pack_instance.py <pack.mrpack> ${instance}")
+		}
+	}
+}
