@@ -22,19 +22,19 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  *
  * <p>The block state does not hold the neighbors (no new properties of the frozen trunk blocks, PW-11), so the shape reads
  * the six around it. It does so only in a {@link Level} (the server's and the client's worlds: the crosshair, entity
- * movement): the state cache of vanilla computes the occlusion, the light, the face support, the solidity of the heightmaps
- * and the full-block flags once per state with an empty block getter, and world generation runs in regions of chunks;
- * those keep the prism of {@link TrunkBlock#shape} exactly as before (default choice P1-g), so light, heightmaps and the
- * generated world do not change. A neighbor in a chunk that is not loaded counts as air.
+ * movement): the state cache of vanilla computes the light, the face support, the solidity of the heightmaps and the
+ * full-block flags once per state with an empty block getter, and world generation runs in regions of chunks; those keep
+ * the prism of {@link TrunkBlock#shape} exactly as before (default choice P1-g), so light, heightmaps and the generated
+ * world do not change. A neighbor in a chunk that is not loaded counts as air.
  *
  * <p>Collision: as the outline, except the twigs: a part of radius 1 that is not upright (a horizontal arm of 2 × 2 px
  * among the leaves) does not collide, as vanilla's thin plants, so a player is not stopped by it; upright stems of radius
  * 1 (the pole stage, a stem of a shrub) collide (default choice P1-h). One can stand on every branch of radius 2 and more.
  *
  * <p>Lying trunks (step H1 of version 1.1, docs/07 §2.3; remark of the review of F2): a horizontal thin trunk that lies
- * on the ground ({@link #restingDrop}: ground right below it, and its chain of horizontal blocks ends without hanging from an
- * upright stem) rests on the bottom of its block, {@code 8 - r} px lower than a branch, so a fallen log of radius r
- * touches the ground instead of floating over it. Nothing in the world changes (same blocks and states).
+ * on the ground ({@link #restingDrop}: ground right below it, and its chain of horizontal blocks ends without hanging from a
+ * stem that goes on below) rests on the bottom of its block, {@code 8 - r} px lower than a branch, so a fallen log of
+ * radius r touches the ground instead of floating over it. Nothing in the world changes (same blocks and states).
  *
  * <p>Cost: the shapes are a pure function of the {@link TrunkJoints#key}; those of a key are built once and kept in a
  * direct-mapped table of {@value #CACHE_SIZE} entries, so a lookup reads the neighbor states and allocates nothing for a
@@ -92,12 +92,13 @@ public final class TrunkShapes {
 	 * Step H1 of version 1.1: how many px a horizontal thin trunk is drawn and shaped lower because it lies on the ground (8
 	 * - r, so it rests on the bottom of its block), or 0. It lies when it is a horizontal segment of a block that
 	 * {@link TrunkBlock#liesOnGround()}, there is ground right below it ({@link #ground}) and its chain towards the parent
-	 * does not hang from an upright stem: following the parents through horizontal trunks with ground under each, the chain
-	 * ends at a block that is no trunk (the end of a log, a broken top, a lying full log), at two blocks pointing at each
-	 * other (the base of a fallen log and its root stub, the collar of a windthrow), or after {@value #MAX_CHAIN} blocks;
-	 * an upright trunk or full log, a horizontal trunk without ground under it or a flare or root on the way keep the branch
-	 * where it is drawn in a crown. A neighbor in a chunk that is not loaded ends the chain. Reads only the world, so the
-	 * server, the client and the model agree.
+	 * does not hang: following the parents through horizontal trunks with ground under each, the chain ends at a block that
+	 * is no trunk (the end of a log, a broken top, a lying full log), at an upright trunk or full log that stands on the
+	 * ground itself (a post and its rails, the base of a creeping shrub), at two blocks pointing at each other (the base of a
+	 * fallen log and its root stub, the collar of a windthrow), or after {@value #MAX_CHAIN} blocks; an upright stem that
+	 * goes on below, a horizontal trunk without ground under it or a flare or root on the way keep the branch where it is
+	 * drawn in a crown. A neighbor in a chunk that is not loaded ends the chain. Reads only the world, so the server, the
+	 * client and the model agree.
 	 */
 	public static int restingDrop(BlockGetter level, BlockPos pos, BlockState state) {
 		return restingDrop(level, pos, state, pos);
@@ -107,7 +108,9 @@ public final class TrunkShapes {
 	 * {@link #restingDrop} for the block at {@code pos}, where the walk is bounded by the section of {@code anchor} (the
 	 * block being meshed or shaped): it stops, taking the log as resting, when the next block leaves the section grown by one
 	 * block. The chunk-meshing views read only the section grown by 2 blocks (Sodium; vanilla 16), and anything beyond reads
-	 * as air there, so the rule must not look further for the server, the client and the model to agree.
+	 * as air there, so the rule must not look further for the server, the client and the model to agree. A branch over ground
+	 * whose stem stands more than a block past the border of the section therefore lies: at that border the two halves of a
+	 * joint may differ in height, and each draws its end ({@link TrunkJoints}, DP-242 of docs/04).
 	 */
 	static int restingDrop(BlockGetter level, BlockPos pos, BlockState state, BlockPos anchor) {
 		if (!overGround(level, pos, state)) {
@@ -131,15 +134,16 @@ public final class TrunkShapes {
 				return drop;
 			}
 			BlockState s = level.getBlockState(at);
-			if (!(s.getBlock() instanceof TrunkBlock)) {
-				// The end of the chain, unless it is an upright full log (a thick stem the branch grows from).
-				return s.hasProperty(RotatedPillarBlock.AXIS) && s.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y ? 0 : drop;
+			boolean grounded = ground(level.getBlockState(below.setWithOffset(at, Direction.DOWN)));
+			if (!(s.getBlock() instanceof TrunkBlock trunk)) {
+				// The end of the chain, unless it is an upright full log (a thick stem the branch grows from) that goes on below.
+				return grounded || !s.hasProperty(RotatedPillarBlock.AXIS) || s.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y ? drop : 0;
 			}
-			Direction next = s.getValue(TrunkBlock.PARENT);
-			if (!lies(s) || !ground(level.getBlockState(below.setWithOffset(at, Direction.DOWN)))) {
+			if (!grounded || !trunk.liesOnGround()) {
 				return 0;
 			}
-			if (next == p.getOpposite()) {
+			Direction next = s.getValue(TrunkBlock.PARENT);
+			if (next.getAxis() == Direction.Axis.Y || next == p.getOpposite()) {
 				return drop;
 			}
 			p = next;

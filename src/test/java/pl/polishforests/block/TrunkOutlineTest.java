@@ -90,7 +90,9 @@ class TrunkOutlineTest {
 				VoxelShape prism = TrunkBlock.shape(s.getValue(TrunkBlock.PARENT), s.getValue(TrunkBlock.RADIUS));
 				assertSame(prism, s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), s.toString());
 				assertSame(prism, s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), s.toString());
-				assertSame(prism, s.getOcclusionShape(), s.toString());
+				// It hides no face of a neighbor: the prism is not the drawing, and two trunks would hide the ends of each other.
+				assertTrue(s.getOcclusionShape().isEmpty(), s.toString());
+				assertFalse(s.isSolidRender(), s.toString());
 				// A region of world generation is a block getter, not a level: the prism, whatever the neighbors.
 				Map<BlockPos, BlockState> world = new HashMap<>();
 				world.put(BlockPos.ZERO, s);

@@ -36,9 +36,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>In a world the block joins its neighbors as a fence does ({@link TrunkJoints}): a core with an arm to its parent, its
  * children and other thick trunks beside it, each up to the common face of the blocks. The outline, the collision
  * ({@link TrunkShapes}) and the drawing ({@link TrunkMesh}) are the same boxes, read from the neighbors, so nothing of
- * them is in the block state. The state cache of vanilla (light, occlusion, face support, the solidity of the heightmaps)
- * and world generation keep a prism of the radius through the whole block along the parent axis ({@link #shape}), so they
- * do not depend on the neighbors and did not change (default choice P1-g).
+ * them is in the block state. The state cache of vanilla (light, face support, the solidity of the heightmaps) and world
+ * generation keep a prism of the radius through the whole block along the parent axis ({@link #shape}), so they do not
+ * depend on the neighbors and did not change (default choice P1-g).
  *
  * <p>The shape is not a full block, so the trunk lets the sky light through (no shade, light dampening 0, 1 when
  * waterlogged) and does not hide the faces of its neighbors. It is in {@code #minecraft:logs} through the species tags,
@@ -104,6 +104,18 @@ public class TrunkBlock extends Block implements SimpleWaterloggedBlock {
 	@Override
 	protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
 		return shapeOf(state.getValue(PARENT), state.getValue(RADIUS));
+	}
+
+	/**
+	 * What of the block hides a face of its neighbor, and which of its own faces a neighbor can hide: nothing, so only a full
+	 * block hides the end of a trunk. The state knows the prism alone, and the prism is not what is drawn (a trunk on the
+	 * ground lies lower, a flare starts beside its trunk): compared by it, two trunks would hide ends of each other that one
+	 * looks into. The ends inside a joint are left out by the drawing itself ({@link TrunkMesh}). The light does not read
+	 * this shape (vanilla asks for it only where {@code useShapeForLightOcclusion}).
+	 */
+	@Override
+	protected VoxelShape getOcclusionShape(BlockState state) {
+		return Shapes.empty();
 	}
 
 	/**

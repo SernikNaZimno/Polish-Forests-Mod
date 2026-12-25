@@ -18,6 +18,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
+import pl.polishforests.block.RootFlareBlock;
 import pl.polishforests.block.TrunkBlock;
 import pl.polishforests.block.TrunkJoints;
 import pl.polishforests.block.TrunkShapes;
@@ -84,10 +85,17 @@ public final class TreeSpace {
 	}
 
 	/**
-	 * The height (blocks above the block's bottom) of the top of a lying log; a thin trunk on the ground rests on the bottom of
-	 * its block ({@link TrunkShapes#restingDrop}).
+	 * The height (blocks above the block's bottom) at which the squirrel stands on the middle of a lying log; a thin trunk on
+	 * the ground rests on the bottom of its block ({@link TrunkShapes#restingDrop}), and on a root flare the squirrel stands
+	 * on the highest step under it.
 	 */
 	public static double lyingTop(BlockGetter level, BlockPos pos, BlockState state) {
+		if (state.getBlock() instanceof RootFlareBlock) {
+			// How far its box falls onto the flare from the top of the block.
+			AABB above = new AABB(0.5 - TreeGeometry.HALF_WIDTH, 1, 0.5 - TreeGeometry.HALF_WIDTH, 0.5 + TreeGeometry.HALF_WIDTH, 2,
+					0.5 + TreeGeometry.HALF_WIDTH);
+			return 1 + TrunkShapes.collision(state, level, pos).collide(Direction.Axis.Y, above, -1);
+		}
 		if (state.getBlock() instanceof TrunkBlock) {
 			return 0.5 + TreeGeometry.trunkHalf(state.getValue(TrunkBlock.RADIUS) - TrunkShapes.restingDrop(level, pos, state));
 		}

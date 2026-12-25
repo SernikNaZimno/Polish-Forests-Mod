@@ -15,14 +15,17 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableMesh;
+import net.fabricmc.fabric.api.client.renderer.v1.sprite.SpriteFinder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -300,10 +303,11 @@ final class TrunkSamples {
 	/**
 	 * What the client draws is what the crosshair hits (decision I.50 of docs/00): for every trunk of the board the model
 	 * gives the faces of {@link TrunkMesh} for the block with its neighbors, in the client's world and in the empty one with
-	 * which the cracks of a block being broken are drawn, with textures from inside the sprites of the bark and the rings, and
-	 * they reach exactly as far as the outline of the client.
+	 * which the cracks of a block being broken are drawn, each with its px of the bark or the rings, no trunk behind a face
+	 * hides it, and the faces reach exactly as far as the outline of the client.
 	 */
 	private static String checkJoints(Minecraft mc) {
+		SpriteFinder sprites = mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).spriteFinder();
 		int trunks = 0;
 		int faces = 0;
 		for (BlockPos pos : BOARD.keySet()) {
@@ -317,11 +321,21 @@ final class TrunkSamples {
 			for (TrunkMesh.Quad q : TrunkMesh.quads(TrunkJoints.key(s, mc.level, pos))) {
 				StringBuilder line = new StringBuilder(q.face().getSerializedName()).append(' ').append(q.cull());
 				for (int i = 0; i < 12; i++) {
-					line.append(String.format(Locale.ROOT, " %.3f", q.xyz()[i]));
+					line.append(px(q.xyz()[i]));
 					reach[i % 3] = Math.min(reach[i % 3], q.xyz()[i]);
 					reach[3 + i % 3] = Math.max(reach[3 + i % 3], q.xyz()[i]);
 				}
+				line.append(q.bark() == 0 ? " rings" : " bark");
+				for (float t : q.uv()) {
+					line.append(px(t));
+				}
 				want.add(line.toString());
+				if (q.cull() != null) {
+					BlockState behind = mc.level.getBlockState(pos.relative(q.cull()));
+					if (behind.getBlock() instanceof TrunkBlock && !Block.shouldRenderFace(s, behind, q.cull())) {
+						throw new AssertionError("The end of " + s + " at " + pos.toShortString() + " towards " + q.cull() + " is hidden by " + behind);
+					}
+				}
 			}
 			want.sort(null);
 			for (BlockAndTintGetter view : new BlockAndTintGetter[] {mc.level, BlockAndTintGetter.EMPTY}) {
@@ -332,7 +346,13 @@ final class TrunkSamples {
 				mesh.forEach(q -> {
 					StringBuilder line = new StringBuilder(q.nominalFace().getSerializedName()).append(' ').append(q.cullFace());
 					for (int i = 0; i < 12; i++) {
-						line.append(String.format(Locale.ROOT, " %.3f", 16 * q.posByIndex(i / 3, i % 3)));
+						line.append(px(16 * q.posByIndex(i / 3, i % 3)));
+					}
+					TextureAtlasSprite sprite = sprites.find(q);
+					line.append(sprite.contents().name().getPath().endsWith("_log_top") ? " rings" : " bark");
+					for (int i = 0; i < 4; i++) {
+						line.append(px(16 * (q.u(i) - sprite.getU0()) / (sprite.getU1() - sprite.getU0())))
+								.append(px(16 * (q.v(i) - sprite.getV0()) / (sprite.getV1() - sprite.getV0())));
 					}
 					drawn.add(line.toString());
 				});
@@ -355,6 +375,10 @@ final class TrunkSamples {
 		}
 		return String.format(Locale.ROOT, "%d trunks of the board are drawn as their hitboxes, also under the cracks; %.1f faces each", trunks,
 				faces / (double) trunks);
+	}
+
+	private static String px(double v) {
+		return String.format(Locale.ROOT, " %.2f", Math.round(100 * v) / 100.0);
 	}
 
 	// ------------------------------------------------------------------ the board
@@ -517,6 +541,14 @@ final class TrunkSamples {
 		}
 		for (int x = 13; x <= 17; x++) {
 			w.trunk(TreeTrunk.OAK, x, 3, z, 4, Direction.WEST);
+		}
+		// Rails on the ground from two posts, meeting at the border of two chunks (x = 16), in front of the beam.
+		for (int dy = 1; dy <= 2; dy++) {
+			w.trunk(TreeTrunk.OAK, 12, dy, z - 2, 4, Direction.DOWN);
+			w.trunk(TreeTrunk.OAK, 19, dy, z - 2, 4, Direction.DOWN);
+		}
+		for (int x = 13; x <= 18; x++) {
+			w.trunk(TreeTrunk.OAK, x, 1, z - 2, 4, x < 16 ? Direction.WEST : Direction.EAST);
 		}
 		// A log on the ground against a wall, a stub growing from it and a post beside it.
 		for (int x = 21; x <= 26; x++) {

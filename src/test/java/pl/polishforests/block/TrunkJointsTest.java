@@ -15,6 +15,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -36,7 +37,8 @@ import pl.polishforests.worldgen.tree.TreeVoxels;
  * draws and shapes only what lies in its own 16 px, and both halves of a joint meet at the common face:
  * <ul>
  * <li><b>the hitbox is the drawing</b>: a ray through a scene enters the outline of the blocks exactly where it meets the
- * first drawn face ({@link TrunkMesh}), in the usual joints and in random heaps of trunks, roots, flares and soil;</li>
+ * first drawn face ({@link TrunkMesh}, without the faces the game hides because of the block behind them), in the usual
+ * joints and in random heaps of trunks, roots, flares and soil, half of them around the corner of a section;</li>
  * <li><b>nothing clips</b>: two faces that look the same way never cover each other, neither in one plane nor a hair apart
  * (the models of 1.0 reached 8 px into the parent, 0.01 px inside its faces), and faces in one plane meet at corners;</li>
  * <li><b>the rule of the fence</b>: a trunk joins its parent and its children, and every other trunk next to it when both are
@@ -46,6 +48,8 @@ import pl.polishforests.worldgen.tree.TreeVoxels;
  */
 class TrunkJointsTest {
 	private static final BlockPos O = new BlockPos(5, 70, 5);
+	/** The last block of a section on every axis: a heap from here lies in eight sections. */
+	private static final BlockPos CORNER = new BlockPos(15, 79, 15);
 	private static final double PX = 1 / 16.0;
 	/** Faces per block of the static models of 1.0. */
 	private static final int OLD_FACES = 27;
@@ -156,9 +160,65 @@ class TrunkJointsTest {
 		}
 	}
 
+	/** A flare on the side of a trunk that goes on below it (a player's build): its start is closed from below too. */
+	@Test
+	void aFlareHighOnATrunkIsClosedFromBelow() {
+		for (RootFlare f : new RootFlare[] {RootFlare.OAK, RootFlare.SPRUCE}) {
+			for (int s = 1; s <= 7; s++) {
+				for (int r = 1; r <= 7; r++) {
+					Map<BlockPos, BlockState> world = new HashMap<>();
+					post(world, O, r);
+					world.put(O.above(), oak().state(r, Direction.DOWN));
+					world.put(O.above().east(), ModBlocks.flare(f).state(s, Direction.WEST));
+					sameSurface(world, f + " stage " + s + " on r" + r, new Random(s), 1500);
+				}
+			}
+		}
+	}
+
+	/** Trunks along the ground over the border of two sections, from every end: closed on both sides, and one line. */
+	@Test
+	void aRailOnTheGroundRunsOnOverTheBorderOfASection() {
+		for (int r = 1; r <= 7; r++) {
+			for (Direction along : new Direction[] {Direction.EAST, Direction.SOUTH}) {
+				for (int post = 1; post <= 3; post++) {
+					for (boolean both : new boolean[] {false, true}) {
+						// A post on the ground, a rail placed from it over the border, and (both) a second rail from a post at the other end.
+						Map<BlockPos, BlockState> world = new HashMap<>();
+						BlockPos first = CORNER.relative(along, -post);
+						int length = 8;
+						for (int k = -1; k <= length + 1; k++) {
+							world.put(first.relative(along, k).below(), Blocks.DIRT.defaultBlockState());
+						}
+						post(world, first, 4);
+						for (int k = 1; k <= length; k++) {
+							world.put(first.relative(along, k), oak().state(r, both && k > post ? along : along.getOpposite()));
+						}
+						if (both) {
+							post(world, first.relative(along, length + 1), 4);
+						}
+						String what = "r" + r + " " + along + " from a post " + post + " blocks before the border" + (both ? ", met by another" : "");
+						AABB rail = outline(world, first.relative(along)).bounds();
+						for (int k = 2; k <= length; k++) {
+							AABB next = outline(world, first.relative(along, k)).bounds();
+							assertEquals(rail.minY, next.minY, 1e-9, what + ": block " + k + " lies at another height");
+							boolean meets = both && k == post + 1;
+							if (!meets || r >= TrunkJoints.LINK_MIN) {
+								assertEquals(0, next.min(along.getAxis()), 1e-9, what + ": a gap before block " + k);
+								assertEquals(1, outline(world, first.relative(along, k - 1)).bounds().max(along.getAxis()), 1e-9, what + ": a gap after block "
+										+ (k - 1));
+							}
+						}
+						sameSurface(world, what, new Random(r), 1500);
+					}
+				}
+			}
+		}
+	}
+
 	// ------------------------------------------------------------------ the drawing and the hitbox
 
-	/** The usual joints of a tree, in every direction and radius. */
+	/** The usual joints of a tree, in every direction and radius, and of trunks on the ground. */
 	private static Map<String, Map<BlockPos, BlockState>> joints() {
 		Map<String, Map<BlockPos, BlockState>> scenes = new LinkedHashMap<>();
 		for (Direction p : Direction.values()) {
@@ -197,7 +257,43 @@ class TrunkJointsTest {
 				}
 			}
 		}
+		for (int r = 1; r <= 7; r++) {
+			for (int q : new int[] {r, Math.max(1, r - 2)}) {
+				for (String name : new String[] {"rail from a post", "rails around a post", "post beside a log", "limb of a log", "stub on a log"}) {
+					scenes.put(name + " on the ground r" + r + " with r" + q, onTheGround(name, r, q));
+				}
+			}
+		}
 		return scenes;
+	}
+
+	/** Trunks of radius r and q lying and standing on level ground. */
+	private static Map<BlockPos, BlockState> onTheGround(String name, int r, int q) {
+		Map<BlockPos, BlockState> w = new HashMap<>();
+		for (BlockPos p : BlockPos.betweenClosed(O.offset(-3, -1, -3), O.offset(3, -1, 3))) {
+			w.put(p.immutable(), Blocks.DIRT.defaultBlockState());
+		}
+		switch (name) {
+			case "rail from a post", "rails around a post" -> {
+				w.put(O, oak().state(r, Direction.DOWN));
+				w.put(O.above(), oak().state(r, Direction.DOWN));
+				for (Direction d : name.equals("rail from a post") ? List.of(Direction.EAST) : Direction.Plane.HORIZONTAL.stream().toList()) {
+					w.put(O.relative(d), oak().state(q, d.getOpposite()));
+					w.put(O.relative(d, 2), oak().state(q, d.getOpposite()));
+				}
+			}
+			default -> {
+				for (int x = -1; x <= 1; x++) {
+					w.put(O.offset(x, 0, 0), oak().state(r, Direction.WEST));
+				}
+				switch (name) {
+					case "post beside a log" -> w.put(O.north(), oak().state(q, Direction.DOWN));
+					case "limb of a log" -> w.put(O.north(), oak().state(q, Direction.SOUTH));
+					default -> w.put(O.above(), oak().state(q, Direction.DOWN));
+				}
+			}
+		}
+		return w;
 	}
 
 	@Test
@@ -244,6 +340,8 @@ class TrunkJointsTest {
 		List<String> bad = new ArrayList<>();
 		joints().forEach((name, world) -> {
 			List<Face> faces = faces(world);
+			// Nobody sees the bottom of a trunk on the ground.
+			faces.removeIf(f -> f.quad.cull() != null && world.getOrDefault(f.at.relative(f.dir), Blocks.AIR.defaultBlockState()).isSolidRender());
 			for (Face a : faces) {
 				for (Face b : faces) {
 					if (a != b && a.dir == b.dir && Math.abs(a.plane - b.plane) < 1e-6 && a.cornerInsideEdgeOf(b)) {
@@ -330,7 +428,7 @@ class TrunkJointsTest {
 		for (Face a : faces) {
 			for (Face b : faces) {
 				if (a.at.equals(b.at) || a.dir != b.dir || a.quad.bark() == 0 || Math.abs(a.plane - b.plane) > 1e-6
-						|| a.at.distManhattan(b.at) != 1 || noChain(world, a.at, b.at)) {
+						|| a.at.distManhattan(b.at) != 1 || noChain(world, a.at, b.at) || underAFlare(world, a.at, b.at)) {
 					continue;
 				}
 				List<int[]> shared = new ArrayList<>();
@@ -368,10 +466,10 @@ class TrunkJointsTest {
 			for (Face f : faces(world)) {
 				BlockPos behind = f.quad.cull() == null ? f.at : f.at.relative(f.dir);
 				BlockState other = world.getOrDefault(behind, Blocks.AIR.defaultBlockState());
-				if (!(other.getBlock() instanceof TrunkBlock) || f.dir.getAxis() == Direction.Axis.Y && (fin(world.get(f.at)) || fin(other))) {
-					continue; // a trunk under the foot of a flare ends there with a face of its own
+				if (!(other.getBlock() instanceof TrunkBlock) || underAFlare(world, f.at, behind)) {
+					continue;
 				}
-				if (f.quad.cull() != null && noChain(world, f.at, behind)) {
+				if (f.quad.cull() != null && (noChain(world, f.at, behind) || mayDiffer(world, f.at, behind))) {
 					continue;
 				}
 				double covered = 0;
@@ -438,10 +536,14 @@ class TrunkJointsTest {
 		world.put(p.below(), Blocks.DIRT.defaultBlockState());
 	}
 
-	/** A heap of 3 × 3 × 3 blocks: trunks of any radius and parent, roots, flares, soil, stone, leaves and air. */
+	/**
+	 * A heap of 3 × 3 × 3 blocks, half of them around the corner of a section: trunks of any radius and parent, roots, flares,
+	 * soil, leaves and air.
+	 */
 	private static Map<BlockPos, BlockState> heap(Random random) {
 		Map<BlockPos, BlockState> w = new LinkedHashMap<>();
-		for (BlockPos q : BlockPos.betweenClosed(O, O.offset(2, 2, 2))) {
+		BlockPos from = random.nextBoolean() ? O : CORNER;
+		for (BlockPos q : BlockPos.betweenClosed(from, from.offset(2, 2, 2))) {
 			BlockPos p = q.immutable();
 			double x = random.nextDouble();
 			Direction any = Direction.values()[random.nextInt(6)];
@@ -475,6 +577,11 @@ class TrunkJointsTest {
 	private static boolean noChain(Map<BlockPos, BlockState> world, BlockPos p, BlockPos q) {
 		return fin(world.get(p)) && fin(world.get(q)) && p.relative(world.get(p).getValue(TrunkBlock.PARENT)).equals(q)
 				== q.relative(world.get(q).getValue(TrunkBlock.PARENT)).equals(p);
+	}
+
+	/** Whether one of the two lies on the other and one is a root flare: a trunk under the foot of a flare is no joint. */
+	private static boolean underAFlare(Map<BlockPos, BlockState> world, BlockPos p, BlockPos q) {
+		return p.getY() != q.getY() && (fin(world.get(p)) || fin(world.get(q)));
 	}
 
 	private static long key(Map<BlockPos, BlockState> world, BlockPos p) {
@@ -667,16 +774,30 @@ class TrunkJointsTest {
 		}
 	}
 
+	/** The faces the game draws: those of the mesh without the ones it takes for hidden by the trunk behind them. */
 	private static List<Face> faces(Map<BlockPos, BlockState> world) {
 		List<Face> out = new ArrayList<>();
 		world.forEach((p, s) -> {
 			if (s.getBlock() instanceof TrunkBlock) {
 				for (TrunkMesh.Quad q : TrunkMesh.quads(key(world, p))) {
-					out.add(new Face(p, q));
+					BlockState behind = q.cull() == null ? null : world.get(p.relative(q.cull()));
+					if (behind == null || !(behind.getBlock() instanceof TrunkBlock) || Block.shouldRenderFace(s, behind, q.cull())) {
+						out.add(new Face(p, q));
+					}
 				}
 			}
 		});
 		return out;
+	}
+
+	/**
+	 * Whether the two lie in different sections and one of them over ground: each decides for itself then which of them lie,
+	 * so their ends may differ and both are drawn ({@link TrunkShapes#restingDrop}).
+	 */
+	private static boolean mayDiffer(Map<BlockPos, BlockState> world, BlockPos p, BlockPos q) {
+		boolean oneSection = p.getX() >> 4 == q.getX() >> 4 && p.getY() >> 4 == q.getY() >> 4 && p.getZ() >> 4 == q.getZ() >> 4;
+		return !oneSection && (TrunkShapes.overGround(TrunkWorlds.getter(world), p, world.get(p))
+				|| TrunkShapes.overGround(TrunkWorlds.getter(world), q, world.get(q)));
 	}
 
 	/**

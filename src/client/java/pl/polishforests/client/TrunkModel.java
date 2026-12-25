@@ -27,6 +27,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -270,8 +271,8 @@ public final class TrunkModel implements BlockStateModel {
 
 	/** The model for the states of a block. */
 	private record Root(Unbaked model) implements BlockStateModel.UnbakedRoot {
-		/** The states that look alike: all but the water. */
-		private record Look(Root root, int radius, Direction parent) {
+		/** The states that look alike: those of a block but for the water (a flare has the textures of its trunk, not its shape). */
+		private record Look(Root root, Block block, int radius, Direction parent) {
 		}
 
 		@Override
@@ -298,7 +299,7 @@ public final class TrunkModel implements BlockStateModel {
 
 		@Override
 		public Object visualEqualityGroup(BlockState state) {
-			return new Look(this, state.getValue(TrunkBlock.RADIUS), state.getValue(TrunkBlock.PARENT));
+			return new Look(this, state.getBlock(), state.getValue(TrunkBlock.RADIUS), state.getValue(TrunkBlock.PARENT));
 		}
 	}
 }

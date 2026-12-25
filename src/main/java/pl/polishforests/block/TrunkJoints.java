@@ -33,8 +33,10 @@ import org.jspecify.annotations.Nullable;
  * a block closes it there (a wall in front of a beam, a torch on a post).
  *
  * <p><b>Lying trunks</b> ({@link TrunkShapes#restingDrop}) have their core on the bottom of the block. Two lying trunks and a
- * lying one beside a standing trunk join on the ground; a child that does not lie joins its lying parent at its own
- * height, with a step up from the parent's core. Other neighbors at two heights do not join.
+ * lying one beside a standing trunk (its child or not) join on the ground; a child that does not lie joins its lying
+ * parent at its own height, with a step up from the parent's core. Other neighbors at two heights do not join. Which trunks
+ * lie is looked up in the section of the block that asks, so at the border of two sections each goes on to the face at its
+ * own height and draws its end there.
  *
  * <p>All this is a function of the block and its six neighbors, so a joint needs no block state (the saved worlds, the light
  * and the world generation do not know it): {@link #key} reads the neighbors into a number, {@link #boxes} makes the boxes
@@ -189,16 +191,17 @@ public final class TrunkJoints {
 		}
 		boolean neighborOverGround = TrunkShapes.overGround(level, n, s);
 		boolean neighborLies = neighborOverGround && TrunkShapes.restingDrop(level, n, s, pos) > 0;
-		// Whether a trunk over ground lies is looked up in the section of the block that asks (restingDrop), so two blocks of
-		// different sections may answer differently; there both ends are drawn, and no hole can open between them.
-		boolean open = !overGround && !neighborOverGround || sameSection(pos, n);
-		if (lying == neighborLies) {
+		// Whether a trunk over ground lies is looked up in the section of the block that asks (restingDrop), so of two blocks in
+		// different sections neither knows how the other answers: each goes on to the face at its own height, with an end.
+		boolean oneSection = sameSection(pos, n);
+		boolean open = oneSection || !overGround && !neighborOverGround;
+		if (lying == neighborLies || !oneSection && overGround && neighborOverGround) {
 			return side(lying ? LOW_ARM : ARM, a, outward, open);
 		}
-		if (toParent || toChild) {
-			return side(ARM, a, outward, open);
+		if (lying ? stands(level, n, s) : stands(level, pos, own)) {
+			return side(LOW_ARM, a, outward, open);
 		}
-		return (lying ? stands(level, n, s) : stands(level, pos, own)) ? side(LOW_ARM, a, outward, open) : NONE;
+		return toParent || toChild ? side(ARM, a, outward, open) : NONE;
 	}
 
 	/** Whether the trunk stands on the bottom of its block with its whole radius (a lying trunk beside it can join it there). */
@@ -309,12 +312,17 @@ public final class TrunkJoints {
 	/**
 	 * The core of a trunk, one box with the arms as thick as it along its own axis: a straight trunk has four faces. Not when
 	 * an arm as thick as it leaves sideways: its corners would lie inside the long edges of that box, and single pixels
-	 * along such an edge stay uncovered (docs/04, T-junctions). Returns the sides (bits) that need no arm of their own.
+	 * along such an edge stay uncovered (docs/04, T-junctions). For the same reason a standing trunk is cut at the top of a
+	 * lying one as thick as it that joins its foot. Returns the sides (bits) that need no arm of their own.
 	 */
 	private static int stem(List<Box> out, long key, Direction parent, int r, boolean lying) {
 		boolean straight = true;
+		boolean foot = false;
 		for (Direction d : DIRECTIONS) {
-			straight &= d.getAxis() == parent.getAxis() || !flush(side(key, d), d, r, lying);
+			if (d.getAxis() != parent.getAxis()) {
+				straight &= !flush(side(key, d), d, r, lying);
+				foot |= !lying && what(side(key, d)) == LOW_ARM && value(side(key, d)) == r;
+			}
 		}
 		double height = lying ? r : 8;
 		double[] lo = {8 - r, height - r, 8 - r};
@@ -336,7 +344,13 @@ public final class TrunkJoints {
 			open |= (side & OPEN) != 0 ? bit(d) : 0;
 			cut |= what(side) == END && d == parent;
 		}
-		out.add(new Box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], open, r, parent, height, false, cut, collides(parent, r)));
+		Box stem = new Box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], open, r, parent, height, false, cut, collides(parent, r));
+		if (foot && straight) {
+			out.add(stem.part(lo[0], lo[1], lo[2], hi[0], 2 * r, hi[2]));
+			out.add(stem.part(lo[0], 2 * r, lo[2], hi[0], hi[1], hi[2]));
+		} else {
+			out.add(stem);
+		}
 		return done;
 	}
 

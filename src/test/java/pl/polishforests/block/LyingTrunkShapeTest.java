@@ -1,7 +1,9 @@
 package pl.polishforests.block;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,14 +17,18 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import pl.polishforests.entity.squirrel.TreeGeometry;
 import pl.polishforests.entity.squirrel.TreeSpace;
 
 /**
  * Thin trunks lying on the ground (step H1 of version 1.1, docs/07 §2.3; remark of the review of F2): a horizontal trunk
- * with ground under it whose chain does not hang from an upright stem rests on the bottom of its block in the outline, the
+ * with ground under it whose chain does not hang from an upright stem that goes on below rests on the bottom of its block in the outline, the
  * collision and the drawing ({@link TrunkShapes#restingDrop}, {@link TrunkJoints}); branches of a crown, trunks over air,
  * water or leaves, the root flares and the underground root do not; outside a world the prism of the state cache is
  * unchanged.
@@ -104,6 +110,38 @@ class LyingTrunkShapeTest {
 		assertCentered(beam, O.east(), r);
 	}
 
+	/** Rails from a post on the ground lie beside its foot, whatever their length; a stem that goes on below holds its branch up. */
+	@Test
+	void railsOfAPostOnTheGroundLieBesideItsFoot() {
+		TrunkBlock trunk = ModBlocks.trunk(TreeTrunk.ASH);
+		for (BlockState post : new BlockState[] {trunk.state(4, Direction.DOWN), Blocks.OAK_LOG.defaultBlockState()}) {
+			for (int r = TrunkBlock.MIN_RADIUS; r <= TrunkBlock.MAX_RADIUS; r++) {
+				Map<BlockPos, BlockState> world = log(trunk, r);
+				world.put(O.offset(-3, 0, 0), post);
+				BlockGetter level = TrunkWorlds.getter(world);
+				for (int x = -2; x <= 2; x++) {
+					BlockPos p = O.offset(x, 0, 0);
+					assertEquals(8 - r, TrunkShapes.restingDrop(level, p, world.get(p)), post + " r" + r + " x" + x);
+				}
+				if (post.getBlock() == trunk) {
+					// The post holds the rail at its foot, from bark to bark, as thick as the thinner of the two.
+					int a = Math.min(4, r);
+					AABB arm = TrunkShapes.outline(post, level, O.offset(-3, 0, 0)).toAabbs().stream().filter(b -> b.maxX == 1).reduce(AABB::minmax)
+							.orElseThrow();
+					assertEquals(0, arm.minY, 1e-9, "r" + r);
+					assertEquals(2 * a / 16.0, arm.maxY, 1e-9, "r" + r);
+				}
+				// The post goes on below: the same rail is a branch. From x = 0 another section begins, from which the walk sees one
+				// block past the border and not the stem: there the rail lies (DP-242). A trunk of the mod, since no tag tells a
+				// full log from the ground in these tests.
+				world.put(O.offset(-3, -1, 0), trunk.state(5, Direction.DOWN));
+				assertCentered(world, O.offset(-2, 0, 0), r);
+				assertCentered(world, O.offset(-1, 0, 0), r);
+				assertEquals(8 - r, TrunkShapes.restingDrop(level, O, world.get(O)), post + " r" + r);
+			}
+		}
+	}
+
 	@Test
 	void theBaseOfALogAndItsRootStubPointAtEachOther() {
 		TrunkBlock trunk = ModBlocks.trunk(TreeTrunk.SCOTS_PINE);
@@ -151,6 +189,30 @@ class LyingTrunkShapeTest {
 			world.remove(O.below());
 			assertEquals(TrunkShapes.collision(world.get(O), level, O).bounds().maxY, TreeSpace.lyingTop(level, O, world.get(O)), 1e-9);
 		}
+	}
+
+	/** A squirrel that runs onto a root flare stands on its steps: nothing in its box, the bark right under its feet. */
+	@Test
+	void theTopOfARootFlareIsUnderTheFeetOfTheSquirrel() {
+		double half = TreeGeometry.HALF_WIDTH;
+		for (RootFlare kind : new RootFlare[] {RootFlare.OAK, RootFlare.SPRUCE}) {
+			for (int stage = 1; stage <= FlareProfile.MAX_STAGE; stage++) {
+				for (Direction d : Direction.Plane.HORIZONTAL) {
+					Map<BlockPos, BlockState> world = new HashMap<>();
+					world.put(O, ModBlocks.flare(kind).state(stage, d));
+					BlockGetter level = TrunkWorlds.getter(world);
+					double top = TreeSpace.lyingTop(level, O, world.get(O));
+					VoxelShape shape = TrunkShapes.collision(world.get(O), level, O);
+					String what = kind + " stage " + stage + " " + d + ": top " + top;
+					assertFalse(hits(shape, new AABB(0.5 - half, top + 1e-4, 0.5 - half, 0.5 + half, top + 0.4, 0.5 + half)), what + " is inside");
+					assertTrue(hits(shape, new AABB(0.5 - half, top - 1e-3, 0.5 - half, 0.5 + half, top + 0.4, 0.5 + half)), what + " is in the air");
+				}
+			}
+		}
+	}
+
+	private static boolean hits(VoxelShape shape, AABB box) {
+		return Shapes.joinIsNotEmpty(shape, Shapes.create(box), BooleanOp.AND);
 	}
 
 	/** Two lying logs side by side join on the ground, a lying log and the foot of a standing trunk too, a branch over it not. */
