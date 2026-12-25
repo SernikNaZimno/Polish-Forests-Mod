@@ -413,6 +413,8 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		OldWorldScreens.listEntry(context, id).forEach(l -> report.append(l).append('\n'));
 		ChunkPos center = new ChunkPos(old.get("chunk_x").getAsInt(), old.get("chunk_z").getAsInt());
 		long log = logSize();
+		// The game folder of a finished pack keeps the backups of earlier runs.
+		List<String> backups = backups(context, id);
 
 		report.append("first opening (button \"create backup and load\" if asked)\n");
 		OldWorldScreens.Opened first = OldWorldScreens.open(context, id, true);
@@ -428,7 +430,12 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			soils(sp, old, profiles, report, failures);
 			compare(context, sp, center, old, base, out, id + "_2.json.gz", "after new chunks", report, failures);
 		}
-		backup(context, id, !first.choices().isEmpty(), report, failures);
+		List<String> made = backups(context, id);
+		made.removeAll(backups);
+		report.append("  backups made: ").append(made).append('\n');
+		if (first.choices().isEmpty() != made.isEmpty()) {
+			failures.add("asked for a backup: " + !first.choices().isEmpty() + ", but backups made: " + made);
+		}
 
 		report.append("second opening (button \"I know what I'm doing\" if asked)\n");
 		OldWorldScreens.Opened second = OldWorldScreens.open(context, id, false);
@@ -697,8 +704,8 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		}
 	}
 
-	/** The backup the first button makes lies in the folder {@code backups} of the game. */
-	private static void backup(ClientGameTestContext context, String id, boolean asked, StringBuilder report, List<String> failures) {
+	/** The backups of a world in the folder {@code backups} of the game, where the first button puts one; their names hold the time. */
+	private static List<String> backups(ClientGameTestContext context, String id) {
 		Path folder = context.computeOnClient(mc -> mc.getLevelSource().getBackupPath());
 		List<String> found = new ArrayList<>();
 		if (Files.isDirectory(folder)) {
@@ -710,10 +717,7 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 				throw new AssertionError(e);
 			}
 		}
-		report.append("  backups made: ").append(found).append('\n');
-		if (asked == found.isEmpty()) {
-			failures.add("asked for a backup: " + asked + ", but backups made: " + found);
-		}
+		return found;
 	}
 
 	// Files
