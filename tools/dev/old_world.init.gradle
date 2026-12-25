@@ -1,0 +1,78 @@
+// R-13 (docs/07-wersja-1-1.md §2.3, batch RC2 of 1.1): runs the game test old_world of this checkout on the code of an
+// older version, to make the worlds that this version then opens. The older version has no such test, so this script adds it
+// to a clean checkout of that version (a git worktree of its tag) without touching a tracked file:
+//
+//   cd <worktree of v1.0.0>
+//   ./gradlew -I "<this checkout>/tools/dev/old_world.init.gradle" --no-configuration-cache -Pmod_version=1.0.0 \
+//       runClientGameTest -Pgametest=old_world -PoldWorldMake=<folder> -PgametestStall=180
+//
+// With the mod pack add -Poptimization -PtreeFelling=fallingtree -PfullPack. -PoldWorldOpen=<folder> instead of
+// -PoldWorldMake opens the made worlds in the older version itself. That run is the baseline: it shows which screens and
+// changes are not new, and its report folder (build/old_world of that worktree) goes to -PoldWorldBase of the run that
+// opens the worlds in this version. A value the older version changes in its own world does not fail the baseline run.
+// A finished pack needs worlds of a finished pack, because the development environment leaves its own marks in a save. For
+// them the task oldWorldTestJar puts the tests into build/pack-test/old_world_test.jar, and runClientGameTestPack of this
+// checkout starts the pack of the older version with that jar (-PpackTests=<jar>, docs/mapa-testow.md point 12i).
+// The added files lie in build/old_world_test of that worktree (ignored by git); delete the folder afterwards. The next build
+// there without this script takes the test out of the compiled classes and resources as well.
+def script = gradle.startParameter.initScripts.find { it.name == 'old_world.init.gradle' }
+def tests = new File(script.canonicalFile.parentFile.parentFile.parentFile, 'src/gametest/java')
+def folder = 'pl/polishforests/gametest'
+// The test itself and what every game test of this version has: a hidden, silent window and the two fixes of closing a world.
+def mixins = ['HiddenWindowMixin', 'IntegratedServerHaltMixin', 'ServerQueueDrainMixin']
+
+gradle.rootProject { project ->
+	project.afterEvaluate {
+		def own = new File(project.projectDir, "src/gametest/java/${folder}")
+		if (new File(own, 'OldWorldClientGameTest.java').exists()) {
+			throw new GradleException('This version has the test old_world itself, run it without the init script')
+		}
+		def added = project.layout.buildDirectory.dir('old_world_test').get().asFile
+		def newMixins = mixins.findAll { !new File(own, "mixin/${it}.java").exists() && new File(tests, "${folder}/mixin/${it}.java").exists() }
+		project.delete(added)
+		project.copy {
+			from tests
+			include "${folder}/OldWorld*.java"
+			newMixins.each { include "${folder}/mixin/${it}.java" }
+			into added
+		}
+		project.sourceSets.gametest.java.srcDir(added)
+		project.tasks.named('processGametestResources') {
+			outputs.upToDateWhen { false }
+			// Without this script the task has other inputs, so Gradle writes the files of the older version again.
+			inputs.property('old_world', newMixins.join(' '))
+			filesMatching('fabric.mod.json') {
+				filter { line ->
+					line.contains('"pl.polishforests.gametest.UiAndCommandsClientGameTest"')
+							? line + '\n\t\t\t"pl.polishforests.gametest.OldWorldClientGameTest",' : line
+				}
+			}
+			filesMatching('polishforests-gametest.mixins.json') {
+				filter { line -> line.contains('"FrogTimingMixin"') ? line + newMixins.collect { "\n\t\t\"${it}\"," }.join('') : line }
+			}
+		}
+		def commit = project.providers.exec {
+			workingDir project.projectDir
+			commandLine 'git', 'describe', '--tags', '--always', '--dirty'
+		}.standardOutput.asText.get().trim()
+		project.tasks.register('oldWorldTestJar', Jar) {
+			description = 'The game tests of this version with old_world, as a mod jar for a finished pack of this version'
+			archiveFileName = 'old_world_test.jar'
+			destinationDirectory = project.layout.buildDirectory.dir('pack-test')
+			from project.sourceSets.gametest.output
+			manifest.attributes('Implementation-Version': commit)
+		}
+		project.tasks.named('runClientGameTest') {
+			jvmArgs '-Dpolishforests.gametest.window=hidden'
+			environment 'ALSOFT_DRIVERS', 'null'
+			['oldWorldMake', 'oldWorldOpen'].each { p ->
+				if (project.hasProperty(p)) {
+					jvmArgs "-Dpolishforests.${p}=${project.file(project.property(p)).absolutePath}"
+				}
+			}
+			jvmArgs "-Dpolishforests.oldWorld.out=${project.layout.buildDirectory.dir('old_world').get().asFile.absolutePath}"
+			jvmArgs '-Dpolishforests.oldWorld.olderVersion=true'
+			jvmArgs "-Dpolishforests.oldWorld.code=${commit}"
+		}
+	}
+}

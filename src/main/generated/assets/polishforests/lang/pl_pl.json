@@ -508,7 +508,7 @@
   "gamerule.polishforests.forest_ambience": "Odgłosy lasu Polish Forests (ptaki, sowy, żaby)",
   "gamerule.polishforests.forest_fauna": "Pojawianie się leśnych zwierząt Polish Forests",
   "generator.polishforests.default_polish_forests": "Domyślny + polskie lasy",
-  "generator.polishforests.default_polish_forests.info": "Teren, jaskinie, budowle i biomy jak w zwykłym Minecrafcie, ale zwykłe lasy, tajgi i bagna zastępują lasy Polish Forests: grądy, buczyny, lasy mieszane i bory, górskie świerczyny i buczyny, olsy.",
+  "generator.polishforests.default_polish_forests.info": "Teren, jaskinie i budowle jak w zwykłym Minecrafcie, ale zamiast zwykłych drzew wszędzie rosną drzewa Polish Forests: 18 typów lasu, także łęgi i kosodrzewina. Gleby moda wyłączysz w „Dostosuj”.",
   "generator.polishforests.poland": "Polska (skala 1:1)",
   "generator.polishforests.poland_gameplay": "Polska (skala rozgrywki)",
   "item.polishforests.ash_boat": "Łódź jesionowa",

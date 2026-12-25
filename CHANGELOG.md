@@ -26,6 +26,7 @@ The mod's trees now grow in every biome of the *Default + Polish Forests* world,
 
 - Where a new forest of the *Default + Polish Forests* world replaces a non-forest biome, that biome's creatures and ores are missing on the patch: no mountain goats or emeralds on the patches of dwarf pine scrub on snowy slopes, no llamas where upland fir forest covers windswept hills, and no horses or donkeys on the patches of pine forest on plains.
 - The ten new forests of the *Default + Polish Forests* world cannot be found with `/locate biome`; use `/polishforests find biome <id>`.
+- In a *Default + Polish Forests* world made before 1.1, `/polishforests find biome` searches by the forests of this version. In chunks that already existed it can lead to a place that still has another forest or none; `/polishforests here` shows what really grows there.
 - New chunks still load more slowly than in the 0.2.0 alphas, about as slowly as in 1.0.0. The dense broadleaved forests (lowland beech and oak-hornbeam) take the longest. Pre-generating the world (for example with Chunky) avoids this.
 - With *Mod Soils* on, sand can show in the steep walls of savanna plateaus and windswept savannas, where vanilla has dirt.
 - In a managed stand in a young stage, `/polishforests here` names the stage also where old trees still stand: between the nests of young beeches and firs, in the groups of trees left on a clear-cut and along water.

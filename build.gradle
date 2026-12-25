@@ -269,6 +269,19 @@ tasks.register('standPreview', JavaExec) {
 	jvmArgs = ['-Djava.awt.headless=true']
 }
 
+// R-13 (batch RC2 of 1.1): judges the saved captures of the game test old_world again, without the game:
+// ./gradlew oldWorldCompare -PoldWorldMade=<made worlds> -PoldWorldOpened=<report folder of the run that opened them>
+//     [-PoldWorldBase=<report folder of the older version itself>]; writes compare.txt into the second folder.
+tasks.register('oldWorldCompare', JavaExec) {
+	group = 'verification'
+	description = 'Compares the saved captures of -Pgametest=old_world with the manifests of the older version, without the game.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'pl.polishforests.gametest.OldWorldCompare'
+	args = ['oldWorldMade', 'oldWorldOpened', 'oldWorldBase'].collect { project.hasProperty(it) ? file(project.property(it)).absolutePath : '' }
+	// As in the unit tests: the main code has no access to the vanilla registration here.
+	systemProperty 'polishforests.unitTests', 'true'
+}
+
 // Unit tests (docs/BRIEF.md, "Komendy"). Test classes are tagged with JUnit 5 tags:
 //   @Tag("slow") - classes that take more than ~20 s (large terrain areas, golden test, continuity sweeps);
 //   @Tag("cost") - SampleCostTest, CrownTerritoryCostTest (wall-clock measurements without assertions) and
@@ -677,7 +690,14 @@ tasks.register('generateArt', ArtTask) {
 	outputs.upToDateWhen { false }
 }
 
-// Choosing in-game tests: ./gradlew runClientGameTest -Pgametest=performance|stages|views|climate|ui|habitats|vegetation|present_day|determinism|ecotones|slice|probes|cover|caves|cave_biomes|vanilla_forests|tatra|all
+// Choosing in-game tests: ./gradlew runClientGameTest -Pgametest=performance|stages|views|climate|ui|habitats|vegetation|present_day|determinism|ecotones|slice|probes|cover|caves|cave_biomes|vanilla_forests|tatra|old_world|all
+// (old_world: only by name; R-13, batch RC2 of 1.1: worlds of an older version open in this one and lose nothing.
+// -PoldWorldMake=<folder> makes three worlds with the code it runs on (for 1.0.0: in its worktree with the init script
+// tools/dev/old_world.init.gradle), -PoldWorldOpen=<folder> opens a copy of each as the world list does, writes down every
+// screen on the way and compares blocks, biomes, items, entities and settings, twice; -Psites=<world folders> picks some;
+// report build/old_world/report.txt. -PoldWorldBase=<folder> with -PoldWorldOpen: the report folder of the run in which the
+// older version opened the same worlds itself; a value it changes in the same way is listed and does not fail. The task
+// oldWorldCompare judges the saved captures of a run again without the game)
 // (tatra: only by name; step TT1, the Tatra complexes of the gameplay preset: the Tatra targets of find, the chunks of the
 // patches of golden_terrain_tatra.txt against the model (top block, rock blocks, highest block below Y 720) and a load of
 // 81 chunks by the granite ridge; numbers only, report build/tatra/report.txt)
@@ -741,6 +761,9 @@ tasks.named('runClientGameTest') {
 		}
 	}
 	jvmArgs "-Dpolishforests.gametest=${project.findProperty('gametest') ?: 'all'}"
+	// A failed test ends the run at once. Without this the loader shows the failure in a window and waits for a click when a
+	// mod allows windows of Java (Distant Horizons does): on 2026-12-25 such a window kept a run of the finished pack for 40 min.
+	jvmArgs '-Dfabric.noGui=true'
 	// Batch RC1 of 1.1: the tests run on the computer the user works and plays on, so the game window stays hidden and the
 	// sound goes to the null driver of OpenAL (the sound engine itself works as usual). The measuring runs keep the window
 	// and the sound, so their numbers compare with older versions. -PgametestWindow=visible|hidden decides for any run.
@@ -894,6 +917,21 @@ tasks.named('runClientGameTest') {
 	jvmArgs "-Dpolishforests.leaves.out=${layout.buildDirectory.dir('leaves').get().asFile.absolutePath}"
 	// Step G1: the results of -Pgametest=slice -Psites=felling (with -PtreeFelling=fallingtree|treeharvester).
 	jvmArgs "-Dpolishforests.felling.out=${layout.buildDirectory.dir('felling').get().asFile.absolutePath}"
+	// Batch RC2 of 1.1 (R-13): the folder of the worlds of an older version to make or to open, what they held when the older
+	// version opened them itself, and the report, which names the commit (the version number changes only at a release).
+	if (project.findProperty('gametest')?.toString() == 'old_world') {
+		['oldWorldMake', 'oldWorldOpen', 'oldWorldBase'].each { p ->
+			if (project.hasProperty(p)) {
+				jvmArgs "-Dpolishforests.${p}=${file(project.property(p)).absolutePath}"
+			}
+		}
+		jvmArgs "-Dpolishforests.oldWorld.out=${layout.buildDirectory.dir('old_world').get().asFile.absolutePath}"
+		def commit = providers.exec {
+			workingDir layout.projectDirectory
+			commandLine 'git', 'describe', '--tags', '--always', '--dirty'
+		}.standardOutput.asText.get().trim()
+		jvmArgs "-Dpolishforests.oldWorld.code=${commit}"
+	}
 	// Step TT1: the report of -Pgametest=tatra (build/tatra/report.txt).
 	jvmArgs "-Dpolishforests.tatra.out=${layout.buildDirectory.dir('tatra').get().asFile.absolutePath}"
 	// Step J1: the slices of -Pgametest=caves.
@@ -967,5 +1005,103 @@ tasks.named('runClientGameTest') {
 	}
 	if (project.hasProperty('profile')) {
 		jvmArgs "-XX:StartFlightRecording=filename=${layout.buildDirectory.file('profile.jfr').get().asFile.absolutePath},settings=profile"
+	}
+}
+
+// Batch RC2 of 1.1: a game test in the finished pack, as the players have it. tools/dev/pack_instance.py puts a .mrpack into
+// a game folder as a launcher does; this task starts that folder (-PpackDir, default run/pack) in the production setup of
+// Fabric: the mod is the jar of the pack, not the classes of this checkout, and there is no development mode. Only the
+// game tests and their library are added. Every option of runClientGameTest that a test reads works here too, for example
+//   python tools/dev/pack_instance.py <pack.mrpack> run/pack
+//   ./gradlew runClientGameTestPack -Pgametest=ui -PgametestStall=180
+// -PpackMemory=<size> sets the memory of the game (default 4G).
+// -PpackTests=<jar> takes the tests of an older version for a pack of that version (the task oldWorldTestJar of
+// tools/dev/old_world.init.gradle in its checkout). Its run of old_world is the baseline, with the report in build/old_world_base.
+configurations {
+	packTestMods {
+		transitive = false
+	}
+}
+
+dependencies {
+	packTestMods fabricApi.module('fabric-client-gametest-api-v1', project.fabric_api_version)
+}
+
+tasks.register('gametestJar', Jar) {
+	description = 'The game tests as a mod jar, for runClientGameTestPack'
+	archiveClassifier = 'gametest'
+	// Not build/libs: tools/build_mrpack.py puts the newest jar of that folder into the pack.
+	destinationDirectory = layout.buildDirectory.dir('pack-test')
+	from sourceSets.gametest.output
+}
+
+abstract class PackGameTestTask extends net.fabricmc.loom.task.prod.ClientProductionRunTask {
+	@Input
+	abstract Property<Boolean> getSilent()
+
+	@Override
+	protected void configureCommand(ExecSpec exec) {
+		super.configureCommand(exec)
+		if (getSilent().get()) {
+			exec.environment('ALSOFT_DRIVERS', 'null')
+		}
+	}
+
+	/**
+	 * What every launcher gives to Java for this version of the game: the "jvm" arguments of Mojang's version file that apply to
+	 * this system, without those with a place for the launcher's own values (${...}). Loom's production task leaves them out.
+	 * 26.3 has -XX:StackShadowPages=32 there: without it the shader compiler of the game runs past the end of the stack of its
+	 * thread, and the process ends before the menu without a message (most starts of the pack 1.1.0-rc.1, 2026-12-24).
+	 */
+	static List<String> launcherJvmArgs(Map arguments) {
+		def name = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+		def os = name.contains('win') ? 'windows' : name.contains('mac') ? 'osx' : 'linux'
+		def arch = System.getProperty('os.arch')
+		def fits = { rule -> !rule.os || ((rule.os.name ?: os) == os && (rule.os.arch ?: arch) == arch) }
+		def args = arguments.jvm
+				.findAll { !(it instanceof Map) || it.rules.every { rule -> (rule.action == 'allow') == fits(rule) } }
+				.collectMany { it instanceof Map ? [it.value].flatten() : [it] }
+				.findAll { it != '-cp' && !it.contains('${') }
+		if (args.isEmpty()) {
+			throw new GradleException("No Java options in Mojang's version file: ${arguments}")
+		}
+		return args
+	}
+}
+
+tasks.register('runClientGameTestPack', PackGameTestTask) {
+	group = 'verification'
+	description = 'Runs a game test in a finished pack (tools/dev/pack_instance.py), started as a launcher does it'
+	// Outside build/, where Gradle would delete a folder it did not make itself.
+	def instance = file(project.findProperty('packDir') ?: 'run/pack')
+	runDir = instance
+	def olderTests = project.hasProperty('packTests') ? file(project.property('packTests')) : null
+	// Loom adds the jar of this checkout; the pack has its own in mods/.
+	mods.setFrom(olderTests ?: tasks.named('gametestJar'), configurations.packTestMods)
+	def options = tasks.named('runClientGameTest').get().jvmArgs
+			.findAll { it.startsWith('-Dpolishforests.') || it.startsWith('-Dfabric.noGui=') }
+	if (olderTests) {
+		def code = new java.util.jar.JarFile(olderTests).withCloseable { it.manifest.mainAttributes.getValue('Implementation-Version') }
+		options.removeAll { it.startsWith('-Dpolishforests.oldWorld.') }
+		options.addAll(["-Dpolishforests.oldWorld.out=${layout.buildDirectory.dir('old_world_base').get().asFile.absolutePath}".toString(),
+				'-Dpolishforests.oldWorld.olderVersion=true', "-Dpolishforests.oldWorld.code=${code}".toString()])
+	}
+	def launcherOptions = PackGameTestTask.launcherJvmArgs(loom.minecraftProvider.versionInfo.arguments() as Map)
+	jvmArgs.addAll(launcherOptions)
+	jvmArgs.addAll(options)
+	// Loom gives this property to runClientGameTest itself, not through its jvmArgs. Without it Fabric's test library stays off
+	// and the game only waits in the menu.
+	jvmArgs.add('-Dfabric.client.gametest')
+	// The name of the player of runClientGameTest. A launcher gives the same name every time; without one the game draws a new
+	// name at each start, and the player of an old world would be another one (UUID).
+	programArgs.addAll('--username', 'Player0')
+	jvmArgs.add("-Xmx${project.findProperty('packMemory') ?: '4G'}")
+	silent = options.contains('-Dpolishforests.gametest.window=hidden')
+	outputs.upToDateWhen { false }
+	doFirst {
+		if (!new File(instance, 'pack_instance.json').exists()) {
+			throw new GradleException("No pack in ${instance}: python tools/dev/pack_instance.py <pack.mrpack> ${instance}")
+		}
+		logger.lifecycle("Options of Mojang's version file: ${launcherOptions.join(' ')}")
 	}
 }
