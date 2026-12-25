@@ -72,7 +72,7 @@ Skróty: **W1** = świat „Default + Polish Forests”; **DR4R** = reszta DR4 (
 
 - Cienkie leżące pnie rysowane na środku bloku (kilka pikseli przerwy pod kłodą, uwaga recenzenta F2): opuszczenie kształtu leżącego `TrunkBlock` do podłoża.
 - Serene Seasons ≥ 26.1.2.0.11 i Snow Under Trees 1.7.1 w paczce (F3-a), gdy wyjdą wersje dla 26.3.
-- R-13: automatyczne otwarcie starego świata w kliencie RC (P5b nr 12, EXIT 1 bez wejścia gracza) — naprawa skryptu `r13.sh`, żeby kontrola starych światów działała przy 1.1. **Zrobione w RC2 inaczej:** zamiast skryptu jest test gry `old_world` (`docs/mapa-testow.md` pkt 12h), który sam zakłada światy w 1.0.0, otwiera je w 1.1 i porównuje. Bez paczki trzy światy przeszły bez strat (`docs/00` I.49 RC2-m); w gotowej paczce jeszcze niesprawdzone.
+- R-13: automatyczne otwarcie starego świata w kliencie RC (P5b nr 12, EXIT 1 bez wejścia gracza) — naprawa skryptu `r13.sh`, żeby kontrola starych światów działała przy 1.1. **Zrobione w RC2 inaczej:** zamiast skryptu jest test gry `old_world` (`docs/mapa-testow.md` pkt 12h), który sam zakłada światy w 1.0.0, otwiera je w 1.1 i porównuje. Trzy światy przeszły bez strat: bez paczki, z pełnym zestawem modów i w gotowej paczce `1.1.0-rc.1` (`docs/00` I.49 RC2-m, RC2-s, RC2-t).
 - Strażnik gry: wykluczenie procesów z `.claude\worktrees` (testy Rust, P6-c) we wszystkich kopiach `game.ps1` i w szablonie silnika.
 - DP-225, DP-226 (stare zapisy W1 bez `open_trees`, Y 319), DP-223 … DP-227 z listy „Do kroku porządkowego”.
 - Serwer dedykowany: jeden przebieg startu i wejścia (R-17 nie był wykonany w 1.0).
@@ -143,7 +143,7 @@ Wydanie ok. 11–14 dni od akceptacji (bez DR-R ok. 9–11). Przy akceptacji 202
 - Bramka kosztu ABBA w każdym kroku drzewostanu (≤ 1,02, w DR3 ≤ 1,00), budżety nowych miejsc `StandCostTest` (uprawa, młodnik, zrąb) według `docs/05` §5.3.
 - A/B nr 1 i ewentualny DR-R według `docs/05` §5.3–5.4; warunek ciszy obejmuje testy portu Rust (V11-d7).
 - Karta norm: liczba ✗ nie wyższa niż 245 (stan 1.0), nowe kolumny DR3 bez ✗ w N1, N2, N10.
-- R-13 (stare światy 1.0 → 1.1) testem `old_world` (§2.3): bez paczki przeszło, w gotowej paczce jeszcze niesprawdzone; R-14 cała paczka; R-17 serwer dedykowany.
+- R-13 (stare światy 1.0 → 1.1) testem `old_world` (§2.3): przeszło bez paczki i w gotowej paczce `1.1.0-rc.1`, na końcowej paczce jeszcze raz; R-14 cała paczka; R-17 serwer dedykowany.
 
 ## 6. Wykonanie
 
@@ -483,7 +483,7 @@ Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3
 | 10 | `census,part3`, `census,part2` | obie EXIT 0; próby „wild boar warning” i „squirrel flight” przeszły (DP-280, DP-281 zamknięte); upadki z obrażeniami 0 (DP-282 zostaje pod obserwacją) |
 | 11 | `tatra`, `seasons`, `determinism` ze spawnem, `fauna habitats` | wszystkie EXIT 0; Tatry bez wycieków i braków bloków; zwierzęta świata 1 = świata 2 w 77 z 77; `habitats`: 11 z 12 gęstości w paśmie ×20–50, dzik w presecie W1 ×52,9 (niżej) |
 | 12 | `checkDatagen`, `checkArt`, `checkSound` | zielone (4844 pliki, 254 tekstury) |
-| 13 | R-13 | w RC1 bez przebiegu, punkt wieczoru gry (`docs/00` I.46 RC1-i). Dodane w RC2 (2026-12-24), test `old_world` bez paczki: trzy światy z 1.0.0 otwarte po dwa razy kodem 1.1, 0 strat (`docs/00` I.49 RC2-m). Z gotową paczką jeszcze bez wyniku |
+| 13 | R-13 | w RC1 bez przebiegu, punkt wieczoru gry (`docs/00` I.46 RC1-i). Dodane w RC2 (2026-12-24), test `old_world` bez paczki: trzy światy z 1.0.0 otwarte po dwa razy kodem 1.1, 0 strat (`docs/00` I.49 RC2-m). Z pełnym zestawem modów i w gotowej paczce `1.1.0-rc.1` (2026-12-25) też 0 strat (RC2-s, RC2-t) |
 
 **Werdykty kroków:**
 
@@ -515,4 +515,4 @@ Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3
 | G11-7 | spełnione | `CHANGELOG.md`, `README.md`, `docs/modrinth/description.md`; zdanie, że po DR-R światy są takie same, potwierdzają nr 2–4 |
 | G11-8 | otwarte | zgoda CP-1.1-1 |
 
-**Otwarte po partii:** paczka `1.1.0-rc.1` (następny krok); cicha noc na DR-R i DP-276 (ok. 4 h, termin ustala użytkownik) — warunek przed wydaniem 1.1.0; wieczór gry CP-M3-1 z R-13 i decyzjami; DP-282, DP-286, DP-287, DP-288 na liście porządkowej (DP-286, DP-288 i R-13 bez paczki zamknięte w RC2, `docs/00` I.49). Serwer dedykowany (R-17) nieuruchomiony, bo wymaga EULA — punkt opcjonalny dla użytkownika.
+**Otwarte po partii:** paczka `1.1.0-rc.1` (następny krok); cicha noc na DR-R i DP-276 (ok. 4 h, termin ustala użytkownik) — warunek przed wydaniem 1.1.0; wieczór gry CP-M3-1 z R-13 i decyzjami; DP-282, DP-286, DP-287, DP-288 na liście porządkowej (DP-286, DP-288 i R-13 zamknięte w RC2, `docs/00` I.49). Serwer dedykowany (R-17) nieuruchomiony, bo wymaga EULA — punkt opcjonalny dla użytkownika.
