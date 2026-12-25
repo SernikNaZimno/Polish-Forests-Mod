@@ -5,26 +5,32 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.function.IntBinaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import pl.polishforests.entity.squirrel.TreeGeometry;
 import pl.polishforests.entity.squirrel.TreeSpace;
+import pl.polishforests.worldgen.feature.ProceduralTreeFeature;
+import pl.polishforests.worldgen.habitat.Species;
+import pl.polishforests.worldgen.tree.CreepingShrubPlan;
+import pl.polishforests.worldgen.tree.TreeVoxels;
 
 /**
  * Thin trunks lying on the ground (step H1 of version 1.1, docs/07 §2.3; remark of the review of F2): a horizontal trunk
@@ -94,7 +100,7 @@ class LyingTrunkShapeTest {
 		assertEquals(8 - r, TrunkShapes.restingDrop(TrunkWorlds.getter(world), O, world.get(O)));
 		// Over air, water, leaves or a plant: no ground.
 		for (BlockState below : new BlockState[] {Blocks.AIR.defaultBlockState(), Blocks.WATER.defaultBlockState(),
-				ModBlocks.leaves(TreeFoliage.of(pl.polishforests.worldgen.habitat.Species.HORNBEAM)).defaultBlockState(),
+				ModBlocks.leaves(TreeFoliage.of(Species.HORNBEAM)).defaultBlockState(),
 				Blocks.SHORT_GRASS.defaultBlockState()}) {
 			Map<BlockPos, BlockState> w = log(trunk, r);
 			w.put(O.below(), below);
@@ -138,6 +144,204 @@ class LyingTrunkShapeTest {
 				assertCentered(world, O.offset(-2, 0, 0), r);
 				assertCentered(world, O.offset(-1, 0, 0), r);
 				assertEquals(8 - r, TrunkShapes.restingDrop(level, O, world.get(O)), post + " r" + r);
+			}
+		}
+	}
+
+	/** A windthrow lies up to its collar: the pit under the collar, whose stub points back at the log, does not lift the log. */
+	@Test
+	void aWindthrowLiesUpToTheCollarOverItsPit() {
+		TrunkBlock trunk = ModBlocks.trunk(TreeTrunk.SPRUCE);
+		// The whole log in one section, and its end in the next one.
+		for (int collar : new int[] {3, 11}) {
+			Map<BlockPos, BlockState> world = new HashMap<>();
+			world.put(O.offset(collar, 0, 0), trunk.state(4, Direction.EAST));
+			for (int k = 1; k <= 7; k++) {
+				world.put(O.offset(collar + k, 0, 0), trunk.state(k == 1 ? 5 : 4, Direction.WEST));
+				world.put(O.offset(collar + k, -1, 0), Blocks.DIRT.defaultBlockState());
+			}
+			for (int k = 1; k <= 7; k++) {
+				assertLies(world, O.offset(collar + k, 0, 0));
+			}
+			assertCentered(world, O.offset(collar, 0, 0), 4);
+		}
+	}
+
+	/** The shoots of a creeping shrub follow the ground up a step, also one right at the base, and lie again behind a hollow. */
+	@Test
+	void shootsLieBehindAStepAndBehindAHollow() {
+		TrunkBlock trunk = ModBlocks.trunk(TreeTrunk.SPRUCE);
+		BlockState dirt = Blocks.DIRT.defaultBlockState();
+		// Up a step one block from the base: the shoot rises on the block that lies below the step.
+		Map<BlockPos, BlockState> step = new HashMap<>();
+		step.put(O, trunk.state(2, Direction.DOWN));
+		step.put(O.offset(1, 0, 0), trunk.state(2, Direction.WEST));
+		step.put(O.offset(1, 1, 0), trunk.state(2, Direction.DOWN));
+		for (int x = 0; x <= 4; x++) {
+			step.put(O.offset(x, x < 2 ? -1 : 0, 0), dirt);
+			if (x >= 2) {
+				step.put(O.offset(x, 1, 0), trunk.state(x == 2 ? 2 : 1, Direction.WEST));
+			}
+		}
+		for (int x = 1; x <= 4; x++) {
+			assertLies(step, O.offset(x, x < 2 ? 0 : 1, 0));
+		}
+		// The step right at the base: the base is two blocks high.
+		Map<BlockPos, BlockState> base = new HashMap<>();
+		base.put(O.below(), dirt);
+		base.put(O, trunk.state(2, Direction.DOWN));
+		base.put(O.above(), trunk.state(2, Direction.DOWN));
+		for (int x = 1; x <= 3; x++) {
+			base.put(O.offset(x, 0, 0), dirt);
+			base.put(O.offset(x, 1, 0), trunk.state(2, Direction.WEST));
+		}
+		for (int x = 1; x <= 3; x++) {
+			assertLies(base, O.offset(x, 1, 0));
+		}
+		// Over a hollow of one block: the block over it hangs, the ones behind it lie.
+		Map<BlockPos, BlockState> hollow = new HashMap<>();
+		hollow.put(O, trunk.state(2, Direction.DOWN));
+		for (int x = 0; x <= 4; x++) {
+			if (x != 2) {
+				hollow.put(O.offset(x, -1, 0), dirt);
+			}
+			if (x > 0) {
+				hollow.put(O.offset(x, 0, 0), trunk.state(2, Direction.WEST));
+			}
+		}
+		assertCentered(hollow, O.offset(2, 0, 0), 2);
+		for (int x : new int[] {1, 3, 4}) {
+			assertLies(hollow, O.offset(x, 0, 0));
+		}
+	}
+
+	/** The branches of a tree on a slope reach the ground without lying down on it: thin ones too, and thin ones of a thin stem. */
+	@Test
+	void branchesOfAStemThatGoesOnBelowDoNotLie() {
+		TrunkBlock trunk = ModBlocks.trunk(TreeTrunk.SPRUCE);
+		for (int stem : new int[] {2, 5}) {
+			for (int r = 1; r <= Math.min(stem, 3); r++) {
+				for (int hollow : new int[] {0, 1, 2}) {
+					// A stem three blocks high on the ground; the slope reaches its branch behind a hollow of 0 to 2 blocks.
+					Map<BlockPos, BlockState> world = new HashMap<>();
+					world.put(O.below(3), Blocks.DIRT.defaultBlockState());
+					for (int y = -2; y <= 1; y++) {
+						world.put(O.offset(0, y, 0), trunk.state(stem, Direction.DOWN));
+					}
+					for (int x = 1; x <= 5; x++) {
+						world.put(O.offset(x, 0, 0), trunk.state(r, Direction.WEST));
+						if (x > hollow) {
+							world.put(O.offset(x, -1, 0), Blocks.DIRT.defaultBlockState());
+						}
+					}
+					for (int x = 1; x <= 5; x++) {
+						assertCentered(world, O.offset(x, 0, 0), r);
+					}
+				}
+			}
+		}
+		// A twig on the second block of a thick stem: a branch as well, not the base of a creeping shrub.
+		Map<BlockPos, BlockState> low = new HashMap<>();
+		low.put(O.below(2), Blocks.DIRT.defaultBlockState());
+		low.put(O.below(), trunk.state(5, Direction.DOWN));
+		low.put(O, trunk.state(5, Direction.DOWN));
+		low.put(O.east(), trunk.state(1, Direction.WEST));
+		low.put(O.offset(1, -1, 0), Blocks.DIRT.defaultBlockState());
+		assertCentered(low, O.east(), 1);
+	}
+
+	/**
+	 * The stems of the planner's dwarf pines that have ground under them lie there, on rolling ground and on a slope; only behind
+	 * a hollow at the border of a section, where the rule cannot follow the way to the base, a few keep their place (DP-242).
+	 */
+	@Test
+	void theDwarfPinesOfThePlannerLieOnTheirGround() {
+		for (boolean slope : new boolean[] {false, true}) {
+			int over = 0;
+			List<String> floating = new ArrayList<>();
+			for (int k = 0; k < 300; k++) {
+				Random random = new Random(k * 77L);
+				double a = random.nextDouble() * 2 * Math.PI;
+				double b = random.nextDouble() * 2 * Math.PI;
+				IntBinaryOperator top = slope
+						? (x, z) -> (int) Math.floor(69.5 + 0.35 * x * Math.cos(a) + 0.35 * z * Math.sin(a) + 0.8 * Math.sin(x * 0.3 + b))
+						: (x, z) -> (int) Math.floor(69.5 + 1.2 * Math.sin(x * 0.16 + a) + 1.2 * Math.sin(z * 0.19 + b));
+				int bx = random.nextInt(400) - 200;
+				int bz = random.nextInt(400) - 200;
+				int by = top.applyAsInt(bx, bz) + 1;
+				TreeVoxels v = CreepingShrubPlan.plan(new CreepingShrubPlan.Request(42L + k, bx, by, bz, 1,
+						CreepingShrubPlan.Ground.ofTops((x, z) -> top.applyAsInt(x, z), bx, by, bz, 3)));
+				Map<BlockPos, BlockState> world = new HashMap<>();
+				List<BlockPos> wood = new ArrayList<>();
+				for (int i = 0; i < v.woodCount(); i++) {
+					BlockPos p = new BlockPos(v.x() + v.woodX(i), v.y() + v.woodY(i), v.z() + v.woodZ(i));
+					world.put(p, ProceduralTreeFeature.wood(Species.DWARF_MOUNTAIN_PINE, v.bark(i), v.radius(i), Direction.from3DDataValue(v.parent(i))));
+					wood.add(p);
+					for (int x = p.getX() - 1; x <= p.getX() + 1; x++) {
+						for (int z = p.getZ() - 1; z <= p.getZ() + 1; z++) {
+							for (int d = 0; d < 6; d++) {
+								world.putIfAbsent(new BlockPos(x, top.applyAsInt(x, z) - d, z), Blocks.DIRT.defaultBlockState());
+							}
+						}
+					}
+				}
+				BlockGetter level = TrunkWorlds.getter(world);
+				for (BlockPos p : wood) {
+					if (TrunkShapes.overGround(level, p, world.get(p))) {
+						over++;
+						assertEquals(TrunkJoints.key(world.get(p), level, p), TrunkJoints.key(world.get(p), TrunkWorlds.window(world, p), p), p.toString());
+						if (TrunkShapes.restingDrop(level, p, world.get(p)) == 0) {
+							assertTrue(leavesItsSection(world, p), "floats: " + p.toShortString() + " " + world.get(p) + " of shrub " + k);
+							floating.add("shrub " + k + " at " + bx + " " + by + " " + bz + ": " + p.toShortString() + " " + world.get(p));
+						}
+					}
+				}
+			}
+			assertTrue(over > 3000, "too few stems over ground: " + over);
+			assertTrue(200 * floating.size() <= over, floating.size() + " of " + over + " float, slope " + slope + ": " + floating);
+		}
+	}
+
+	/** Whether the way from p along the parents goes on more than a block outside the section of p. */
+	private static boolean leavesItsSection(Map<BlockPos, BlockState> world, BlockPos p) {
+		BlockPos at = p;
+		while (world.get(at) != null && world.get(at).getBlock() instanceof TrunkBlock) {
+			at = at.relative(world.get(at).getValue(TrunkBlock.PARENT));
+			for (Direction.Axis a : Direction.Axis.VALUES) {
+				int from = p.get(a) >> 4 << 4;
+				if (at.get(a) < from - 1 || at.get(a) > from + 16) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Only what carries is ground: a torch, a plant, a crop or a carpet below a beam does not pull it down. */
+	@Test
+	void whatDoesNotCarryIsNoGround() {
+		TrunkBlock trunk = ModBlocks.trunk(TreeTrunk.OAK);
+		for (Block below : new Block[] {Blocks.TORCH, Blocks.WALL_TORCH, Blocks.OAK_SAPLING, Blocks.RED_MUSHROOM, Blocks.DANDELION, Blocks.WHEAT,
+				Blocks.RAIL, Blocks.STONE_BUTTON, Blocks.MOSS_CARPET}) {
+			// A beam from a wall: over the first block below it stands the thing, the rest is over the ground.
+			Map<BlockPos, BlockState> world = new HashMap<>();
+			world.put(O.offset(2, 0, 0), Blocks.DIRT.defaultBlockState());
+			world.put(O.offset(3, -1, 0), below.defaultBlockState());
+			for (int x = 3; x <= 7; x++) {
+				world.put(O.offset(x, 0, 0), trunk.state(4, Direction.WEST));
+				world.putIfAbsent(O.offset(x, -1, 0), Blocks.DIRT.defaultBlockState());
+			}
+			for (int x = 3; x <= 7; x++) {
+				assertCentered(world, O.offset(x, 0, 0), 4);
+			}
+		}
+		for (Block below : new Block[] {Blocks.STONE, Blocks.FARMLAND, Blocks.DIRT_PATH, Blocks.SOUL_SAND, Blocks.MUD, Blocks.OAK_SLAB, Blocks.OAK_FENCE}) {
+			Map<BlockPos, BlockState> world = log(trunk, 4);
+			for (int x = -2; x <= 2; x++) {
+				world.put(O.offset(x, -1, 0), below.defaultBlockState());
+			}
+			for (int x = -2; x <= 2; x++) {
+				assertLies(world, O.offset(x, 0, 0));
 			}
 		}
 	}
@@ -269,6 +473,12 @@ class LyingTrunkShapeTest {
 				.min().orElseThrow();
 	}
 
+	private static void assertLies(Map<BlockPos, BlockState> world, BlockPos p) {
+		BlockGetter level = TrunkWorlds.getter(world);
+		assertEquals(8 - world.get(p).getValue(TrunkBlock.RADIUS), TrunkShapes.restingDrop(level, p, world.get(p)), p.toShortString());
+		assertEquals(0, TrunkShapes.outline(world.get(p), level, p).bounds().minY, 1e-9, p.toShortString());
+	}
+
 	private static void assertCentered(Map<BlockPos, BlockState> world, BlockPos p, int r) {
 		BlockGetter level = TrunkWorlds.getter(world);
 		assertEquals(0, TrunkShapes.restingDrop(level, p, world.get(p)), p.toString());
@@ -286,36 +496,7 @@ class LyingTrunkShapeTest {
 		}
 		BlockGetter all = TrunkWorlds.getter(world);
 		for (int sx : new int[] {-16, 0, 16}) {
-			BlockGetter window = new BlockGetter() {
-				@Override
-				public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
-					return null;
-				}
-
-				@Override
-				public BlockState getBlockState(BlockPos pos) {
-					if (pos.getX() < sx - 2 || pos.getX() > sx + 17 || pos.getZ() < -2 || pos.getZ() > 17 || pos.getY() < 64 - 2
-							|| pos.getY() > 64 + 17) {
-						throw new IllegalStateException("read outside the window: " + pos);
-					}
-					return all.getBlockState(pos);
-				}
-
-				@Override
-				public FluidState getFluidState(BlockPos pos) {
-					return getBlockState(pos).getFluidState();
-				}
-
-				@Override
-				public int getHeight() {
-					return 384;
-				}
-
-				@Override
-				public int getMinY() {
-					return -64;
-				}
-			};
+			BlockGetter window = TrunkWorlds.window(world, O.offset(sx, 0, 0));
 			for (int x = sx; x < sx + 16; x++) {
 				BlockPos p = O.offset(x, 0, 0);
 				assertEquals(4, TrunkShapes.restingDrop(window, p, world.get(p)), p.toString());

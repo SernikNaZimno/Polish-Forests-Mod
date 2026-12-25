@@ -190,18 +190,22 @@ public final class TrunkJoints {
 			return side(ARM, a, outward, true);
 		}
 		boolean neighborOverGround = TrunkShapes.overGround(level, n, s);
-		boolean neighborLies = neighborOverGround && TrunkShapes.restingDrop(level, n, s, pos) > 0;
-		// Whether a trunk over ground lies is looked up in the section of the block that asks (restingDrop), so of two blocks in
-		// different sections neither knows how the other answers: each goes on to the face at its own height, with an end.
 		boolean oneSection = sameSection(pos, n);
-		boolean open = oneSection || !overGround && !neighborOverGround;
-		if (lying == neighborLies || !oneSection && overGround && neighborOverGround) {
-			return side(lying ? LOW_ARM : ARM, a, outward, open);
+		if (!oneSection && overGround && neighborOverGround) {
+			// Whether a trunk over ground lies is looked up in the section of the block that asks (restingDrop), so of two blocks
+			// in different sections neither knows how the other answers: each goes on to the face at its own height, with an end.
+			return side(lying ? LOW_ARM : ARM, a, outward, false);
 		}
-		if (lying ? stands(level, n, s) : stands(level, pos, own)) {
-			return side(LOW_ARM, a, outward, open);
+		// Across a border both go by what both see, the ground under them: the one over ground counts as lying.
+		boolean low = oneSection ? lying : overGround;
+		boolean neighborLow = oneSection ? neighborOverGround && TrunkShapes.restingDrop(level, n, s, pos) > 0 : neighborOverGround;
+		if (low == neighborLow) {
+			return side(low ? LOW_ARM : ARM, a, outward, true);
 		}
-		return toParent || toChild ? side(ARM, a, outward, open) : NONE;
+		if (low ? stands(level, n, s) : stands(level, pos, own)) {
+			return side(LOW_ARM, a, outward, true);
+		}
+		return toParent || toChild ? side(ARM, a, outward, true) : NONE;
 	}
 
 	/** Whether the trunk stands on the bottom of its block with its whole radius (a lying trunk beside it can join it there). */
@@ -256,6 +260,15 @@ public final class TrunkJoints {
 	public static int armRadius(long key, Direction d) {
 		int side = side(key, d);
 		return what(side) != NONE && what(side) < FLARE ? value(side) : 0;
+	}
+
+	/**
+	 * How high (px) the trunk collides. The end that goes on to a torch, a button or a plate on a post does not: these are put
+	 * where someone stands on the post, and the wood would rise into their feet and let them fall through.
+	 */
+	static double collisionTop(long key) {
+		int side = side(key, Direction.UP);
+		return what(side) == END && (key >> 3 & 7) != Direction.UP.get3DDataValue() ? 8 + value(side) : 16;
 	}
 
 	/**

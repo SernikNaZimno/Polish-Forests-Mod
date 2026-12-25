@@ -30,6 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>Collision: as the outline, except the twigs: a part of radius 1 that is not upright (a horizontal arm of 2 × 2 px
  * among the leaves) does not collide, as vanilla's thin plants, so a player is not stopped by it; upright stems of radius
  * 1 (the pole stage, a stem of a shrub) collide (default choice P1-h). One can stand on every branch of radius 2 and more.
+ * Nor does the end of a post that goes on to a torch or the like on it ({@link TrunkJoints#collisionTop}).
  *
  * <p>Lying trunks (step H1 of version 1.1, docs/07 §2.3; remark of the review of F2): a horizontal thin trunk that lies
  * on the ground ({@link #restingDrop}: ground right below it, and its chain of horizontal blocks ends without hanging from a
@@ -46,6 +47,8 @@ public final class TrunkShapes {
 	private static final Entry[] CACHE = new Entry[CACHE_SIZE];
 	/** Longest chain of horizontal trunk blocks {@link #restingDrop} follows towards its end. */
 	static final int MAX_CHAIN = 32;
+	/** Largest radius (px) of wood that creeps over the ground: the stems of the dwarf mountain pine ({@code CreepingShrubPlan}). */
+	static final int CREEPING = 2;
 
 	private record Entry(long key, VoxelShape outline, VoxelShape collision) {
 	}
@@ -78,11 +81,12 @@ public final class TrunkShapes {
 	private static Entry build(long key) {
 		List<VoxelShape> outline = new ArrayList<>();
 		List<VoxelShape> collision = new ArrayList<>();
+		double top = TrunkJoints.collisionTop(key);
 		for (TrunkJoints.Box b : TrunkJoints.boxes(key)) {
 			VoxelShape part = Block.box(b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1());
 			outline.add(part);
-			if (b.collides()) {
-				collision.add(part);
+			if (b.collides() && b.y0() < top) {
+				collision.add(b.y1() <= top || b.flare() ? part : Block.box(b.x0(), b.y0(), b.z0(), b.x1(), top, b.z1()));
 			}
 		}
 		return new Entry(key, union(outline), union(collision));
@@ -94,11 +98,13 @@ public final class TrunkShapes {
 	 * {@link TrunkBlock#liesOnGround()}, there is ground right below it ({@link #ground}) and its chain towards the parent
 	 * does not hang: following the parents through horizontal trunks with ground under each, the chain ends at a block that
 	 * is no trunk (the end of a log, a broken top, a lying full log), at an upright trunk or full log that stands on the
-	 * ground itself (a post and its rails, the base of a creeping shrub), at two blocks pointing at each other (the base of a
-	 * fallen log and its root stub, the collar of a windthrow), or after {@value #MAX_CHAIN} blocks; an upright stem that
+	 * ground itself (a post and its rails, the base of a creeping shrub), at an upright trunk that stands on a horizontal one
+	 * (a step of the ground that the wood climbs), at two blocks pointing at each other (the base of a fallen log and its
+	 * root stub, the collar of a windthrow, also over its pit), or after {@value #MAX_CHAIN} blocks; an upright stem that
 	 * goes on below, a horizontal trunk without ground under it or a flare or root on the way keep the branch where it is
-	 * drawn in a crown. A neighbor in a chunk that is not loaded ends the chain. Reads only the world, so the server, the
-	 * client and the model agree.
+	 * drawn in a crown. Wood as thin as the stems of the creeping shrubs (at most {@value #CREEPING} px) creeps: a hollow on
+	 * the way does not hold it up, nor does a base of two such blocks, the upper of which climbs the first step. A neighbor
+	 * in a chunk that is not loaded ends the chain. Reads only the world, so the server, the client and the model agree.
 	 */
 	public static int restingDrop(BlockGetter level, BlockPos pos, BlockState state) {
 		return restingDrop(level, pos, state, pos);
@@ -109,14 +115,15 @@ public final class TrunkShapes {
 	 * block being meshed or shaped): it stops, taking the log as resting, when the next block leaves the section grown by one
 	 * block. The chunk-meshing views read only the section grown by 2 blocks (Sodium; vanilla 16), and anything beyond reads
 	 * as air there, so the rule must not look further for the server, the client and the model to agree. A branch over ground
-	 * whose stem stands more than a block past the border of the section therefore lies: at that border the two halves of a
-	 * joint may differ in height, and each draws its end ({@link TrunkJoints}, DP-242 of docs/04).
+	 * whose stem stands more than a block past the border of the section therefore lies: where two trunks over ground meet at
+	 * that border, they may differ in height, and each draws its end ({@link TrunkJoints}, DP-242 of docs/04).
 	 */
 	static int restingDrop(BlockGetter level, BlockPos pos, BlockState state, BlockPos anchor) {
 		if (!overGround(level, pos, state)) {
 			return 0;
 		}
-		int drop = 8 - state.getValue(TrunkBlock.RADIUS);
+		int r = state.getValue(TrunkBlock.RADIUS);
+		int drop = 8 - r;
 		Level world = level instanceof Level l ? l : null;
 		BlockPos.MutableBlockPos at = pos.mutable();
 		BlockPos.MutableBlockPos below = new BlockPos.MutableBlockPos();
@@ -124,31 +131,54 @@ public final class TrunkShapes {
 		int minX = (anchor.getX() >> 4 << 4) - 1;
 		int minY = (anchor.getY() >> 4 << 4) - 1;
 		int minZ = (anchor.getZ() >> 4 << 4) - 1;
+		// Whether the last trunk of the way has no ground under it (only creeping wood goes on there).
+		boolean hollow = false;
 		for (int k = 0; k < MAX_CHAIN; k++) {
 			at.move(p);
 			if (at.getX() < minX || at.getX() > minX + 17 || at.getY() < minY || at.getY() > minY + 17 || at.getZ() < minZ
-					|| at.getZ() > minZ + 17) {
-				return drop;
-			}
-			if (world != null && !world.hasChunkAt(at)) {
-				return drop;
+					|| at.getZ() > minZ + 17 || world != null && !world.hasChunkAt(at)) {
+				break;
 			}
 			BlockState s = level.getBlockState(at);
-			boolean grounded = ground(level.getBlockState(below.setWithOffset(at, Direction.DOWN)));
+			BlockState under = level.getBlockState(below.setWithOffset(at, Direction.DOWN));
+			boolean grounded = ground(under);
 			if (!(s.getBlock() instanceof TrunkBlock trunk)) {
 				// The end of the chain, unless it is an upright full log (a thick stem the branch grows from) that goes on below.
-				return grounded || !s.hasProperty(RotatedPillarBlock.AXIS) || s.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y ? drop : 0;
+				boolean stem = !grounded && s.hasProperty(RotatedPillarBlock.AXIS) && s.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y;
+				return hollow || stem ? 0 : drop;
 			}
-			if (!grounded || !trunk.liesOnGround()) {
+			if (!trunk.liesOnGround()) {
 				return 0;
 			}
 			Direction next = s.getValue(TrunkBlock.PARENT);
-			if (next.getAxis() == Direction.Axis.Y || next == p.getOpposite()) {
+			if (next == p.getOpposite()) {
 				return drop;
 			}
+			if (next.getAxis() == Direction.Axis.Y) {
+				return grounded || next == Direction.DOWN && climbs(level, below, under, r) ? drop : 0;
+			}
+			if (!grounded && r > CREEPING) {
+				return 0;
+			}
+			hollow = !grounded;
 			p = next;
 		}
-		return drop;
+		return hollow ? 0 : drop;
+	}
+
+	/**
+	 * Whether the upright trunk that stands on the block {@code under} at {@code below} is no stem but climbs a step of the
+	 * ground: it stands on a horizontal trunk, or it is the second block of the base of a creeping shrub, whose shoot of the
+	 * radius r leaves right there. The base is looked at two blocks below the trunk that asks, which is still inside the
+	 * window of the meshing views (its section grown by 2 blocks).
+	 */
+	private static boolean climbs(BlockGetter level, BlockPos below, BlockState under, int r) {
+		if (!(under.getBlock() instanceof TrunkBlock)) {
+			return false;
+		}
+		Direction parent = under.getValue(TrunkBlock.PARENT);
+		return parent.getAxis() != Direction.Axis.Y
+				|| parent == Direction.DOWN && r <= CREEPING && under.getValue(TrunkBlock.RADIUS) <= CREEPING && ground(level.getBlockState(below.below()));
 	}
 
 	/** Whether the state is a horizontal thin trunk with ground right below it: it lies unless it hangs from a stem. */
@@ -163,10 +193,11 @@ public final class TrunkShapes {
 
 	/**
 	 * Whether a block is ground a trunk can lie on: anything solid but leaves, wood, plants and fluids (as the support of
-	 * lying deadwood in step F2, without the wood: a branch over another trunk is no log on the ground).
+	 * lying deadwood in step F2, without the wood: a branch over another trunk is no log on the ground). A torch, a sapling,
+	 * a rail or a carpet carries nothing.
 	 */
 	static boolean ground(BlockState below) {
-		return !below.isAir() && below.getFluidState().isEmpty() && !below.canBeReplaced() && !(below.getBlock() instanceof LeavesBlock)
+		return below.isSolid() && below.getFluidState().isEmpty() && !below.canBeReplaced() && !(below.getBlock() instanceof LeavesBlock)
 				&& !(below.getBlock() instanceof TrunkBlock) && !below.is(BlockTags.LEAVES) && !below.is(BlockTags.LOGS)
 				&& !below.is(BlockTags.REPLACEABLE_BY_TREES) && !below.is(BlockTags.REPLACEABLE);
 	}

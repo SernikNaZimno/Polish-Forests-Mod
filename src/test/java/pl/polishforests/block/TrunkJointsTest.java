@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -114,6 +115,25 @@ class TrunkJointsTest {
 			world.put(O.relative(d), Blocks.DIRT.defaultBlockState());
 		}
 		assertEquals(new AABB(0.25, 0, 0.25, 0.75, 0.75, 0.75), outline(world, O).bounds());
+	}
+
+	/** Who stands on a post keeps standing there when a torch is put on it: the wood that goes on to the torch does not collide. */
+	@Test
+	void aTorchDoesNotRaiseThePostUnderWhoStandsOnIt() {
+		for (int r = TrunkBlock.MIN_RADIUS; r <= TrunkBlock.MAX_RADIUS; r++) {
+			Map<BlockPos, BlockState> world = new HashMap<>();
+			post(world, O, r);
+			AABB before = collision(world, O).bounds();
+			assertEquals((8 + r) * PX, before.maxY, 1e-9, "r" + r);
+			for (Block on : new Block[] {Blocks.TORCH, Blocks.STONE_BUTTON, Blocks.OAK_PRESSURE_PLATE, Blocks.RAIL}) {
+				world.put(O.above(), on.defaultBlockState());
+				assertEquals(before, collision(world, O).bounds(), on + " on r" + r);
+				assertEquals(r < TrunkJoints.LINK_MIN ? before.maxY : 1, outline(world, O).bounds().maxY, 1e-9, on + " on r" + r);
+			}
+			// A trunk on the post is no such thing: the two are one.
+			world.put(O.above(), oak().state(r, Direction.DOWN));
+			assertEquals(1, collision(world, O).bounds().maxY, 1e-9, "r" + r);
+		}
 	}
 
 	@Test
@@ -402,6 +422,67 @@ class TrunkJointsTest {
 		assertTrue(joined > 2000, "too few joints: " + joined);
 	}
 
+	/**
+	 * Two trunks in different sections cannot tell each other which of them lies ({@link TrunkShapes#restingDrop} looks no further
+	 * than its own section): they go by what both see, so both reach the border or neither does, with the same section unless
+	 * both are over ground.
+	 */
+	@Test
+	void trunksOnBothSidesOfASectionBorderAgree() {
+		// A branch over ground whose stem goes on below, seen from the other section as a log, and in line with it a trunk over a
+		// hole: as a log and a trunk that hangs beside it they do not join, on neither side.
+		Map<BlockPos, BlockState> scene = new HashMap<>();
+		BlockPos b = new BlockPos(16, 70, 5);
+		scene.put(b.below(), Blocks.DIRT.defaultBlockState());
+		scene.put(b.offset(1, -1, 0), Blocks.DIRT.defaultBlockState());
+		scene.put(b.offset(2, -2, 0), Blocks.DIRT.defaultBlockState());
+		scene.put(b.offset(2, -1, 0), oak().state(4, Direction.DOWN));
+		scene.put(b.offset(2, 0, 0), oak().state(4, Direction.DOWN));
+		scene.put(b.east(), oak().state(4, Direction.EAST));
+		scene.put(b, oak().state(4, Direction.EAST));
+		scene.put(b.west(), oak().state(4, Direction.WEST));
+		assertEquals("", atFace(scene, b, Direction.WEST));
+		assertEquals("", atFace(scene, b.west(), Direction.EAST));
+		// A post on the ground and a rail over a ditch from the post at its other end: the arm of the first post finds the rail.
+		scene.clear();
+		for (int x : new int[] {-1, 0, 1, 3, 4}) {
+			scene.put(b.offset(x, -1, 0), Blocks.DIRT.defaultBlockState());
+		}
+		scene.put(b.west(), oak().state(4, Direction.DOWN));
+		scene.put(b.east(4), oak().state(4, Direction.DOWN));
+		for (int x = 0; x <= 3; x++) {
+			scene.put(b.offset(x, 0, 0), oak().state(4, Direction.EAST));
+		}
+		assertEquals(box(4, 0, 12, 8), atFace(scene, b.west(), Direction.EAST));
+		assertEquals(box(4, 0, 12, 8), atFace(scene, b, Direction.WEST));
+		int pairs = 0;
+		int equal = 0;
+		for (int k = 0; k < 2500; k++) {
+			Map<BlockPos, BlockState> world = heap(new Random(12000 + k));
+			for (Map.Entry<BlockPos, BlockState> e : world.entrySet()) {
+				for (Direction d : new Direction[] {Direction.UP, Direction.SOUTH, Direction.EAST}) {
+					BlockPos p = e.getKey();
+					BlockPos n = p.relative(d);
+					BlockState s = world.getOrDefault(n, Blocks.AIR.defaultBlockState());
+					if (!(e.getValue().getBlock() instanceof TrunkBlock) || !(s.getBlock() instanceof TrunkBlock) || fin(e.getValue()) || fin(s)
+							|| oneSection(p, n)) {
+						continue;
+					}
+					String what = "heap " + k + " " + p.toShortString() + " " + d + ": " + e.getValue() + " / " + s;
+					pairs++;
+					assertEquals(key(world, p), TrunkJoints.key(e.getValue(), TrunkWorlds.window(world, p), p), what);
+					assertEquals(TrunkJoints.armRadius(key(world, p), d), TrunkJoints.armRadius(key(world, n), d.getOpposite()), what);
+					if (!mayDiffer(world, p, n)) {
+						equal++;
+						assertEquals(open(world, p, d), open(world, n, d.getOpposite()), what);
+						assertEquals(atArm(world, p, d), atArm(world, n, d.getOpposite()), what);
+					}
+				}
+			}
+		}
+		assertTrue(pairs > 2000 && equal > 1500, "too few pairs: " + pairs + ", " + equal);
+	}
+
 	// ------------------------------------------------------------------ the bark
 
 	@Test
@@ -592,6 +673,10 @@ class TrunkJointsTest {
 		return TrunkShapes.outline(world.get(p), TrunkWorlds.getter(world), p);
 	}
 
+	private static VoxelShape collision(Map<BlockPos, BlockState> world, BlockPos p) {
+		return TrunkShapes.collision(world.get(p), TrunkWorlds.getter(world), p);
+	}
+
 	private static String box(double a0, double b0, double a1, double b1) {
 		return section(List.of(new double[] {a0, b0, a1, b1}));
 	}
@@ -648,17 +733,19 @@ class TrunkJointsTest {
 
 	/** The section of the parts of p that are open towards side d (joined with the neighbor there), px. */
 	private static String open(Map<BlockPos, BlockState> world, BlockPos p, Direction d) {
+		return parts(world, p, d, b -> (b.open() & 1 << d.get3DDataValue()) != 0);
+	}
+
+	/** The section of the arm of p on side d at the common face, px, without the flares that reach the face from other sides. */
+	private static String atArm(Map<BlockPos, BlockState> world, BlockPos p, Direction d) {
+		return parts(world, p, d, b -> !b.flare());
+	}
+
+	/** The section of those parts of p that reach its face on side d, px. */
+	private static String parts(Map<BlockPos, BlockState> world, BlockPos p, Direction d, Predicate<TrunkJoints.Box> which) {
 		List<double[]> rects = new ArrayList<>();
 		for (TrunkJoints.Box b : TrunkJoints.boxes(key(world, p))) {
-			boolean touches = switch (d) {
-				case DOWN -> b.y0() == 0;
-				case UP -> b.y1() == 16;
-				case NORTH -> b.z0() == 0;
-				case SOUTH -> b.z1() == 16;
-				case WEST -> b.x0() == 0;
-				case EAST -> b.x1() == 16;
-			};
-			if (touches && (b.open() & 1 << d.get3DDataValue()) != 0) {
+			if (b.at(d) == (d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 16 : 0) && which.test(b)) {
 				rects.add(switch (d.getAxis()) {
 					case X -> new double[] {b.z0(), b.y0(), b.z1(), b.y1()};
 					case Y -> new double[] {b.x0(), b.z0(), b.x1(), b.z1()};
@@ -791,13 +878,16 @@ class TrunkJointsTest {
 	}
 
 	/**
-	 * Whether the two lie in different sections and one of them over ground: each decides for itself then which of them lie,
-	 * so their ends may differ and both are drawn ({@link TrunkShapes#restingDrop}).
+	 * Whether the two lie in different sections and both over ground: each decides for itself then whether it lies, so their
+	 * ends may differ and both are drawn ({@link TrunkShapes#restingDrop}).
 	 */
 	private static boolean mayDiffer(Map<BlockPos, BlockState> world, BlockPos p, BlockPos q) {
-		boolean oneSection = p.getX() >> 4 == q.getX() >> 4 && p.getY() >> 4 == q.getY() >> 4 && p.getZ() >> 4 == q.getZ() >> 4;
-		return !oneSection && (TrunkShapes.overGround(TrunkWorlds.getter(world), p, world.get(p))
-				|| TrunkShapes.overGround(TrunkWorlds.getter(world), q, world.get(q)));
+		return !oneSection(p, q) && TrunkShapes.overGround(TrunkWorlds.getter(world), p, world.get(p))
+				&& TrunkShapes.overGround(TrunkWorlds.getter(world), q, world.get(q));
+	}
+
+	private static boolean oneSection(BlockPos p, BlockPos q) {
+		return p.getX() >> 4 == q.getX() >> 4 && p.getY() >> 4 == q.getY() >> 4 && p.getZ() >> 4 == q.getZ() >> 4;
 	}
 
 	/**
