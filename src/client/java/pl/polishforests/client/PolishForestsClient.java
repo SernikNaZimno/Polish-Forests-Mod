@@ -16,10 +16,8 @@ public final class PolishForestsClient implements ClientModInitializer {
 		ClientGroundPlants.register();
 		// Step V13: the seasonal models (bare twigs, the phases of the herb layer).
 		ClientSeasonModels.register();
-		// Step O2: buried roots draw nothing.
-		BuriedRootModel.register();
-		// Step H1 of 1.1: thin trunks lying on the ground are drawn on the bottom of their blocks.
-		LyingTrunkModel.register();
+		// I.50 of docs/00: thin trunks, roots and root flares drawn joined with their neighbors (buried roots draw nothing, O2).
+		TrunkModel.register();
 		// Step S9: the habitat in the F3 overlay.
 		HabitatDebugEntry.register();
 		// Step V8: the roe deer model (GeckoLib).

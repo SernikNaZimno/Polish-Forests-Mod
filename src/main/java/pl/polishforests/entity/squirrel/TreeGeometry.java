@@ -47,20 +47,22 @@ public final class TreeGeometry {
 
 	/**
 	 * The largest distance (blocks) from the axis to the bark of one upright block of a trunk over the share [f0, f1] of its
-	 * height (0 its bottom, 1 its top), as {@code TrunkShapes} builds the collision of a trunk of the mod (review of FA5,
-	 * round 1): the block's own part of the half width {@code own} from its bottom up to {@code coreTop} (0.5 + own: the core
-	 * ends r px past the center) and the arm of its upright child above, of the half width {@code arm} (0: no child), from
-	 * the center up to the top. So a trunk narrowing going up keeps the lower block's width up to 8 + r px into that block,
-	 * and one widening has the upper block's width from the center of the lower one. A vanilla log: own 0.5, coreTop 1, arm 0.
-	 * A span touching a part within {@value #SHAPE_EPS} counts (an outward error only adds air off the bark).
+	 * height (0 its bottom, 1 its top), as {@code TrunkJoints} builds a trunk of the mod: its core of the half width
+	 * {@code own} around the center, the arm {@code lower} below it and the arm {@code upper} above it (0: a tip). So where a
+	 * trunk narrows going up, the block keeps its width up to 8 + r px and is as thin as the next one above that. A vanilla
+	 * log: own 0.5 (its core is the block). A span touching a part within {@value #SHAPE_EPS} counts (an outward error only
+	 * adds air off the bark).
 	 */
-	public static double blockHalfOver(double own, double coreTop, double arm, double f0, double f1) {
+	public static double blockHalfOver(double own, double lower, double upper, double f0, double f1) {
 		double m = 0;
-		if (f0 < coreTop + SHAPE_EPS && f1 > -SHAPE_EPS) {
+		if (f0 < 0.5 + own + SHAPE_EPS && f1 > 0.5 - own - SHAPE_EPS) {
 			m = own;
 		}
-		if (arm > 0 && f0 < 1 + SHAPE_EPS && f1 > 0.5 - SHAPE_EPS) {
-			m = Math.max(m, arm);
+		if (lower > 0 && f0 < 0.5 - own + SHAPE_EPS && f1 > -SHAPE_EPS) {
+			m = Math.max(m, lower);
+		}
+		if (upper > 0 && f0 < 1 + SHAPE_EPS && f1 > 0.5 + own - SHAPE_EPS) {
+			m = Math.max(m, upper);
 		}
 		return m;
 	}

@@ -1,7 +1,0 @@
-{
-  "parent": "polishforests:block/template_root_flare_flat_r7",
-  "textures": {
-    "bark": "minecraft:block/spruce_log",
-    "end": "minecraft:block/spruce_log_top"
-  }
-}

@@ -7,7 +7,7 @@
   then the two blocks of the transition zone (step V1b), then the "mirror", and one column per broadleaf bark
   (variants in a random order); on a 16 px wide and on a 6 px wide (thin trunk) face;
 - pnie_cienkie.png: thin trunks of radius 1, 2 and 4 px, the four faces of each with the crops the game shows
-  (TrunkTemplates.OFFSETS) and the game's face shading: rings at every block ("bamboo") and repeated motifs show here;
+  (TrunkMesh.OFFSETS) and the game's face shading: rings at every block ("bamboo") and repeated motifs show here;
 - dystans.png: the trunk columns averaged down like the game's mipmaps at 4 and 8 blocks per pixel step (levels 2
   and 3, box filter), how a trunk reads from a distance.
 
@@ -137,7 +137,7 @@ def shade(img, f):
 
 def thin_trunks(built, path):
     """Thin trunks of radius 1, 2 and 4 px, 8 blocks high, scale 4: the four faces (north, west, south, east) with the
-    crops the game shows (texlib.TRUNK_OFFSETS, as TrunkTemplates.OFFSETS) and the game's face shading (0.8 north and
+    crops the game shows (texlib.TRUNK_OFFSETS, as TrunkMesh.OFFSETS) and the game's face shading (0.8 north and
     south, 0.6 west and east). Rings at the block period ("bamboo", lint rule rings) and repeated motifs show here."""
     k = 4
     columns = [(n, c[:8 * 16]) for n, c in trunk_columns(built)]

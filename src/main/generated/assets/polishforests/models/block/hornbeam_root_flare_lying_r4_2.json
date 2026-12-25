@@ -1,7 +1,0 @@
-{
-  "parent": "polishforests:block/template_root_flare_r4",
-  "textures": {
-    "bark": "polishforests:block/hornbeam_bark_2",
-    "end": "polishforests:block/hornbeam_log_top"
-  }
-}

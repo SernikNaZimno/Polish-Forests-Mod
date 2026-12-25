@@ -444,7 +444,7 @@ def banding(img, radii=(2, 3, 4, 5), detrend=False):
 
 
 # Left edge (u, px) of the bark crop on the north, west, south and east side of a thin trunk of radius 1-7: a copy of
-# TrunkTemplates.OFFSETS (src/client/java/.../datagen/TrunkTemplates.java); check.py fails when the two differ.
+# TrunkMesh.OFFSETS (src/main/java/.../block/TrunkMesh.java); check.py fails when the two differ.
 TRUNK_OFFSETS = (
     (4, 6, 8, 10),
     (0, 4, 8, 12),

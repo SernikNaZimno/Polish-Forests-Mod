@@ -9,7 +9,7 @@ Checks, in order:
 3. the style lint (lint.py) passes;
 4. CREDITS.md is up to date;
 5. the self-test of the library and the lint (selftest.py) passes;
-6. texlib.TRUNK_OFFSETS, the crops of thin trunks the lint measures, equals TrunkTemplates.OFFSETS of the game;
+6. texlib.TRUNK_OFFSETS, the crops of thin trunks the lint measures, equals TrunkMesh.OFFSETS of the game;
 7. the animal assets (step V8): tools/fauna/check.py, run as a separate process (its modules have the same names as
    these); the textures it owns (textures/entity/, textures/item/*_spawn_egg.png) are left out of point 2 here;
 8. the item textures of items.py (step FA-M of 1.1, textures/item/<name>.png) match the generator and pass
@@ -60,9 +60,8 @@ def rel(path):
 
 
 def offsets_errors():
-    """texlib.TRUNK_OFFSETS (the crops the lint measures) must equal TrunkTemplates.OFFSETS (the crops the game shows)."""
-    java = os.path.join(generate.ROOT, 'src', 'client', 'java', 'pl', 'polishforests', 'client', 'datagen',
-                        'TrunkTemplates.java')
+    """texlib.TRUNK_OFFSETS (the crops the lint measures) must equal TrunkMesh.OFFSETS (the crops the game shows)."""
+    java = os.path.join(generate.ROOT, 'src', 'main', 'java', 'pl', 'polishforests', 'block', 'TrunkMesh.java')
     try:
         with open(java, encoding='utf-8') as f:
             src = f.read()
@@ -71,7 +70,7 @@ def offsets_errors():
     m = re.search(r'OFFSETS\s*=\s*\{(.*?)\};', src, re.S)
     rows = [tuple(int(v) for v in r.split(',')) for r in re.findall(r'\{\s*([\d\s,]+?)\s*\}', m.group(1))] if m else []
     if rows != [tuple(r) for r in t.TRUNK_OFFSETS]:
-        return [f'texlib.TRUNK_OFFSETS {list(t.TRUNK_OFFSETS)} differs from TrunkTemplates.OFFSETS {rows}']
+        return [f'texlib.TRUNK_OFFSETS {list(t.TRUNK_OFFSETS)} differs from TrunkMesh.OFFSETS {rows}']
     return []
 
 
