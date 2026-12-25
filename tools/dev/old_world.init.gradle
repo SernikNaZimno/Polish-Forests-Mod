@@ -10,6 +10,9 @@
 // -PoldWorldMake opens the made worlds in the older version itself. That run is the baseline: it shows which screens and
 // changes are not new, and its report folder (build/old_world of that worktree) goes to -PoldWorldBase of the run that
 // opens the worlds in this version. A value the older version changes in its own world does not fail the baseline run.
+// A finished pack needs worlds of a finished pack, because the development environment leaves its own marks in a save. For
+// them the task oldWorldTestJar puts the tests into build/pack-test/old_world_test.jar, and runClientGameTestPack of this
+// checkout starts the pack of the older version with that jar (-PpackTests=<jar>, docs/mapa-testow.md point 12i).
 // The added files lie in build/old_world_test of that worktree (ignored by git); delete the folder afterwards. The next build
 // there without this script takes the test out of the compiled classes and resources as well.
 def script = gradle.startParameter.initScripts.find { it.name == 'old_world.init.gradle' }
@@ -48,6 +51,17 @@ gradle.rootProject { project ->
 				filter { line -> line.contains('"FrogTimingMixin"') ? line + newMixins.collect { "\n\t\t\"${it}\"," }.join('') : line }
 			}
 		}
+		def commit = project.providers.exec {
+			workingDir project.projectDir
+			commandLine 'git', 'describe', '--tags', '--always', '--dirty'
+		}.standardOutput.asText.get().trim()
+		project.tasks.register('oldWorldTestJar', Jar) {
+			description = 'The game tests of this version with old_world, as a mod jar for a finished pack of this version'
+			archiveFileName = 'old_world_test.jar'
+			destinationDirectory = project.layout.buildDirectory.dir('pack-test')
+			from project.sourceSets.gametest.output
+			manifest.attributes('Implementation-Version': commit)
+		}
 		project.tasks.named('runClientGameTest') {
 			jvmArgs '-Dpolishforests.gametest.window=hidden'
 			environment 'ALSOFT_DRIVERS', 'null'
@@ -58,10 +72,6 @@ gradle.rootProject { project ->
 			}
 			jvmArgs "-Dpolishforests.oldWorld.out=${project.layout.buildDirectory.dir('old_world').get().asFile.absolutePath}"
 			jvmArgs '-Dpolishforests.oldWorld.olderVersion=true'
-			def commit = project.providers.exec {
-				workingDir project.projectDir
-				commandLine 'git', 'describe', '--tags', '--always', '--dirty'
-			}.standardOutput.asText.get().trim()
 			jvmArgs "-Dpolishforests.oldWorld.code=${commit}"
 		}
 	}

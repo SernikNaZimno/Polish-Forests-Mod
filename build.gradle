@@ -761,6 +761,9 @@ tasks.named('runClientGameTest') {
 		}
 	}
 	jvmArgs "-Dpolishforests.gametest=${project.findProperty('gametest') ?: 'all'}"
+	// A failed test ends the run at once. Without this the loader shows the failure in a window and waits for a click when a
+	// mod allows windows of Java (Distant Horizons does): on 2026-12-25 such a window kept a run of the finished pack for 40 min.
+	jvmArgs '-Dfabric.noGui=true'
 	// Batch RC1 of 1.1: the tests run on the computer the user works and plays on, so the game window stays hidden and the
 	// sound goes to the null driver of OpenAL (the sound engine itself works as usual). The measuring runs keep the window
 	// and the sound, so their numbers compare with older versions. -PgametestWindow=visible|hidden decides for any run.
@@ -1012,6 +1015,8 @@ tasks.named('runClientGameTest') {
 //   python tools/dev/pack_instance.py <pack.mrpack> run/pack
 //   ./gradlew runClientGameTestPack -Pgametest=ui -PgametestStall=180
 // -PpackMemory=<size> sets the memory of the game (default 4G).
+// -PpackTests=<jar> takes the tests of an older version for a pack of that version (the task oldWorldTestJar of
+// tools/dev/old_world.init.gradle in its checkout). Its run of old_world is the baseline, with the report in build/old_world_base.
 configurations {
 	packTestMods {
 		transitive = false
@@ -1070,16 +1075,26 @@ tasks.register('runClientGameTestPack', PackGameTestTask) {
 	// Outside build/, where Gradle would delete a folder it did not make itself.
 	def instance = file(project.findProperty('packDir') ?: 'run/pack')
 	runDir = instance
+	def olderTests = project.hasProperty('packTests') ? file(project.property('packTests')) : null
 	// Loom adds the jar of this checkout; the pack has its own in mods/.
-	mods.setFrom(tasks.named('gametestJar'), configurations.packTestMods)
+	mods.setFrom(olderTests ?: tasks.named('gametestJar'), configurations.packTestMods)
 	def options = tasks.named('runClientGameTest').get().jvmArgs
-			.findAll { it.startsWith('-Dpolishforests.') }
+			.findAll { it.startsWith('-Dpolishforests.') || it.startsWith('-Dfabric.noGui=') }
+	if (olderTests) {
+		def code = new java.util.jar.JarFile(olderTests).withCloseable { it.manifest.mainAttributes.getValue('Implementation-Version') }
+		options.removeAll { it.startsWith('-Dpolishforests.oldWorld.') }
+		options.addAll(["-Dpolishforests.oldWorld.out=${layout.buildDirectory.dir('old_world_base').get().asFile.absolutePath}".toString(),
+				'-Dpolishforests.oldWorld.olderVersion=true', "-Dpolishforests.oldWorld.code=${code}".toString()])
+	}
 	def launcherOptions = PackGameTestTask.launcherJvmArgs(loom.minecraftProvider.versionInfo.arguments() as Map)
 	jvmArgs.addAll(launcherOptions)
 	jvmArgs.addAll(options)
 	// Loom gives this property to runClientGameTest itself, not through its jvmArgs. Without it Fabric's test library stays off
 	// and the game only waits in the menu.
 	jvmArgs.add('-Dfabric.client.gametest')
+	// The name of the player of runClientGameTest. A launcher gives the same name every time; without one the game draws a new
+	// name at each start, and the player of an old world would be another one (UUID).
+	programArgs.addAll('--username', 'Player0')
 	jvmArgs.add("-Xmx${project.findProperty('packMemory') ?: '4G'}")
 	silent = options.contains('-Dpolishforests.gametest.window=hidden')
 	outputs.upToDateWhen { false }

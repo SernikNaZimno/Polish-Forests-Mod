@@ -31,8 +31,12 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -68,6 +72,7 @@ import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
  * <p>{@code -PoldWorldOpen=<folder>} opens a copy of each world as the button of the world list does and writes down
  * every screen on the way ({@link OldWorldScreens}). Then it checks:
  * <ol>
+ * <li>every registry entry the old world knew is still there;</li>
  * <li>no block, biome cell, item, entity, chunk attachment, player field or setting is missing or different
  * ({@link OldWorldDiff}; a new block property with its default value, a new game rule and new fields are only reported);</li>
  * <li>{@code /polishforests here} and {@code /polishforests find biome} answer;</li>
@@ -82,6 +87,10 @@ import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
  * <p>The older version changes a few values of its own world too. To tell them apart, let it open the worlds first (the same
  * property with the init script: the baseline run, in which such changes do not fail) and give the folder of that report
  * here: {@code -PoldWorldBase=<folder>}. The first line of a report names the code that opened the worlds.
+ *
+ * <p>A finished pack ({@code runClientGameTestPack}) opens only worlds made in a finished pack of the older version. The
+ * development environment leaves marks in a save that no player has: its own data pack of Fabric's test library, and an example
+ * entity of SmartBrainLib. In a finished pack both count as lost, and the game asks about them ("Missing content detected!").
  */
 public final class OldWorldClientGameTest implements FabricClientGameTest {
 	private static final String SEED = "20261104";
@@ -93,14 +102,6 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 	private static final int RUN_TICKS = 100;
 	private static final Pattern COORDINATES = Pattern.compile("\\[(-?\\d+), (-?\\d+), (-?\\d+)\\]");
 	private static final Pattern REGION = Pattern.compile("r\\.(-?\\d+)\\.(-?\\d+)\\.mca");
-	/** Messages of the game about saved data it could not read or did not know. */
-	private static final Pattern LOST = Pattern.compile("Recoverable errors when loading|Unknown registry|unknown registry|Missing registr"
-			+ "|Unable to read or access the world gen settings|Falling back to the default settings|Skipping Entity with id"
-			+ "|Skipping BlockEntity|Failed to create block entity|Tried to load invalid|Failed to (load|decode|read|parse|get element)"
-			+ "|Couldn't (load|parse|read)|Not a valid|No key |Unknown (block|item|biome|entity|key|element)|Exception (loading|generating|ticking)"
-			+ "|Error (loading|upgrading|executing task)|Chunk file at .* is|Missing data pack|Invalid (player data|statistic)"
-			+ "|Exception stopping the server");
-	private static final Pattern HEADER = Pattern.compile("^\\[[0-9:.]+] \\[(.*)/([A-Z]+)] (.*)$");
 
 	/** The code that runs the test ({@code git describe}); the version number of the mod changes only at a release. */
 	private static final String CODE = System.getProperty("polishforests.oldWorld.code", "unknown");
@@ -259,6 +260,7 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		});
 		manifest.addProperty("made_with", version());
 		manifest.addProperty("made_code", CODE);
+		manifest.addProperty("made_in_pack", !FabricLoader.getInstance().isDevelopmentEnvironment());
 		manifest.addProperty("saved_calm", restless.isEmpty() ? "yes" : "no, " + restless);
 		manifest.addProperty("forest", w.forest);
 		manifest.addProperty("place", place.getX() + " " + place.getY() + " " + place.getZ());
@@ -383,6 +385,10 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 	private static void openWorld(ClientGameTestContext context, Path from, Path base, Path out, StringBuilder report, List<String> failures) {
 		String id = from.getFileName().toString();
 		JsonObject old = OldWorldManifest.read(from.resolve("manifest.json.gz"));
+		if (!FabricLoader.getInstance().isDevelopmentEnvironment() && !(old.has("made_in_pack") && old.get("made_in_pack").getAsBoolean())) {
+			throw new AssertionError("made in the development environment, so it holds what no world of a player has: a finished pack needs "
+					+ "worlds of a finished pack (docs/mapa-testow.md, point 12i)");
+		}
 		String digest = OldWorldManifest.digest(from.resolve("save"));
 		if (!digest.equals(old.get("save_digest").getAsString())) {
 			throw new AssertionError("The save of " + from + " is not the one the manifest was written for");
@@ -412,6 +418,7 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		OldWorldScreens.Opened first = OldWorldScreens.open(context, id, true);
 		first.lines().forEach(l -> report.append("  ").append(l).append('\n'));
 		try (TestSingleplayerContext sp = first.world()) {
+			registryEntries(from.resolve("save"), sp, report, failures);
 			waitForArea(context, sp, center);
 			compare(context, sp, center, old, base, out, id + "_1.json.gz", "first opening", report, failures);
 			commands(context, sp, old, report, failures);
@@ -455,6 +462,41 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		report.append("  comparison, ").append(when).append(":\n").append(result.text("    "));
 		failures.addAll(result.failures(when));
 		sp.getServer().runOnServer(s -> s.tickRateManager().setFrozen(false));
+	}
+
+	/**
+	 * The entries of the registries the old world knew. Fabric keeps their list in the save; when one is gone, it asks "Missing
+	 * content detected!" on the way into the world, but that screen does not name them.
+	 */
+	private static void registryEntries(Path save, TestSingleplayerContext sp, StringBuilder report, List<String> failures) {
+		CompoundTag known;
+		try {
+			known = NbtIo.readCompressed(save.resolve("data").resolve("fabric").resolve("registry_entries.dat"), NbtAccounter.unlimitedHeap())
+					.getCompoundOrEmpty("registries");
+		} catch (IOException e) {
+			throw new AssertionError("cannot read the registry entries of " + save, e);
+		}
+		List<String> all = new ArrayList<>();
+		List<String> missing = sp.getServer().computeOnServer(s -> {
+			List<String> gone = new ArrayList<>();
+			for (String name : known.keySet()) {
+				Registry<?> registry = s.registryAccess().lookup(ResourceKey.<Object>createRegistryKey(Identifier.parse(name))).orElse(null);
+				for (Tag entry : known.getListOrEmpty(name)) {
+					String id = entry.asString().orElseThrow();
+					all.add(id);
+					if (registry == null || !registry.containsKey(Identifier.parse(id))) {
+						gone.add(name + " " + id);
+					}
+				}
+			}
+			return gone;
+		});
+		report.append("  registry entries of the old world: ").append(all.size()).append(", of the mod ")
+				.append(all.stream().filter(id -> id.startsWith(PolishForests.MOD_ID + ":")).count()).append(", missing now: ")
+				.append(missing.isEmpty() ? "none" : missing).append('\n');
+		if (all.isEmpty() || !missing.isEmpty()) {
+			failures.add("registry entries of the old world: " + all.size() + ", missing now: " + missing);
+		}
 	}
 
 	private static void mods(JsonObject old, StringBuilder report) {
@@ -752,30 +794,13 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		}
-		Map<String, Integer> errors = new TreeMap<>();
-		int lines = 0;
-		boolean ours = false;
-		for (String line : text.split("\\R")) {
-			lines++;
-			Matcher m = HEADER.matcher(line);
-			String level = m.matches() ? m.group(2) : "";
-			if (m.matches()) {
-				ours = m.group(3).startsWith("(" + PolishForests.MOD_ID + ")");
-			}
-			if (ours && !level.equals("ERROR")) {
-				continue;
-			}
-			if (level.equals("ERROR") || LOST.matcher(line).find()) {
-				boolean lost = LOST.matcher(line).find() || line.contains(PolishForests.MOD_ID);
-				String kind = (lost ? "FAILS " : "other ") + line.substring(Math.min(line.length(), line.indexOf('/') + 1));
-				errors.merge(kind.length() > 400 ? kind.substring(0, 400) : kind, 1, Integer::sum);
-			}
-		}
+		Map<String, Integer> errors = OldWorldLog.kinds(text);
+		long lines = text.lines().count();
 		report.append("  log: ").append(lines).append(" lines, errors and messages about lost data: ").append(errors.isEmpty() ? "none" : errors.size() + " kinds").append('\n');
 		errors.forEach((kind, n) -> {
 			report.append("    ").append(n).append(" × ").append(kind).append('\n');
-			if (kind.startsWith("FAILS ")) {
-				failures.add("log: " + n + " × " + kind.substring(6));
+			if (kind.startsWith(OldWorldLog.FAILS)) {
+				failures.add("log: " + n + " × " + kind.substring(OldWorldLog.FAILS.length()));
 			}
 		});
 	}
