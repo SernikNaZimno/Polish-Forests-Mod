@@ -606,9 +606,10 @@ final class TrunkSamples {
 			w.trunk(TreeTrunk.OAK, x, 2, z, 4, Direction.WEST);
 		}
 		w.put(7, 1, z, torch);
-		// A windthrow: the collar and the root plate over the pit, the trunk across the border of two chunks (x = 16).
+		// A windthrow (DeadwoodPlan): the pit begins behind the stem base, under the collar that points at it; the trunk
+		// crosses the border of two chunks (x = 16).
+		w.put(10, 0, z, Blocks.AIR.defaultBlockState());
 		w.put(11, 0, z, Blocks.AIR.defaultBlockState());
-		w.put(12, 0, z, Blocks.AIR.defaultBlockState());
 		w.trunk(TreeTrunk.SPRUCE, 11, 1, z, 4, Direction.EAST);
 		w.lying(TreeTrunk.SPRUCE, 12, 1, z, 5, Direction.WEST);
 		for (int x = 13; x <= 18; x++) {
