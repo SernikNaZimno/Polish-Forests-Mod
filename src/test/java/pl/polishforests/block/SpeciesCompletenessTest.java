@@ -1,5 +1,6 @@
 package pl.polishforests.block;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
@@ -115,9 +116,17 @@ class SpeciesCompletenessTest {
 		if (state == null) {
 			return "has no blockstate";
 		}
+		JsonElement json = JsonParser.parseString(Files.readString(state));
+		Set<String> trunk = new HashSet<>();
+		trunkTextures(json, trunk);
+		for (String t : trunk) {
+			if (missingTexture(t)) {
+				return "names the missing texture " + t;
+			}
+		}
 		Set<String> models = new HashSet<>();
-		collect(JsonParser.parseString(Files.readString(state)), "model", models);
-		if (models.isEmpty()) {
+		collect(json, "model", models);
+		if (models.isEmpty() && trunk.isEmpty()) {
 			return "names no model";
 		}
 		for (String model : models) {
@@ -127,6 +136,28 @@ class SpeciesCompletenessTest {
 			}
 		}
 		return null;
+	}
+
+	/** The textures of the thin trunks and root flares, which the code draws without a model file (decision I.50 of docs/00). */
+	private static void trunkTextures(JsonElement e, Set<String> out) {
+		if (e.isJsonArray()) {
+			e.getAsJsonArray().forEach(f -> trunkTextures(f, out));
+		} else if (e.isJsonObject() && !e.getAsJsonObject().has("fabric:type")) {
+			e.getAsJsonObject().asMap().values().forEach(f -> trunkTextures(f, out));
+		} else if (e.isJsonObject()) {
+			JsonObject trunk = e.getAsJsonObject();
+			assertEquals("polishforests:trunk", trunk.get("fabric:type").getAsString());
+			out.add(trunk.get("end").getAsString());
+			for (String barks : List.of("bark", "thick_bark")) {
+				if (trunk.has(barks)) {
+					trunk.getAsJsonArray(barks).forEach(t -> out.add(t.getAsString()));
+				}
+			}
+		}
+	}
+
+	private static boolean missingTexture(String t) {
+		return t.startsWith(NS + ":") && find("assets/" + NS + "/textures/" + t.substring(NS.length() + 1) + ".png") == null;
 	}
 
 	private static String modelTextures(String model, int depth) throws IOException {
@@ -141,7 +172,7 @@ class SpeciesCompletenessTest {
 		if (json.has("textures")) {
 			for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("textures").entrySet()) {
 				String t = e.getValue().getAsString();
-				if (t.startsWith(NS + ":") && find("assets/" + NS + "/textures/" + t.substring(NS.length() + 1) + ".png") == null) {
+				if (missingTexture(t)) {
 					return "names the missing texture " + t + " (model " + model + ")";
 				}
 			}
