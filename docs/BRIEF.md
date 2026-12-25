@@ -99,9 +99,10 @@ Mod Fabric do Minecrafta 26.3 (Java 25, Loom, Gradle 9.7, JDK z `gradle.properti
 - `worldgen/norms/` – `ForestNorms` (karta norm §6), `ForestCensus`, `CensusGrid`, `CensusTestPlot` (V4).
 - `block/TrunkBlock` – cienki pień (`radius` 1–7); `TreeTrunk` (12 bloków pni), `TreeFoliage` (liście `SpeciesLeavesBlock` z `phase`, `MarcescentLeavesBlock` z `marcescent`, sadzonki `SpeciesSaplingBlock`, doniczki; V7), LITE sosny w `ModBlocks`, `RegistrySnapshot`.
 - `src/client/.../ClientSeasonPhase` – krok koloru klienta, odcień liści gatunków, przebudowa siatek falą (V7).
-- `src/client/.../datagen/` – datagen (biomy, drzewa, modele pni `TrunkTemplates`); wynik w `src/main/generated` (w repo, nie edytować ręcznie).
+- `block/TrunkJoints` – złącza cienkich pni, korzeni i nabiegów (jak płotki, `docs/00` I.50): prostopadłościany bloku dla obrysu, zderzeń (`TrunkShapes`) i rysunku (`TrunkMesh`, klient `TrunkModel`).
+- `src/client/.../datagen/` – datagen (biomy, drzewa, stany bloków i przedmioty pni); wynik w `src/main/generated` (w repo, nie edytować ręcznie).
 - `src/gametest/` – testy w kliencie: m.in. `SliceClientGameTest` (wycinek, karta norm, tablica próbek pni), `RenderProbesClientGameTest`, `PerformanceClientGameTest`.
-- `src/test/` – JUnit, złoty test, podglądy PNG, `SliceSitesTest`, `SlicePlotsTest`, `TrunkModelRayTest`, `CrownTerritoryTest`, `TreeShapePlanTest`, `StandMapTest`, `SliceStandTest`, `StandCensusSimulationTest` (`-PcalibrateSlice`).
+- `src/test/` – JUnit, złoty test, podglądy PNG, `SliceSitesTest`, `SlicePlotsTest`, `TrunkJointsTest`, `CrownTerritoryTest`, `TreeShapePlanTest`, `StandMapTest`, `SliceStandTest`, `StandCensusSimulationTest` (`-PcalibrateSlice`).
 
 ## Komendy
 

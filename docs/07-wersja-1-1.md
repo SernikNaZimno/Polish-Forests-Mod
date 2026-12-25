@@ -516,3 +516,14 @@ Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3
 | G11-8 | otwarte | zgoda CP-1.1-1 |
 
 **Otwarte po partii:** paczka `1.1.0-rc.1` (następny krok); cicha noc na DR-R i DP-276 (ok. 4 h, termin ustala użytkownik) — warunek przed wydaniem 1.1.0; wieczór gry CP-M3-1 z R-13 i decyzjami; DP-282, DP-286, DP-287, DP-288 na liście porządkowej (DP-286, DP-288 i R-13 zamknięte w RC2, `docs/00` I.49). Serwer dedykowany (R-17) nieuruchomiony, bo wymaga EULA — punkt opcjonalny dla użytkownika.
+
+## Zakres 1.1.0-rc.2 (w toku od 2026-12-24)
+
+| Zmiana | Stan |
+|---|---|
+| Test starych światów (R-13) i test gotowej paczki, także ze światami z gotowej paczki 1.0.0 | w `main`; 0 strat (`docs/00` I.49) |
+| Opis typu świata „Domyślny + polskie lasy” (DP-288) | w `main` |
+| Cienkie pnie, korzenie i nabiegi łączone jak płotki, hitbox równy rysunkowi (prośba użytkownika, `docs/00` I.50) | gałąź `v11/joins`: kod i testy bez gry gotowe; testy w grze, pełny `fastTest` i scalenie w toku |
+| Poprawki po wieczorze gry CP-M3-1 i decyzje użytkownika | czekają na wieczór |
+
+Przed paczką rc.2: `runDatagen` bez różnic, pełny `fastTest`, `ui` i `old_world` w gotowej paczce (`docs/mapa-testow.md` 12i). Pnie nie zmieniają stanów bloków, więc świat założony w rc.1 i w 1.0.0 otwiera się bez zmian w zapisie.
