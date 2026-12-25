@@ -36,8 +36,8 @@ import pl.polishforests.PolishForests;
  * same place, in the same field, from the same to the same value (for example the bilberries of the board, which both
  * versions bring to the season of the world when it is loaded). Something that is gone, another block, biome or animal and
  * any change of an item stack are losses even then ({@link #mayChange}). Without a baseline every change is a loss;</li>
- * <li>the few named fields that go on by themselves ({@link #CLOCKS}, {@link #COUNTER}, {@link #DRAWN}, {@link #MOVING}),
- * each only in its own part and only as far as described there.</li>
+ * <li>the few named fields that go on by themselves ({@link #CLOCKS}, {@link #DROPPED}, {@link #COUNTER}, {@link #DRAWN},
+ * {@link #MOVING}), each only in its own part and only as far as described there.</li>
  * </ol>
  *
  * <p>Some lists of a save have no order: the game writes them from maps and sets that hash by object identity, so they come
@@ -53,6 +53,11 @@ final class OldWorldDiff {
 	private static final Set<String> CLOCKS = Set.of("settings game_time",
 			// When a vault of the trial chambers looks for players again.
 			"block entities server_data.state_updating_resumes_at");
+	/**
+	 * An item that lies on the ground: its {@code Age} counts the ticks since it fell, and the game removes it at 6,000. A
+	 * negative one stands for an item that never vanishes. The {@code Age} of an animal is no clock (young, or ready to breed).
+	 */
+	private static final String DROPPED = "minecraft:item ";
 	/** Ticks since a warden last warned the player; the game counts them up to 12,000 and begins again. */
 	private static final String COUNTER = "player fields warden_spawn_tracker.ticks_since_last_warning";
 	/** The seed of the enchanting table; the game draws one when it loads a player who has none yet (0), and only then. */
@@ -167,6 +172,9 @@ final class OldWorldDiff {
 		if (CLOCKS.contains(key)) {
 			return number(c.before) <= number(c.after) ? "clock" : null;
 		}
+		if (key.equals("entities Age") && c.place.startsWith(DROPPED)) {
+			return number(c.before) >= 0 && number(c.before) <= number(c.after) ? "clock" : null;
+		}
 		if (COUNTER.equals(key)) {
 			return "counter";
 		}
@@ -176,9 +184,10 @@ final class OldWorldDiff {
 		return part.equals("entities") && MOVING.stream().anyMatch(m -> c.field.equals(m) || c.field.startsWith(m + "[")) ? "movement" : null;
 	}
 
+	/** The number of a saved value; long and short ones carry a letter that Java does not read (f and d it does). */
 	private static double number(String text) {
 		try {
-			return Double.parseDouble(text.endsWith("L") ? text.substring(0, text.length() - 1) : text);
+			return Double.parseDouble(text.endsWith("L") || text.endsWith("s") ? text.substring(0, text.length() - 1) : text);
 		} catch (NumberFormatException e) {
 			return Double.NaN;
 		}

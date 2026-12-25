@@ -1,6 +1,7 @@
 package pl.polishforests.gametest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -246,6 +247,38 @@ class OldWorldDiffTest {
 		losses.forEach((name, c) -> assertLoss(name, c.getKey(), after(c.getValue()), null));
 		JsonObject seeded = after(inPlayer("XpSeed:0", "XpSeed:5"));
 		assertEquals(1, OldWorldDiff.compare(seeded, after(inPlayer("XpSeed:0", "XpSeed:6")), null).failures("opened").size(), "a drawn seed stays");
+	}
+
+	/** An item that lies on the ground. */
+	private static Consumer<JsonObject> dropped(String age, String item) {
+		return world -> {
+			JsonObject entity = new JsonObject();
+			entity.addProperty("uuid", "27e678f3-cef2-4a0d-915d-ebbd17c0f60a");
+			entity.addProperty("type", "minecraft:item");
+			entity.addProperty("pos", "20.4 141.0 -75.6");
+			entity.addProperty("data", "{Age:" + age + ",Item:{count:1,id:\"" + item + "\"},Motion:[0.0d,-0.04d,0.0d],PickupDelay:0s}");
+			world.getAsJsonArray("entities").add(entity);
+		};
+	}
+
+	@Test
+	void aDroppedItemOnlyGetsOlder() {
+		JsonObject old = after(dropped("2157s", "minecraft:azalea"));
+		OldWorldDiff.Result result = OldWorldDiff.compare(old, after(dropped("2277s", "minecraft:azalea")), null);
+		assertEquals(List.of(), result.failures("opened"));
+		assertTrue(result.text("").contains("clock: minecraft:item 27e678f3-cef2-4a0d-915d-ebbd17c0f60a: Age: 2157s -> 2277s"), () -> result.text(""));
+
+		Map<String, JsonObject> losses = new LinkedHashMap<>();
+		losses.put("it gets younger", after(dropped("2100s", "minecraft:azalea")));
+		losses.put("another item", after(dropped("2277s", "minecraft:moss_carpet")));
+		losses.put("it is gone", world());
+		losses.forEach((name, now) -> assertFalse(OldWorldDiff.compare(old, now, null).failures("opened").isEmpty(), name));
+		// The game never removes an item with this age, and counts it no further.
+		JsonObject lasting = after(dropped("-32768s", "minecraft:azalea"));
+		assertFalse(OldWorldDiff.compare(lasting, after(dropped("5s", "minecraft:azalea")), null).failures("opened").isEmpty(), "a lasting item");
+		// The age of an animal says whether it is a young one.
+		JsonObject young = after(inBoar("CustomName:", "Age:-24000,CustomName:"));
+		assertFalse(OldWorldDiff.compare(young, after(inBoar("CustomName:", "Age:0,CustomName:")), null).failures("opened").isEmpty(), "a young animal");
 	}
 
 	@Test
