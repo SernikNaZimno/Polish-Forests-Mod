@@ -534,13 +534,14 @@ Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3
 
 **Pierwsza para `load` powtórzona** na końcu tej samej nocy (`docs/00` I.51 DRN-a): przy pierwszym podejściu dysk D: był zajęty w 98–99% przez coś spoza pomiaru, a kontrola ciszy nie patrzy na dyski (nowe DP-289). Z zakłóconą parą mediana miejsc wynosi 0,792, najniżej 0,729 i też żadne miejsce nie spada poniżej 0,70, więc wniosek jest ten sam.
 
-## Zakres 1.1.0-rc.2 (w toku od 2026-12-24)
+## Zakres 1.1.0-rc.2 (paczka gotowa 2026-12-26)
 
 | Zmiana | Stan |
 |---|---|
 | Test starych światów (R-13) i test gotowej paczki, także ze światami z gotowej paczki 1.0.0 | w `main`; 0 strat (`docs/00` I.49) |
 | Opis typu świata „Domyślny + polskie lasy” (DP-288) | w `main` |
-| Cienkie pnie, korzenie i nabiegi łączone jak płotki, hitbox równy rysunkowi (prośba użytkownika, `docs/00` I.50) | gałąź `v11/joins`: kod i testy bez gry gotowe; testy w grze, pełny `fastTest` i scalenie w toku |
+| Cienkie pnie, korzenie i nabiegi łączone jak płotki, hitbox równy rysunkowi (prośba użytkownika, `docs/00` I.50) | w `main`; dwa niezależne przeglądy kodu, tablica próbek w grze (bez paczki i w paczce z Sodium), wiewiórki i pełny `fastTest` zielone |
+| Pomiar DR-R i DP-276 w cichą noc (warunek przed wydaniem, `docs/00` I.43) | zrobiony 25/26.12, oba progi spełnione („Stan po nocy DR-R” wyżej) |
 | Poprawki po wieczorze gry CP-M3-1 i decyzje użytkownika | czekają na wieczór |
 
-Przed paczką rc.2: `runDatagen` bez różnic, pełny `fastTest`, `ui` i `old_world` w gotowej paczce (`docs/mapa-testow.md` 12i). Pnie nie zmieniają stanów bloków, więc świat założony w rc.1 i w 1.0.0 otwiera się bez zmian w zapisie.
+Paczka `1.1.0-rc.2` z kodu `833f2781` zastępuje rc.1. Przed nią `runDatagen` bez różnic i pełny `fastTest` (827 testów, 0 porażek). W gotowej paczce przeszły `ui`, `old_world` (trzy światy z 1.0.0, 72 porównania, 0 strat) i tablica próbek pni (433 pnie narysowane dokładnie jak ich hitboxy, rejestr równy migawce). Ostatnia paczka 1.1.0 powtarza `ui` i `old_world` (`docs/mapa-testow.md` 12i). Pnie nie zmieniają stanów bloków, więc świat założony w rc.1 i w 1.0.0 otwiera się bez zmian w zapisie.
