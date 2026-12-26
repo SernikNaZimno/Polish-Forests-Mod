@@ -542,6 +542,18 @@ Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3
 | Opis typu świata „Domyślny + polskie lasy” (DP-288) | w `main` |
 | Cienkie pnie, korzenie i nabiegi łączone jak płotki, hitbox równy rysunkowi (prośba użytkownika, `docs/00` I.50) | w `main`; dwa niezależne przeglądy kodu, tablica próbek w grze (bez paczki i w paczce z Sodium), wiewiórki i pełny `fastTest` zielone |
 | Pomiar DR-R i DP-276 w cichą noc (warunek przed wydaniem, `docs/00` I.43) | zrobiony 25/26.12, oba progi spełnione („Stan po nocy DR-R” wyżej) |
+| Kontrolny spis zwierząt po zmianie pni (`fauna -Psites=census,part3`, 26.12, 62 min) | EXIT 0: 2976 wspinaczek i 4539 skoków wiewiórek, 0 upadków z obrażeniami, 0 utkniętych; próby „wild boar warning” i „squirrel flight” przeszły. Z ziemi na pień wiewiórka wchodzi tak samo często jak przed zmianą (niżej) |
 | Poprawki po wieczorze gry CP-M3-1 i decyzje użytkownika | czekają na wieczór |
 
 Paczka `1.1.0-rc.2` z kodu `833f2781` zastępuje rc.1. Przed nią `runDatagen` bez różnic i pełny `fastTest` (827 testów, 0 porażek). W gotowej paczce przeszły `ui`, `old_world` (trzy światy z 1.0.0, 72 porównania, 0 strat) i tablica próbek pni (433 pnie narysowane dokładnie jak ich hitboxy, rejestr równy migawce). Ostatnia paczka 1.1.0 powtarza `ui` i `old_world` (`docs/mapa-testow.md` 12i). Pnie nie zmieniają stanów bloków, więc świat założony w rc.1 i w 1.0.0 otwiera się bez zmian w zapisie.
+
+**Wiewiórka na nowych pniach.** W spisie licznik nieudanych wejść na pień wzrósł (198 wobec 98 w partii RC1), z tego 93 w jednej dwuminutowej próbie na tablicy. Dlatego oba kształty pni porównano na zapisanym świecie tego spisu: dla każdego miejsca na ziemi i każdego pnia w zasięgu ten sam kod wiewiórki (`TreeMotion.attach`) odpowiada, czy da się wejść. Las wokół tablicy (320 × 330 kolumn, środek i cztery rogi każdej kratki) i bór świeży (300 × 300):
+
+| | stare pnie | nowe pnie |
+|---|---|---|
+| pary „miejsce i pień w zasięgu” | 401 063 | 401 065 |
+| z tego pień do wzięcia | 98,38% | 98,32% |
+| pnie nie do wzięcia z żadnego miejsca (z ok. 10 300, środki kratek) | 14 | 14 |
+| miejsca, z których odmawia każdy pień do wyboru (środki kratek) | 34 | 35 |
+
+Różnica 0,06 punktu procentowego nie tłumaczy podwojenia licznika. Tłumaczy je DP-290: wiewiórka pod progiem ziemi próbuje na przemian dwóch pni stojących 2 bloki wyżej. To zachowanie sprzed zmiany pni.
