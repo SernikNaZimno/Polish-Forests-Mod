@@ -3,6 +3,7 @@ package pl.polishforests.worldgen.landscape;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -48,43 +49,46 @@ class DetailPlansOnModelTest {
 	@ParameterizedTest
 	@MethodSource("pl.polishforests.worldgen.landscape.TatraSurvey#scales")
 	void planAcceptanceOnTheModelGround(LandscapeScale scale) {
-		for (long seed : TatraSurvey.SEEDS) {
-			LandscapeModel m = TatraSurvey.with(scale, seed);
-			LandscapeModel.Tatra t = TatraSurvey.nearest(scale, seed, 1).getFirst();
-			Map<TatraSites.Kind, int[]> counts = new EnumMap<>(TatraSites.Kind.class);
-			for (TatraSites.Kind kind : TatraSites.Kind.values()) {
-				int[] c = new int[2];
-				counts.put(kind, c);
-				int cell = TatraSites.cellChunks(m, kind) * 16;
-				int cx = Math.floorDiv((int) Math.round(t.x()), cell);
-				int cz = Math.floorDiv((int) Math.round(t.z()), cell);
-				int n = (int) Math.ceil(t.reach() / cell);
-				for (int x = cx - n; x <= cx + n; x++) {
-					for (int z = cz - n; z <= cz + n; z++) {
-						TatraSites.Site s = TatraSites.site(m, kind, x, z, true, null);
-						if (s == null || Math.hypot(s.x() - t.x(), s.z() - t.z()) > t.reach()) {
-							continue;
-						}
-						c[0]++;
-						TerrainView ground = new ModelGround(m, TatraSurvey.vertical(scale), s.x() >> 4, s.z() >> 4);
-						boolean ok = switch (kind) {
-							case WATERFALL -> WaterPlan.waterfall(ground, s.x(), s.z(), s.seed()) != null;
-							case SPRING -> WaterPlan.spring(ground, s.x(), s.z(), s.seed()) != null;
-							case CAVE_MOUTH -> MouthPlan.mouth(ground, s.x(), s.z(), s.seed()) != null;
-							case SHEPHERD_HUT -> HutPlan.hut(ground, s.x(), s.z(), s.seed()) != null;
-						};
-						c[1] += ok ? 1 : 0;
+		// A seed takes minutes on one core and has a model of its own, so the seeds go side by side.
+		Arrays.stream(TatraSurvey.SEEDS).parallel().forEach(seed -> planAcceptance(scale, seed));
+	}
+
+	private static void planAcceptance(LandscapeScale scale, long seed) {
+		LandscapeModel m = TatraSurvey.with(scale, seed);
+		LandscapeModel.Tatra t = TatraSurvey.nearest(scale, seed, 1).getFirst();
+		Map<TatraSites.Kind, int[]> counts = new EnumMap<>(TatraSites.Kind.class);
+		for (TatraSites.Kind kind : TatraSites.Kind.values()) {
+			int[] c = new int[2];
+			counts.put(kind, c);
+			int cell = TatraSites.cellChunks(m, kind) * 16;
+			int cx = Math.floorDiv((int) Math.round(t.x()), cell);
+			int cz = Math.floorDiv((int) Math.round(t.z()), cell);
+			int n = (int) Math.ceil(t.reach() / cell);
+			for (int x = cx - n; x <= cx + n; x++) {
+				for (int z = cz - n; z <= cz + n; z++) {
+					TatraSites.Site s = TatraSites.site(m, kind, x, z, true, null);
+					if (s == null || Math.hypot(s.x() - t.x(), s.z() - t.z()) > t.reach()) {
+						continue;
 					}
+					c[0]++;
+					TerrainView ground = new ModelGround(m, TatraSurvey.vertical(scale), s.x() >> 4, s.z() >> 4);
+					boolean ok = switch (kind) {
+						case WATERFALL -> WaterPlan.waterfall(ground, s.x(), s.z(), s.seed()) != null;
+						case SPRING -> WaterPlan.spring(ground, s.x(), s.z(), s.seed()) != null;
+						case CAVE_MOUTH -> MouthPlan.mouth(ground, s.x(), s.z(), s.seed()) != null;
+						case SHEPHERD_HUT -> HutPlan.hut(ground, s.x(), s.z(), s.seed()) != null;
+					};
+					c[1] += ok ? 1 : 0;
 				}
 			}
-			List<String> out = new ArrayList<>();
-			counts.forEach((k, c) -> out.add(k + " " + c[1] + "/" + c[0]));
-			System.out.println("ACCEPT " + TatraSurvey.label(scale, seed, t) + " " + out);
-			for (TatraSites.Kind kind : new TatraSites.Kind[] {TatraSites.Kind.WATERFALL, TatraSites.Kind.CAVE_MOUTH}) {
-				int[] c = counts.get(kind);
-				assertTrue(c[0] == 0 || c[1] > 0 || scale == LandscapeScale.GAMEPLAY && seed != TatraSurvey.SEEDS[0],
-						kind + " has anchors but the plan accepts none on the model ground (" + scale + ", " + seed + ")");
-			}
+		}
+		List<String> out = new ArrayList<>();
+		counts.forEach((k, c) -> out.add(k + " " + c[1] + "/" + c[0]));
+		System.out.println("ACCEPT " + TatraSurvey.label(scale, seed, t) + " " + out);
+		for (TatraSites.Kind kind : new TatraSites.Kind[] {TatraSites.Kind.WATERFALL, TatraSites.Kind.CAVE_MOUTH}) {
+			int[] c = counts.get(kind);
+			assertTrue(c[0] == 0 || c[1] > 0 || scale == LandscapeScale.GAMEPLAY && seed != TatraSurvey.SEEDS[0],
+					kind + " has anchors but the plan accepts none on the model ground (" + scale + ", " + seed + ")");
 		}
 	}
 }

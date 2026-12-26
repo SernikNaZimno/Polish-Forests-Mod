@@ -2,6 +2,7 @@ package pl.polishforests.client.datagen;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.datagen.v1.provider.FabricModelProvider;
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
@@ -9,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.MultiVariant;
+import net.minecraft.client.data.models.blockstates.BlockModelDefinitionGenerator;
 import net.minecraft.client.data.models.blockstates.ConditionBuilder;
 import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
 import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
@@ -19,6 +21,8 @@ import net.minecraft.client.data.models.model.ModelTemplate;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelDispatcher;
 import net.minecraft.client.renderer.block.dispatch.Variant;
 import net.minecraft.client.renderer.block.dispatch.VariantMutator;
 import net.minecraft.client.resources.model.sprite.Material;
@@ -39,16 +43,15 @@ import pl.polishforests.block.TrunkBlock;
 import pl.polishforests.block.WoodBlocks;
 import pl.polishforests.block.WoodParts;
 import pl.polishforests.block.WoodSet;
+import pl.polishforests.client.TrunkModel;
 import pl.polishforests.season.FoliageCurve;
 import pl.polishforests.entity.ModEntities;
 
 /**
  * Blockstates, block models and item models of the blocks of the mod (step V2: the thin trunks; step V7: the LITE Scots
- * pine set, the leaves, saplings and potted saplings of the species). A trunk has one model
- * per radius and bark texture ({@code <trunk>_r<radius>}, a second bark variant {@code _r<radius>_2}) made from the
- * templates of {@link TrunkTemplates}; the blockstate picks the model by {@code radius} (random among the bark variants,
- * like vanilla's weighted variants) and rotates it to the {@code parent} ({@code PropertyDispatch.modify(PARENT)}).
- * {@code waterlogged} does not change the model.
+ * pine set, the leaves, saplings and potted saplings of the species). A trunk, a root or a root flare has one entry for all
+ * its states: the textures of its bark and its rings for the client model that draws it joined with its neighbors
+ * ({@link TrunkModel}).
  */
 final class ModBlockModels extends FabricModelProvider {
 	static final TextureSlot BARK = TextureSlot.create("bark");
@@ -56,18 +59,6 @@ final class ModBlockModels extends FabricModelProvider {
 	ModBlockModels(FabricPackOutput output) {
 		super(output);
 	}
-
-	/**
-	 * The template is the arm pointing down; rotations to the parent (vanilla's {@code ROTATIONS_COLUMN_WITH_FACING}
-	 * turned upside down: x 270 brings the down arm to the north).
-	 */
-	static final PropertyDispatch<VariantMutator> PARENT_ROTATIONS = PropertyDispatch.modify(TrunkBlock.PARENT)
-			.select(Direction.DOWN, BlockModelGenerators.NOP)
-			.select(Direction.UP, BlockModelGenerators.X_ROT_180)
-			.select(Direction.NORTH, BlockModelGenerators.X_ROT_270)
-			.select(Direction.SOUTH, BlockModelGenerators.X_ROT_270.then(BlockModelGenerators.Y_ROT_180))
-			.select(Direction.WEST, BlockModelGenerators.X_ROT_270.then(BlockModelGenerators.Y_ROT_270))
-			.select(Direction.EAST, BlockModelGenerators.X_ROT_270.then(BlockModelGenerators.Y_ROT_90));
 
 	/** Bark textures of a trunk (one to three variants with the same top and bottom rows). */
 	static List<Identifier> barks(TreeTrunk t) {
@@ -112,21 +103,12 @@ final class ModBlockModels extends FabricModelProvider {
 	}
 
 	/**
-	 * Step DR2: the bark of the thick radii of a trunk, when it differs from {@link #barks} (from {@link #thickFrom}): the
+	 * Step DR2: the bark of the thick radii of a trunk (from {@link TrunkModel#THICK_FROM}), when it differs from {@link #barks}: the
 	 * dark, furrowed base of an old aspen (the smooth greenish bark cracks into dark gray ridges at the bottom of the stem
 	 * and on the root flares); null for every other trunk (their models stay as they were).
 	 */
 	static @org.jspecify.annotations.Nullable List<Identifier> thickBarks(TreeTrunk t) {
 		return t == TreeTrunk.ASPEN ? List.of(own("aspen_base_bark"), own("aspen_base_bark_2")) : null;
-	}
-
-	/** The least radius (px) that takes {@link #thickBarks}: a trunk of about 50 cm and more, the base of an old aspen. */
-	static final int THICK_FROM = 4;
-
-	/** The barks of a trunk at a radius ({@link #barks}, or {@link #thickBarks} from {@link #THICK_FROM}). */
-	static List<Identifier> barks(TreeTrunk t, int radius) {
-		List<Identifier> thick = thickBarks(t);
-		return thick != null && radius >= THICK_FROM ? thick : barks(t);
 	}
 
 	/**
@@ -529,89 +511,38 @@ final class ModBlockModels extends FabricModelProvider {
 		trunk(gen, ModBlocks.trunk(t), barks(t), end(t), thickBarks(t));
 	}
 
-	private static void trunk(BlockModelGenerators gen, TrunkBlock block, List<Identifier> thinBarks, Identifier end) {
-		trunk(gen, block, thinBarks, end, null);
-	}
-
-	/** A trunk block; {@code thick}, when not null, are the barks of the radii from {@link #THICK_FROM} (step DR2). */
-	private static void trunk(BlockModelGenerators gen, TrunkBlock block, List<Identifier> thinBarks, Identifier end,
-			@org.jspecify.annotations.Nullable List<Identifier> thick) {
-		List<Identifier> barks = thinBarks;
-		PropertyDispatch.C1<MultiVariant, Integer> radii = PropertyDispatch.initial(TrunkBlock.RADIUS);
-		for (int r = TrunkBlock.MIN_RADIUS; r <= TrunkBlock.MAX_RADIUS; r++) {
-			barks = thick != null && r >= THICK_FROM ? thick : thinBarks;
-			ModelTemplate template = new ModelTemplate(Optional.of(PolishForests.id(TrunkTemplates.template(r))), Optional.empty(), BARK,
-					TextureSlot.END);
-			List<Variant> variants = new ArrayList<>();
-			for (int k = 0; k < barks.size(); k++) {
-				String suffix = "_r" + r + (k == 0 ? "" : "_" + (k + 1));
-				Identifier model = template.createWithSuffix(block, suffix, textures(barks.get(k), end), gen.modelOutput);
-				variants.add(BlockModelGenerators.plainModel(model));
-			}
-			radii.select(r, BlockModelGenerators.variants(variants.toArray(Variant[]::new)));
-		}
-		gen.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(radii).with(PARENT_ROTATIONS));
-		ModelTemplate item = new ModelTemplate(Optional.of(PolishForests.id(TrunkTemplates.ITEM_TEMPLATE)), Optional.of("_inventory"),
-				BARK, TextureSlot.END);
-		gen.registerSimpleItemModel(block, item.create(block, textures(thinBarks.get(0), end), gen.modelOutput));
-	}
-
-	/** The rotation of a lying flare template (drawn with the parent to the north) to a horizontal parent. */
-	private static VariantMutator flareRotation(Direction parent) {
-		return switch (parent) {
-			case EAST -> BlockModelGenerators.Y_ROT_90;
-			case SOUTH -> BlockModelGenerators.Y_ROT_180;
-			case WEST -> BlockModelGenerators.Y_ROT_270;
-			default -> BlockModelGenerators.NOP;
-		};
-	}
-
-	/** The rotation of the trunk template (the arm down) to a parent, as {@link #PARENT_ROTATIONS}. */
-	private static VariantMutator rotation(Direction parent) {
-		return switch (parent) {
-			case DOWN -> BlockModelGenerators.NOP;
-			case UP -> BlockModelGenerators.X_ROT_180;
-			case NORTH -> BlockModelGenerators.X_ROT_270;
-			case SOUTH -> BlockModelGenerators.X_ROT_270.then(BlockModelGenerators.Y_ROT_180);
-			case WEST -> BlockModelGenerators.X_ROT_270.then(BlockModelGenerators.Y_ROT_270);
-			case EAST -> BlockModelGenerators.X_ROT_270.then(BlockModelGenerators.Y_ROT_90);
-		};
+	private static void trunk(BlockModelGenerators gen, TrunkBlock block, List<Identifier> barks, Identifier end) {
+		trunk(gen, block, barks, end, null);
 	}
 
 	/**
-	 * A root flare (step I1): the models of the species' trunk (same bark variants and end) for a vertical parent, the
-	 * lying templates {@link TrunkTemplates#flareTemplate} for a horizontal one; each state takes its rotation directly (the
-	 * model depends on the parent too, so the parent cannot be a second stage of the dispatch).
+	 * A trunk, a root or a root flare: one model for all states, which the client draws joined with the neighbors
+	 * ({@link TrunkModel}, decision I.50 of docs/00); {@code thick}, when not null, are the barks of the radii from
+	 * {@link TrunkModel#THICK_FROM} (step DR2). The item is a standing piece of trunk.
 	 */
-	private static void flare(BlockModelGenerators gen, pl.polishforests.block.RootFlare f) {
-		Block block = ModBlocks.flare(f);
-		List<Identifier> barks = barks(f.trunk());
-		Identifier end = end(f.trunk());
-		PropertyDispatch.C2<MultiVariant, Integer, Direction> states = PropertyDispatch.initial(TrunkBlock.RADIUS, TrunkBlock.PARENT);
-		for (int r = TrunkBlock.MIN_RADIUS; r <= TrunkBlock.MAX_RADIUS; r++) {
-			// Step DR2: the thick base bark of the aspen on its flares too (the other species: barks(f.trunk()) at every radius).
-			barks = barks(f.trunk(), r);
-			List<Variant> standing = new ArrayList<>();
-			List<Variant> lying = new ArrayList<>();
-			for (int lie = 0; lie <= 1; lie++) {
-				ModelTemplate template = new ModelTemplate(Optional.of(PolishForests.id(lie == 1 ? TrunkTemplates.flareTemplate(f.flat(), r)
-						: TrunkTemplates.template(r))), Optional.empty(), BARK, TextureSlot.END);
-				for (int k = 0; k < barks.size(); k++) {
-					String suffix = (lie == 1 ? "_lying" : "") + "_r" + r + (k == 0 ? "" : "_" + (k + 1));
-					Identifier model = template.createWithSuffix(block, suffix, textures(barks.get(k), end), gen.modelOutput);
-					(lie == 1 ? lying : standing).add(BlockModelGenerators.plainModel(model));
-				}
+	private static void trunk(BlockModelGenerators gen, TrunkBlock block, List<Identifier> barks, Identifier end,
+			@org.jspecify.annotations.Nullable List<Identifier> thick) {
+		BlockStateModel.Unbaked model = new TrunkModel.Unbaked(barks, thick == null ? List.of() : thick, end);
+		gen.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
+			@Override
+			public Block block() {
+				return block;
 			}
-			for (Direction d : Direction.values()) {
-				List<Variant> v = d.getAxis() == Direction.Axis.Y ? standing : lying;
-				states.select(r, d, BlockModelGenerators.variants(v.toArray(Variant[]::new)).with(d.getAxis() == Direction.Axis.Y
-						? rotation(d) : flareRotation(d)));
+
+			@Override
+			public BlockStateModelDispatcher create() {
+				return new BlockStateModelDispatcher(Optional.of(new BlockStateModelDispatcher.SimpleModelSelectors(Map.of("", model))),
+						Optional.empty());
 			}
-		}
-		gen.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(states));
+		});
 		ModelTemplate item = new ModelTemplate(Optional.of(PolishForests.id(TrunkTemplates.ITEM_TEMPLATE)), Optional.of("_inventory"),
 				BARK, TextureSlot.END);
-		gen.registerSimpleItemModel(block, item.create(block, textures(barks(f.trunk()).get(0), end), gen.modelOutput));
+		gen.registerSimpleItemModel(block, item.create(block, textures(barks.get(0), end), gen.modelOutput));
+	}
+
+	/** A root flare (step I1): the barks and the end of the species' trunk, the thick base bark of the aspen too (DR2). */
+	private static void flare(BlockModelGenerators gen, pl.polishforests.block.RootFlare f) {
+		trunk(gen, ModBlocks.flare(f), barks(f.trunk()), end(f.trunk()), thickBarks(f.trunk()));
 	}
 
 	private static TextureMapping textures(Identifier bark, Identifier end) {

@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -17,7 +18,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
+import pl.polishforests.block.RootFlareBlock;
 import pl.polishforests.block.TrunkBlock;
+import pl.polishforests.block.TrunkJoints;
+import pl.polishforests.block.TrunkShapes;
 
 /**
  * What the red squirrel needs to know of the trees around it (step FA5, docs/04 "Projekt FA5"): which blocks it climbs,
@@ -80,10 +84,20 @@ public final class TreeSpace {
 		return TreeGeometry.VANILLA_LOG_HALF;
 	}
 
-	/** The height (blocks above the block's bottom) of the top of a lying log. */
-	public static double lyingTop(BlockState state) {
+	/**
+	 * The height (blocks above the block's bottom) at which the squirrel stands on the middle of a lying log; a thin trunk on
+	 * the ground rests on the bottom of its block ({@link TrunkShapes#restingDrop}), and on a root flare the squirrel stands
+	 * on the highest step under it.
+	 */
+	public static double lyingTop(BlockGetter level, BlockPos pos, BlockState state) {
+		if (state.getBlock() instanceof RootFlareBlock) {
+			// How far its box falls onto the flare from the top of the block.
+			AABB above = new AABB(0.5 - TreeGeometry.HALF_WIDTH, 1, 0.5 - TreeGeometry.HALF_WIDTH, 0.5 + TreeGeometry.HALF_WIDTH, 2,
+					0.5 + TreeGeometry.HALF_WIDTH);
+			return 1 + TrunkShapes.collision(state, level, pos).collide(Direction.Axis.Y, above, -1);
+		}
 		if (state.getBlock() instanceof TrunkBlock) {
-			return 0.5 + TreeGeometry.trunkHalf(state.getValue(TrunkBlock.RADIUS));
+			return 0.5 + TreeGeometry.trunkHalf(state.getValue(TrunkBlock.RADIUS) - TrunkShapes.restingDrop(level, pos, state));
 		}
 		return 1.0;
 	}
@@ -200,9 +214,9 @@ public final class TreeSpace {
 
 	/**
 	 * The largest half width of the trunk's collision over the heights [y0, y1] (a hitbox's span; review of FA5, round 1):
-	 * {@link TreeGeometry#columnHalfOver} with the block's own part and the arm of its upright child above as
-	 * {@code TrunkShapes} draws them, so a squirrel clinging past a step where the trunk narrows keeps off the wider core
-	 * that reaches 8 + r px into the lower block. A vanilla log is 0.5 all the way up.
+	 * {@link TreeGeometry#columnHalfOver} with the core of each block and its arms to the blocks below and above as
+	 * {@code TrunkJoints} builds them, so a squirrel clinging past a step where the trunk narrows keeps off the wider core
+	 * of the lower block. A vanilla log is 0.5 all the way up.
 	 */
 	public static double halfOver(Level level, Trunk trunk, double y0, double y1) {
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
@@ -214,10 +228,9 @@ public final class TreeSpace {
 			if (!(state.getBlock() instanceof TrunkBlock)) {
 				return half(state);
 			}
-			double own = half(state);
-			BlockState above = level.getBlockState(p.set(trunk.x(), by + 1, trunk.z()));
-			double arm = above.getBlock() instanceof TrunkBlock && above.getValue(TrunkBlock.PARENT) == Direction.DOWN ? half(above) : 0.0;
-			return TreeGeometry.blockHalfOver(own, 0.5 + own, arm, f0, f1);
+			long key = TrunkJoints.key(state, level, p);
+			return TreeGeometry.blockHalfOver(half(state), TreeGeometry.trunkHalf(TrunkJoints.armRadius(key, Direction.DOWN)),
+					TreeGeometry.trunkHalf(TrunkJoints.armRadius(key, Direction.UP)), f0, f1);
 		});
 	}
 
@@ -307,7 +320,7 @@ public final class TreeSpace {
 				if (!lying(state)) {
 					continue;
 				}
-				Vec3 top = new Vec3(x + 0.5, p.getY() + lyingTop(state) + 0.01, z + 0.5);
+				Vec3 top = new Vec3(x + 0.5, p.getY() + lyingTop(level, p, state) + 0.01, z + 0.5);
 				if (free(level, box(top, width, height))) {
 					return top;
 				}

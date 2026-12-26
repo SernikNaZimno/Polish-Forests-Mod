@@ -12,6 +12,10 @@ public final class FlareProfile {
 	public static final int MAX_STAGE = TrunkBlock.MAX_RADIUS;
 	/** Share of the fin's height that the foot reaches. */
 	public static final double FOOT_SHARE = 0.4;
+	/** Steps of the foot along a block, each 4 px long. */
+	public static final int FOOT_SEGMENTS = 4;
+	/** Steps of the fin along a block, each 2 px long: under a pixel from one to the next but in the steepest stages. */
+	public static final int FIN_SEGMENTS = 8;
 
 	private static final double[] RIDGE = {0, 5, 10, 13, 15, 16, 16, 16};
 	private static final double[] FLAT = {0, 2, 3, 4, 5, 6, 6, 6};
@@ -32,6 +36,25 @@ public final class FlareProfile {
 		double h0 = height(flat, stage);
 		double h1 = height(flat, stage - 1);
 		return h0 + (h1 - h0) * z / 16;
+	}
+
+	/**
+	 * Top of the foot in its step j from the parent's side (the profile in the middle of the step, to 0.25 px), as the flare is
+	 * drawn and shaped in a world ({@link TrunkJoints}); a flat flare is its foot alone, as high as the profile.
+	 */
+	public static double footTop(boolean flat, int stage, int j) {
+		double h = Math.max(0.5, quarter(heightAt(flat, stage, (j + 0.5) * 16 / FOOT_SEGMENTS)));
+		return flat ? h : Math.max(0.25, quarter(FOOT_SHARE * h));
+	}
+
+	/** Top of the fin in its step k from the parent's side, at least 0.25 px over the foot under it. */
+	public static double finTop(int stage, int k) {
+		return Math.max(footTop(false, stage, k * FOOT_SEGMENTS / FIN_SEGMENTS) + 0.25,
+				quarter(heightAt(false, stage, (k + 0.5) * 16 / FIN_SEGMENTS)));
+	}
+
+	private static double quarter(double v) {
+		return Math.round(v * 4) / 4.0;
 	}
 
 	/** Width of the fin of a block of stage s (a flat flare is its foot alone). */

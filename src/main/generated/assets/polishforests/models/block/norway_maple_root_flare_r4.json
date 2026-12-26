@@ -1,7 +1,0 @@
-{
-  "parent": "polishforests:block/template_trunk_r4",
-  "textures": {
-    "bark": "polishforests:block/broadleaf_bark",
-    "end": "polishforests:block/norway_maple_log_top"
-  }
-}

@@ -28,29 +28,24 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * A trunk or branch of variable thickness (variant D of docs/research/wycinek/research-technika-drzew.md §2.3, decisions
- * D8, T-D1, T-D2; step V2 of docs/04-pionowy-wycinek.md): {@link #RADIUS} 1-7 px (diameter 2-14 px, 0.125-0.875 m),
- * {@link #PARENT} the neighbor towards the root, which is at least as thick (pipe model of the tree planner), and
- * {@link #WATERLOGGED}: 7 × 6 × 2 = 84 states per block.
+ * A trunk or branch of variable thickness (docs/research/wycinek/research-technika-drzew.md §2.3, decisions D8, T-D1,
+ * T-D2; step V2 of docs/04-pionowy-wycinek.md; since decision I.50 of docs/00 in its variant C): {@link #RADIUS} 1-7 px
+ * (diameter 2-14 px, 0.125-0.875 m), {@link #PARENT} the neighbor towards the root, which is at least as thick (pipe model
+ * of the tree planner), and {@link #WATERLOGGED}: 7 × 6 × 2 = 84 states per block.
  *
- * <p>The block draws one arm of its radius from its center to the center of the parent: half of it lies in the own
- * block, half reaches 8 px into the parent, where the thicker parent hides it except between the surface of the parent
- * and the face of the block, which is exactly where a gap would be without the reach. Children come from any side on
- * their own, so a block knows neither its children nor their radii and the models are static JSON
- * ({@code template_trunk_r1…r7}, made by the datagen). The core of the block (a cube of the radius around the center)
- * fills the elbow when the trunk turns. The reach outside the block is visual only. Until step P1 the shape for
- * collision, the outline and ray casts was a prism of the radius through the whole block along the parent axis
- * ({@link #shape}), so a tip or an elbow was 8 − r px longer than drawn. Since P1 the outline and the collision in a
- * world follow the drawing: the core, the own half arm and the half arms of the children that are there
- * ({@link TrunkShapes}, read from the neighbors); the state cache of vanilla (light, occlusion, face support, the solidity
- * of the heightmaps) and world generation keep the prism, so they are unchanged.
+ * <p>In a world the block joins its neighbors as a fence does ({@link TrunkJoints}): a core with an arm to its parent, its
+ * children and other thick trunks beside it, each up to the common face of the blocks. The outline, the collision
+ * ({@link TrunkShapes}) and the drawing ({@link TrunkMesh}) are the same boxes, read from the neighbors, so nothing of
+ * them is in the block state. The state cache of vanilla (light, face support, the solidity of the heightmaps) and world
+ * generation keep a prism of the radius through the whole block along the parent axis ({@link #shape}), so they do not
+ * depend on the neighbors and did not change (default choice P1-g).
  *
  * <p>The shape is not a full block, so the trunk lets the sky light through (no shade, light dampening 0, 1 when
  * waterlogged) and does not hide the faces of its neighbors. It is in {@code #minecraft:logs} through the species tags,
  * so it keeps leaves from decaying and counts as a log for heightmaps and movement.
  *
  * <p>Step I1 (roots): the same block class makes the underground root {@code polishforests:tree_root} (own root bark, not
- * a log), and the root flares ({@link RootFlareBlock}) override the shape of a horizontal segment.
+ * a log), and the root flares ({@link RootFlareBlock}) have a fin on the ground for a horizontal segment.
  */
 public class TrunkBlock extends Block implements SimpleWaterloggedBlock {
 	public static final int MIN_RADIUS = 1;
@@ -91,24 +86,18 @@ public class TrunkBlock extends Block implements SimpleWaterloggedBlock {
 	}
 
 	/**
-	 * The outline (crosshair, ray casts): in a world the drawn trunk with its children (step P1, {@link TrunkShapes}),
-	 * elsewhere (the state cache with an empty block getter, world generation in chunk regions) the prism as before P1.
+	 * The outline (crosshair, ray casts): in a world the drawn trunk with its joints ({@link TrunkShapes}), elsewhere (the
+	 * state cache with an empty block getter, world generation in chunk regions) the prism.
 	 */
 	@Override
 	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		if (level instanceof Level && liveShape()) {
-			return TrunkShapes.outline(state, level, pos);
-		}
-		return shapeOf(state.getValue(PARENT), state.getValue(RADIUS));
+		return level instanceof Level ? TrunkShapes.outline(state, level, pos) : shapeOf(state.getValue(PARENT), state.getValue(RADIUS));
 	}
 
 	/** Collision with entities: in a world the drawn trunk without the lying twigs of radius 1 (P1), elsewhere the prism. */
 	@Override
 	protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		if (level instanceof Level && liveShape()) {
-			return TrunkShapes.collision(state, level, pos);
-		}
-		return shapeOf(state.getValue(PARENT), state.getValue(RADIUS));
+		return level instanceof Level ? TrunkShapes.collision(state, level, pos) : shapeOf(state.getValue(PARENT), state.getValue(RADIUS));
 	}
 
 	/** Support of torches, snow and the like: the prism as before P1, wherever it is asked (the face support of the cache). */
@@ -117,29 +106,28 @@ public class TrunkBlock extends Block implements SimpleWaterloggedBlock {
 		return shapeOf(state.getValue(PARENT), state.getValue(RADIUS));
 	}
 
-	/** Whether the shape in a world follows the drawing with the children (P1); the root flares keep their own shapes. */
-	protected boolean liveShape() {
-		return true;
+	/**
+	 * What of the block hides a face of its neighbor, and which of its own faces a neighbor can hide: nothing, so only a full
+	 * block hides the end of a trunk. The state knows the prism alone, and the prism is not what is drawn (a trunk on the
+	 * ground lies lower, a flare starts beside its trunk): compared by it, two trunks would hide ends of each other that one
+	 * looks into. The ends inside a joint are left out by the drawing itself ({@link TrunkMesh}). The light does not read
+	 * this shape (vanilla asks for it only where {@code useShapeForLightOcclusion}).
+	 */
+	@Override
+	protected VoxelShape getOcclusionShape(BlockState state) {
+		return Shapes.empty();
 	}
 
 	/**
 	 * Step H1 of version 1.1 (docs/07 §2.3): whether a horizontal segment of this block lies on the ground when there is
-	 * ground under it ({@link TrunkShapes#restingDrop}): every thin trunk but the root flares (their own lying shapes) and
-	 * the underground root.
+	 * ground under it ({@link TrunkShapes#restingDrop}): every thin trunk but the root flares (they lie anyway) and the
+	 * underground root.
 	 */
 	public boolean liesOnGround() {
-		return liveShape() && !ModBlocks.isTreeRoot(this);
+		return !ModBlocks.isTreeRoot(this);
 	}
 
-	/**
-	 * Whether this trunk, as a child, draws its half arm of its radius into its parent (P1: part of the parent's outline);
-	 * a lying root flare draws its fin instead.
-	 */
-	protected boolean drawsArm(BlockState state) {
-		return true;
-	}
-
-	/** The shape of a state of this block (step I1: a root flare lowers its horizontal segments). */
+	/** The shape of a state of this block outside a world (step I1: a root flare lowers its horizontal segments). */
 	protected VoxelShape shapeOf(Direction parent, int radius) {
 		return shape(parent, radius);
 	}

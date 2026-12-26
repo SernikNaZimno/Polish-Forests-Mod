@@ -450,7 +450,7 @@ Baza partii: `c3a56a37` (`main` po A/B nr 1 i decyzjach I.42, I.43). Ostatnia pa
 | DR | DRR (DR-R: szybszy kształt drzewa bez zmiany świata) | `c2621f1e` (kod gry `8969a367`), koniec gałęzi `f47fcba7` | `7214009d`, `ea263051` | `docs/research/v11/tory/dr/DRR.md` | `docs/05` „Stan po DR-R”, `docs/00` I.44, nowe DP-283 … DP-285 |
 | HG | H3 (zejścia wiewiórki nad przepaścią, próby fauny, porządki) | `2487bb62` (kod `8dbaf74f`) | `0719250a` | `docs/research/v11/tory/hg/H3.md` | `docs/00` I.45; DP-238, DP-275, DP-277 … DP-279 zamknięte; DP-280 … DP-282 poprawione, czekają na spis |
 
-**DR-R w skrócie:** planer drzewa liczy na wierszach bitów, a terytoria koron, korzenie, kody drzew i mapa wydzieleń szukają krócej. Tożsamość świata: stary kod jako wyrocznia w testach (30 001 drzew, 6 033 terytoria, 6 032 systemy korzeni, ok. 2,9 mln kolumn) i zawężony `determinism` z 0 różnic. Koszt tylko jako wskaźnik dzienny: `costTest` 0,576 [0,559–0,592] × bazy. **Werdykt kosztu DR-R: otwarty do nocy** (próg ≤ 0,90 i zysk FEATURES ≥ 3%); zysk w grze niezmierzony. W nocy 23/24.12 pomiaru nie ma (decyzja użytkownika, `docs/00` I.43); pomiar zostaje warunkiem przed wydaniem 1.1.0, nie przed rc.1.
+**DR-R w skrócie:** planer drzewa liczy na wierszach bitów, a terytoria koron, korzenie, kody drzew i mapa wydzieleń szukają krócej. Tożsamość świata: stary kod jako wyrocznia w testach (30 001 drzew, 6 033 terytoria, 6 032 systemy korzeni, ok. 2,9 mln kolumn) i zawężony `determinism` z 0 różnic. Koszt tylko jako wskaźnik dzienny: `costTest` 0,576 [0,559–0,592] × bazy. **Werdykt kosztu DR-R: otwarty do nocy** (próg ≤ 0,90 i zysk FEATURES ≥ 3%; zamknięty 2026-12-26, „Stan po nocy DR-R” niżej). W nocy 23/24.12 pomiaru nie ma (decyzja użytkownika, `docs/00` I.43); pomiar zostaje warunkiem przed wydaniem 1.1.0, nie przed rc.1.
 
 **H3 w skrócie:** wiewiórka nie schodzi z pnia ani nie puszcza się nad przepaścią głębszą niż 10 bloków; spis opisuje każdy upadek z obrażeniami; próby dzika i wiewiórki liczą grunt pod pniami; nowy filtr `-PfaunaOnly=squirrel_board` (246 s). Generacja, rejestr i dane bez zmian.
 
@@ -487,7 +487,7 @@ Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3
 
 **Werdykty kroków:**
 
-- **DR-R: zostaje.** Świat jest ten sam co w Q4 bez paczki, z C2ME i w W1 z glebami, więc warunek blokujący (I.42 RC1-c) jest spełniony. **Werdykt kosztu: otwarty do nocy.** Pomiaru w nocy 23/24.12 nie było z decyzji użytkownika (I.43). Jest tylko wskaźnik dzienny z toru, 0,576 [0,559–0,592] × bazy w `costTest`: to wskaźnik, nie dowód, a zysk w grze jest niezmierzony. Pomiar jest warunkiem przed wydaniem 1.1.0, nie przed rc.1.
+- **DR-R: zostaje.** Świat jest ten sam co w Q4 bez paczki, z C2ME i w W1 z glebami, więc warunek blokujący (I.42 RC1-c) jest spełniony. **Werdykt kosztu: otwarty do nocy** (zamknięty 2026-12-26, „Stan po nocy DR-R” niżej)**.** Pomiaru w nocy 23/24.12 nie było z decyzji użytkownika (I.43). Jest tylko wskaźnik dzienny z toru, 0,576 [0,559–0,592] × bazy w `costTest`: to wskaźnik, nie dowód, a zysk w grze jest niezmierzony. Pomiar jest warunkiem przed wydaniem 1.1.0, nie przed rc.1.
 - **H3: zamknięty.** DP-280 i DP-281 potwierdzone w spisie. DP-282 bez zamknięcia: 0 upadków w `part2` i `part3` oraz na sztucznej krawędzi, ale upadku z Q4 nie odtworzono, a jeden przebieg bez niego to słaby dowód.
 
 **Ocena uwag z przebiegów (`docs/00` I.48):**
@@ -508,11 +508,40 @@ Kod: `daee3c3b` (nr 1–10, pierwsze przejście) i `17ed9ecb` (powtórki nr 2, 3
 | G11-1 | spełnione | `docs/05` „Stan po DR4R”, „Stan po DR2”, „Stan po DR3”; bramki kosztu DR2 i DR3 PASS w nocy N1 (dla grądu w DR3 dowód słaby) |
 | G11-2 | spełnione | RC1 nr 5: `find biome` 18 z 18, 0 kłód wanilii jako pni |
 | G11-3 | spełnione, z luką DP-229 | RC1 nr 2–4: 0 różnic wobec Q4; w Q2–Q4 teren 0 różnic, dekoracja „Polski” tylko w strefach DR2 i DR3; 5 z 9 okien W1 nie ma referencji z 1.0 |
-| G11-4 | **otwarte**: werdykt kosztu DR-R | A/B nr 1 wykonane (`docs/wycinek/v11/ab_v11.md`, norma 14 z 16), DR-R wykonany; brakuje cichej nocy (`costTest` ≤ 0,90, FEATURES ≥ 3%); normę po DR-R oceni A/B nr 2 |
+| G11-4 | spełnione (2026-12-26) | A/B nr 1 wykonane (`docs/wycinek/v11/ab_v11.md`, norma 14 z 16), DR-R wykonany; noc 25/26.12: `costTest` 0,604 (próg ≤ 0,90), FEATURES −8,3% (próg ≥ 3%), `load` w jednej sesji 16 z 16 miejsc ≥ 0,70 (`docs/wycinek/v11/drr_noc.md`); normę po DR-R oceni A/B nr 2 |
 | G11-5 | spełnione | RC1 nr 1 i 12, pełny `test` powtórzony na drzewie zamykającym; `RegistrySnapshotTest` zielony, rejestr tylko z dopisami |
 | G11-6 | otwarte | wieczór gry CP-M3-1 na rc.1; lista `.dev-handoff/sprawdz/CP-M3-1.md` |
 | G11-6b | spełnione | `MeatTest` (nr 1), `fauna -Psites=aggression` 6 z 6, W1 z opcją gleb i bez 0 różnic, spis gleb 84,0% |
 | G11-7 | spełnione | `CHANGELOG.md`, `README.md`, `docs/modrinth/description.md`; zdanie, że po DR-R światy są takie same, potwierdzają nr 2–4 |
 | G11-8 | otwarte | zgoda CP-1.1-1 |
 
-**Otwarte po partii:** paczka `1.1.0-rc.1` (następny krok); cicha noc na DR-R i DP-276 (ok. 4 h, termin ustala użytkownik) — warunek przed wydaniem 1.1.0; wieczór gry CP-M3-1 z R-13 i decyzjami; DP-282, DP-286, DP-287, DP-288 na liście porządkowej (DP-286, DP-288 i R-13 zamknięte w RC2, `docs/00` I.49). Serwer dedykowany (R-17) nieuruchomiony, bo wymaga EULA — punkt opcjonalny dla użytkownika.
+**Otwarte po partii:** paczka `1.1.0-rc.1` (następny krok); cicha noc na DR-R i DP-276 (ok. 4 h, termin ustala użytkownik) — warunek przed wydaniem 1.1.0, zrobiona 25/26.12 (niżej); wieczór gry CP-M3-1 z R-13 i decyzjami; DP-282, DP-286, DP-287, DP-288 na liście porządkowej (DP-286, DP-288 i R-13 zamknięte w RC2, `docs/00` I.49). Serwer dedykowany (R-17) nieuruchomiony, bo wymaga EULA — punkt opcjonalny dla użytkownika.
+
+## Stan po nocy DR-R (pomiar quiet, 2026-12-25 23:06 – 2026-12-26 05:16)
+
+**Zakres:** pomiar, na który czekało wydanie 1.1.0 (`docs/00` I.42 RC1-b, I.43, zgoda na tę noc I.50): bramka `costTest` przed i po DR-R, `stages` przed i po, jedna sesja `load` wobec M2, na końcu DP-276 (gleby moda w świecie „Domyślny + polskie lasy” włączone i wyłączone). Kod przed: `44f7b09c` (zamknięcie Q4), po: `4a53e725` (paczka rc.1). Zmiana pni z rc.2 (I.50) w pomiarze nie bierze udziału. Tabele: `docs/wycinek/v11/drr_noc.md`, sterownik `handoff/v11/INT/DRRQ/`.
+
+| Przebieg | Wynik | Liczby |
+|---|---|---|
+| `costTest -PstandCostSet=gate`, 4 rundy ABBA × 15, przed i po | **PASS** (próg ≤ 0,90) | wszystkie miejsca 0,604 [0,581–0,618], 1,206 → 0,727 ms na chunk; 8 miejsc 0,56–0,65; hasze planów równe |
+| `stages -Psites=slice -Pcaves=off`, 4 rundy ABBA, przed i po | **PASS** (próg: zysk FEATURES ≥ 3%) | FEATURES −8,3% (mediana 20 obszarów), suma obszarów 0,904 [0,860–0,968]; LIGHT 0,967 ×, cały chunk 0,959 × |
+| `load` z C2ME, bez jaskiń, 6 rund ABBA, M2 i po | raport | mediana miejsc 0,775 × M2 (przed DR-R w A/B nr 1: 0,739, inne noce), poniżej 0,70 0 z 16, najniżej GAMEPLAY `fresh_pine_1` 0,720 |
+| `performance -Psites=w1`, gleby wł. i wył., 2 rundy ABBA (DP-276) | raport bez progu | wł. / wył. 1,008–1,085 w czterech parach (mediana 1,019), a sam świat wanilii w tych samych przebiegach daje 1,019–1,070: kosztu gleb nie widać ponad rozrzut. Przy okazji pierwszy raz z C2ME „Domyślny + polskie lasy” wobec zwykłego świata: `w1_plains` 0,75–0,78, `w1_oak_hornbeam` 0,92–0,95 (A/B nr 1 szedł bez C2ME: 0,90–1,10) |
+
+**Werdykt:** DR-R przechodzi oba progi, więc pomiar nie wstrzymuje już wydania 1.1.0 i G11-4 jest spełnione. W tej sesji wszystkie 16 miejsc ma co najmniej 0,70 × M2, także trzy najsłabsze z A/B nr 1: REAL `lowland_beech_1` 0,693 → 0,798, GAMEPLAY `oak_hornbeam_1` 0,685 → 0,746, GAMEPLAY `fresh_pine_1` 0,700 → 0,720. To jedna sesja, a norma wymaga dwóch, dlatego oficjalnie zostaje „14 z 16” do A/B nr 2. DP-276 zamknięte: gleby moda nie spowalniają generowania.
+
+**Przebieg nocy:** start o 23:06, gdy skończyła się obca kompilacja. Do 01:17 poszły `costTest`, `load` i dwie rundy `stages`. O 01:21 i 01:30 próbnik zatrzymał przebieg, bo użytkownik pracował przy komputerze; oba odrzucone i powtórzone, a od 01:33 sterownik ruszał dopiero po 10 minutach bez myszy i klawiatury. Od 02:01 do 04:24 czekał na inną pracę na maszynie, żaden przebieg wtedy nie trwał. Od 04:25 reszta poszła bez zakłóceń, z powtórzoną parą `load` do 05:16.
+
+**Pierwsza para `load` powtórzona** na końcu tej samej nocy (`docs/00` I.51 DRN-a): przy pierwszym podejściu dysk D: był zajęty w 98–99% przez coś spoza pomiaru, a kontrola ciszy nie patrzy na dyski (nowe DP-289). Z zakłóconą parą mediana miejsc wynosi 0,792, najniżej 0,729 i też żadne miejsce nie spada poniżej 0,70, więc wniosek jest ten sam.
+
+## Zakres 1.1.0-rc.2 (paczka gotowa 2026-12-26)
+
+| Zmiana | Stan |
+|---|---|
+| Test starych światów (R-13) i test gotowej paczki, także ze światami z gotowej paczki 1.0.0 | w `main`; 0 strat (`docs/00` I.49) |
+| Opis typu świata „Domyślny + polskie lasy” (DP-288) | w `main` |
+| Cienkie pnie, korzenie i nabiegi łączone jak płotki, hitbox równy rysunkowi (prośba użytkownika, `docs/00` I.50) | w `main`; dwa niezależne przeglądy kodu, tablica próbek w grze (bez paczki i w paczce z Sodium), wiewiórki i pełny `fastTest` zielone |
+| Pomiar DR-R i DP-276 w cichą noc (warunek przed wydaniem, `docs/00` I.43) | zrobiony 25/26.12, oba progi spełnione („Stan po nocy DR-R” wyżej) |
+| Poprawki po wieczorze gry CP-M3-1 i decyzje użytkownika | czekają na wieczór |
+
+Paczka `1.1.0-rc.2` z kodu `833f2781` zastępuje rc.1. Przed nią `runDatagen` bez różnic i pełny `fastTest` (827 testów, 0 porażek). W gotowej paczce przeszły `ui`, `old_world` (trzy światy z 1.0.0, 72 porównania, 0 strat) i tablica próbek pni (433 pnie narysowane dokładnie jak ich hitboxy, rejestr równy migawce). Ostatnia paczka 1.1.0 powtarza `ui` i `old_world` (`docs/mapa-testow.md` 12i). Pnie nie zmieniają stanów bloków, więc świat założony w rc.1 i w 1.0.0 otwiera się bez zmian w zapisie.

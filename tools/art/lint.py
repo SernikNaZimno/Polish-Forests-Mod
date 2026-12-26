@@ -34,7 +34,7 @@ Kind rules:
   spruce and acacia logs 1.6-3.4 and 3.9-7.4), luma standard deviation at most 28 (vanilla logs 9-21), and not read as
   stone: a mean color at least 8 (CIE76 delta E) from the vanilla stones, unless the texture has a clear vertical grain
   (texlib.grain >= 2);
-  rings: the four crops a thin trunk of radius 1-7 shows in game (texlib.TRUNK_OFFSETS, as TrunkTemplates.OFFSETS)
+  rings: the four crops a thin trunk of radius 1-7 shows in game (texlib.TRUNK_OFFSETS, as TrunkMesh.OFFSETS)
   have no single row much darker or lighter than the rows around it (texlib.ring_drop, caps texlib.RING_CAPS: 32 at
   radius 1, 26 above): a cross fissure or a pale flake over the whole width of a narrow crop reads as a ring at every
   block ("bamboo", V2 review); the full-width banding measure does not see it;
@@ -299,7 +299,7 @@ def lint_texture(name, img, tex, others=None):
         bad = [f'radius {r} {v:.0f} > {caps[r]:.0f}' for r, v in m['rings'].items() if v > caps[r]]
         if bad:
             err.append(f'{name}: dark or light rows across the crops of thin trunks, a ring at every block ("bamboo"; the '
-                       f'largest single-row step of the crops of TrunkTemplates: {", ".join(bad)})')
+                       f'largest single-row step of the crops of TrunkMesh: {", ".join(bad)})')
         cap = exp.get('std', BARK_STD)
         if m['std'] > cap:
             err.append(f'{name}: luma standard deviation {m["std"]:.1f}, at most {cap} (too much contrast)')

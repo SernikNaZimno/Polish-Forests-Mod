@@ -6,22 +6,32 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableMesh;
+import net.fabricmc.fabric.api.client.renderer.v1.sprite.SpriteFinder;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
@@ -37,8 +47,12 @@ import net.minecraft.world.phys.HitResult;
 import pl.polishforests.PolishForests;
 import pl.polishforests.block.ModBlocks;
 import pl.polishforests.block.RegistrySnapshot;
+import pl.polishforests.block.RootFlare;
 import pl.polishforests.block.TreeTrunk;
 import pl.polishforests.block.TrunkBlock;
+import pl.polishforests.block.TrunkJoints;
+import pl.polishforests.block.TrunkMesh;
+import pl.polishforests.client.TrunkModel;
 
 /**
  * The sample board of the thin trunks (step V2 of docs/04-pionowy-wycinek.md, {@code -Pgametest=slice -Psites=samples}):
@@ -49,6 +63,9 @@ import pl.polishforests.block.TrunkBlock;
  * <li>for each of the 6 parent directions a row of radius 1-7: a thick host (radius 7) with a child of the radius reaching
  * into it and a second child of the same radius (joint r → r, the reach of the model out of the block and the tip);
  * <li>joints r + 1 → r on a column and elbows (the trunk turning sideways, with the same and with a thinner radius);
+ * <li>what joins like fences (decision I.50 of docs/00): posts side by side, a beam over two posts, a log against a wall, a log
+ * on the ground with a stub and a post beside it, trunks with root flares, what lies on the ground (a windthrow over its pit, the
+ * shoot of a dwarf mountain pine behind a step) and torches on a post and under a beam;
  * <li>waterlogged columns and a branch in a pool;
  * <li>a horizontal branch across a chunk boundary;
  * <li>a Scots pine built by hand from a pipe model (lower, transition and upper trunk, branches of radius 1-2 with steps on the
@@ -58,8 +75,8 @@ import pl.polishforests.block.TrunkBlock;
  * {@code -Poptimization -PnoNvidium} or {@code sodium_nvidium} with {@code -Poptimization} on an NVIDIA GPU) at noon with smooth lighting (ambient occlusion) on, one at night lit by lanterns, the crosshair
  * outline with the cracks and hit particles while a survival player breaks a trunk, and the destroy particles. It also
  * checks that the registry of the game equals {@code src/test/resources/registry_snapshot.txt} (decision PW-11), that every
- * trunk state has a model and a bark sprite on the client, and logs the number of block states of the mod and of the
- * game.
+ * state of a trunk, a root and a root flare has a model and a bark sprite on the client, that the client draws exactly the
+ * hitbox of every trunk of the board ({@link #checkJoints}), and logs the number of block states of the mod and of the game.
  */
 final class TrunkSamples {
 	/** Screenshot size. */
@@ -69,6 +86,8 @@ final class TrunkSamples {
 
 	/** The placed blocks of the board (server thread writes, test thread reads after the build). */
 	private static final Map<BlockPos, BlockState> BOARD = new LinkedHashMap<>();
+	/** The trunks of the board that must lie on their ground (the same threads). */
+	private static final Set<BlockPos> LYING = new HashSet<>();
 
 	private TrunkSamples() {
 	}
@@ -101,6 +120,7 @@ final class TrunkSamples {
 			syncClient(context, sp);
 			String models = context.computeOnClient(mc -> checkModels(mc.getModelManager().getBlockStateModelSet()));
 			PolishForests.LOG.info("[samples] {}", models);
+			PolishForests.LOG.info("[samples] {}", context.computeOnClient(TrunkSamples::checkJoints));
 			Board b = new Board(origin[0], origin[1], origin[2]);
 			sp.getServer().runCommand("gamemode spectator @a");
 			context.runOnClient(mc -> {
@@ -132,6 +152,14 @@ final class TrunkSamples {
 			closeUp(context, sp, b, p + "cap_edge", Board.radiusX(6) + 0.5, 4 + 14 / 16.0, Board.COLUMNS_Z + 0.5, -1, -1, 0.8);
 			closeUp(context, sp, b, p + "ledge_edge", Board.radiusX(4) + 0.5, 2 + 13 / 16.0, Board.JOINTS_Z + 0.5, -1, 1, 0.6);
 			closeUp(context, sp, b, p + "elbow_edge", Board.radiusX(4) + 0.5, 4 + 12 / 16.0, Board.JOINTS_Z + 0.5, -1, 1, 0.7);
+			// The trunks that join like fences (decision I.50 of docs/00): the row from both ends, the flares from above.
+			shot(context, sp, b, p + "fences", 7, 5, Board.FENCES_Z - 6, 0, 25, 3);
+			shot(context, sp, b, p + "fences_beams", 17, 5, Board.FENCES_Z - 6, 0, 25, 3);
+			shot(context, sp, b, p + "fences_logs", 26, 4.5, Board.FENCES_Z - 5, 0, 30, 3);
+			shot(context, sp, b, p + "fences_flares", 38, 6, Board.FENCES_Z - 5, 0, 38, 3);
+			// What lies on the ground, from the south: the torches on a post and under a beam, the windthrow and the shoot.
+			shot(context, sp, b, p + "fences_torches", 6, 4.5, Board.LYING_Z + 5, 180, 25, 3);
+			shot(context, sp, b, p + "fences_lying", 18, 4.5, Board.LYING_Z + 6, 180, 25, 3);
 			// From the south, facing north: the joints row lies north of the branch (V2 review: the camera stood inside it).
 			shot(context, sp, b, p + "chunk_boundary", 16, 3.5, Board.CHUNK_ROW_Z + 4, 180, 12, 3);
 			shot(context, sp, b, p + "water", 35, 6, Board.POOL_Z0 - 3, 0, 32, 3);
@@ -258,13 +286,18 @@ final class TrunkSamples {
 				Block.BLOCK_STATE_REGISTRY.size());
 	}
 
-	/** Every trunk state has its own model (not the missing model) and a bark particle sprite. */
+	/** Every state of a trunk, a root and a root flare has its own model (not the missing model) and a bark particle sprite. */
 	private static String checkModels(BlockStateModelSet models) {
 		int states = 0;
-		for (TrunkBlock block : ModBlocks.trunks().values()) {
+		int blocks = 0;
+		for (Block block : BuiltInRegistries.BLOCK) {
+			if (!(block instanceof TrunkBlock)) {
+				continue;
+			}
+			blocks++;
 			for (BlockState s : block.getStateDefinition().getPossibleStates()) {
-				if (models.get(s) == models.missingModel()) {
-					throw new AssertionError("No model for " + s);
+				if (!(models.get(s) instanceof TrunkModel)) {
+					throw new AssertionError("The model of " + s + " is " + models.get(s) + ", not that of the trunks");
 				}
 				if (models.getParticleMaterial(s).sprite().contents().name().equals(MissingTextureAtlasSprite.getLocation())) {
 					throw new AssertionError("Missing particle texture for " + s);
@@ -272,7 +305,91 @@ final class TrunkSamples {
 				states++;
 			}
 		}
-		return "client models and particle sprites present for all " + states + " trunk states";
+		return "client models and particle sprites present for all " + states + " states of " + blocks + " trunk, root and flare blocks";
+	}
+
+	/**
+	 * What the client draws is what the crosshair hits (decision I.50 of docs/00): for every trunk of the board the model
+	 * gives the faces of {@link TrunkMesh} for the block with its neighbors, in the client's world and in the empty one with
+	 * which the cracks of a block being broken are drawn, each with its px of the bark or the rings, no trunk behind a face
+	 * hides it, and the faces reach exactly as far as the outline of the client.
+	 */
+	private static String checkJoints(Minecraft mc) {
+		SpriteFinder sprites = mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).spriteFinder();
+		int trunks = 0;
+		int faces = 0;
+		for (BlockPos pos : BOARD.keySet()) {
+			BlockState s = mc.level.getBlockState(pos);
+			if (!(s.getBlock() instanceof TrunkBlock)) {
+				continue;
+			}
+			trunks++;
+			List<String> want = new ArrayList<>();
+			float[] reach = {16, 16, 16, 0, 0, 0};
+			for (TrunkMesh.Quad q : TrunkMesh.quads(TrunkJoints.key(s, mc.level, pos))) {
+				StringBuilder line = new StringBuilder(q.face().getSerializedName()).append(' ').append(q.cull());
+				for (int i = 0; i < 12; i++) {
+					line.append(px(q.xyz()[i]));
+					reach[i % 3] = Math.min(reach[i % 3], q.xyz()[i]);
+					reach[3 + i % 3] = Math.max(reach[3 + i % 3], q.xyz()[i]);
+				}
+				line.append(q.bark() == 0 ? " rings" : " bark");
+				for (float t : q.uv()) {
+					line.append(px(t));
+				}
+				want.add(line.toString());
+				if (q.cull() != null) {
+					BlockState behind = mc.level.getBlockState(pos.relative(q.cull()));
+					if (behind.getBlock() instanceof TrunkBlock && !Block.shouldRenderFace(s, behind, q.cull())) {
+						throw new AssertionError("The end of " + s + " at " + pos.toShortString() + " towards " + q.cull() + " is hidden by " + behind);
+					}
+				}
+			}
+			want.sort(null);
+			for (BlockAndTintGetter view : new BlockAndTintGetter[] {mc.level, BlockAndTintGetter.EMPTY}) {
+				List<String> drawn = new ArrayList<>();
+				MutableMesh mesh = Renderer.get().mutableMesh();
+				mc.getModelManager().getBlockStateModelSet().get(s).emitQuads(mesh.emitter(), view, pos, s, RandomSource.create(s.getSeed(pos)),
+						d -> false);
+				mesh.forEach(q -> {
+					StringBuilder line = new StringBuilder(q.nominalFace().getSerializedName()).append(' ').append(q.cullFace());
+					for (int i = 0; i < 12; i++) {
+						line.append(px(16 * q.posByIndex(i / 3, i % 3)));
+					}
+					TextureAtlasSprite sprite = sprites.find(q);
+					line.append(sprite.contents().name().getPath().endsWith("_log_top") ? " rings" : " bark");
+					for (int i = 0; i < 4; i++) {
+						line.append(px(16 * (q.u(i) - sprite.getU0()) / (sprite.getU1() - sprite.getU0())))
+								.append(px(16 * (q.v(i) - sprite.getV0()) / (sprite.getV1() - sprite.getV0())));
+					}
+					drawn.add(line.toString());
+				});
+				drawn.sort(null);
+				if (!drawn.equals(want)) {
+					throw new AssertionError("The client draws " + s + " at " + pos.toShortString() + (view == mc.level ? "" : " (cracks)") + " as\n"
+							+ String.join("\n", drawn) + "\ninstead of\n" + String.join("\n", want));
+				}
+			}
+			AABB hit = s.getShape(mc.level, pos).bounds();
+			if (LYING.contains(pos) && hit.minY != 0) {
+				throw new AssertionError(s + " at " + pos.toShortString() + " does not lie on the ground: " + hit);
+			}
+			// A part that ends at a joint has no face there, so the drawing may end short of the block's face, never beyond.
+			double[] outline = {hit.minX, hit.minY, hit.minZ, hit.maxX, hit.maxY, hit.maxZ};
+			for (int k = 0; k < 6; k++) {
+				if (Math.abs(16 * outline[k] - reach[k]) > 1e-3) {
+					throw new AssertionError("The drawing of " + s + " at " + pos.toShortString() + " reaches " + java.util.Arrays.toString(reach)
+							+ " px, the hitbox " + hit);
+				}
+			}
+			faces += want.size();
+		}
+		return String.format(Locale.ROOT, "%d trunks of the board are drawn as their hitboxes, also under the cracks; %.1f faces each; %d lie on"
+				+ " their ground", trunks, faces / (double) trunks, LYING.size());
+	}
+
+	private static String px(double v) {
+		return String.format(Locale.ROOT, " %.2f", Math.round(100 * v) / 100.0);
 	}
 
 	// ------------------------------------------------------------------ the board
@@ -282,6 +399,10 @@ final class TrunkSamples {
 		static final int COLUMNS_Z = 2;
 		static final int JOINTS_Z = 46;
 		static final int CHUNK_ROW_Z = 50;
+		/** The row of trunks that join like fences (decision I.50 of docs/00). */
+		static final int FENCES_Z = 57;
+		/** The row of what lies on the ground (the same decision, JN-k). */
+		static final int LYING_Z = 60;
 		static final int POOL_X0 = 26;
 		static final int POOL_Z0 = 8;
 		static final int PINE_X = 36;
@@ -333,6 +454,12 @@ final class TrunkSamples {
 
 		void trunk(TreeTrunk t, int dx, int dy, int dz, int r, Direction parent) {
 			put(dx, dy, dz, ModBlocks.trunk(t).state(r, parent));
+		}
+
+		/** A trunk that must lie on its ground ({@link TrunkSamples#checkJoints}). */
+		void lying(TreeTrunk t, int dx, int dy, int dz, int r, Direction parent) {
+			trunk(t, dx, dy, dz, r, parent);
+			LYING.add(new BlockPos(b.x0() + dx, b.y0() + dy, b.z0() + dz));
 		}
 
 		void wet(TreeTrunk t, int dx, int dy, int dz, int r, Direction parent) {
@@ -405,10 +532,99 @@ final class TrunkSamples {
 		pool(w);
 		pine(w);
 		ground(w);
+		fences(w);
+		LYING.clear();
+		lying(w);
 		PolishForests.LOG.info("[samples] {} blocks placed", w.placed);
 		BOARD.clear();
 		BOARD.putAll(w.states);
 		return new int[] {b.x0(), b.y0(), b.z0()};
+	}
+
+	/** Trunks that join like fences though none is the parent of the other, and a log on the ground, on stone (decision I.50). */
+	private static void fences(Builder w) {
+		int z = Board.FENCES_Z;
+		// Posts of radius 2-7 in a row: from 3 px on they join, with the thinner radius of the two.
+		for (int r = 2; r <= 7; r++) {
+			for (int dy = 1; dy <= 2; dy++) {
+				w.trunk(TreeTrunk.OAK, r - 2, dy, z, r, Direction.DOWN);
+			}
+		}
+		// A cross of posts.
+		for (Direction d : Direction.Plane.HORIZONTAL) {
+			w.trunk(TreeTrunk.BEECH, 9 + d.getStepX(), 1, z + d.getStepZ(), 4, Direction.DOWN);
+		}
+		w.trunk(TreeTrunk.BEECH, 9, 1, z, 4, Direction.DOWN);
+		// A beam over two posts, placed from its west end.
+		for (int dy = 1; dy <= 2; dy++) {
+			w.trunk(TreeTrunk.OAK, 13, dy, z, 5, Direction.DOWN);
+			w.trunk(TreeTrunk.OAK, 17, dy, z, 5, Direction.DOWN);
+		}
+		for (int x = 13; x <= 17; x++) {
+			w.trunk(TreeTrunk.OAK, x, 3, z, 4, Direction.WEST);
+		}
+		// Rails on the ground from two posts, meeting at the border of two chunks (x = 16), in front of the beam.
+		for (int dy = 1; dy <= 2; dy++) {
+			w.trunk(TreeTrunk.OAK, 12, dy, z - 2, 4, Direction.DOWN);
+			w.trunk(TreeTrunk.OAK, 19, dy, z - 2, 4, Direction.DOWN);
+		}
+		for (int x = 13; x <= 18; x++) {
+			w.trunk(TreeTrunk.OAK, x, 1, z - 2, 4, x < 16 ? Direction.WEST : Direction.EAST);
+		}
+		// A log on the ground against a wall, a stub growing from it and a post beside it.
+		for (int x = 21; x <= 26; x++) {
+			w.trunk(TreeTrunk.LINDEN, x, 1, z, 5, Direction.WEST);
+		}
+		w.put(27, 1, z, Blocks.STONE.defaultBlockState());
+		w.trunk(TreeTrunk.LINDEN, 23, 2, z, 2, Direction.DOWN);
+		w.trunk(TreeTrunk.LINDEN, 25, 1, z + 1, 4, Direction.DOWN);
+		w.trunk(TreeTrunk.LINDEN, 22, 1, z - 1, 3, Direction.SOUTH);
+		// Root flares, high and flat, two blocks long on every side of the trunk they grow from.
+		for (int k = 0; k < 2; k++) {
+			int x = 33 + 8 * k;
+			RootFlare flare = k == 0 ? RootFlare.OAK : RootFlare.SPRUCE;
+			TreeTrunk t = k == 0 ? TreeTrunk.OAK : TreeTrunk.SPRUCE;
+			w.trunk(t, x, 1, z, 7, Direction.DOWN);
+			w.trunk(t, x, 2, z, 6, Direction.DOWN);
+			for (Direction d : Direction.Plane.HORIZONTAL) {
+				w.put(x + d.getStepX(), 1, z + d.getStepZ(), ModBlocks.flare(flare).state(6, d.getOpposite()));
+				w.put(x + 2 * d.getStepX(), 1, z + 2 * d.getStepZ(), ModBlocks.flare(flare).state(3, d.getOpposite()));
+			}
+		}
+	}
+
+	/** What lies on the ground and what only seems to (decision I.50, JN-k). */
+	private static void lying(Builder w) {
+		int z = Board.LYING_Z;
+		BlockState torch = Blocks.TORCH.defaultBlockState();
+		// A torch on a post, whose end goes on to it, and one under a beam, which it does not carry.
+		w.trunk(TreeTrunk.OAK, 2, 1, z, 4, Direction.DOWN);
+		w.put(2, 2, z, torch);
+		w.trunk(TreeTrunk.OAK, 5, 1, z, 4, Direction.DOWN);
+		w.trunk(TreeTrunk.OAK, 9, 1, z, 4, Direction.DOWN);
+		for (int x = 5; x <= 9; x++) {
+			w.trunk(TreeTrunk.OAK, x, 2, z, 4, Direction.WEST);
+		}
+		w.put(7, 1, z, torch);
+		// A windthrow (DeadwoodPlan): the pit begins behind the stem base, under the collar that points at it; the trunk
+		// crosses the border of two chunks (x = 16).
+		w.put(10, 0, z, Blocks.AIR.defaultBlockState());
+		w.put(11, 0, z, Blocks.AIR.defaultBlockState());
+		w.trunk(TreeTrunk.SPRUCE, 11, 1, z, 4, Direction.EAST);
+		w.lying(TreeTrunk.SPRUCE, 12, 1, z, 5, Direction.WEST);
+		for (int x = 13; x <= 18; x++) {
+			w.lying(TreeTrunk.SPRUCE, x, 1, z, 4, Direction.WEST);
+		}
+		// A shoot of a dwarf mountain pine up a step of the ground.
+		for (int x = 23; x <= 25; x++) {
+			w.put(x, 1, z, Blocks.STONE.defaultBlockState());
+		}
+		w.trunk(TreeTrunk.SPRUCE, 21, 1, z, 2, Direction.DOWN);
+		w.lying(TreeTrunk.SPRUCE, 22, 1, z, 2, Direction.WEST);
+		w.trunk(TreeTrunk.SPRUCE, 22, 2, z, 2, Direction.DOWN);
+		w.lying(TreeTrunk.SPRUCE, 23, 2, z, 2, Direction.WEST);
+		w.lying(TreeTrunk.SPRUCE, 24, 2, z, 1, Direction.WEST);
+		w.lying(TreeTrunk.SPRUCE, 25, 2, z, 1, Direction.WEST);
 	}
 
 	/** A pool 3 blocks deep (across the section boundary) with waterlogged columns of radius 1-7 and a branch. */

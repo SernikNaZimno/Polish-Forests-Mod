@@ -42,8 +42,9 @@ public final class RootFlareBlock extends TrunkBlock {
 	}
 
 	/**
-	 * The outline of a lying flare with the parent on side d: the foot over the whole block and the fin in two halves
-	 * (their heights at the parent's end of each half), in the frame of a parent to the north rotated to d.
+	 * The shape of a lying flare with the parent on side d outside a world (the state cache, world generation; in a world the
+	 * drawn steps, {@link TrunkJoints}): the foot over the whole block and the fin in two halves (their heights at the
+	 * parent's end of each half), in the frame of a parent to the north rotated to d.
 	 */
 	static VoxelShape lyingShape(boolean flat, Direction d, int stage) {
 		double fin = FlareProfile.finWidth(flat, stage);
@@ -67,7 +68,7 @@ public final class RootFlareBlock extends TrunkBlock {
 		};
 	}
 
-	/** The shape of a flare: the fin for a horizontal parent, else a thin trunk's prism. */
+	/** The shape of a flare outside a world: the fin for a horizontal parent, else a thin trunk's prism. */
 	public VoxelShape flareShape(Direction parent, int stage) {
 		return parent.getAxis() == Direction.Axis.Y ? shape(parent, stage) : lying[parent.get3DDataValue() - 2][stage - 1];
 	}
@@ -77,16 +78,10 @@ public final class RootFlareBlock extends TrunkBlock {
 		return flareShape(parent, radius);
 	}
 
-	/** A flare keeps its fin or prism in a world too (step P1 changes only the trunks). */
+	/** A flare is a fin on the ground already; an upright one stands. */
 	@Override
-	protected boolean liveShape() {
+	public boolean liesOnGround() {
 		return false;
-	}
-
-	/** A lying flare draws its fin, not an arm, into the trunk base; an upright one is a thin trunk. */
-	@Override
-	protected boolean drawsArm(net.minecraft.world.level.block.state.BlockState state) {
-		return state.getValue(PARENT).getAxis() == Direction.Axis.Y;
 	}
 
 	/**
