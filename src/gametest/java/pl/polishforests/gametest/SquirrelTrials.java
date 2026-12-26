@@ -1,28 +1,40 @@
 package pl.polishforests.gametest;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.jspecify.annotations.Nullable;
+import pl.polishforests.block.ModBlocks;
+import pl.polishforests.block.TreeTrunk;
 import pl.polishforests.command.FaunaSites;
 import pl.polishforests.entity.ModEntities;
 import pl.polishforests.entity.base.PolishAnimal;
 import pl.polishforests.entity.squirrel.RedSquirrel;
 import pl.polishforests.entity.squirrel.SquirrelMind;
+import pl.polishforests.entity.squirrel.TreeGeometry;
 import pl.polishforests.entity.squirrel.TreeMotion;
 import pl.polishforests.entity.squirrel.TreeSpace;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
@@ -43,6 +55,14 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  * it must flee and be at least 4 blocks up a trunk; the climb time (ticks from the start of the flight to 4 blocks up) is reported.
  * <li><b>A trunk at a rim</b> ({@link #rim}, step H3 of 1.1, DP-282; only with {@code -PfaunaOnly=squirrel_board}): no
  * descent on the side of a trunk over a deep pit, no fall into it.
+ * <li><b>Trunks on a step of the ground</b> ({@link #step}, DP-290; only with {@code -PfaunaOnly=squirrel_board}): the
+ * squirrels under it, who cannot take them, do not try them in turn without end.
+ * <li><b>A trunk among stumps</b> ({@link #stumps}, DP-292; only with {@code -PfaunaOnly=squirrel_board}): the squirrels on
+ * the stumps come down and take the thin trunk.
+ * <li><b>Beside a trunk after a load</b> ({@link #loaded}, DP-291; only with {@code -PfaunaOnly=squirrel_board}): a squirrel
+ * the world was saved with on a trunk holds on to it again, it does not stay on the step where the trunk narrows or at the
+ * edge of the leaves. The same in the forest round the board: squirrels on its trunks just over such places
+ * ({@link #perch}), the world saved and opened again ({@link #reopened}).
  * <li><b>MSPT</b> ({@link #mspt}): 40 squirrels around the player in the trees and on the ground, their server ticks timed:
  * at most {@value FaunaTrials#MSPT_BUDGET} ms per squirrel and tick (report only with {@code -PtimingsReportOnly}).
  * </ol>
@@ -67,10 +87,16 @@ final class SquirrelTrials {
 
 	// ------------------------------------------------------------------ where a squirrel is
 
-	/** Where a squirrel is: {@code trunk}, {@code crown} (in the tree mode, leaves within a block), {@code log}, {@code leaves}, {@code ground}. */
+	/**
+	 * Where a squirrel is: {@code trunk}, {@code crown} (in the tree mode, leaves within a block), {@code log}, {@code leaves}, {@code stranded} (high in a
+	 * tree without holding on to it, DP-291: some ticks after a load or a fall at most), {@code ground}.
+	 */
 	static String where(ServerLevel level, RedSquirrel q) {
 		if (q.inTree()) {
 			return TreeSpace.inCrown(level, q.position()) ? "crown" : "trunk";
+		}
+		if (q.onGround() && TreeSpace.stranded(level, q.position(), q.getOnPos())) {
+			return "stranded";
 		}
 		BlockState below = level.getBlockState(BlockPos.containing(q.getX(), q.getY() - 0.2, q.getZ()));
 		if (TreeSpace.lying(below)) {
@@ -339,13 +365,21 @@ final class SquirrelTrials {
 		}
 	}
 
-	/** Step H3 (DP-238): the board and the trunk at a rim alone, at the mixed pine forest nearest to the place. */
-	void boardOnly(TestSingleplayerContext sp, String label, int x, int z) {
+	/**
+	 * Step H3 (DP-238): the board, the trunk at a rim, the trunks on a step of the ground (DP-290), the trunk among stumps
+	 * (DP-292) and the squirrels beside a trunk after a load (DP-291) alone, at the mixed pine forest nearest to the place.
+	 * Returns the center of the board.
+	 */
+	int[] boardOnly(TestSingleplayerContext sp, String label, int x, int z) {
 		int[] at = mixedPine(sp, x, z);
 		FaunaCensus.teleport(sp, at[0], at[1]);
 		context.waitTicks(200);
 		board(sp, label, at[0], at[1]);
 		rim(sp, label, at[0], at[1]);
+		step(sp, label, at[0], at[1]);
+		stumps(sp, label, at[0], at[1]);
+		loaded(sp, label, at[0], at[1]);
+		return at;
 	}
 
 	/** Step H3: the trunk at the rim of a pit: its place from the center of the board, its height, the depth of the pit. */
@@ -440,6 +474,385 @@ final class SquirrelTrials {
 					taken[0], lowest[0] - base[0], fallsSince(since), falls(since[14]));
 		}
 		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
+	}
+
+	/** DP-290: the step of the ground: its place from the center of the board, its height and its two trunks. */
+	private static final int STEP_X = -12;
+	private static final int STEP_Z = 11;
+	private static final int STEP_HEIGHT = 2;
+	private static final int STEP_TRUNK = 8;
+	private static final int STEP_COUNT = 6;
+	private static final int STEP_TICKS = 800;
+	/** Tries a squirrel may make: each of the two trunks once in the 200 ticks it leaves a refused trunk out. */
+	private static final int STEP_TRIES = 2 * (STEP_TICKS / 200 + 1);
+
+	/**
+	 * DP-290 (1.1, the control census of rc.2): two trunks at the edge of a step of the ground {@value #STEP_HEIGHT} blocks
+	 * high, too high to jump, and {@value #STEP_COUNT} squirrels at its foot at night, when they want to rest up a tree. The
+	 * trunks are within their reach, but the places at the bark are in the ground of the step: every try fails. With only the
+	 * last refused trunk remembered they tried the two in turn, every 10 ticks; now each trunk is left out for a while, and
+	 * a squirrel with no trunk to choose feeds on the ground and moves on.
+	 */
+	void step(TestSingleplayerContext sp, String label, int x, int z) {
+		int sx = x + STEP_X;
+		int sz = z + STEP_Z;
+		SeasonDates.setTimeOfDay(sp, 18_000, label);
+		long[] since = sp.getServer().computeOnServer(s -> mark());
+		int[] ground = {0};
+		List<RedSquirrel> squirrels = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			int y0 = BoarTrials.groundY(level, sx, sz);
+			ground[0] = y0;
+			BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+			for (int dx = -4; dx <= 4; dx++) {
+				for (int dz = -5; dz <= 5; dz++) {
+					boolean high = Math.abs(dx) <= 2 && dz >= 0 && dz <= 3;
+					for (int dy = 0; dy < STEP_HEIGHT + STEP_TRUNK + 3; dy++) {
+						level.setBlock(p.set(sx + dx, y0 + dy, sz + dz), (high && dy < STEP_HEIGHT ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK
+								: net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+					}
+				}
+			}
+			for (int dx = -1; dx <= 1; dx += 2) {
+				for (int dy = 0; dy < STEP_TRUNK; dy++) {
+					level.setBlock(p.set(sx + dx, y0 + STEP_HEIGHT + dy, sz), pl.polishforests.block.ModBlocks.trunk(pl.polishforests.block.TreeTrunk.OAK)
+							.state(5, net.minecraft.core.Direction.DOWN), 2);
+				}
+			}
+			List<RedSquirrel> out = new ArrayList<>();
+			for (int i = 0; i < STEP_COUNT; i++) {
+				RedSquirrel q = ModEntities.redSquirrel().create(level, EntitySpawnReason.COMMAND);
+				q.snapTo(sx - 0.5 + i % 3, y0, sz - 0.5 - i / 3, 0, 0);
+				q.finalizeSpawn(level, level.getCurrentDifficultyAt(q.blockPosition()), EntitySpawnReason.COMMAND, null);
+				level.addFreshEntity(q);
+				out.add(q);
+			}
+			return out;
+		});
+		context.waitTicks(STEP_TICKS);
+		String end = sp.getServer().computeOnServer(s -> {
+			Map<String, Integer> where = new TreeMap<>();
+			squirrels.forEach(q -> where.merge(q.isAlive() ? where(s.overworld(), q) : "dead", 1, Integer::sum));
+			return where.toString();
+		});
+		long tried = sp.getServer().computeOnServer(s -> SquirrelMind.ATTACH_FAILS.sum() - since[15]);
+		int most = STEP_COUNT * STEP_TRIES;
+		census.line("%s squirrels under a step of %d blocks with two trunks on it at %d %d %d: %d for %d ticks at night, tried a trunk in vain %d"
+				+ " times (at most %d), at the end %s; %s", label, STEP_HEIGHT, sx, ground[0], sz, squirrels.size(), STEP_TICKS, tried, most, end,
+				counters(since));
+		if (tried == 0) {
+			census.fail("%s squirrels under a step: none tried a trunk on the step in vain, the trial shows nothing", label);
+		} else if (tried > most) {
+			census.fail("%s squirrels under a step: they tried the trunks on the step in vain %d times, at most %d expected (DP-290)", label, tried,
+					most);
+		}
+		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
+		SeasonDates.setTimeOfDay(sp, 6_000, label);
+	}
+
+	/** DP-292: the thin trunk among stumps: its place from the center of the board, its height, the way to a stump. */
+	private static final int STUMPS_X = 10;
+	private static final int STUMPS_Z = 11;
+	private static final int STUMPS_TRUNK = 16;
+	private static final int STUMPS_AWAY = 3;
+	private static final int STUMPS_TICKS = 400;
+
+	/**
+	 * DP-292 (1.1): a thin trunk with a stump on every side, just out of reach, and a squirrel on each stump at night, when it
+	 * wants to rest up a tree. It walked to the point at the bark, which lies in the trunk's own block, and the navigation
+	 * moves such a target up to the top of the tree: no place was nearer to that than the stump, so it stayed there for
+	 * minutes. Now it walks to the cell beside the trunk ({@link TreeSpace#footing}): within {@value #STUMPS_TICKS} ticks
+	 * every squirrel must take a trunk.
+	 */
+	void stumps(TestSingleplayerContext sp, String label, int x, int z) {
+		int tx = x + STUMPS_X;
+		int tz = z + STUMPS_Z;
+		SeasonDates.setTimeOfDay(sp, 18_000, label);
+		long[] since = sp.getServer().computeOnServer(s -> mark());
+		int[] ground = {0};
+		List<RedSquirrel> squirrels = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			int y0 = BoarTrials.groundY(level, tx, tz);
+			ground[0] = y0;
+			BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+			for (int dx = -STUMPS_AWAY - 1; dx <= STUMPS_AWAY + 1; dx++) {
+				for (int dz = -STUMPS_AWAY - 1; dz <= STUMPS_AWAY + 1; dz++) {
+					for (int dy = 0; dy < STUMPS_TRUNK + 3; dy++) {
+						level.setBlock(p.set(tx + dx, y0 + dy, tz + dz), Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+			}
+			for (int dy = 0; dy < STUMPS_TRUNK; dy++) {
+				level.setBlock(p.set(tx, y0 + dy, tz), ModBlocks.trunk(TreeTrunk.OAK).state(4, Direction.DOWN), 2);
+			}
+			List<RedSquirrel> out = new ArrayList<>();
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				p.set(tx, y0, tz).move(side, STUMPS_AWAY);
+				BlockState stump = ModBlocks.trunk(TreeTrunk.OAK).state(3, Direction.DOWN);
+				level.setBlock(p, stump, 2);
+				double top = stump.getCollisionShape(level, p, CollisionContext.empty()).max(Direction.Axis.Y);
+				RedSquirrel q = ModEntities.redSquirrel().create(level, EntitySpawnReason.COMMAND);
+				q.snapTo(p.getX() + 0.5, y0 + top, p.getZ() + 0.5, 0, 0);
+				q.finalizeSpawn(level, level.getCurrentDifficultyAt(q.blockPosition()), EntitySpawnReason.COMMAND, null);
+				level.addFreshEntity(q);
+				out.add(q);
+			}
+			return out;
+		});
+		int[] taken = new int[squirrels.size()];
+		for (int t = 1; t <= STUMPS_TICKS; t++) {
+			int now = t;
+			context.waitTicks(1);
+			sp.getServer().runOnServer(s -> {
+				for (int i = 0; i < taken.length; i++) {
+					taken[i] = taken[i] == 0 && squirrels.get(i).inTree() ? now : taken[i];
+				}
+			});
+		}
+		List<String> end = sp.getServer().computeOnServer(s -> {
+			List<String> out = new ArrayList<>();
+			for (int i = 0; i < taken.length; i++) {
+				RedSquirrel q = squirrels.get(i);
+				out.add(taken[i] > 0 ? "on a trunk after " + taken[i] + " ticks" : String.format(Locale.ROOT, "not on a trunk, now %.1f blocks"
+						+ " from it at %.2f over the ground, %s", TreeGeometry.horizontal(q.position(), new Vec3(tx + 0.5, 0, tz + 0.5)),
+						q.getY() - ground[0], q.mind().describe()));
+			}
+			return out;
+		});
+		long all = java.util.Arrays.stream(taken).filter(t -> t > 0).count();
+		census.line("%s squirrels on stumps %d blocks from a thin trunk at %d %d %d: %d of %d took a trunk within %d ticks at night: %s; %s", label,
+				STUMPS_AWAY, tx, ground[0], tz, all, taken.length, STUMPS_TICKS, end, counters(since));
+		if (all < taken.length) {
+			census.fail("%s squirrels on stumps: only %d of %d took a trunk, the others stay where they are (DP-292)", label, all, taken.length);
+		}
+		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
+		SeasonDates.setTimeOfDay(sp, 6_000, label);
+	}
+
+	/** DP-291: the trunks of {@link #loaded}: their places from the center of the board (the second at -x), their blocks, those under the step. */
+	private static final int LOADED_X = -13;
+	private static final int LOADED_Z = -13;
+	private static final int LOADED_TRUNK = 14;
+	private static final int LOADED_WIDE = 7;
+	private static final int LOADED_TICKS = 100;
+
+	/**
+	 * DP-291 (1.1): squirrels as a loaded world has them. The tree mode is not saved, so a squirrel saved on a trunk is beside
+	 * it on the ground mode and falls: after 1.5 blocks it catches the trunk ({@link TreeMotion#tryCatch}), but when something
+	 * stopped it sooner, it stood there for good, high over the ground and in reach of no trunk's foot. Two trunks: one that
+	 * narrows by 1 px under the squirrels (a step 1/16 block wide), one of an even thickness with leaves beside it, whose
+	 * edge their hitbox meets. Each has a squirrel on two opposite sides (squirrels on neighboring sides touch and push one
+	 * another off the step). Within {@value #LOADED_TICKS} ticks all must hold on to their trunk.
+	 */
+	void loaded(TestSingleplayerContext sp, String label, int x, int z) {
+		int tz = z + LOADED_Z;
+		List<String> starts = new ArrayList<>();
+		List<RedSquirrel> squirrels = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+			List<RedSquirrel> out = new ArrayList<>();
+			for (boolean step : new boolean[] {true, false}) {
+				int tx = x + (step ? LOADED_X : -LOADED_X);
+				int y0 = BoarTrials.groundY(level, tx, tz);
+				for (int dx = -3; dx <= 3; dx++) {
+					for (int dz = -3; dz <= 3; dz++) {
+						for (int dy = 0; dy < LOADED_TRUNK + 3; dy++) {
+							level.setBlock(p.set(tx + dx, y0 + dy, tz + dz), Blocks.AIR.defaultBlockState(), 2);
+						}
+					}
+				}
+				for (int dy = 0; dy < LOADED_TRUNK; dy++) {
+					level.setBlock(p.set(tx, y0 + dy, tz), ModBlocks.trunk(TreeTrunk.OAK).state(step && dy < LOADED_WIDE ? 3 : 2, Direction.DOWN), 2);
+				}
+				for (Direction side : new Direction[] {Direction.EAST, Direction.WEST}) {
+					if (!step) {
+						level.setBlock(p.set(tx, y0 + LOADED_WIDE - 1, tz).move(side), Blocks.OAK_LEAVES.defaultBlockState()
+								.setValue(LeavesBlock.PERSISTENT, true), 2);
+					}
+					RedSquirrel q = ModEntities.redSquirrel().create(level, EntitySpawnReason.COMMAND);
+					double[] at = TreeGeometry.clingXZ(tx, tz, side, TreeGeometry.trunkHalf(2));
+					q.snapTo(at[0], y0 + LOADED_WIDE + 0.5, at[1], 0, 0);
+					level.addFreshEntity(q);
+					out.add(q);
+					starts.add((step ? "over the step" : "over the edge of leaves") + " " + side + " at " + tx + " " + y0 + " " + tz);
+				}
+				strandedPlaces(level, label, tx, y0, tz, step);
+			}
+			return out;
+		});
+		int[] held = new int[squirrels.size()];
+		for (int t = 1; t <= LOADED_TICKS; t++) {
+			int now = t;
+			context.waitTicks(1);
+			sp.getServer().runOnServer(s -> {
+				for (int i = 0; i < held.length; i++) {
+					held[i] = held[i] == 0 && squirrels.get(i).inTree() ? now : held[i];
+				}
+			});
+		}
+		List<String> end = sp.getServer().computeOnServer(s -> {
+			List<String> out = new ArrayList<>();
+			for (int i = 0; i < held.length; i++) {
+				RedSquirrel q = squirrels.get(i);
+				out.add(starts.get(i) + ": " + (held[i] > 0 ? "on the trunk after " + held[i] + " ticks" : String.format(Locale.ROOT,
+						"not on the trunk, %.2f blocks over the ground, %s", q.getY() - BoarTrials.groundY(s.overworld(), q.getBlockX(), q.getBlockZ()),
+						q.mind().describe())));
+			}
+			return out;
+		});
+		long all = java.util.Arrays.stream(held).filter(t -> t > 0).count();
+		census.line("%s squirrels beside a trunk after a load: %d started %.1f blocks up, %d held on to it within %d ticks: %s", label, held.length,
+				LOADED_WIDE + 0.5, all, LOADED_TICKS, end);
+		if (all < held.length) {
+			census.fail("%s squirrels beside a trunk after a load: only %d of %d hold on to it, the others stay high over the ground (DP-291)", label,
+					all, held.length);
+		}
+		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
+	}
+
+	/** DP-291: what {@link TreeSpace#stranded} says of the places at a trunk of {@link #loaded} and of two lying logs put beside it. */
+	private void strandedPlaces(ServerLevel level, String label, int tx, int y0, int tz, boolean step) {
+		int on = y0 + LOADED_WIDE - 1;
+		double[] bark = TreeGeometry.clingXZ(tx, tz, Direction.EAST, TreeGeometry.trunkHalf(2));
+		BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X);
+		level.setBlock(new BlockPos(tx + 2, y0, tz + 2), log, 2);
+		level.setBlock(new BlockPos(tx + 2, y0 + 4, tz - 2), log, 2);
+		Map<String, Boolean> right = new TreeMap<>();
+		if (step) {
+			right.put("on the step of the trunk", TreeSpace.stranded(level, new Vec3(bark[0], on + 1, bark[1]), new BlockPos(tx, on, tz)));
+			right.put("on a step 2 blocks over the ground", !TreeSpace.stranded(level, new Vec3(bark[0], y0 + 2, bark[1]), new BlockPos(tx, y0 + 1, tz)));
+		} else {
+			right.put("at the edge of leaves", TreeSpace.stranded(level, new Vec3(bark[0], on + 1, bark[1]), new BlockPos(tx + 1, on, tz)));
+			right.put("on top of leaves", !TreeSpace.stranded(level, new Vec3(tx + 1.5, on + 1, tz + 0.5), new BlockPos(tx + 1, on, tz)));
+		}
+		right.put("on the ground at the trunk", !TreeSpace.stranded(level, new Vec3(bark[0], y0, bark[1]), new BlockPos(tx, y0 - 1, tz)));
+		right.put("on a log on the ground", !TreeSpace.stranded(level, new Vec3(tx + 2.5, y0 + 1, tz + 2.5), new BlockPos(tx + 2, y0, tz + 2)));
+		right.put("on a log in the air", TreeSpace.stranded(level, new Vec3(tx + 2.5, y0 + 5, tz - 1.5), new BlockPos(tx + 2, y0 + 4, tz - 2)));
+		right.forEach((where, ok) -> {
+			if (!ok) {
+				census.fail("%s squirrels beside a trunk after a load: the place %s is taken wrongly (DP-291)", label, where);
+			}
+		});
+	}
+
+	/** DP-291: the squirrels of {@link #perch}: how far from the center of the board, how many, how high over the foot of their trunks. */
+	private static final int PERCH_RADIUS = 60;
+	private static final int PERCH_COUNT = 40;
+	private static final int PERCH_HEIGHT = 5;
+
+	/**
+	 * DP-291: squirrels on the trunks of the forest round the board, for a world about to be saved: up to {@value #PERCH_COUNT},
+	 * each on its own trunk at a place where the fall of a loaded squirrel ends after less than a block, on a step of the
+	 * trunk or at the edge of leaves. Returns those that hold on to their trunk.
+	 */
+	Set<UUID> perch(TestSingleplayerContext sp, String label, int x, int z) {
+		return sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Set<UUID> out = new HashSet<>();
+			List<Vec3> taken = new ArrayList<>();
+			int trunks = 0;
+			for (int dx = -PERCH_RADIUS; dx <= PERCH_RADIUS; dx++) {
+				for (int dz = -PERCH_RADIUS; dz <= PERCH_RADIUS; dz++) {
+					if (Math.max(Math.abs(dx), Math.abs(dz)) <= BOARD_HALF + 1 || out.size() >= PERCH_COUNT || !level.hasChunkAt(new BlockPos(x + dx, 0,
+							z + dz))) {
+						continue;
+					}
+					TreeSpace.Trunk t = TreeSpace.trunkAt(level, new BlockPos(x + dx, BoarTrials.groundY(level, x + dx, z + dz), z + dz));
+					if (t == null || t.height() < 2 * PERCH_HEIGHT) {
+						continue;
+					}
+					trunks++;
+					RedSquirrel q = ModEntities.redSquirrel().create(level, EntitySpawnReason.COMMAND);
+					Vec3 at = overLedge(level, t, q);
+					if (at == null || taken.stream().anyMatch(o -> o.distanceTo(at) < 2)) {
+						continue;
+					}
+					q.snapTo(at.x, at.y, at.z, 0, 0);
+					q.finalizeSpawn(level, level.getCurrentDifficultyAt(q.blockPosition()), EntitySpawnReason.COMMAND, null);
+					level.addFreshEntity(q);
+					if (q.motion().grab(1)) {
+						out.add(q.getUUID());
+						taken.add(at);
+					} else {
+						q.discard();
+					}
+				}
+			}
+			census.line("%s squirrels of a saved world: %d put on the trunks round the board, each just over a step of its trunk or the edge of leaves"
+					+ " (%d trunks looked at)", label, out.size(), trunks);
+			return out;
+		});
+	}
+
+	/** The lowest place on the trunk, at least {@value #PERCH_HEIGHT} blocks up, from which a squirrel falls 0.1-0.9 blocks and not onto a crown, or null. */
+	private static @Nullable Vec3 overLedge(ServerLevel level, TreeSpace.Trunk t, RedSquirrel q) {
+		for (double y = t.baseY() + PERCH_HEIGHT; y < t.topY(); y += 0.25) {
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				double[] xz = TreeGeometry.clingXZ(t.x(), t.z(), side, TreeSpace.halfOver(level, t, y, y + q.getBbHeight()));
+				Vec3 at = new Vec3(xz[0], y, xz[1]);
+				AABB box = TreeSpace.box(at, q.getBbWidth(), q.getBbHeight());
+				if (!TreeSpace.free(level, box)) {
+					continue;
+				}
+				double fall = -Shapes.collide(Direction.Axis.Y, box, level.getBlockCollisions(null, box.expandTowards(0, -1, 0)), -1);
+				if (fall >= 0.1 && fall <= 0.9 && !level.getBlockState(BlockPos.containing(at.x, y - fall - 0.2, at.z)).is(BlockTags.LEAVES)) {
+					return at;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** DP-291: ticks from the opening of the saved world to the two looks at its squirrels. */
+	private static final int REOPENED_FIRST = 200;
+	private static final int REOPENED_LAST = 1200;
+
+	/**
+	 * DP-291 (1.1): the world of the trials saved with squirrels on its trunks ({@link #perch}) and opened again: none may stay
+	 * high in a tree without holding on to it, at the same place {@value #REOPENED_FIRST} and {@value #REOPENED_LAST} ticks after
+	 * the opening.
+	 */
+	void reopened(TestSingleplayerContext sp, String label, Set<UUID> saved) {
+		long[] since = sp.getServer().computeOnServer(s -> mark());
+		context.waitTicks(REOPENED_FIRST);
+		Map<UUID, Vec3> first = new HashMap<>();
+		String then = sp.getServer().computeOnServer(s -> look(s.overworld(), saved, first));
+		context.waitTicks(REOPENED_LAST - REOPENED_FIRST);
+		Map<UUID, Vec3> last = new HashMap<>();
+		String now = sp.getServer().computeOnServer(s -> look(s.overworld(), saved, last));
+		List<String> left = new ArrayList<>();
+		sp.getServer().runOnServer(s -> last.forEach((id, at) -> {
+			if (first.containsKey(id) && first.get(id).distanceTo(at) < 0.1 && s.overworld().getEntity(id) instanceof RedSquirrel q) {
+				left.add(String.format(Locale.ROOT, "%.2f %.2f %.2f on %s, %s", at.x, at.y, at.z, net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+						s.overworld().getBlockState(q.getOnPos()).getBlock()), q.mind().describe()));
+			}
+		}));
+		census.line("%s squirrels of a saved world: %d held on to a trunk at the save; %d ticks after the opening %s; after %d ticks %s; %d stay high in a"
+				+ " tree without holding on %s; %s", label, saved.size(), REOPENED_FIRST, then, REOPENED_LAST, now, left.size(), left, counters(since));
+		if (saved.size() < PERCH_COUNT / 2) {
+			census.fail("%s squirrels of a saved world: only %d held on to a trunk at the save, too few to show anything", label, saved.size());
+		}
+		if (!left.isEmpty()) {
+			census.fail("%s squirrels of a saved world: %d of %d stay high in a tree without holding on to it (DP-291)", label, left.size(), saved.size());
+		}
+	}
+
+	/** Where the squirrels are now, as a count of each place; those high in a tree without holding on to it go into {@code high}. */
+	private static String look(ServerLevel level, Set<UUID> of, Map<UUID, Vec3> high) {
+		Map<String, Integer> out = new TreeMap<>();
+		for (UUID id : of) {
+			if (!(level.getEntity(id) instanceof RedSquirrel q)) {
+				out.merge("not loaded", 1, Integer::sum);
+				continue;
+			}
+			String at = where(level, q);
+			if (!q.inTree() && q.getY() - BoarTrials.groundY(level, q.getBlockX(), q.getBlockZ()) > 2.5) {
+				at = "high, not holding on";
+				high.put(id, q.position());
+			}
+			out.merge(at, 1, Integer::sum);
+		}
+		return out.toString();
 	}
 
 	// ------------------------------------------------------------------ flight up a tree

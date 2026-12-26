@@ -39,7 +39,8 @@ import pl.polishforests.entity.squirrel.TreeSpace.Trunk;
  * inside the leaves (stage 2 of FA5, FA5-p). A descent that a branch blocks on every side ends in a jump down
  * ({@link #jumpDown}) to a free place on the ground. Nothing of the tree mode is saved: a squirrel loaded in the air falls
  * and catches the nearest trunk ({@link #tryCatch}); one loaded inside the leaves of a crown takes the trunk next to it or
- * climbs out ({@link #rescue}).
+ * climbs out ({@link #rescue}), and so does one that came to stand on the way, on the step where its trunk narrows or at
+ * the edge of the leaves, before it had fallen far enough to catch the trunk (DP-291).
  *
  * <p>Step H3 of track HG (1.1, DP-282): a squirrel does not let go over a deep drop. The trees at the rim of a canyon, a
  * cave shaft or a cliff have no ground under one of their sides; a descent there used to run on past the base of the trunk
@@ -529,12 +530,17 @@ public final class TreeMotion {
 	}
 
 	/**
-	 * On the ground mode with the hitbox not free (inside the leaves of a crown after a load or a fall, a block placed into
-	 * it): the trunk next to it ({@link #grab}), else a free place near ({@link #freeNear}). True when it moved.
+	 * On the ground mode in a place it cannot walk away from. With the hitbox not free (inside the leaves of a crown after a
+	 * load or a fall, a block placed into it): the trunk next to it ({@link #grab}), else a free place near
+	 * ({@link #freeNear}). Standing high in a tree ({@link TreeSpace#stranded}): the trunk next to it. True when it moved.
 	 */
 	public boolean rescue() {
-		if (active() || TreeSpace.free(level(), boxAt(squirrel.position()))) {
+		if (active()) {
 			return false;
+		}
+		Vec3 here = squirrel.position();
+		if (TreeSpace.free(level(), boxAt(here))) {
+			return squirrel.onGround() && TreeSpace.stranded(level(), here, squirrel.getOnPos()) && grab(1);
 		}
 		RESCUES.increment();
 		if (grab(2)) {

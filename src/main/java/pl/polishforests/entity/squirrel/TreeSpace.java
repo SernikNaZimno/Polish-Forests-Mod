@@ -45,6 +45,10 @@ public final class TreeSpace {
 	public static final int MIN_TRUNK = 4;
 	/** Longest trunk followed up or down (blocks). */
 	static final int MAX_TRUNK = 64;
+	/** Highest step (blocks) from the base of a trunk up or down to the ground beside it ({@link #footing}). */
+	static final int FOOT_STEP = 2;
+	/** Blocks without ground under the wood or the leaves a squirrel is stranded on ({@link #stranded}). */
+	static final int STRANDED_OVER = 2;
 
 	private TreeSpace() {
 	}
@@ -74,6 +78,32 @@ public final class TreeSpace {
 			return state.getValue(TrunkBlock.PARENT).getAxis().isHorizontal();
 		}
 		return state.hasProperty(BlockStateProperties.AXIS) && state.getValue(BlockStateProperties.AXIS).isHorizontal();
+	}
+
+	/** Whether a squirrel with its feet at the point stands on leaves: on top of a crown or of a bush. */
+	public static boolean onLeaves(Level level, Vec3 feet) {
+		return level.getBlockState(BlockPos.containing(feet.x, feet.y - 0.2, feet.z)).is(BlockTags.LEAVES);
+	}
+
+	/**
+	 * Whether a squirrel with its feet at the point, on the ground mode on the block {@code on}, is left high in a tree, where
+	 * it can neither walk nor see a trunk to run to (DP-291): the block is wood or leaves with no ground in the
+	 * {@value #STRANDED_OVER} blocks under it. So on the step where a trunk narrows, on a branch, at the edge of a crown; not
+	 * on top of the leaves ({@link #onLeaves}: the mind goes back to the trunk from there), on a log on the ground, on a stump.
+	 */
+	public static boolean stranded(Level level, Vec3 feet, BlockPos on) {
+		BlockState state = level.getBlockState(on);
+		if (!climbable(state) && !state.is(BlockTags.LEAVES) || onLeaves(level, feet)) {
+			return false;
+		}
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int dy = 1; dy <= STRANDED_OVER; dy++) {
+			BlockState below = level.getBlockState(p.setWithOffset(on, 0, -dy, 0));
+			if (!climbable(below) && !below.is(BlockTags.LEAVES) && !below.getCollisionShape(level, p).isEmpty()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Distance (blocks) from the axis to the bark of a climbable block: r/16 for a trunk of the mod, 0.5 for vanilla. */
@@ -232,6 +262,29 @@ public final class TreeSpace {
 			return TreeGeometry.blockHalfOver(half(state), TreeGeometry.trunkHalf(TrunkJoints.armRadius(key, Direction.DOWN)),
 					TreeGeometry.trunkHalf(TrunkJoints.armRadius(key, Direction.UP)), f0, f1);
 		});
+	}
+
+	/**
+	 * The cell on the ground beside the trunk a squirrel walks to when it wants to take the trunk (DP-292): on the side, or
+	 * on the next one where the ground of that side is more than {@value #FOOT_STEP} blocks above or below the base (another
+	 * trunk, a bank, a drop) or is a bush. Not the point at the bark: that of a thin trunk lies in the trunk's own block,
+	 * and the ground navigation moves a target in a solid block up to the first block that is not solid, the top of the
+	 * tree; the squirrel then went to the highest place near it, and one that stood on a stump stayed there.
+	 */
+	public static BlockPos footing(BlockGetter level, Trunk t, Direction side) {
+		Direction[] sides = {side, side.getClockWise(), side.getCounterClockWise(), side.getOpposite()};
+		for (Direction d : sides) {
+			for (int step = 0; step <= FOOT_STEP; step++) {
+				for (int dy = step; dy >= -step; dy -= Math.max(1, 2 * step)) {
+					BlockPos p = new BlockPos(t.x() + d.getStepX(), t.baseY() + dy, t.z() + d.getStepZ());
+					BlockState on = level.getBlockState(p.below());
+					if (!level.getBlockState(p).isSolid() && on.isSolid() && !on.is(BlockTags.LEAVES)) {
+						return p;
+					}
+				}
+			}
+		}
+		return new BlockPos(t.x() + side.getStepX(), t.baseY(), t.z() + side.getStepZ());
 	}
 
 	/** Whether the trunk is still there at the height y (an upright block in its column). */

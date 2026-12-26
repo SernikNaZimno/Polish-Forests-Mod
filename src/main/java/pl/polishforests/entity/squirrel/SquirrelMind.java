@@ -57,6 +57,8 @@ public final class SquirrelMind {
 	private static final int DOWN_WAIT = 100;
 	/** Ticks a trunk it could not take is left out of its choices. */
 	private static final int REFUSED_TICKS = 200;
+	/** Most trunks a run to a tree chooses among. */
+	static final int CHOICES = 6;
 
 	/** Counters for the census of the fauna game test. */
 	public static final LongAdder FLIGHTS = new LongAdder();
@@ -87,9 +89,8 @@ public final class SquirrelMind {
 	private long nextStop;
 	private @Nullable Vec3 logTop;
 	private int stuckTries;
-	/** A trunk it could not take (every side refused) and until when it leaves that trunk out. */
-	private @Nullable Trunk refused;
-	private long refusedUntil;
+	/** The trunks it could not take (every side refused), each left out of its choices for {@value #REFUSED_TICKS} ticks. */
+	private final RefusedTrunks refused = new RefusedTrunks();
 	private int downTries;
 	private long downAgain;
 	private boolean climbed;
@@ -219,12 +220,12 @@ public final class SquirrelMind {
 		fleeing = true;
 		s.markFleeing(100, false);
 		s.setAction(Action.NONE);
-		List<Trunk> trunks = TreeSpace.trunksNear(level, s.getBlockX(), s.getBlockY(), s.getBlockZ(), FLEE_RADIUS, 6);
+		List<Trunk> trunks = TreeSpace.trunksNear(level, s.getBlockX(), s.getBlockY(), s.getBlockZ(), FLEE_RADIUS, CHOICES);
 		Trunk best = null;
 		double bestScore = Double.MAX_VALUE;
 		Vec3 here = s.position();
 		for (Trunk t : trunks) {
-			if (refused(t, now)) {
+			if (refused.has(t, now)) {
 				continue;
 			}
 			Vec3 axis = t.axis(here.y);
@@ -421,13 +422,13 @@ public final class SquirrelMind {
 			climbed = false;
 			return;
 		}
-		List<Trunk> trunks = TreeSpace.trunksNear(level, s.getBlockX(), s.getBlockY(), s.getBlockZ(), TREE_RADIUS, 6);
+		List<Trunk> trunks = TreeSpace.trunksNear(level, s.getBlockX(), s.getBlockY(), s.getBlockZ(), TREE_RADIUS, CHOICES);
 		if (trunks.isEmpty()) {
 			// no tree near: feed on the ground (the next bout looks again)
 			startForage(now);
 			return;
 		}
-		trunks = trunks.stream().filter(t -> !refused(t, now)).toList();
+		trunks = trunks.stream().filter(t -> !refused.has(t, now)).toList();
 		if (trunks.isEmpty()) {
 			startForage(now);
 			return;
@@ -458,9 +459,9 @@ public final class SquirrelMind {
 	}
 
 	private void walkTo(Trunk t, boolean flight) {
-		Vec3 at = s.motion().clingPoint(t, targetSide, t.baseY());
-		// close enough a block from the clinging place: the cells next to an old trunk are often its root flares
-		BrainUtil.setMemory(s, MemoryModuleType.WALK_TARGET, new WalkTarget(at, flight ? 2.2F : 1.2F, 1));
+		// close enough a block from the foot of the trunk: the cells next to an old trunk are often its root flares
+		BrainUtil.setMemory(s, MemoryModuleType.WALK_TARGET, new WalkTarget(TreeSpace.footing(s.level(), t, targetSide),
+				flight ? 2.2F : 1.2F, 1));
 	}
 
 	/** On the way to the trunk: close enough, it takes the trunk (the side towards it, else another) and climbs. */
@@ -498,14 +499,9 @@ public final class SquirrelMind {
 			}
 		}
 		ATTACH_FAILS.increment();
-		refused = t;
-		refusedUntil = now + REFUSED_TICKS;
+		refused.add(t, now + REFUSED_TICKS);
 		target = null;
 		goal = Goal.IDLE;
-	}
-
-	private boolean refused(Trunk t, long now) {
-		return now < refusedUntil && t.equals(refused);
 	}
 
 	/** The height of the feet in the crown of a trunk: 1.5-3 blocks below its top, at least 3 above its base. */
@@ -613,6 +609,6 @@ public final class SquirrelMind {
 
 	/** Whether it stands on leaves (on the ground mode, on top of a crown or a bush). */
 	private boolean onLeaves() {
-		return s.level().getBlockState(BlockPos.containing(s.getX(), s.getY() - 0.2, s.getZ())).is(net.minecraft.tags.BlockTags.LEAVES);
+		return TreeSpace.onLeaves(s.level(), s.position());
 	}
 }
