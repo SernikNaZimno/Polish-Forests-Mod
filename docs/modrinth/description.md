@@ -77,7 +77,7 @@ The mod is needed on both the server and the client.
 
 - `/locate structure` for a structure that is not near can freeze the server for 5-30 seconds.
 - Without Sodium the frame rate in the new forests drops noticeably.
-- New chunks load slower than in the 0.2.0 alphas (roughly 0.7-0.8 times the speed without caves, less with them), about as in 1.0.0; the dense beech and oak-hornbeam forests take the longest. Pregenerating the world avoids this.
+- New chunks load slower than in the 0.2.0 alphas (roughly 0.7-0.8 times the speed without caves, less with them), only slightly faster than in 1.0.0; the dense beech and oak-hornbeam forests take the longest. Pregenerating the world avoids this.
 - In *Default + Polish Forests*, the ten forests new in 1.1 are not found by `/locate biome` (use `/polishforests find biome`), and where one of them replaces a non-forest biome, that biome's creatures and ores are missing on the patch (for example mountain goats and emeralds under dwarf pine scrub). With *Mod Soils* on, sand can show in the steep walls of savanna plateaus.
 - In a managed stand in a young stage, `/polishforests here` names the stage also where old trees still stand.
 - A charging boar may miss a player who stands one block higher, and it does not check the ground on the last blocks, so it can run into a hole or a fire. A hit on a piglet can bring up to three sows at once.

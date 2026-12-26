@@ -905,22 +905,22 @@ Dwie sesje według §5.4 na kodzie 1.1 po partii Q4 (`44f7b09`: DR2, DR3, DR4R, 
 - **Reguła DR-R (§5.3): wchodzi** — mediana 12 par rund < 0,70 w 2 miejscach (0,693, 0,685) i < 0,71 w 4 (do tego GAMEPLAY `fresh_pine_1` 0,700, `alder_carr_1` 0,705). Trzecia sesja z §5.4 (oba miejsca pod 0,70 ją kwalifikują) nie zlecona (I.41 AB1-g). **DR-R teraz, przed rc.1**: bramka + jedna sesja `load`; norma wraca do werdyktu w A/B nr 2.
 - **W1** (raport): 1,020 / 1,103 w sesji 1, 0,898 / 0,966 w sesji 2 (`w1_plains`, `w1_oak_hornbeam`), rozrzut ±0,1 bez wniosku.
 
-## Stan po DR-R (plan 1.1, tor DR, krok DRR, scalone w partii RC1 2026-12-23; świat potwierdzony 2026-12-24, werdykt kosztu otwarty do nocy)
+## Stan po DR-R (plan 1.1, tor DR, krok DRR, scalone w partii RC1 2026-12-23; świat potwierdzony 2026-12-24, koszt zmierzony w nocy 25/26.12)
 
 Propozycja toru `docs/research/v11/tory/dr/DRR.md` (profil, wyrocznie, przebiegi); kod gry `8969a367`, poprawka gametestu `0a3fa12a`, koniec gałęzi `f47fcba7`; drobne wybory `docs/00` I.44, zasady partii I.42 i I.43.
 
 - **Zakres:** szerszy niż cztery metody z planu, bo profil pokazał ok. 40% kosztu poza nimi. Planer drzewa (`TreeShapePlan`) liczy na wierszach bitów zamiast tablic komórek; krótsze szukanie w `CrownTerritories`, `RootPlan`, `Ecotone.provableTrees`; kafle 4 × 4 kolumn w `ForestStandMap`; stany liści raz na odległość w `ProceduralTreeFeature.writeCounted`.
 - **Świat bez zmian — dowód w torze:** stary kod zostaje w `src/test` jako wyrocznia (`*BeforeDrr`): 30 001 drzew blok w blok, 6 033 terytoria, 6 032 systemy korzeni, 1 492 992 kolumny kodów drzew, 1 382 400 kolumn mapy wydzieleń. Hasze planów i złote pliki z niezmienionymi wartościami. Zawężony `determinism` wobec referencji Q4: 0 różnic w 4 oknach REAL i 4 GAMEPLAY (N i D) oraz w 4 dalszych lasach GAMEPLAY (N); trzy kolumny `bog_woodland` w pierwszym przebiegu były skutkiem zawężenia (brak wcześniejszego okna obok), nie kodu.
-- **Koszt — tylko wskaźnik dzienny:** `costTest` ABBA, 2 rundy × 15 przebiegów, w dzień przy drugiej pracy na maszynie: 0,576 [0,559–0,592] × bazy (1,881 → 1,082 ms na chunk), każde z 8 miejsc 0,55–0,64. To nie jest werdykt: próg ≤ 0,90 i zysk FEATURES ≥ 3% w grze ocenia cicha noc. **Zysk w grze niezmierzony.**
+- **Koszt (noc 25/26.12, cicha maszyna):** `costTest` ABBA, 4 rundy × 15 przebiegów: **0,604 [0,581–0,618] × bazy** (1,206 → 0,727 ms na chunk), każde z 8 miejsc 0,56–0,65, hasze planów równe. W grze FEATURES krótsze o **8,3%** (mediana 20 obszarów, 4 rundy ABBA; suma obszarów 0,904 [0,860–0,968]), LIGHT 0,967 ×, cały chunk 0,959 × czasu sprzed kroku. `load` z C2ME, jedna sesja (raport): mediana 16 miejsc **0,775 × M2** wobec 0,739 przed DR-R (A/B nr 1, mediany par rund, inne noce), poniżej 0,70 0 z 16 miejsc, najniżej GAMEPLAY `fresh_pine_1` 0,720. Tabele: `docs/wycinek/v11/drr_noc.md`. Wcześniejszy wskaźnik dzienny `costTest` (2 rundy przy drugiej pracy na maszynie) wynosił 0,576.
 
 | „Ukończony, gdy” | Stan |
 |---|---|
 | hasz planów i złote pliki bit w bit | **spełnione**: w torze i w pełnym `test` (RC1 nr 1, 932 testy, 0 porażek) |
 | `determinism` 0 różnic | **spełnione** (RC1 nr 2–4): bez paczki teren 77 z 77 i 0 różnych kolumn dekoracji, W1 z glebami 9 z 9 i 0; z C2ME w limitach J1-q, liczby identyczne z Q4 |
-| `costTest` ≤ 0,90 × bazy | **otwarte do nocy** (wskaźnik dzienny 0,576) |
-| zysk FEATURES ≥ 3%, jedna sesja `load` | **otwarte do nocy**; warunek przed wydaniem 1.1.0 (`docs/00` I.43) |
+| `costTest` ≤ 0,90 × bazy | **spełnione**: 0,604, 4 rundy, hasze równe (noc 25/26.12) |
+| zysk FEATURES ≥ 3%, jedna sesja `load` | **spełnione**: FEATURES −8,3%, 4 rundy ABBA; `load` 0,775 × M2, 16 z 16 miejsc ≥ 0,70 (raport z jednej sesji, normę ocenia A/B nr 2) |
 
-**Werdykt partii RC1 (2026-12-24):** krok zostaje, bo świat jest ten sam. Kosztu nie oceniono: pomiaru w nocy 23/24.12 nie było (`docs/00` I.43), a wskaźnik dzienny 0,576 to nie dowód. Zysk mniejszy od progu nie cofa kroku (I.42 RC1-c). Wydanie 1.1.0 czeka na pomiar, rc.1 nie.
+**Werdykt partii RC1 (2026-12-24):** krok zostaje, bo świat jest ten sam. Kosztu nie oceniono: pomiaru w nocy 23/24.12 nie było (`docs/00` I.43), a wskaźnik dzienny 0,576 to nie dowód. Zysk mniejszy od progu nie cofa kroku (I.42 RC1-c). Wydanie 1.1.0 czeka na pomiar, rc.1 nie. **Po nocy 25/26.12:** oba progi spełnione, krok zamknięty. Wydanie 1.1.0 nie czeka już na pomiar.
 
 Nowe wpisy porządkowe: DP-283, DP-284 (zawężony `determinism`), DP-285 (Javadoc) w `docs/04`.
 

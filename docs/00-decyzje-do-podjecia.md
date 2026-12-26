@@ -2441,3 +2441,12 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
   - *Pochodnia, sadzonka, grzyb, uprawa, tory albo dywanik pod belką liczyły się jako grunt* i ściągały jeden jej blok w dół (usterka starsza niż ta zmiana). Gruntem jest teraz tylko blok, który niesie.
 - **JN-i (jeden model zamiast 1057 plików):** kształt liczy się z sąsiadów, gdy gra buduje siatkę sekcji, tak jak u płotków. Pliki 1057 gotowych modeli zniknęły. Blok drzewa planera ma średnio 9 ścian zamiast 27. Odczyt sąsiadów kosztuje ok. 0,14 µs na blok; w 1260 drzewach występuje 785 różnych układów, a 140 z nich to 95% bloków.
 
+### I.51 Drobne wybory nocy pomiaru DR-R (2026-12-25/26; termin CP-M3-1)
+
+Źródło: zgoda użytkownika na noc 25/26.12 (I.50); wyniki w `docs/07` „Stan po nocy DR-R” i `docs/wycinek/v11/drr_noc.md`.
+
+- **DRN-a (pierwsza para `load` powtórzona):** dysk D: był zajęty w 98–99% od początku nocy do końca pierwszego przebiegu `load`, choć `costTest`, który szedł jako pierwszy, z dysku prawie nie korzysta. `load_r1_base` trwał 17 minut zamiast 4,3, `load_r1_head` 10 zamiast 6,6. Para poszła jeszcze raz na końcu tej samej nocy, a w tabelach są obie wersje. To nie jest powtórka „do skutku” (`docs/05` §5.4): powód zapisał dziennik maszyny, a czysta para dała wynik niższy (mediana miejsc 0,775 zamiast 0,792), nie wyższy.
+- **DRN-b (pomiar ustępuje użytkownikowi):** po dwóch przebiegach przerwanych pracą użytkownika przy komputerze sterownik rusza dopiero po 10 minutach bez myszy i klawiatury i przestaje, gdy użytkownik wróci. Zasada zostaje na A/B nr 2 (DP-289).
+- **DRN-c (inna praca na maszynie w nocy):** od 01:32 do 04:24 pracowała inna sesja. Sterownik czekał i żaden przebieg wtedy nie trwał, więc wyników to nie dotyczy.
+- **DRN-d (opis dla graczy):** `CHANGELOG.md` mówi teraz, że planowanie drzew nowego chunku trwa ok. 40% krócej (`costTest`), a nowe chunki ładują się trochę szybciej niż w 1.0.0 (cały chunk 0,959 × czasu sprzed DR-R, a przed DR-R 1.1 miało 1,001 × czasu 1.0.0), nadal wolniej niż w alfach 0.2.0. Bez liczb chunków na sekundę, bo zależą od komputera.
+
