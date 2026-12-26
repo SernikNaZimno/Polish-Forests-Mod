@@ -2190,7 +2190,7 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 Źródło: propozycja toru `docs/research/v11/tory/hg/FAA.md`; zmienia C6 z G.3 (I.22).
 
 - **FAA-1:** najwyżej 3 obrońców jednej watahy na jedno uderzenie (uderzony, matka uderzonego warchlaka, najbliższe lochy).
-- **FAA-2 / FAA-9:** „1–2 trafienia” = uderzenia dzika, które zadały obrażenia albo trafiły w tarczę, pół na pół; uderzenie, które nie weszło, powtarzane po 20 tickach; po ataku 600 ticków samej ucieczki.
+- **FAA-2 / FAA-9:** „1–2 trafienia” = uderzenia dzika, które zadały obrażenia albo trafiły w tarczę, pół na pół; (od 1.1.0 dzik broniący warchlaka uderza raz, I.52); uderzenie, które nie weszło, powtarzane po 20 tickach; po ataku 600 ticków samej ucieczki.
 - **FAA-3:** prowokacja do 20 bloków od broniącego dzika; atak przerywa się przy 24 blokach, przy ≤ 50% zdrowia albo po 200 tickach.
 - **FAA-4:** gracz w trybie kreatywnym i obserwatora nie prowokuje; pocisk gracza prowokuje jak cios.
 - **FAA-5:** szarża po ostrzeżeniu tylko na ostrzeżonego gracza, w ciągu 85 ticków od stanięcia lochy, przy zbliżeniu < 2,5 bloku i ≥ 0,5 bloku bliżej miejsca lochy.
@@ -2450,3 +2450,10 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **DRN-c (inna praca na maszynie w nocy):** od 01:32 do 04:24 pracowała inna sesja. Sterownik czekał i żaden przebieg wtedy nie trwał, więc wyników to nie dotyczy.
 - **DRN-d (opis dla graczy):** `CHANGELOG.md` mówi teraz, że planowanie drzew nowego chunku trwa ok. 40% krócej (`costTest`), a nowe chunki ładują się trochę szybciej niż w 1.0.0 (cały chunk 0,959 × czasu sprzed DR-R, a przed DR-R 1.1 miało 1,001 × czasu 1.0.0), nadal wolniej niż w alfach 0.2.0. Bez liczb chunków na sekundę, bo zależą od komputera.
 
+### I.52 Decyzja użytkownika: dzik broniący warchlaka uderza raz (2026-12-26)
+
+Źródło: pytanie „Czy dzik broniący warchlaka ma uderzać tylko raz, a nie dwa razy?” (decyzja 3 z listy CP-M3-1, DP-264) i odpowiedź użytkownika: „Tak, tylko raz”. Zmienia FAA-2 z I.31.
+
+- **Decyzja:** dziki, które stają w obronie uderzonego warchlaka, uderzają po jednym razie. Dalej rzucają się najwyżej trzy (FAA-1), więc razem najwyżej 4,5 serca na *Normal* i 6,75 na *Hard*, a nie 9 i 13,5.
+- **Bez zmian:** uderzony dorosły dzik i dziki, które bronią dorosłego, dalej uderzają raz albo dwa, razem najwyżej 9 serc na *Normal* i 13,5 na *Hard*. Pierwsze pytanie ich nie dotyczyło, więc użytkownik dostał osobne („Czy dziki broniące uderzonej dorosłej lochy też mają uderzać po razie?”) i odpowiedział: „Zostaw 1–2 ciosy”. Obrażenia, ostrzeżenie lochy, ucieczka i reguła gry zostają.
+- **Kiedy:** w 1.1.0. W paczce rc.2 na wieczór gry warchlaka broni jeszcze 1–2 uderzeń na dzika.

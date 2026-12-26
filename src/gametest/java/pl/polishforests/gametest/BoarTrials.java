@@ -52,10 +52,11 @@ import pl.polishforests.season.SubSeason;
  * a flat plot the test builds at the place, {@link #flatPlot}): on Normal, a
  * survival player without regeneration and fall damage; (1) the warning above (no loss of health); (2) a lone male
  * {@value #PROVOKE_FROM} blocks away hit by the player: at least one attack, 1-2 strikes, a loss of health, then the flight;
- * (3) a young one of a sounder hit: a grown sow defends it (1 to {@value BoarAggression#DEFENDERS} attacks, a loss of
- * health, then the flight); (4) the lone male on Peaceful and (5) with {@code polishforests:boar_aggression} off: no attack,
- * no strike, no loss; (6) a warned player who then steps up to {@value #CHARGE_STEP} blocks of the sow: no loss during the
- * warning, then exactly one real charge with one strike of hers, a loss of health, then the flight.
+ * (3) a young one of a sounder hit: a grown sow defends it (1 to {@value BoarAggression#DEFENDERS} attacks of one strike
+ * each, a loss of health, then the flight), and the strikes planned in the tick of the hit ({@link #plans}); (4) the lone
+ * male on Peaceful and (5) with {@code polishforests:boar_aggression} off: no attack, no strike, no loss; (6) a warned
+ * player who then steps up to {@value #CHARGE_STEP} blocks of the sow: no loss during the warning, then exactly one real
+ * charge with one strike of hers, a loss of health, then the flight.
  * </ol>
  */
 final class BoarTrials {
@@ -77,6 +78,8 @@ final class BoarTrials {
 	/** Step FA-A of 1.1: the distance (blocks) of the provoked boars from the player and the ticks they are watched after the hit. */
 	static final int PROVOKE_FROM = 5;
 	static final int PROVOKE_TICKS = 300;
+	/** The sounders hit one after another for the planned strikes ({@link #plans}). */
+	static final int PLANS = 8;
 	/** Step FA-A of 1.1: how close (blocks) the warned player steps up to the sow for her real charge. */
 	static final double CHARGE_STEP = 1.5;
 	/**
@@ -498,6 +501,7 @@ final class BoarTrials {
 		// (2) A provoked lone male, (3) a hit young one of a sounder.
 		provoked(sp, label, x, z, side, "lone male, Normal", false, true);
 		provoked(sp, label, x, z, side, "young of a sounder, Normal", true, true);
+		plans(sp, label, x, z, side);
 		// (4) Peaceful, (5) the game rule off: no attack at all.
 		sp.getServer().runCommand("difficulty peaceful");
 		provoked(sp, label, x, z, side, "lone male, Peaceful", false, false);
@@ -590,26 +594,7 @@ final class BoarTrials {
 				out.add(first);
 				return out;
 			}
-			first.becomeHerdLeader();
-			first.becomeMother();
-			level.addFreshEntity(first);
-			for (int i = 0; i < 3; i++) {
-				WildBoar b = create(level, bx, bz);
-				b.snapTo(first.getX() + (i - 1) * 0.8, first.getY(), first.getZ() + 0.6, b.getYRot(), 0);
-				b.followLeader(first);
-				if (i == 0) {
-					b.becomeMember();
-				} else {
-					b.setBaby(true);
-					b.setMother(first);
-				}
-				level.addFreshEntity(b);
-				out.add(b);
-			}
-			// The hit one first: a young one of the sounder.
-			out.add(first);
-			out.add(0, out.remove(1));
-			return out;
+			return smallSounder(level, first, bx, bz);
 		});
 		List<Vec3> placed = sp.getServer().computeOnServer(s -> trial.stream().map(Entity::position).toList());
 		context.waitTicks(40);
@@ -672,16 +657,80 @@ final class BoarTrials {
 				+ " fled after the attack %s; player health %.1f -> %.1f; attacks: %s", label, what, hit, attacks, angryMax, strikes, swings,
 				closest, fled, health0, health1, notes);
 		if (harm) {
-			if (!hit || attacks < 1 || attacks > BoarAggression.DEFENDERS || strikes < 1 || strikes > attacks * BoarAggression.MAX_STRIKES
-					|| !(health1 < health0) || !fled) {
+			// A hit young one: one strike per defender (docs/00 I.52).
+			long most = attacks * (sounder ? 1 : BoarAggression.MAX_STRIKES);
+			if (!hit || attacks < 1 || attacks > BoarAggression.DEFENDERS || strikes < 1 || strikes > most || !(health1 < health0) || !fled) {
 				census.fail("%s wild boar provoked (%s): attacks %d (1-%d), strikes %d (1-%d), health %.1f -> %.1f (a loss), fled %s", label,
-						what, attacks, BoarAggression.DEFENDERS, strikes, attacks * BoarAggression.MAX_STRIKES, health0, health1, fled);
+						what, attacks, BoarAggression.DEFENDERS, strikes, most, health0, health1, fled);
 			}
 		} else if (!hit || attacks != 0 || strikes != 0 || health1 < health0) {
 			census.fail("%s wild boar provoked (%s): attacks %d, strikes %d (both 0), health %.1f -> %.1f (no loss)", label, what, attacks,
 					strikes, health0, health1);
 		}
 		sp.getServer().runOnServer(s -> trial.forEach(Entity::discard));
+	}
+
+	/** A sounder at the place: the leader {@code first} (added here), a second grown sow and two young; a young one first in the list. */
+	private static List<WildBoar> smallSounder(ServerLevel level, WildBoar first, int bx, int bz) {
+		List<WildBoar> out = new ArrayList<>();
+		first.becomeHerdLeader();
+		first.becomeMother();
+		level.addFreshEntity(first);
+		for (int i = 0; i < 3; i++) {
+			WildBoar b = create(level, bx, bz);
+			b.snapTo(first.getX() + (i - 1) * 0.8, first.getY(), first.getZ() + 0.6, b.getYRot(), 0);
+			b.followLeader(first);
+			if (i == 0) {
+				b.becomeMember();
+			} else {
+				b.setBaby(true);
+				b.setMother(first);
+			}
+			level.addFreshEntity(b);
+			out.add(b);
+		}
+		out.add(first);
+		out.add(0, out.remove(1));
+		return out;
+	}
+
+	/**
+	 * The strikes the boars plan, read in the tick of the hit (docs/00 I.52, DP-264): {@value #PLANS} sounders of two sows and
+	 * two young, one after another at the same place, a young one of each hit by the player: both sows defend it, each with
+	 * one strike. Then {@value #PLANS} more with a grown sow hit: 1 or 2 strikes each, and both occur.
+	 */
+	private void plans(TestSingleplayerContext sp, String label, int x, int z, int[] side) {
+		FaunaCensus.teleport(sp, x, z);
+		context.waitTicks(20);
+		survival(sp);
+		List<List<Integer>> planned = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer p = level.players().getFirst();
+			int[] at = walkableFrom(level, p.position(), side, PROVOKE_FROM);
+			List<List<Integer>> out = List.of(new ArrayList<>(), new ArrayList<>());
+			for (int i = 0; i < 2 * PLANS; i++) {
+				List<WildBoar> sounder = smallSounder(level, create(level, at[0], at[1]), at[0], at[1]);
+				boolean young = i < PLANS;
+				WildBoar hit = young ? sounder.getFirst() : sounder.getLast();
+				hit.hurtServer(level, level.damageSources().playerAttack(p), 1.0F);
+				sounder.stream().filter(WildBoar::isAngry).forEach(b -> out.get(young ? 0 : 1).add(b.plannedStrikes()));
+				sounder.forEach(Entity::discard);
+			}
+			return out;
+		});
+		List<Integer> ofYoung = planned.get(0);
+		List<Integer> ofGrown = planned.get(1);
+		census.line("%s wild boar planned strikes: a young one of %d sounders hit: %d attack, strikes planned %s; a grown sow of %d hit: %d"
+				+ " attack, strikes planned %s", label, PLANS, ofYoung.size(), ofYoung, PLANS, ofGrown.size(), ofGrown);
+		if (ofYoung.size() != 2 * PLANS || ofYoung.stream().anyMatch(n -> n != 1)) {
+			census.fail("%s wild boar planned strikes for a hit young one: %d attack (%d expected), strikes %s (1 each, docs/00 I.52)", label,
+					ofYoung.size(), 2 * PLANS, ofYoung);
+		}
+		if (ofGrown.size() != 2 * PLANS || !ofGrown.contains(1) || !ofGrown.contains(2)
+				|| ofGrown.stream().anyMatch(n -> n < 1 || n > BoarAggression.MAX_STRIKES)) {
+			census.fail("%s wild boar planned strikes for a hit grown sow: %d attack (%d expected), strikes %s (1 or 2, both seen)", label,
+					ofGrown.size(), 2 * PLANS, ofGrown);
+		}
 	}
 
 	/**

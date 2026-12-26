@@ -47,12 +47,20 @@ class BoarAggressionTest {
 	}
 
 	@Test
-	void anAttackIsOneOrTwoStrikes() {
-		assertEquals(1, BoarAggression.plannedStrikes(0.0F));
-		assertEquals(1, BoarAggression.plannedStrikes(0.49F));
-		assertEquals(2, BoarAggression.plannedStrikes(0.5F));
-		assertEquals(2, BoarAggression.plannedStrikes(0.999F));
+	void anAttackAfterAHitOnAGrownBoarIsOneOrTwoStrikes() {
+		assertEquals(1, BoarAggression.plannedStrikes(false, 0.0F));
+		assertEquals(1, BoarAggression.plannedStrikes(false, 0.49F));
+		assertEquals(2, BoarAggression.plannedStrikes(false, 0.5F));
+		assertEquals(2, BoarAggression.plannedStrikes(false, 0.999F));
 		assertEquals(2, BoarAggression.MAX_STRIKES);
+	}
+
+	@Test
+	void aBoarThatDefendsAYoungOneStrikesOnce() {
+		// The user's decision of 2026-12-26 (docs/00 I.52, DP-264): at most 3 strikes for a hit piglet, not 6.
+		for (float roll : new float[] {0.0F, 0.49F, 0.5F, 0.999F}) {
+			assertEquals(1, BoarAggression.plannedStrikes(true, roll), "roll " + roll);
+		}
 	}
 
 	@Test

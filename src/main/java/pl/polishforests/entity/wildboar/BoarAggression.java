@@ -11,7 +11,8 @@ import net.minecraft.world.phys.AABB;
  * animal of her sounder, when the player is within {@value #PROVOKE_RADIUS} blocks; at most {@value #DEFENDERS} boars of
  * one sounder take part (the hit animal, the mother of a hit young one, then the nearest). A lone male (odyniec) attacks
  * only when it is hit itself. The young never attack. No attack on other animals.
- * <li>An attack is {@linkplain #plannedStrikes 1 or 2 strikes}; the boar breaks off after them, when its health falls to
+ * <li>An attack is {@linkplain #plannedStrikes 1 or 2 strikes}, always 1 in defence of a young one (the user's decision,
+ * docs/00 I.52: at most {@value #DEFENDERS} strikes for a hit piglet); the boar breaks off after them, when its health falls to
  * {@value #FLEE_HEALTH} of the maximum, when the player is beyond {@value #GIVE_UP} blocks, or after {@value #ANGER_TICKS}
  * ticks, and then flees with its sounder as in 1.0. For {@value #COOLDOWN} ticks after an attack it only flees.
  * <li>A <b>sow with young</b> (March to June) still warns first ({@link WarnCharge}, unchanged); if the warned player then
@@ -81,9 +82,12 @@ public final class BoarAggression {
 		return rule && !peaceful && !young && health > maxHealth * FLEE_HEALTH && sinceLastAttack >= COOLDOWN;
 	}
 
-	/** The strikes of an attack after a hit: 1 or 2 (half each); a real charge of a sow is always 1. */
-	public static int plannedStrikes(float roll) {
-		return roll < 0.5F ? 1 : MAX_STRIKES;
+	/**
+	 * The strikes of an attack after a hit: 1 when the hit animal is a young one ({@code youngHit}), else 1 or 2 (half each);
+	 * a real charge of a sow is always 1.
+	 */
+	public static int plannedStrikes(boolean youngHit, float roll) {
+		return youngHit || roll < 0.5F ? 1 : MAX_STRIKES;
 	}
 
 	/** Whether an attack ends: its strikes done, the boar's health at {@value #FLEE_HEALTH}, the player too far or the time up. */
