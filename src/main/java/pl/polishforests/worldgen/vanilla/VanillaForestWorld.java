@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import org.jspecify.annotations.Nullable;
@@ -96,6 +97,8 @@ public final class VanillaForestWorld implements ForestWorld {
 	public static final LongAdder ATTACHED = new LongAdder();
 	public static final LongAdder SOIL_TOPS = new LongAdder();
 	public static final LongAdder SOIL_BLENDED = new LongAdder();
+	/** DP-225: chunks of an older version whose habitats were computed again ({@link #renew}; diagnostics of the game test). */
+	public static final LongAdder RENEWED = new LongAdder();
 	/** Step W1S: the columns that got the soil profile of the mod, and the blocks it wrote (diagnostics of the game test). */
 	public static final LongAdder SOIL_PROFILES = new LongAdder();
 	public static final LongAdder SOIL_PROFILE_BLOCKS = new LongAdder();
@@ -111,7 +114,7 @@ public final class VanillaForestWorld implements ForestWorld {
 	private volatile @Nullable Binding binding;
 	private volatile @Nullable ForestStandMap standMap;
 	private volatile @Nullable ForestBlend forestBlend;
-	/** Step C2: whether the habitat biomes got their climate profile from the first TERRAIN hook. */
+	/** Step C2: whether the habitat biomes got their climate profile ({@link #bindClimate}). */
 	private volatile boolean climateBound;
 
 	/**
@@ -497,14 +500,22 @@ public final class VanillaForestWorld implements ForestWorld {
 	 */
 	public void attach(ChunkAccess chunk, RandomState randomState, StructureManager structureManager) {
 		bind(randomState);
+		bindClimate();
+		float[] bases = new float[256];
+		put(chunk, habitats(chunk, structureManager, true, bases), bases);
+		ATTACHED.increment();
+	}
+
+	private void bindClimate() {
 		if (!climateBound) {
 			climateBound = true;
 			ClimateBinding.attachVanillaColumns(source.possibleBiomes());
 		}
-		float[] bases = new float[256];
-		ChunkHabitats h = habitats(chunk, structureManager, true, bases);
+	}
+
+	/** Attaches the habitats and, where a habitat biome is on the surface, the column climate (step C2). */
+	private static void put(ChunkAccess chunk, ChunkHabitats h, float[] bases) {
 		chunk.setAttached(ModFeatures.CHUNK_HABITATS, h);
-		ATTACHED.increment();
 		for (int i = 0; i < 256; i++) {
 			if (forest(h.codes()[i])) {
 				chunk.setAttached(ColumnClimates.TYPE, ColumnClimate.of(bases));
@@ -512,6 +523,42 @@ public final class VanillaForestWorld implements ForestWorld {
 				break;
 			}
 		}
+	}
+
+	/**
+	 * DP-225: before the decoration of a chunk the habitats that an older version computed for it and its neighbors are
+	 * computed again. Around the explored land a save keeps a ring of chunks with their terrain only, and 1.0 left the
+	 * savanna, the jungle and the other wooded biomes to the trees of vanilla, which this version skips ({@link
+	 * VanillaTrees}), so that ring stayed without trees. The neighbors too, because the features read their columns at the
+	 * border, whichever chunk comes first; a neighbor that has its features keeps the habitats they were placed by. What
+	 * this version saved stays: a neighbor's features may have changed the ground of such a chunk since its terrain was done.
+	 */
+	public void renew(WorldGenLevel level, ChunkAccess chunk) {
+		ChunkPos here = chunk.getPos();
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				ChunkAccess c = dx == 0 && dz == 0 ? chunk : level.getChunk(here.x() + dx, here.z() + dz);
+				ChunkHabitats saved = c.getAttached(ModFeatures.CHUNK_HABITATS);
+				if (saved != null && saved.outdated() && !c.getPersistedStatus().isOrAfter(ChunkStatus.FEATURES)) {
+					bindClimate();
+					float[] bases = new float[256];
+					put(c, renewed(c, saved, bases), bases);
+					RENEWED.increment();
+				}
+			}
+		}
+	}
+
+	/**
+	 * DP-225: the habitats of a chunk with its terrain only, from the ground, the water and the structures of its saved ones
+	 * (the terrain is that of the save) and the biomes as this version reads them. Public for the census of the game test.
+	 */
+	public ChunkHabitats renewed(ChunkAccess chunk, ChunkHabitats saved) {
+		return renewed(chunk, saved, null);
+	}
+
+	private ChunkHabitats renewed(ChunkAccess chunk, ChunkHabitats saved, float @Nullable [] bases) {
+		return columns(chunk, saved.top(), saved.water(), saved.structures(), new boolean[256], bases);
 	}
 
 	/**
@@ -532,9 +579,42 @@ public final class VanillaForestWorld implements ForestWorld {
 		ChunkPos pos = chunk.getPos();
 		int x0 = pos.getMinBlockX();
 		int z0 = pos.getMinBlockZ();
-		int[] codes = new int[256];
 		short[] tops = new short[256];
 		short[] water = new short[256];
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		for (int i = 0; i < 256; i++) {
+			int x = x0 + (i >> 4);
+			int z = z0 + (i & 15);
+			int top = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
+			int surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+			tops[i] = (short) top;
+			water[i] = surface > top && chunk.getFluidState(at.set(x, surface, z)).is(FluidTags.WATER) ? (short) surface
+					: ChunkHabitats.NO_WATER;
+		}
+		byte[] structures = StructureGround.mask(tops, PolandChunkGenerator.structurePieces(structureManager, pos), x0, z0);
+		// Step W1S (round 1): the columns of the snowy plains keep their vanilla top (docs/07 section 2.5: the snowy biomes stay).
+		boolean[] snowy = new boolean[256];
+		ChunkHabitats h = columns(chunk, tops, water, structures == null ? ChunkHabitats.NO_STRUCTURES : structures, snowy, bases);
+		if (soil) {
+			if (modSoils()) {
+				soilProfiles(chunk, h, b, at, snowy);
+			} else {
+				soilTops(chunk, h, b.soil(), at, b);
+			}
+		}
+		return h;
+	}
+
+	/**
+	 * The habitats of a chunk whose ground, water and structures are known: the codes of its biomes and the masks of the
+	 * vegetation. Marks the columns of the snowy plains in {@code snowy}; {@code bases} as in {@link #habitats}.
+	 */
+	private ChunkHabitats columns(ChunkAccess chunk, short[] tops, short[] water, byte[] structures, boolean[] snowy,
+			float @Nullable [] bases) {
+		Binding b = binding();
+		int x0 = chunk.getPos().getMinBlockX();
+		int z0 = chunk.getPos().getMinBlockZ();
+		int[] codes = new int[256];
 		long[] blocked = new long[4];
 		boolean anyBlocked = false;
 		// Step DR4R, stage 2: the site forests of the chunk and of its neighbors (the chunk holds the biomes of the source until
@@ -544,20 +624,13 @@ public final class VanillaForestWorld implements ForestWorld {
 		BiomeManager zoom = new BiomeManager(quart, BiomeManager.obfuscateSeed(b.seed()));
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		boolean[] ground = new boolean[256];
-		// Step W1S (round 1): the columns of the snowy plains keep their vanilla top (docs/07 section 2.5: the snowy biomes stay).
-		boolean[] snowy = new boolean[256];
 		// Steps DR4-lite and DR4R: the open land with trees of each column (null: none) and the snowy ground of a grove.
 		VanillaForests.OpenLand[] open = new VanillaForests.OpenLand[256];
 		boolean anyOpen = false;
 		for (int i = 0; i < 256; i++) {
 			int x = x0 + (i >> 4);
 			int z = z0 + (i & 15);
-			int top = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
-			int surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
-			tops[i] = (short) top;
-			water[i] = surface > top && chunk.getFluidState(at.set(x, surface, z)).is(FluidTags.WATER) ? (short) surface
-					: ChunkHabitats.NO_WATER;
-			Holder<Biome> biome = zoom.getBiome(at.set(x, top, z));
+			Holder<Biome> biome = zoom.getBiome(at.set(x, tops[i], z));
 			codes[i] = code(biome);
 			snowy[i] = biome.is(Biomes.SNOWY_PLAINS);
 			VanillaForests.OpenLand land = openLand(biome);
@@ -570,7 +643,7 @@ public final class VanillaForestWorld implements ForestWorld {
 			if (bases != null) {
 				bases[i] = vanillaBase(biome, quart, b);
 			}
-			BlockState state = chunk.getBlockState(at.set(x, top, z));
+			BlockState state = chunk.getBlockState(at.set(x, tops[i], z));
 			// Step DR4R, stage 2: the dwarf pine scrub of the snowy slopes stands on their snow, as the spruces of the grove.
 			ground[i] = soil(state) || (open[i] == VanillaForests.OpenLand.GROVE
 					|| Habitat.biome(codes[i]) == HabitatBiome.DWARF_PINE_SCRUB) && state.is(Blocks.SNOW_BLOCK);
@@ -590,18 +663,8 @@ public final class VanillaForestWorld implements ForestWorld {
 				anyBlocked = true;
 			}
 		}
-		byte[] structures = StructureGround.mask(tops, PolandChunkGenerator.structurePieces(structureManager, pos), x0, z0);
-		ChunkHabitats h = new ChunkHabitats(codes, tops, water, VanillaForests.OCEANICITY, VanillaForests.MOUNTAIN_INFLUENCE,
-				structures == null ? ChunkHabitats.NO_STRUCTURES : structures, ChunkHabitats.NO_CAVES,
-				anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED, openTrees);
-		if (soil) {
-			if (modSoils()) {
-				soilProfiles(chunk, h, b, at, snowy);
-			} else {
-				soilTops(chunk, h, b.soil(), at, b);
-			}
-		}
-		return h;
+		return new ChunkHabitats(codes, tops, water, VanillaForests.OCEANICITY, VanillaForests.MOUNTAIN_INFLUENCE, structures,
+				ChunkHabitats.NO_CAVES, anyBlocked ? blocked : ChunkHabitats.NONE_BLOCKED, openTrees);
 	}
 
 	/**

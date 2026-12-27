@@ -82,6 +82,23 @@ class ChunkHabitatsTest {
 		assertArrayEquals(ChunkHabitats.NO_OPEN_TREES, h.openTrees(), "the constructor of before DR4-lite: no open land");
 	}
 
+	/**
+	 * DP-225: what an older version computed can miss what this one knows, so the world type "Default + Polish Forests"
+	 * computes it again before the decoration; what this version saved stays as it is.
+	 */
+	@Test
+	void habitatsSavedByAnOlderVersionAreOutdated() {
+		ChunkHabitats h = habitats(ChunkHabitats.NO_CAVES);
+		assertFalse(h.outdated(), "computed now");
+		JsonObject json = ChunkHabitats.CODEC.encodeStart(JsonOps.INSTANCE, h).getOrThrow().getAsJsonObject();
+		assertFalse(ChunkHabitats.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().outdated(), "saved by this version");
+		json.remove("version");
+		ChunkHabitats old = ChunkHabitats.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertTrue(old.outdated(), "saved by 1.0, which wrote no version");
+		JsonElement again = ChunkHabitats.CODEC.encodeStart(JsonOps.INSTANCE, old).getOrThrow();
+		assertTrue(ChunkHabitats.CODEC.parse(JsonOps.INSTANCE, again).getOrThrow().outdated(), "saved once more before its decoration");
+	}
+
 	@Test
 	void attachmentsSavedBeforeTheCavesHaveNoOpenedTops() {
 		JsonObject json = ChunkHabitats.CODEC.encodeStart(JsonOps.INSTANCE, habitats(new long[] {1, 2, 3, 4})).getOrThrow()

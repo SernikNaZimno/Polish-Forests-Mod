@@ -17,7 +17,9 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
+import pl.polishforests.worldgen.chunk.ChunkHabitats;
 import pl.polishforests.worldgen.feature.plan.Ecotone;
 import pl.polishforests.worldgen.feature.plan.SpeciesRamp;
 import pl.polishforests.worldgen.habitat.ForestSiteType;
@@ -287,6 +289,33 @@ class VanillaForestsTest {
 				assertEquals(0, mantle[1], at + ": no mantle at a foreign river");
 			}
 		}
+	}
+
+	/**
+	 * DP-225: a chunk saved with its terrain only keeps the codes of its columns until its decoration. A change of this table
+	 * goes with a new {@link ChunkHabitats#VERSION}, or the edge of the explored land in the players' worlds gets the trees of
+	 * the old table, or none.
+	 */
+	@Test
+	void anotherTableOfTheForestsNeedsANewVersionOfTheSavedHabitats() {
+		TreeSet<String> paths = new TreeSet<>(VanillaForests.REPLACEMENTS.keySet());
+		paths.addAll(VanillaForests.KEPT);
+		paths.addAll(VanillaForests.TREE_BIOMES);
+		paths.addAll(VanillaForests.TREELESS);
+		StringBuilder table = new StringBuilder();
+		for (String path : paths) {
+			HabitatBiome own = VanillaForests.replacement(path);
+			HabitatBiome stand = VanillaForests.standForest(path);
+			int code = own == null ? 0 : VanillaForests.code(own);
+			int standCode = stand == null ? 0 : VanillaForests.standCode(stand);
+			table.append(path).append(' ').append(VanillaForests.columnCode(VanillaForests.openLand(path), false, code, standCode))
+					.append(' ').append(VanillaForests.columnCode(VanillaForests.openLand(path), true, code, standCode)).append('\n');
+		}
+		for (HabitatBiome forest : VanillaForests.presentBiomes()) {
+			table.append(forest.id()).append(VanillaForests.site(forest) ? " site " : " ").append(VanillaForests.code(forest)).append('\n');
+		}
+		assertEquals("version 1: 540f04e5", "version " + ChunkHabitats.VERSION + ": " + Integer.toHexString(table.toString().hashCode()),
+				() -> "raise ChunkHabitats.VERSION and write the new pair here; the table now:\n" + table);
 	}
 
 	// ------------------------------------------------------------------ step DR4-lite

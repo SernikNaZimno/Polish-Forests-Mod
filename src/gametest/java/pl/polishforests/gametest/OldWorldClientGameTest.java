@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.regex.Matcher;
@@ -27,6 +28,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -41,12 +43,15 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.storage.RegionFileStorage;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -56,7 +61,10 @@ import net.minecraft.world.phys.Vec3;
 import pl.polishforests.PolishForests;
 import pl.polishforests.client.screen.PolandPresetEditor;
 import pl.polishforests.season.SubSeason;
+import pl.polishforests.worldgen.chunk.ChunkHabitats;
 import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
+import pl.polishforests.worldgen.feature.ModFeatures;
+import pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource;
 
 /**
  * R-13 (docs/07-wersja-1-1.md §2.3, batch RC2 of 1.1): a world made with an older version opens in this one and loses
@@ -424,6 +432,8 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			waitForArea(context, sp, center);
 			compare(context, sp, center, old, base, out, id + "_1.json.gz", "first opening", report, failures);
 			commands(context, sp, old, report, failures);
+			String border = sp.getServer().computeOnServer(s -> border(s.overworld(), saved, failures));
+			report.append(border);
 			long profiles = soilProfiles();
 			String chunks = sp.getServer().computeOnServer(s -> newChunks(s.overworld(), center, saved, failures));
 			report.append("  ").append(chunks).append('\n');
@@ -648,6 +658,64 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 				+ "ground %d; step of the surface at the border to chunks this version finished: median %d, largest %d (between the other chunks %d and %d); %.1f s",
 				counts, far, withMod, empty, median(steps), steps.stream().mapToInt(i -> i).max().orElse(0), median(inside),
 				inside.stream().mapToInt(i -> i).max().orElse(0), (System.nanoTime() - start) / 1e9);
+	}
+
+	/** The biomes with trees that no forest of the mod replaces: vanilla's trees in 1.0, those of the mod since 1.1. */
+	private static final Set<String> WOODED = Set.of("jungle", "bamboo_jungle", "sparse_jungle", "savanna", "savanna_plateau",
+			"windswept_savanna", "wooded_badlands", "mangrove_swamp", "cherry_grove", "pale_garden", "dappled_forest");
+	/** From so many chunks of the wooded biomes on, at least half of them must hold a tree. */
+	private static final int BORDER_CHUNKS = 8;
+
+	/**
+	 * DP-225: the border of the land the older version explored in "Default + Polish Forests". The save holds a ring of chunks
+	 * there with their terrain only; this version decorates them once somebody comes near. Where a wooded biome lies there,
+	 * trees must grow as on both sides of the border (a column counts when wood stands on its ground).
+	 */
+	private static String border(ServerLevel level, Map<Long, String> saved, List<String> failures) {
+		if (!(level.getChunkSource().getGenerator().getBiomeSource() instanceof VanillaForestsBiomeSource)) {
+			return "";
+		}
+		Map<String, int[]> biomes = new TreeMap<>();
+		int waiting = 0;
+		int all = 0;
+		int withTrees = 0;
+		for (long key : saved.keySet().stream().sorted().toList()) {
+			if (!saved.get(key).equals("minecraft:terrain")) {
+				continue;
+			}
+			ChunkPos pos = ChunkPos.unpack(key);
+			ChunkAccess before = level.getChunkSource().getChunk(pos.x(), pos.z(), ChunkStatus.TERRAIN, true);
+			ChunkHabitats habitats = before.getAttached(ModFeatures.CHUNK_HABITATS);
+			if (before.getPersistedStatus().isOrAfter(ChunkStatus.FEATURES) || habitats == null) {
+				continue;
+			}
+			waiting++;
+			int middle = ChunkHabitats.index(8, 8);
+			String biome = before.getNoiseBiome(QuartPos.fromBlock(pos.getMinBlockX() + 8), QuartPos.fromBlock(habitats.top()[middle]),
+					QuartPos.fromBlock(pos.getMinBlockZ() + 8)).unwrapKey().map(k -> k.identifier().getPath()).orElse("");
+			if (!WOODED.contains(biome) || habitats.hasWater(middle)) {
+				continue;
+			}
+			LevelChunk chunk = level.getChunk(pos.x(), pos.z());
+			int trunks = 0;
+			for (int i = 0; i < 256; i++) {
+				trunks += chunk.getBlockState(new BlockPos(pos.getMinBlockX() + (i >> 4), habitats.top()[i] + 1, pos.getMinBlockZ() + (i & 15)))
+						.is(BlockTags.LOGS) ? 1 : 0;
+			}
+			int[] count = biomes.computeIfAbsent(biome, b -> new int[3]);
+			count[0]++;
+			count[1] += trunks > 0 ? 1 : 0;
+			count[2] += trunks;
+			all++;
+			withTrees += trunks > 0 ? 1 : 0;
+		}
+		if (all >= BORDER_CHUNKS && withTrees * 2 < all) {
+			failures.add("the border of the old land: only " + withTrees + " of " + all + " chunks of the wooded biomes hold a tree");
+		}
+		String each = String.join("; ", biomes.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()[1] + " of " + e.getValue()[0]
+				+ ", columns with wood " + e.getValue()[2]).toList());
+		return "  border of the old land: " + waiting + " chunks with their terrain only, decorated now; of the wooded biomes " + all
+				+ ", with trees " + withTrees + (each.isEmpty() ? "" : " (" + each + ")") + "\n";
 	}
 
 	private static int median(List<Integer> values) {
