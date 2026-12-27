@@ -395,10 +395,13 @@ public final class PolishForestsCommands {
 				pl.polishforests.worldgen.tree.ForestStandMap stands = generator(source).standMap(source.getLevel().getSeed());
 				pl.polishforests.worldgen.tree.ForestStandMap.Stand stand = stands.stand(bx, bz);
 				StandComposition type = stands.composition(bx, bz, code);
+				pl.polishforests.worldgen.tree.AgeClass age = pl.polishforests.worldgen.feature.plan.YoungStandPlan.ageAt(stands,
+						source.getLevel().getSeed(), code, bx, bz);
 				source.sendSuccess(() -> Component.translatable("polishforests.command.here_stand",
 						Component.translatable(stand.natural() ? "polishforests.stand.natural" : "polishforests.stand.managed"),
-						// Step DR3: the young stage of a managed stand (clearcut, plantation, thicket) in place of its class.
-						Component.translatable("polishforests.age." + stand.stage().id()),
+						// Step DR3: the young stage of a managed stand (clearcut, plantation, thicket) in place of its class, where the
+						// old trees are gone (DP-259).
+						Component.translatable("polishforests.age." + age.id()),
 						Component.translatable("polishforests.composition." + type.id())), false);
 			}
 		}

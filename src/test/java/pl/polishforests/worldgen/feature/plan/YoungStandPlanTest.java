@@ -504,6 +504,35 @@ class YoungStandPlanTest {
 		assertEquals(on.standKey(at[0], at[1]), on.standKey(at[0] + 20, at[1]), "one stand");
 	}
 
+	/** DP-259: the command {@code here} names a young stage only where the old trees of the stand are gone. */
+	@Test
+	void theCommandNamesTheYoungStageOnlyWhereTheOldTreesAreGone() {
+		int pine = code(HabitatBiome.FRESH_PINE_FOREST, Zone.NONE);
+		assertEquals(AgeClass.MATURE, YoungStandPlan.ageAt(uniform(null, -1000), SEED, pine, 7, 7), "a grown stand");
+		assertEquals(AgeClass.MATURE, YoungStandPlan.ageAt(uniform(AgeClass.CLEARCUT, 40), SEED, pine, 40, 40),
+				"the group of old trees around the site of a clearcut");
+		for (AgeClass stage : AgeClass.young()) {
+			StandMap map = uniform(stage, -1000);
+			assertEquals(stage, YoungStandPlan.ageAt(map, SEED, pine, 7, 7));
+			assertEquals(AgeClass.MATURE,
+					YoungStandPlan.ageAt(map, SEED, code(HabitatBiome.FRESH_PINE_FOREST, Zone.SPRING_AREA), 7, 7),
+					stage + ": the old trees of a zone");
+		}
+		// A beech forest fells in nests: the stage in the nests, the old stand between them.
+		StandMap map = uniform(AgeClass.CLEARCUT, -1000);
+		int beech = code(HabitatBiome.LOWLAND_BEECH_FOREST, Zone.NONE);
+		int nests = 0;
+		for (int x = 0; x < 64; x++) {
+			for (int z = 0; z < 64; z++) {
+				boolean nest = YoungStandPlan.nest(SEED, x, z);
+				assertEquals(nest ? AgeClass.CLEARCUT : AgeClass.MATURE, YoungStandPlan.ageAt(map, SEED, beech, x, z),
+						"beech forest at " + x + ", " + z);
+				nests += nest ? 1 : 0;
+			}
+		}
+		assertTrue(nests > 0 && nests < 64 * 64, "columns in the nests " + nests);
+	}
+
 	/** The plans and the crowns of the trees of a stand map, as {@code SimulatedStands} plans them. */
 	private static final class Voxels {
 		private final StandMap map;
