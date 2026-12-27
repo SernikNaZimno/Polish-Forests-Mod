@@ -94,7 +94,7 @@ DR5–DR9, A/B nr 2, CP-M3-2, opcje DR-O1 … DR-O3, Iris i shadery, ekran „Do
 Młode (warchlaki, koźlęta) nic nie dają; zwierzę zabite w ogniu daje mięso pieczone. Pieczenie w piecu, wędzarni i na ognisku; mięso w tagu `minecraft:meat` (karmienie wilków); bez łupu z sójki i żaby (żaba to wanilia).
 
 **FA-A, umiarkowana agresja dzików** (zastępuje C6 „bez obrażeń”, G.3 / `docs/04` §FA3):
-- dzik jest **neutralny**: atakuje gracza, który go uderzył albo uderzył zwierzę z jego watahy (do 20 bloków); po 1–2 trafieniach albo po utracie połowy zdrowia ucieka z watahą jak dziś;
+- dzik jest **neutralny**: atakuje gracza, który go uderzył albo uderzył zwierzę z jego watahy (do 20 bloków); po 1–2 trafieniach albo po utracie połowy zdrowia ucieka z watahą jak dziś (od 1.1.0, decyzja z 26.12 w `docs/00` I.52: w obronie warchlaka jedno trafienie na dzika);
 - **locha z warchlakami** (III–VI) dalej najpierw ostrzega pozorowaną szarżą; jeśli gracz po ostrzeżeniu podejdzie bliżej niż 2,5 bloku, szarżuje naprawdę (jedno trafienie, potem ucieczka);
 - obrażenia: 3 (1,5 serca) na *Normal*, ze skalą trudności wanilii, 0 na *Peaceful*; szarża z odrzutem; odyńce samotne atakują tylko sprowokowane; bez atakowania innych zwierząt;
 - nowa reguła gry `polishforests:boar_aggression` (domyślnie włączona; wyłączona = zachowanie 1.0);
@@ -557,3 +557,50 @@ Paczka `1.1.0-rc.2` z kodu `833f2781` zastępuje rc.1. Przed nią `runDatagen` b
 | miejsca, z których odmawia każdy pień do wyboru (środki kratek) | 34 | 35 |
 
 Różnica 0,06 punktu procentowego nie tłumaczy podwojenia licznika. Tłumaczy je DP-290: wiewiórka pod progiem ziemi próbuje na przemian dwóch pni stojących 2 bloki wyżej. To zachowanie sprzed zmiany pni.
+
+## Od rc.2 do 1.1.0 (stan 2026-12-27)
+
+| Zmiana | Stan |
+|---|---|
+| Dzik broniący warchlaka uderza raz, nie 1–2 razy (decyzja użytkownika, `docs/00` I.52, DP-264) | zrobione, próby w grze przeszły (27.12) |
+| Wiewiórka pod progiem ziemi nie próbuje w kółko tych samych pni (DP-290) | zrobione, próby w grze przeszły (27.12) |
+| Wiewiórka po wczytaniu świata nie zostaje w powietrzu obok pnia (DP-291, błąd obecny od 1.0.0) | zrobione, próby w grze przeszły (27.12) |
+| Wiewiórka na stoku i na pniaku trafia do cienkiego drzewa (DP-292, błąd obecny od 1.0.0) | zrobione, próby w grze przeszły (27.12) |
+| Wiewiórka nie staje pod progiem ziemi z dywanikiem mchu (DP-293, błąd obecny od 1.0.0) | zrobione, próby w grze przeszły (27.12) |
+| Dzik nie biegnie prosto przez rów, wodę ani ogień, a kolce na zbroi gracza nie ściągają kolejnych loch (DP-265 … DP-267, `docs/00` I.54) | zrobione, próby w grze przeszły (27.12) |
+| Dorosły dzik przechodzi pod niskimi liśćmi po omszonej ziemi (DP-294, błąd obecny od 1.0.0) | zrobione, próby w grze przeszły (27.12) |
+| `/polishforests here` podaje młode stadium tylko tam, gdzie nie ma już starych drzew (DP-259) | zrobione, test jednostkowy i gametest `ui` przeszły (27.12) |
+| Wieczór gry CP-M3-1 na rc.2 i pozostałe decyzje użytkownika (z dziewięciu rozstrzygnięta obrona watahy, część decyzji 3) | czeka |
+| Ostatnia paczka 1.1.0: `ui` i `old_world` w gotowej paczce (`docs/mapa-testow.md` 12i) | po decyzjach |
+| Zgoda na wydanie (CP-1.1-1) | czeka |
+
+**Jak wyszedł DP-291.** Bloki i zwierzęta zapisanego świata spisu odczytano bez uruchamiania gry, a o każdą wiewiórkę zapytano ten sam kod, którego używa gra. Z 926 wiewiórek, które już chodziły, 19 stało 15–30 bloków nad ziemią na progu pnia, na gałęzi albo na brzegu liści. Dla 663 wiewiórek trzymających się pni policzono, co się stanie po następnym wczytaniu: 364 chwytają pień w locie, 154 wychodzą z liści, 45 spada na ziemię, 6 wraca na pień z wierzchu korony, a 94 (co siódma) staje w powietrzu na dobre. Z poprawką na pień wraca wszystkie 19 i wszystkie 94, a wiewiórki na kłodach i pniakach zostają, gdzie były.
+
+**Jak wyszedł DP-292.** Powtórka spisu dostała w dzienniku wiersz o każdym biegu, który nie skończył się na pniu. Przerwała ją po 55 minutach gra użytkownika, ale 179 wierszy wystarczyło: połowa tych wiewiórek nie ruszyła się z miejsca, prawie zawsze z niskiego pniaka. Drogę policzył bez gry jej własny kod, na blokach zapisanego świata. Z pniaka da się zejść, tylko cel leżał na czubku drzewa. Ten sam rachunek dla losowych miejsc i pni daje skalę błędu: na starym kodzie zawodził prawie co trzeci bieg do cienkiego pnia. Zgadza się to z pełnym spisem na starym kodzie, w którym na 2976 wspinaczek przypadło 889 biegów zakończonych po 12 sekundach bez pnia. Bieg liczy się jako udany tak jak w grze: wiewiórka jest po drodze najwyżej 2 bloki od kory albo zatrzymuje się najwyżej 2,6 bloku od osi pnia.
+
+| Biegi z losowego miejsca do losowego pnia w zasięgu | biegów | stary cel: może chwycić pień | nowy cel | szukanie drogi: przedtem → teraz |
+|---|---|---|---|---|
+| las wokół tablicy prób, cienkie pnie (do 8 px) | 2688 | 67,5% | 96,7% | 0,50 → 0,12 ms (wszystkie pnie) |
+| drugi las, cienkie pnie | 2953 | 69,6% | 98,6% | 0,71 → 0,11 ms (wszystkie pnie) |
+| oba lasy, grube pnie | 359 | 95,5% | 95,8% | — |
+
+**Jak wyszedł DP-293.** Pełny spis po tych poprawkach dał 45 biegów zakończonych bez pnia zamiast 889. Osiemnaście z nich to jedna wiewiórka, która ponad siedem minut stała w tym samym miejscu na zwykłej ziemi i miała gotową drogę. Ten sam krok policzony na zapisanym świecie funkcją kolizji z gry dał ruch 0: na progu przed nią leżał dywanik mchu.
+
+**Próby w grze** (`fauna -PfaunaOnly=squirrel_board` i `-Psites=aggression`), najpierw na starym zachowaniu, potem na poprawionym:
+
+| próba | przedtem | po poprawce |
+|---|---|---|
+| `step`: próby na próżno pod progiem, 6 wiewiórek, 800 ticków | 381 | 20 |
+| `loaded`: cztery wiewiórki tuż nad progiem pnia i nad brzegiem liści, zostaje w powietrzu | 4 z 4 | 0 z 4 |
+| `reopened`: wiewiórki na pniach lasu, świat zapisany i otwarty, po minucie dalej w powietrzu | 37 z 40 | 0 z 40 |
+| `stumps`: cztery wiewiórki na pniakach, 3 bloki od cienkiego pnia, wchodzi na pień w 20 sekund | 0 z 4 | 4 z 4 |
+| `hollow`: cztery wiewiórki w zagłębieniu z omszonym brzegiem, wychodzi w 20 sekund | 0 z 4 | 4 z 4 (po 7–19 tickach) |
+| `plans`: uderzenia planowane przez 16 dzików w obronie warchlaka | po 1–2 | po 1 |
+| `plans`: 8 watah po 2 lochy, jedna zraniona kolcami zbroi gracza, atakuje loch | 16 z 16 | 0 z 16 |
+| `dropped`: prowokacja przerwana regułą gry, co zostaje | zostają 3 zaplanowane uderzenia, a drugi cios zaraz potem znów prowokuje obie lochy | nie zostaje nic, a drugi cios nie prowokuje żadnej |
+| `strip`: rów i pas magmy między dzikiem a graczem | wpada do rowu i stoi w nim 193 ticki, przez magmę biegnie na wprost (5 ticków nad nią) | omija oba i uderza raz (atak trwa 28 i 36 ticków) |
+| `lowLeaves`: ściana liści blok nad omszoną ziemią między dzikiem a graczem | stoi przed liśćmi przez cały atak (200 ticków), 0 uderzeń | przechodzi pod nimi i uderza raz (atak trwa 25 ticków) |
+
+**Jak wyszedł DP-294.** Po DP-293 policzono tą samą metodą losowe spacery wszystkich zwierząt lądowych, po 2000 w dwóch lasach. Sarny, warchlaki i wiewiórki dochodziły do celu w co najmniej 99,6% spacerów, dorosłe dziki w 95,5% w lesie dębowo-grabowym i w 99,0% w borze. Po zmianie wysokości wychodzi 99,4% i 99,5%. Zostaje rzadki przypadek, którego nie poprawiamy: do 0,4% spacerów kończy się przy leżącej gałązce albo korzeniu grubości 2 px. Gra planuje tam drogę po wierzchu, a zwierzę przechodzi przez środek, więc staje i po chwili wybiera inny cel.
+
+**Pełny spis po poprawkach** (`census,part3`, 27.12, 62 minuty, jeszcze bez poprawek DP-293 i DP-294): bez błędów, żadnego upadku z obrażeniami, żadnej wiewiórki w blokach ani w powietrzu obok pnia. Na 3383 wspinaczki przypadło 45 biegów zakończonych po 12 sekundach bez pnia; na starym kodzie 889 na 2976. Z tych 45 biegów 18 to wiewiórka pod progiem z mchem (DP-293), a 10 to dwie wiewiórki zamknięte w gęstym krzewie. Biegów pod pień, na który nie dało się wejść z żadnej strony, było 111, przedtem 198.
