@@ -2190,7 +2190,7 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 Źródło: propozycja toru `docs/research/v11/tory/hg/FAA.md`; zmienia C6 z G.3 (I.22).
 
 - **FAA-1:** najwyżej 3 obrońców jednej watahy na jedno uderzenie (uderzony, matka uderzonego warchlaka, najbliższe lochy).
-- **FAA-2 / FAA-9:** „1–2 trafienia” = uderzenia dzika, które zadały obrażenia albo trafiły w tarczę, pół na pół; uderzenie, które nie weszło, powtarzane po 20 tickach; po ataku 600 ticków samej ucieczki.
+- **FAA-2 / FAA-9:** „1–2 trafienia” = uderzenia dzika, które zadały obrażenia albo trafiły w tarczę, pół na pół; (od 1.1.0 dzik broniący warchlaka uderza raz, I.52); uderzenie, które nie weszło, powtarzane po 20 tickach; po ataku 600 ticków samej ucieczki.
 - **FAA-3:** prowokacja do 20 bloków od broniącego dzika; atak przerywa się przy 24 blokach, przy ≤ 50% zdrowia albo po 200 tickach.
 - **FAA-4:** gracz w trybie kreatywnym i obserwatora nie prowokuje; pocisk gracza prowokuje jak cios.
 - **FAA-5:** szarża po ostrzeżeniu tylko na ostrzeżonego gracza, w ciągu 85 ticków od stanięcia lochy, przy zbliżeniu < 2,5 bloku i ≥ 0,5 bloku bliżej miejsca lochy.
@@ -2450,3 +2450,30 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **DRN-c (inna praca na maszynie w nocy):** od 01:32 do 04:24 pracowała inna sesja. Sterownik czekał i żaden przebieg wtedy nie trwał, więc wyników to nie dotyczy.
 - **DRN-d (opis dla graczy):** `CHANGELOG.md` mówi teraz, że planowanie drzew nowego chunku trwa ok. 40% krócej (`costTest`), a nowe chunki ładują się trochę szybciej niż w 1.0.0 (cały chunk 0,959 × czasu sprzed DR-R, a przed DR-R 1.1 miało 1,001 × czasu 1.0.0), nadal wolniej niż w alfach 0.2.0. Bez liczb chunków na sekundę, bo zależą od komputera.
 
+### I.52 Decyzja użytkownika: dzik broniący warchlaka uderza raz (2026-12-26)
+
+Źródło: pytanie „Czy dzik broniący warchlaka ma uderzać tylko raz, a nie dwa razy?” (decyzja 3 z listy CP-M3-1, DP-264) i odpowiedź użytkownika: „Tak, tylko raz”. Zmienia FAA-2 z I.31.
+
+- **Decyzja:** dziki, które stają w obronie uderzonego warchlaka, uderzają po jednym razie. Dalej rzucają się najwyżej trzy (FAA-1), więc razem najwyżej 4,5 serca na *Normal* i 6,75 na *Hard*, a nie 9 i 13,5.
+- **Bez zmian:** uderzony dorosły dzik i dziki, które bronią dorosłego, dalej uderzają raz albo dwa, razem najwyżej 9 serc na *Normal* i 13,5 na *Hard*. Pierwsze pytanie ich nie dotyczyło, więc użytkownik dostał osobne („Czy dziki broniące uderzonej dorosłej lochy też mają uderzać po razie?”) i odpowiedział: „Zostaw 1–2 ciosy”. Obrażenia, ostrzeżenie lochy, ucieczka i reguła gry zostają.
+- **Kiedy:** w 1.1.0. W paczce rc.2 na wieczór gry warchlaka broni jeszcze 1–2 uderzeń na dzika.
+
+### I.53 Drobne wybory przy poprawkach wiewiórki po rc.2 (DP-290 … DP-293; 2026-12-26 i 27; termin CP-M3-1)
+
+Źródło: kontrolny spis zwierząt po zmianie pni, analiza zapisanego świata tego spisu i dzienniki jego powtórek (`docs/07` „Od rc.2 do 1.1.0”). Wszystkie cztery błędy są starsze niż zmiana pni i są też w 1.0.0.
+
+- **SQ-a (pień, na który nie da się wejść):** wiewiórka pamięta wszystkie pnie, które odmówiły (do 8), każdy przez 200 ticków. Gdy odmówi każdy w pobliżu, żeruje na ziemi i odchodzi. Drogi naokoło progu nie szuka: takie miejsca to 35 na ok. 147 tysięcy, a wyszukiwanie drogi kosztowałoby każdą wiewiórkę.
+- **SQ-b (wiewiórka po wczytaniu świata):** nie zapisujemy w świecie, że trzyma się pnia. Zamiast tego wiewiórka, która stoi wysoko na drewnie albo na brzegu liści i nie ma pod sobą ziemi w 2 blokach, chwyta pień obok. Format zapisu zostaje bez zmian, a poprawka działa także wtedy, gdy wiewiórka znajdzie się tam inaczej, np. zepchnięta.
+- **SQ-c (dokąd biegnie):** do komórki na ziemi obok pnia, od swojej strony. Gdy stoi tam drugi pień, krzew, skarpa wyższa niż 2 bloki albo jest uskok, wybiera następną stronę. Wiewiórka zamknięta w gęstym krzewie może w nim siedzieć długo (w spisie jedna ponad 10 minut), bo zwierzęta moda z zasady nie chodzą po liściach. Zostawiamy to: w świecie spisu siedziała tak na końcu 1 z 1203 wiewiórek.
+- **SQ-d (próg z mchem):** wiewiórka wchodzi na stopnie do 1,125 bloku zamiast 1. To granica, do której gra planuje drogę każdemu zwierzęciu, więc wejdzie wszędzie tam, gdzie droga prowadzi. Podskok zostawiamy wyłączony: krok wygląda spokojniej i nie wrzuca jej na liście.
+- **SQ-e (kiedy):** wszystkie cztery poprawki wchodzą do 1.1.0. Paczka na wieczór gry zostaje rc.2; lista CP-M3-1 wymienia te zachowania jako znane, już poprawione błędy.
+
+### I.54 Drobne wybory przy poprawkach dzików po rc.2 (DP-265, DP-266, DP-267, DP-294; 2026-12-27; termin CP-M3-1)
+
+Źródło: znane ograniczenia agresji dzików z listy CP-M3-1 i z „Known issues”, poprawione w czasie czekania na wieczór gry. Uzupełnia FAA-1 … FAA-12 z I.31 i I.33; trzy pierwsze wybory idą w stronę „mniej agresji, nie więcej”.
+
+- **FAA-13 (bieg prosto, FAA-10):** ostatnie 4 bloki dzik biegnie prosto tylko wtedy, gdy grunt go utrzyma. Rów, uskok wyższy niż blok, ogień, magma, kolce, sypki śnieg i woda zatrzymują go na ścieżce, która je omija. Woda też się liczy, bo dzik moda nigdzie nie wybiera drogi przez wodę. Gracz stojący w wodzie dalej od brzegu jest więc przed nim bezpieczny.
+- **FAA-14 (kolce na zbroi):** obrażenia od zaklęcia „Ciernie” nie prowokują. To odpowiedź na cios dzika, a nie atak gracza. Bez tego zbroja z cierniami mogła w większej watasze dokładać do obrony warchlaka kolejne lochy, po 1–2 uderzenia każda, wbrew decyzji z I.52.
+- **FAA-15 (prowokacja, której dzik nie może wykonać):** gdy reguła gry albo odległość przerwie atak, zanim się zacznie, liczy się on jak zakończony: dzik ucieka i przez 30 sekund nie atakuje.
+- **FAA-16 (wysokość dzika, DP-294):** pudło dorosłego dzika ma 15 px (0,9375 bloku) zamiast 0,95 bloku, żeby mieściło się pod liśćmi wiszącymi blok nad ziemią także na dywaniku mchu. Model i zasięg ciosu się nie zmieniają: gracza stojącego blok wyżej dzik nadal sięga, a stojącego półtora bloku wyżej nie. Odrzucone: własne liczenie wolnego miejsca w planowaniu drogi, bo wtedy dzik omijałby niski podrost, przez który dziś przechodzi.
+- **Teksty wydania:** z „Known issues” znika też zdanie, że dzik może nie trafić gracza stojącego blok wyżej. Zasięg poprawił już krok H2 (DP-269), ale teksty powstały tego samego dnia chwilę wcześniej.

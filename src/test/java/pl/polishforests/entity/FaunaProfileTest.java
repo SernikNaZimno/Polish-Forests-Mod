@@ -5,10 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.level.EmptyBlockGetter;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import pl.polishforests.block.GameRegistries;
+import pl.polishforests.block.ModBlocks;
 import pl.polishforests.entity.base.AnimalProfile;
 import pl.polishforests.entity.base.PolishAnimal;
 import pl.polishforests.entity.jay.EurasianJay;
@@ -57,6 +62,27 @@ class FaunaProfileTest {
 		// The size of V8 (C2).
 		assertEquals(0.7F, p.width());
 		assertEquals(1.1F, p.height());
+	}
+
+	/**
+	 * DP-294: an animal fits wherever the navigation sends it. Vanilla's walk evaluator looks for floor(height + 1) free cells
+	 * above the ground and does not count a carpet that lies there: the wild boar was 0.95 blocks high, so it stopped at every
+	 * moss carpet under leaves one block above the ground (about 4% of its walks in an oak-hornbeam forest).
+	 */
+	@Test
+	void theAnimalsFitWhereTheNavigationSendsThem() {
+		double carpet = ModBlocks.forestMossCarpet().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).max(Direction.Axis.Y);
+		assertTrue(carpet > 0, "a carpet to stand on");
+		for (FaunaSpawner.Species species : ModEntities.fauna()) {
+			AnimalProfile p = species.profile();
+			EntityDimensions size = species.type().getDimensions();
+			assertEquals(p.width(), size.width(), p.species());
+			assertEquals(p.height(), size.height(), p.species());
+			for (float scale : new float[] {1, 0.5F}) {                // grown, and the young at vanilla's baby scale
+				float height = size.height() * scale;
+				assertTrue(carpet + height <= Math.floor(height + 1), p.species() + " " + height + " blocks high on a carpet of " + carpet);
+			}
+		}
 	}
 
 	@Test
@@ -240,7 +266,7 @@ class FaunaProfileTest {
 		assertEquals(0.25F, p.soloShare());
 		assertEquals(4, p.maxYoung());
 		assertEquals(0.9F, p.width());
-		assertEquals(0.95F, p.height());
+		assertEquals(0.9375F, p.height());
 	}
 
 	@Test

@@ -2,11 +2,14 @@ package pl.polishforests.entity.wildboar;
 
 import java.util.Set;
 import java.util.concurrent.atomic.LongAdder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
@@ -52,8 +55,9 @@ public class BoarAttack extends ExtendedBehaviour<WildBoar> {
 	protected boolean checkExtraStartConditions(ServerLevel level, WildBoar boar) {
 		Player p = target(boar);
 		if (p == null || !boar.attackGoesOn(p)) {
-			// A target that is no longer valid (or a provocation the boar cannot follow) is dropped at once.
-			BrainUtil.clearMemory(boar, MemoryModuleType.ATTACK_TARGET);
+			// A target that is no longer valid (or a provocation the boar cannot follow) is dropped at once, as an attack that
+			// ended: with the cooldown and the flight, no planned strikes left over (DP-266).
+			boar.endAttack();
 			return false;
 		}
 		return true;
@@ -116,8 +120,9 @@ public class BoarAttack extends ExtendedBehaviour<WildBoar> {
 	}
 
 	/**
-	 * Whether the boar runs straight at the player: within {@value BoarAggression#RUSH} blocks, about at his height, and
-	 * nothing in the way (its box, lifted by a step, swept up to him: a trunk or a rock between them keeps it on its path).
+	 * Whether the boar runs straight at the player: within {@value BoarAggression#RUSH} blocks, about at his height, nothing
+	 * in the way (its box, lifted by a step, swept up to him: a trunk or a rock between them keeps it on its path), and
+	 * ground that carries it all the way (DP-265: a pit, water or a fire between them keeps it on its path too).
 	 */
 	private static boolean rushes(WildBoar boar, Player p) {
 		double dx = p.getX() - boar.getX();
@@ -131,7 +136,14 @@ public class BoarAttack extends ExtendedBehaviour<WildBoar> {
 			return true;
 		}
 		AABB box = boar.getBoundingBox().move(0, boar.maxUpStep(), 0).deflate(0.05);
-		return boar.level().noCollision(boar, box.expandTowards(dx / len * run, 0, dz / len * run));
+		return boar.level().noCollision(boar, box.expandTowards(dx / len * run, 0, dz / len * run)) && BoarAggression.groundHolds(
+				(x, y, z) -> holds(boar, x, y, z), boar.getX(), boar.getBlockY(), boar.getZ(), dx / len, dz / len, run);
+	}
+
+	/** Whether the boar can stand in the cell, as its paths see it: firm ground, no water, fire, thorns or powder snow. */
+	private static boolean holds(WildBoar boar, int x, int y, int z) {
+		PathType type = WalkNodeEvaluator.getPathTypeStatic(boar, new BlockPos(x, y, z));
+		return type != PathType.OPEN && type != PathType.ON_TOP_OF_POWDER_SNOW && boar.getPathfindingMalus(type) >= 0;
 	}
 
 	@Override

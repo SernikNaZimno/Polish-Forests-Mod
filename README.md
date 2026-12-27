@@ -123,7 +123,7 @@ Zwierzęta moda żyją w lasach moda w obu typach świata „Polska” i w „De
 | Zwierzę | Gdzie i jak żyje |
 |---|---|
 | Sarna (`polishforests:roe_deer`) | wszystkie lasy, najwięcej grądy, łęgi i bory mieszane; rytm dnia (żer o świcie i zmierzchu, odpoczynek w gęstwinie), latem pojedynczo albo z koźlętami, zimą w grupach, futro i parostki według pory roku; ucieka przed graczem ze szczekiem i alarmuje inne zwierzęta |
-| Dzik (`polishforests:wild_boar`) | lasy liściaste i mieszane, łęgi i olsy (tarzanie w błocie przy wodzie); watahy z lochą i warchlakami, odyńce pojedynczo, rytm nocny; locha z młodymi najpierw szarżuje ostrzegawczo bez obrażeń, a na gracza bliżej niż 2,5 bloku naprawdę; uderzony dorosły dzik oddaje 1–2 ciosy i ucieka; ryje buchtowiska |
+| Dzik (`polishforests:wild_boar`) | lasy liściaste i mieszane, łęgi i olsy (tarzanie w błocie przy wodzie); watahy z lochą i warchlakami, odyńce pojedynczo, rytm nocny; locha z młodymi najpierw szarżuje ostrzegawczo bez obrażeń, a na gracza bliżej niż 2,5 bloku naprawdę; uderzony dorosły dzik oddaje 1–2 ciosy i ucieka, a w obronie warchlaka każdy dzik uderza raz; ryje buchtowiska |
 | Wiewiórka pospolita (`polishforests:red_squirrel`) | bory i lasy mieszane, świerczyny, rzadziej grądy; wspina się po pniach i skacze między koronami, żeruje z szyszką, zimą z pędzelkami na uszach |
 | Sójka (`polishforests:eurasian_jay`) | grądy, buczyny i lasy mieszane, rzadziej bory; lata pod koronami, siada na gałęziach, jesienią chowa żołędzie; skrzeczy na widok gracza i płoszy sarny i dziki |
 | Żaba trawna | wariant żaby wanilii (`polishforests:common_frog`) przy wodzie w olsach, łęgach i przy kałużach w lasach; zimą spawner nie dodaje żab |
@@ -133,7 +133,7 @@ Pejzaż dźwiękowy lasu: śpiew ptaków (zięba, kos, rudzik, bogatka, sosnówk
 | Reguła gry | Domyślnie | Działanie |
 |---|---|---|
 | `polishforests:forest_fauna` | `true` | zwierzęta moda (spawn przy generacji i spawner); wyłączona: nowe się nie pojawiają, istniejące zostają |
-| `polishforests:boar_aggression` | `true` | dziki oddają atak (1–2 uderzenia gracza, który uderzył dzika lub zwierzę z jego watahy, potem ucieczka), locha z warchlakami po ostrzeżeniu szarżuje na zbyt bliskiego gracza; wyłączona: zachowanie jak w 1.0, bez ataków; na *Peaceful* dziki nie atakują |
+| `polishforests:boar_aggression` | `true` | dziki oddają atak (1–2 uderzenia gracza, który uderzył dzika lub zwierzę z jego watahy, a w obronie warchlaka jedno; potem ucieczka), locha z warchlakami po ostrzeżeniu szarżuje na zbyt bliskiego gracza; wyłączona: zachowanie jak w 1.0, bez ataków; na *Peaceful* dziki nie atakują |
 | `polishforests:boar_rooting` | `true` | dziki ryją buchtowiska (płaty ziemi gruboziarnistej i ukorzenionej); wyłącza je też `mob_griefing false` |
 | `polishforests:forest_ambience` | `true` | pejzaż dźwiękowy lasu (zwierzęta zostają) |
 

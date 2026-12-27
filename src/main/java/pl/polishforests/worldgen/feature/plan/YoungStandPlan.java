@@ -194,6 +194,15 @@ public final class YoungStandPlan {
 	}
 
 	/**
+	 * DP-259: the age class of the trees that stand at world column (x, z), for the command {@code here}: the young stage
+	 * where it took the place of the old trees ({@link #use}), else the class of the grown stand, which stays between the
+	 * nests of a beech or fir forest, in the groups of old trees of a clearcut and in the zones (along water).
+	 */
+	public static AgeClass ageAt(StandMap stands, long worldSeed, int code, int x, int z) {
+		return use(stands, worldSeed, code, x, z) == Use.OLD ? stands.ageClass(x, z) : stands.stage(x, z);
+	}
+
+	/**
 	 * Whether a planned tree of the stand before the step at world column (x, z) of a layer leaves a stump when its column
 	 * is cleared ({@code use} not {@link Use#OLD} or {@link Use#THICKET}): a canopy tree, with the chance of the age class of
 	 * the previous stand ({@link #STUMP_CHANCE}; a thicket's stumps have rotted).

@@ -47,12 +47,20 @@ class BoarAggressionTest {
 	}
 
 	@Test
-	void anAttackIsOneOrTwoStrikes() {
-		assertEquals(1, BoarAggression.plannedStrikes(0.0F));
-		assertEquals(1, BoarAggression.plannedStrikes(0.49F));
-		assertEquals(2, BoarAggression.plannedStrikes(0.5F));
-		assertEquals(2, BoarAggression.plannedStrikes(0.999F));
+	void anAttackAfterAHitOnAGrownBoarIsOneOrTwoStrikes() {
+		assertEquals(1, BoarAggression.plannedStrikes(false, 0.0F));
+		assertEquals(1, BoarAggression.plannedStrikes(false, 0.49F));
+		assertEquals(2, BoarAggression.plannedStrikes(false, 0.5F));
+		assertEquals(2, BoarAggression.plannedStrikes(false, 0.999F));
 		assertEquals(2, BoarAggression.MAX_STRIKES);
+	}
+
+	@Test
+	void aBoarThatDefendsAYoungOneStrikesOnce() {
+		// The user's decision of 2026-12-26 (docs/00 I.52, DP-264): at most 3 strikes for a hit piglet, not 6.
+		for (float roll : new float[] {0.0F, 0.49F, 0.5F, 0.999F}) {
+			assertEquals(1, BoarAggression.plannedStrikes(true, roll), "roll " + roll);
+		}
 	}
 
 	@Test
@@ -104,6 +112,37 @@ class BoarAggressionTest {
 		assertTrue(RegistrySnapshot.lines().contains("gamerule polishforests:boar_aggression type=boolean default=true"));
 	}
 
+	/** The ground of a run along x from 0.5 at the feet height 64: the height of the feet over the cells x = 0, 1, 2 ..., 0 for no ground. */
+	private static boolean holds(double run, int... feet) {
+		return BoarAggression.groundHolds((x, y, z) -> z == 0 && x >= 0 && x < feet.length && feet[x] == y, 0.5, 64, 0.5, 1, 0, run);
+	}
+
+	@Test
+	void aBoarRunsStraightOnlyOverGroundThatCarriesIt() {
+		assertTrue(holds(3, 64, 64, 64, 64), "flat ground");
+		assertTrue(holds(3, 64, 65, 65, 64), "a step up and down again");
+		assertTrue(holds(3, 64, 63, 62, 61), "a slope of one block in one block");
+		assertFalse(holds(3, 64, 64, 0, 64), "a hole in the middle");
+		assertFalse(holds(3, 64, 64, 64, 0), "a hole right in front of the player");
+		assertFalse(holds(3, 64, 64, 62, 62), "a drop of two blocks");
+		assertFalse(holds(3, 64, 64, 66, 66), "a bank of two blocks");
+		assertTrue(holds(2.4, 64, 64, 64, 0), "a hole behind the end of the run does not matter");
+		assertTrue(holds(0.2, 64), "the last bit of the way");
+		assertFalse(holds(0.7, 64, 0), "also a run shorter than a block is checked to its end");
+	}
+
+	@Test
+	void theGroundIsCheckedAlongTheDirectionOfTheRun() {
+		double d = Math.sqrt(0.5);
+		// Diagonal ground: the cells (0, 0), (1, 1), (2, 2) and their neighbours on the line hold, the hole at (2, 2) does not.
+		BoarAggression.Ground whole = (x, y, z) -> y == 64 && Math.abs(x - z) <= 1;
+		BoarAggression.Ground hole = (x, y, z) -> whole.holds(x, y, z) && !(x == 2 && z == 2);
+		assertTrue(BoarAggression.groundHolds(whole, 0.5, 64, 0.5, d, d, 3.5));
+		assertFalse(BoarAggression.groundHolds(hole, 0.5, 64, 0.5, d, d, 3.5));
+		assertTrue(BoarAggression.groundHolds(whole, 2.5, 64, 2.5, -d, -d, 3), "backwards along both axes");
+		assertFalse(BoarAggression.groundHolds(hole, 3.5, 64, 3.5, -d, -d, 3));
+	}
+
 	/** A box of width w and height h standing at (x, y, z) (feet in the middle of its bottom). */
 	private static AABB box(double x, double y, double z, double w, double h) {
 		return new AABB(x - w / 2, y, z - w / 2, x + w / 2, y + h, z + w / 2);
@@ -115,7 +154,7 @@ class BoarAggressionTest {
 		Field f = Mob.class.getDeclaredField("DEFAULT_ATTACK_REACH");
 		f.setAccessible(true);
 		assertEquals(f.getDouble(null), BoarAggression.REACH, 1e-12);
-		AABB boar = box(0, 64, 0, 0.9, 0.95);
+		AABB boar = box(0, 64, 0, WildBoar.PROFILE.width(), WildBoar.PROFILE.height());
 		// Beside the boar, at its height: in reach up to its box plus the reach plus half of the player's width.
 		double edge = 0.45 + BoarAggression.REACH + 0.3;
 		assertTrue(BoarAggression.inReach(boar, box(edge - 0.05, 64, 0, 0.6, 1.8)));
@@ -129,6 +168,6 @@ class BoarAggressionTest {
 		assertFalse(BoarAggression.inReach(boar, box(1.2, 66, 0, 0.6, 1.8)));
 		// A player one block lower is reached as by vanilla.
 		assertTrue(BoarAggression.inReach(boar, box(1.2, 63, 0, 0.6, 1.8)));
-		assertTrue(BoarAggression.REACH_UP < 0.6, "less than a block and a slab above the boar's 0.95");
+		assertTrue(WildBoar.PROFILE.height() + BoarAggression.REACH_UP < 1.5, "less than a block and a slab above its feet");
 	}
 }

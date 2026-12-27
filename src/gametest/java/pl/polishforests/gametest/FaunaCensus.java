@@ -884,19 +884,28 @@ final class FaunaCensus {
 	}
 
 	/**
-	 * Step H3 of track HG (1.1, DP-238): only the board of step DR2 and the trunk at a rim ({@link SquirrelTrials#boardOnly})
-	 * in one gameplay world of the natural mode, the spawners off ({@code -PfaunaOnly=squirrel_board}, under 10 minutes).
+	 * Step H3 of track HG (1.1, DP-238): only the board of step DR2, the trunk at a rim, the trunks on a step of the ground
+	 * (DP-290), the hollow with a mossy edge (DP-293), the trunk among stumps (DP-292) and the squirrels of a loaded world
+	 * (DP-291; {@link SquirrelTrials#boardOnly}) in one gameplay world of the natural mode, the spawners off
+	 * ({@code -PfaunaOnly=squirrel_board}, under 10 minutes).
 	 */
 	private void squirrelBoardWorld() {
 		ResourceKey<WorldPreset> preset = ResourceKey.create(Registries.WORLD_PRESET, PolishForests.id("poland_gameplay"));
 		SliceSites.Place first = SliceSites.of(false, false).stream().filter(p -> !p.transect() && p.name().endsWith("_1")).findFirst()
 				.orElseThrow();
 		resetCounters();
+		net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave save;
+		java.util.Set<java.util.UUID> onTrunks;
 		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(ui -> SliceClientGameTest.select(ui, preset, false))
 				.create()) {
 			prepare(sp, true);
 			sp.getServer().runCommand("gamerule polishforests:forest_fauna false");
-			trials.squirrels.boardOnly(sp, "gameplay/natural", first.x(), first.z());
+			int[] board = trials.squirrels.boardOnly(sp, "gameplay/natural", first.x(), first.z());
+			save = sp.getWorldSave();
+			onTrunks = trials.squirrels.perch(sp, "gameplay/natural", board[0], board[1]);
+		}
+		try (TestSingleplayerContext sp = save.open()) {
+			trials.squirrels.reopened(sp, "gameplay/natural", onTrunks);
 		}
 	}
 

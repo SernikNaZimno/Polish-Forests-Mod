@@ -88,10 +88,7 @@ public class RedSquirrel extends PolishAnimal<RedSquirrel> {
 	/** Share of the dark morph in the montane spruce and the fir forests, and elsewhere. */
 	public static final float DARK_MOUNTAIN = 0.4F;
 	public static final float DARK_ELSEWHERE = 0.15F;
-	/**
-	 * Fall (blocks) its own moves stay within (a jump down, a drop from the trunk), and its step height (a lying log of radius
-	 * 7 px is 0.94 blocks high).
-	 */
+	/** Fall (blocks) its own moves stay within (a jump down, a drop from the trunk). */
 	public static final double SAFE_FALL = 10;
 	/**
 	 * Fall (blocks) it takes without damage (the attribute): a squirrel of 300 g with its tail spread falls slowly and lands
@@ -99,7 +96,13 @@ public class RedSquirrel extends PolishAnimal<RedSquirrel> {
 	 * FA5-r; the trees of the realistic scale are up to about 35 blocks high).
 	 */
 	public static final double HARMLESS_FALL = 40;
-	public static final double STEP = 1.0;
+	/**
+	 * Step height (blocks): the highest step of the ground the navigation plans a way over (1.125 for every animal of the game);
+	 * a lying log of radius 7 px is 0.94 blocks high. A moss carpet on a step makes it 1.0625 blocks high, but the navigation and
+	 * the walk control look at the block under the carpet, one block up: with a step height of 1 the squirrel could not step onto
+	 * it and did not jump either, so it stood there for minutes (DP-293).
+	 */
+	public static final double STEP = 1.125;
 	/** Speed above which a moving squirrel on the ground hops instead of walking (blocks per tick, horizontal). */
 	private static final double HOP_SPEED = 0.09;
 	/** Ticks between two checks on the ground mode that its hitbox is free ({@link TreeMotion#rescue}). */

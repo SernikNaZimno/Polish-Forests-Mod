@@ -21,6 +21,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -83,12 +84,13 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  *
  * <p><b>Aggression</b> (track HG, step FA-A of the 1.1 plan, docs/07 §2.5; docs/00 I.22 changes C6 of G.3, which had no
  * damage at all): the boar is neutral. A grown boar hit by a player, and up to {@value BoarAggression#DEFENDERS} grown sows
- * of the sounder of a hit animal, attack that player ({@link #provokeSounder}, {@link BoarAttack}): 1-2 strikes of
- * {@value BoarAggression#ATTACK_DAMAGE} damage on Normal (vanilla scales it with the difficulty) with knockback, then the
- * flight as before; a boar at half of its health only flees. A warned player who comes closer than
- * {@value BoarAggression#CHARGE_DISTANCE} blocks to the sow gets one real strike. Never on Peaceful, never with the game
- * rule {@code polishforests:boar_aggression} off (then as in 1.0), never against a creative or spectating player, never
- * against other animals. The target lives in the brain's memory {@code ATTACK_TARGET} (not saved: a loaded boar is calm).
+ * of the sounder of a hit animal, attack that player ({@link #provokeSounder}, {@link BoarAttack}): 1-2 strikes (1 in
+ * defence of a young one) of {@value BoarAggression#ATTACK_DAMAGE} damage on Normal (vanilla scales it with the
+ * difficulty) with knockback, then the flight as before; a boar at half of its health only flees. A warned player who
+ * comes closer than {@value BoarAggression#CHARGE_DISTANCE} blocks to the sow gets one real strike. Never on Peaceful,
+ * never with the game rule {@code polishforests:boar_aggression} off (then as in 1.0), never against a creative or
+ * spectating player, never against other animals. The target lives in the brain's memory {@code ATTACK_TARGET} (not
+ * saved: a loaded boar is calm).
  */
 public class WildBoar extends PolishAnimal<WildBoar> {
 	/** The animations of the model ({@code tools/fauna/animations.py}, {@code boar_animations}). */
@@ -147,7 +149,7 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	 * male, the young (warchlaki) III-VII with up to four per sow. The schedule after report 07 §3.4: crepuscular and
 	 * nocturnal, resting by day in a thicket bed.
 	 */
-	public static final AnimalProfile PROFILE = new AnimalProfile("wild_boar", 0.9F, 0.95F, new Range(3, 8), new Range(3, 8),
+	public static final AnimalProfile PROFILE = new AnimalProfile("wild_boar", 0.9F, 0.9375F, new Range(3, 8), new Range(3, 8),
 			EnumSet.noneOf(SubSeason.class),
 			List.of(new Period(0, 0.30F, 0.40F, 0.30F),          // 6:00 dawn: the last feeding, the way to the bed
 					new Period(2_000, 0.05F, 0.90F, 0.05F),      // 8:00 day: resting in a thicket bed
@@ -553,7 +555,7 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 				break;
 			}
 			if (b.isAlive() && !b.isAngry() && b.mayAttack(level) && b.distanceTo(player) <= BoarAggression.PROVOKE_RADIUS) {
-				b.provoke(player, BoarAggression.plannedStrikes(b.getRandom().nextFloat()), false);
+				b.provoke(player, BoarAggression.plannedStrikes(isBaby(), b.getRandom().nextFloat()), false);
 				started++;
 			}
 		}
@@ -562,7 +564,8 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
 		boolean hurt = super.hurtServer(level, source, damage);
-		if (hurt && isAlive() && source.getEntity() instanceof Player player) {
+		// Not the thorns of his armor: they answer the boar's own strike, the player did nothing (DP-267).
+		if (hurt && isAlive() && !source.is(DamageTypes.THORNS) && source.getEntity() instanceof Player player) {
 			provokeSounder(level, player);
 		}
 		return hurt;
@@ -639,6 +642,11 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	/** The strikes of this boar since it was loaded (the fauna game test). */
 	public int strikesDealt() {
 		return strikesDealt;
+	}
+
+	/** The planned strikes of the attack it makes now, 0 without one (the fauna game test). */
+	public int plannedStrikes() {
+		return plannedStrikes;
 	}
 
 	/** The warning charge ended standing in front of a player ({@link WarnCharge}): the sow remembers him and her place. */
