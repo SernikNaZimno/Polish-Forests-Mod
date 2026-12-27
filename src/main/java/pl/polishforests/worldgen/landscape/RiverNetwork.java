@@ -1169,12 +1169,61 @@ final class RiverNetwork {
 
 	/** K8b1: the channel point of segment {@code s} at t, into {@code out} ({x, z}). */
 	private static void channelPoint(Segment s, double t, double[] out) {
+		lateralPoint(s, t, s.channelOffset(t), out);
+	}
+
+	/** The point {@code off} m beside the curve of segment {@code s} at t, into {@code out} ({x, z}). */
+	private static void lateralPoint(Segment s, double t, double off, double[] out) {
 		double tx = s.dx(t);
 		double tz = s.dz(t);
 		double tl = Math.max(1e-9, Math.sqrt(tx * tx + tz * tz));
-		double off = s.channelOffset(t);
 		out[0] = s.px(t) - tz / tl * off;
 		out[1] = s.pz(t) + tx / tl * off;
+	}
+
+	/** DP-218: the order of the largest rivers. */
+	private static final int LARGE_RIVER = 3;
+	/**
+	 * DP-218: a column of {@link #largeRiverBanks} lies at most this many grid cells of the largest rivers from the point
+	 * asked for: the node lies in the cell of the point, and the segment ends at most 4 cells further ({@link #tileRadius}).
+	 */
+	static final double BANKS_REACH = 6;
+
+	/** DP-218: grid spacing of the nodes of the largest rivers (m). */
+	double largeRiverSpacing() {
+		return spacing[LARGE_RIVER];
+	}
+
+	/**
+	 * DP-218: columns {x, z} on both banks of the large river (the segment of the highest order) that flows out of the node
+	 * in the grid cell of (x, z), where its channel is at least {@code minWidth} m wide: every {@code step} m along the
+	 * valley, at each of the distances {@code fromBank} (m) from the channel. Empty when no river rises or passes there or
+	 * its channel is narrower.
+	 */
+	List<double[]> largeRiverBanks(double x, double z, double minWidth, double step, double... fromBank) {
+		double a = spacing[LARGE_RIVER];
+		Segment s = segment(LARGE_RIVER, (long) Math.floor(x / a), (long) Math.floor(z / a));
+		List<double[]> out = new ArrayList<>();
+		if (s == null || Math.max(s.width0, s.width1) < minWidth) {
+			return out;
+		}
+		int n = (int) Math.ceil(s.len / step);
+		for (int q = 0; q <= n; q++) {
+			double t = (double) q / n;
+			double width = s.widthAt(t);
+			if (width < minWidth) {
+				continue;
+			}
+			double channel = s.channelOffset(t);
+			for (double d : fromBank) {
+				for (int side = -1; side <= 1; side += 2) {
+					double[] p = new double[2];
+					lateralPoint(s, t, channel + side * (0.5 * width + d), p);
+					out.add(p);
+				}
+			}
+		}
+		return out;
 	}
 
 	/** K8b1: whether (x, z) is lagoon water of {@link LandscapeModel#landElevation} (land side of the coast, below 0 m). */
