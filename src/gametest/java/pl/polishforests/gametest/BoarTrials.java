@@ -83,7 +83,11 @@ final class BoarTrials {
 	static final int PROVOKE_TICKS = 300;
 	/** The sounders hit one after another for the planned strikes ({@link #plans}). */
 	static final int PLANS = 8;
-	/** The strip of bad ground in front of the player ({@link #strip}): its width towards the boar and half of its length (blocks). */
+	/**
+	 * The strip of bad ground in front of the player ({@link #strip}): its width towards the boar and half of its length
+	 * (blocks). The boar starts right behind it, so within {@link BoarAggression#RUSH}: a boar that starts farther off walks
+	 * a path around the strip which never comes within that distance, and the trial proves nothing.
+	 */
 	static final int STRIP_WIDE = 2;
 	static final int STRIP_HALF = 3;
 	/** Step FA-A of 1.1: how close (blocks) the warned player steps up to the sow for her real charge. */
@@ -797,8 +801,8 @@ final class BoarTrials {
 	/**
 	 * Bad ground between a boar and the player (DP-265): a strip {@value #STRIP_WIDE} blocks wide and twice
 	 * {@value #STRIP_HALF} + 1 long right in front of him, {@code deep} blocks of {@code bad} instead of the ground. A lone
-	 * male hit from {@value #PROVOKE_FROM} blocks, on the other side of the strip, runs around it and strikes; the middle of
-	 * its body is over the strip for at most two ticks (a turn at full speed), and it never falls in.
+	 * male hit right behind the strip, so near that it runs straight at him over good ground, runs around it and strikes; the
+	 * middle of its body is over the strip for at most two ticks (a turn at full speed), and it never falls in.
 	 */
 	private void strip(TestSingleplayerContext sp, String label, int x, int z, int y, String what, BlockState bad, int deep) {
 		sp.getServer().runOnServer(s -> fillStrip(s.overworld(), x, y, z, bad, deep));
@@ -808,8 +812,8 @@ final class BoarTrials {
 		long strikes0 = BoarAttack.STRIKES.sum();
 		WildBoar male = sp.getServer().computeOnServer(s -> {
 			ServerLevel level = s.overworld();
-			WildBoar b = create(level, x + PROVOKE_FROM, z);
-			b.snapTo(x + PROVOKE_FROM + 0.5, y, z + 0.5, b.getYRot(), 0);
+			WildBoar b = create(level, x + STRIP_WIDE + 1, z);
+			b.snapTo(x + STRIP_WIDE + 1.5, y, z + 0.5, b.getYRot(), 0);
 			b.becomeSolitary();
 			level.addFreshEntity(b);
 			b.hurtServer(level, level.damageSources().playerAttack(level.players().getFirst()), 1.0F);
