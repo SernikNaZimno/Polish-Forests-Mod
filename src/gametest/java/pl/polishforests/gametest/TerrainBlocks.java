@@ -3,6 +3,7 @@ package pl.polishforests.gametest;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +38,14 @@ public final class TerrainBlocks {
 			"upland_fir", "bog_woodland", "floodplain", "montane_spruce", "dwarf_pine", "tatra",
 			// Step DR0 (docs/05-m3-drzewa.md, item 8): the forest groups without an area until then.
 			"dry_pine", "moist_pine", "coastal_pine", "montane_beech", "gray_alder"};
+
+	/** DP-283: the names of a {@code -Psites} list that are neither an area of the determinism test nor one of its W1 windows. */
+	static List<String> unknownAreas(String sites) {
+		List<String> known = new ArrayList<>(List.of(AREA_NAMES));
+		known.addAll(List.of(W1Windows.NAMES));
+		return Arrays.stream(sites.split(",")).filter(name -> !name.isEmpty() && !known.contains(name)).toList();
+	}
+
 	/**
 	 * North-west corners (blocks) of the areas of {@code DeterminismClientGameTest} by index, as described there (step DR0:
 	 * here, so that {@code DeterminismWindowsTest} checks the areas of the forest groups appended by DR0 in a unit test).

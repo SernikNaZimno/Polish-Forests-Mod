@@ -94,6 +94,14 @@ class DeterminismWindowsTest {
 		}
 	}
 
+	/** DP-283: a misspelled name in {@code -Psites} is found, so that a narrow run never compares fewer areas than ordered. */
+	@Test
+	void aSiteThatIsNoAreaIsFound() {
+		assertEquals(List.of(), TerrainBlocks.unknownAreas(""), "no -Psites: every area");
+		assertEquals(List.of(), TerrainBlocks.unknownAreas("oak_hornbeam,river,taiga"), "an area, a name of both sets, a W1 window");
+		assertEquals(List.of("oak_hornbem", "Taiga"), TerrainBlocks.unknownAreas("oak_hornbem,plains,Taiga"));
+	}
+
 	@Test
 	void newAreasHoldTheirForests() {
 		StringBuilder report = new StringBuilder();

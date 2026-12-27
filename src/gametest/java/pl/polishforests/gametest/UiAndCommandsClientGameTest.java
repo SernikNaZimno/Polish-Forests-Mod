@@ -386,7 +386,7 @@ public final class UiAndCommandsClientGameTest implements FabricClientGameTest {
 					problems.add("find anthill on the ground: " + outcome);
 				} else if (key(last).equals("polishforests.command.found_planned")) {
 					planned++;
-					sp.getServer().runCommand(String.format(Locale.ROOT, "tp @a %d.5 %d %d.5", p[0], p[1] + 1, p[2]));
+					sp.getServer().runCommand(String.format(Locale.ROOT, "tp @a %.1f %d %.1f", p[0] + 0.5, p[1] + 1, p[2] + 0.5));
 					context.waitTicks(ANTHILL_SETTLE);
 					from = new Vec3(p[0] + 0.5, p[1] + 1, p[2] + 0.5);
 				} else if (key(last).equals("polishforests.command.found")) {
