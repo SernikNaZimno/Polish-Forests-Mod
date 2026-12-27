@@ -570,9 +570,14 @@ Różnica 0,06 punktu procentowego nie tłumaczy podwojenia licznika. Tłumaczy 
 | Dzik nie biegnie prosto przez rów, wodę ani ogień, a kolce na zbroi gracza nie ściągają kolejnych loch (DP-265 … DP-267, `docs/00` I.54) | zrobione, próby w grze przeszły (27.12) |
 | Dorosły dzik przechodzi pod niskimi liśćmi po omszonej ziemi (DP-294, błąd obecny od 1.0.0) | zrobione, próby w grze przeszły (27.12) |
 | `/polishforests here` podaje młode stadium tylko tam, gdzie nie ma już starych drzew (DP-259) | zrobione, test jednostkowy i gametest `ui` przeszły (27.12) |
-| Wieczór gry CP-M3-1 na rc.2 i pozostałe decyzje użytkownika (z dziewięciu rozstrzygnięta obrona watahy, część decyzji 3) | czeka |
+| `/polishforests find biome willow_scrub` w skali rozgrywki odpowiada od razu i się nie poddaje (DP-218, `docs/00` I.56) | zrobione, testy jednostkowe i gametest `ui` przeszły (27.12) |
+| W świecie „Domyślny + polskie lasy” z 1.0.0 brzeg zwiedzonego obszaru nie zostaje bez drzew (DP-225, `docs/00` I.55) | zrobione, próby w grze przeszły (27.12) |
+| Paczka `1.1.0-rc.3` z tymi poprawkami, na wieczór gry (`docs/00` I.57) | gotowa 27.12 (niżej) |
+| Wieczór gry CP-M3-1 na rc.3 i pozostałe decyzje użytkownika (z dziewięciu rozstrzygnięta obrona watahy, część decyzji 3) | czeka |
 | Ostatnia paczka 1.1.0: `ui` i `old_world` w gotowej paczce (`docs/mapa-testow.md` 12i) | po decyzjach |
 | Zgoda na wydanie (CP-1.1-1) | czeka |
+
+Paczka `1.1.0-rc.3` z kodu `d7820fe1` zastępuje rc.2. Przed nią `runDatagen` bez różnic i pełny `fastTest` (846 testów, 0 porażek). W gotowej paczce przeszły `ui`, `old_world` (trzy światy z 1.0.0, 72 porównania, 0 strat) i tablica próbek pni. Jeśli wieczór gry nie przyniesie zmian w kodzie, ostatnia paczka różni się tylko numerem wersji.
 
 **Jak wyszedł DP-291.** Bloki i zwierzęta zapisanego świata spisu odczytano bez uruchamiania gry, a o każdą wiewiórkę zapytano ten sam kod, którego używa gra. Z 926 wiewiórek, które już chodziły, 19 stało 15–30 bloków nad ziemią na progu pnia, na gałęzi albo na brzegu liści. Dla 663 wiewiórek trzymających się pni policzono, co się stanie po następnym wczytaniu: 364 chwytają pień w locie, 154 wychodzą z liści, 45 spada na ziemię, 6 wraca na pień z wierzchu korony, a 94 (co siódma) staje w powietrzu na dobre. Z poprawką na pień wraca wszystkie 19 i wszystkie 94, a wiewiórki na kłodach i pniakach zostają, gdzie były.
 
