@@ -1,15 +1,20 @@
 package pl.polishforests.block;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import pl.polishforests.entity.squirrel.RedSquirrel;
 import pl.polishforests.entity.squirrel.TreeSpace;
 import pl.polishforests.entity.squirrel.TreeSpace.Trunk;
 
@@ -17,7 +22,7 @@ import pl.polishforests.entity.squirrel.TreeSpace.Trunk;
  * DP-292 (1.1, the control census of rc.2): the cell a red squirrel walks to when it wants to take a trunk is on the ground
  * beside the trunk. The point at the bark of a thin trunk lies in the trunk's own block, and the ground navigation moves a
  * target in a solid block up to the first block that is not solid: the top of the tree. The squirrel then went to the highest
- * place near it, and one that stood on a stump stayed there.
+ * place near it, and one that stood on a stump stayed there. And the steps of the ground on the way there (DP-293).
  */
 class SquirrelFootingTest {
 	private static final int BASE = 64;
@@ -73,6 +78,23 @@ class SquirrelFootingTest {
 			states.remove(new BlockPos(0, BASE + dy, -1));
 		}
 		assertFoot(states, t, Direction.NORTH, Direction.EAST, 0, "a drop");
+	}
+
+	/**
+	 * DP-293: a carpet on a step lies in the place the squirrel goes to. The navigation looks only at the block under that place,
+	 * so it plans the way over the step, and the walk control sees a step of one block. The step height must take the carpet in:
+	 * else the squirrel stands below the step, which is too high to step onto and not high enough for a jump.
+	 */
+	@Test
+	void itStepsOntoABlockWithACarpetOnIt() {
+		double step = RedSquirrel.createAttributes().build().getValue(Attributes.STEP_HEIGHT);
+		for (BlockState on : new BlockState[] {ModBlocks.forestMossCarpet().defaultBlockState(), ModBlocks.sphagnumCarpet().defaultBlockState(),
+				Blocks.MOSS_CARPET.defaultBlockState(), Blocks.PALE_MOSS_CARPET.defaultBlockState(),
+				Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 2)}) {
+			double height = 1 + on.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).max(Direction.Axis.Y);
+			assertTrue(height > 1, on + " has a shape to step onto");
+			assertTrue(step >= height, "step height " + step + ", a block with " + on + " on it is " + height + " blocks high");
+		}
 	}
 
 	private static void assertFoot(Map<BlockPos, BlockState> states, Trunk t, Direction asked, Direction on, int dy, String what) {

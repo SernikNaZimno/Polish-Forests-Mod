@@ -57,6 +57,8 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  * descent on the side of a trunk over a deep pit, no fall into it.
  * <li><b>Trunks on a step of the ground</b> ({@link #step}, DP-290; only with {@code -PfaunaOnly=squirrel_board}): the
  * squirrels under it, who cannot take them, do not try them in turn without end.
+ * <li><b>A hollow with a mossy edge</b> ({@link #hollow}, DP-293; only with {@code -PfaunaOnly=squirrel_board}): the
+ * squirrels in it get out over the moss carpets round it.
  * <li><b>A trunk among stumps</b> ({@link #stumps}, DP-292; only with {@code -PfaunaOnly=squirrel_board}): the squirrels on
  * the stumps come down and take the thin trunk.
  * <li><b>Beside a trunk after a load</b> ({@link #loaded}, DP-291; only with {@code -PfaunaOnly=squirrel_board}): a squirrel
@@ -366,9 +368,9 @@ final class SquirrelTrials {
 	}
 
 	/**
-	 * Step H3 (DP-238): the board, the trunk at a rim, the trunks on a step of the ground (DP-290), the trunk among stumps
-	 * (DP-292) and the squirrels beside a trunk after a load (DP-291) alone, at the mixed pine forest nearest to the place.
-	 * Returns the center of the board.
+	 * Step H3 (DP-238): the board, the trunk at a rim, the trunks on a step of the ground (DP-290), the hollow with a mossy edge
+	 * (DP-293), the trunk among stumps (DP-292) and the squirrels beside a trunk after a load (DP-291) alone, at the mixed pine
+	 * forest nearest to the place. Returns the center of the board.
 	 */
 	int[] boardOnly(TestSingleplayerContext sp, String label, int x, int z) {
 		int[] at = mixedPine(sp, x, z);
@@ -377,6 +379,7 @@ final class SquirrelTrials {
 		board(sp, label, at[0], at[1]);
 		rim(sp, label, at[0], at[1]);
 		step(sp, label, at[0], at[1]);
+		hollow(sp, label, at[0], at[1]);
 		stumps(sp, label, at[0], at[1]);
 		loaded(sp, label, at[0], at[1]);
 		return at;
@@ -545,6 +548,85 @@ final class SquirrelTrials {
 		} else if (tried > most) {
 			census.fail("%s squirrels under a step: they tried the trunks on the step in vain %d times, at most %d expected (DP-290)", label, tried,
 					most);
+		}
+		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
+		SeasonDates.setTimeOfDay(sp, 6_000, label);
+	}
+
+	/** DP-293: the hollow, in the place of {@link #step}: its half width, how far the thin trunk stands from its middle, the trunk's height. */
+	private static final int HOLLOW_HALF = 2;
+	private static final int HOLLOW_TO_TRUNK = 6;
+	private static final int HOLLOW_TRUNK = 16;
+	private static final int HOLLOW_TICKS = 400;
+
+	/**
+	 * DP-293 (1.1, the census after the fix of DP-292): a hollow of the ground one block deep, moss carpets on the ground all
+	 * round it, and four squirrels in it at night, when they want to rest up a tree. Every way to a trunk leads over the edge,
+	 * which is 1/16 block higher than a block there. With a step height of one block they stood below it for minutes; within
+	 * {@value #HOLLOW_TICKS} ticks every squirrel must be out of the hollow or up a trunk.
+	 */
+	void hollow(TestSingleplayerContext sp, String label, int x, int z) {
+		int hx = x + STEP_X;
+		int hz = z + STEP_Z;
+		SeasonDates.setTimeOfDay(sp, 18_000, label);
+		long[] since = sp.getServer().computeOnServer(s -> mark());
+		int[] ground = {0};
+		List<RedSquirrel> squirrels = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			int y0 = BoarTrials.groundY(level, hx, hz - 5);
+			ground[0] = y0;
+			BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+			for (int dx = -4; dx <= 4; dx++) {
+				for (int dz = -5; dz <= 5; dz++) {
+					int out = Math.max(Math.abs(dx), Math.abs(dz)) - HOLLOW_HALF;
+					for (int dy = STEP_HEIGHT + STEP_TRUNK + 3; dy >= 0; dy--) {
+						level.setBlock(p.set(hx + dx, y0 + dy, hz + dz), Blocks.AIR.defaultBlockState(), 2);
+					}
+					level.setBlock(p.set(hx + dx, y0 - 2, hz + dz), (out <= 0 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+					level.setBlock(p.set(hx + dx, y0 - 1, hz + dz), (out <= 0 ? Blocks.AIR : Blocks.GRASS_BLOCK).defaultBlockState(), 2);
+					if (out == 1) {
+						level.setBlock(p.set(hx + dx, y0, hz + dz), ModBlocks.forestMossCarpet().defaultBlockState(), 2);
+					}
+				}
+			}
+			for (int dy = 0; dy < HOLLOW_TRUNK; dy++) {
+				level.setBlock(p.set(hx + HOLLOW_TO_TRUNK, y0 + dy, hz), ModBlocks.trunk(TreeTrunk.OAK).state(4, Direction.DOWN), 2);
+			}
+			List<RedSquirrel> out = new ArrayList<>();
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				RedSquirrel q = ModEntities.redSquirrel().create(level, EntitySpawnReason.COMMAND);
+				q.snapTo(hx + 0.5 + 1.5 * side.getStepX(), y0 - 1, hz + 0.5 + 1.5 * side.getStepZ(), 0, 0);
+				q.finalizeSpawn(level, level.getCurrentDifficultyAt(q.blockPosition()), EntitySpawnReason.COMMAND, null);
+				level.addFreshEntity(q);
+				out.add(q);
+			}
+			return out;
+		});
+		int[] left = new int[squirrels.size()];
+		for (int t = 1; t <= HOLLOW_TICKS; t++) {
+			int now = t;
+			context.waitTicks(1);
+			sp.getServer().runOnServer(s -> {
+				for (int i = 0; i < left.length; i++) {
+					RedSquirrel q = squirrels.get(i);
+					left[i] = left[i] == 0 && (q.inTree() || q.onGround() && q.getY() >= ground[0]) ? now : left[i];
+				}
+			});
+		}
+		List<String> end = sp.getServer().computeOnServer(s -> {
+			List<String> out = new ArrayList<>();
+			for (int i = 0; i < left.length; i++) {
+				RedSquirrel q = squirrels.get(i);
+				out.add(left[i] > 0 ? "out after " + left[i] + " ticks" : String.format(Locale.ROOT, "in the hollow, at %.2f %.2f from its middle, %s",
+						q.getX() - hx - 0.5, q.getZ() - hz - 0.5, q.mind().describe()));
+			}
+			return out;
+		});
+		long all = java.util.Arrays.stream(left).filter(t -> t > 0).count();
+		census.line("%s squirrels in a hollow one block deep with a mossy edge at %d %d %d: %d of %d got out within %d ticks at night: %s; %s", label, hx,
+				ground[0], hz, all, left.length, HOLLOW_TICKS, end, counters(since));
+		if (all < left.length) {
+			census.fail("%s squirrels in a hollow: only %d of %d got out over the mossy edge (DP-293)", label, all, left.length);
 		}
 		sp.getServer().runOnServer(s -> squirrels.forEach(Entity::discard));
 		SeasonDates.setTimeOfDay(sp, 6_000, label);

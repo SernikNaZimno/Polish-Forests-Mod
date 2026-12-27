@@ -885,8 +885,9 @@ final class FaunaCensus {
 
 	/**
 	 * Step H3 of track HG (1.1, DP-238): only the board of step DR2, the trunk at a rim, the trunks on a step of the ground
-	 * (DP-290), the trunk among stumps (DP-292) and the squirrels of a loaded world (DP-291; {@link SquirrelTrials#boardOnly})
-	 * in one gameplay world of the natural mode, the spawners off ({@code -PfaunaOnly=squirrel_board}, under 10 minutes).
+	 * (DP-290), the hollow with a mossy edge (DP-293), the trunk among stumps (DP-292) and the squirrels of a loaded world
+	 * (DP-291; {@link SquirrelTrials#boardOnly}) in one gameplay world of the natural mode, the spawners off
+	 * ({@code -PfaunaOnly=squirrel_board}, under 10 minutes).
 	 */
 	private void squirrelBoardWorld() {
 		ResourceKey<WorldPreset> preset = ResourceKey.create(Registries.WORLD_PRESET, PolishForests.id("poland_gameplay"));
