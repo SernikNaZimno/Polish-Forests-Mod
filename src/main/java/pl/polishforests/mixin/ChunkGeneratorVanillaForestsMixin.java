@@ -54,13 +54,15 @@ abstract class ChunkGeneratorVanillaForestsMixin {
 	}
 
 	/**
-	 * Step DR4R, stage 2: first the chunk's biomes become the site forests ({@code VanillaForestWorld.writeSites}: its
-	 * neighbors all hold their terrain), then the soil blends.
+	 * First the habitats of a chunk saved by an older version are computed again ({@code VanillaForestWorld.renew}, DP-225;
+	 * from the biomes of the source). Step DR4R, stage 2: then the chunk's biomes become the site forests
+	 * ({@code VanillaForestWorld.writeSites}: its neighbors all hold their terrain), then the soil blends.
 	 */
 	@Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
 	private void polishforests$blendSoil(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager,
 			CallbackInfo ci) {
 		if (((ChunkGenerator) (Object) this).getBiomeSource() instanceof VanillaForestsBiomeSource source) {
+			source.world().renew(level, chunk);
 			source.world().writeSites(chunk);
 			source.world().blendSoil(level, chunk);
 		}

@@ -1,6 +1,8 @@
 package pl.polishforests.gametest;
 
+import com.google.gson.JsonElement;
 import com.mojang.datafixers.util.Pair;
+import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,7 +64,9 @@ import pl.polishforests.worldgen.vanilla.W1Soils;
  * it), its top the top of the soil blend where the blend takes the other soil's top ({@link W1Soils#blendTop}, step W1S2:
  * the soil ecotones are written at the end of TERRAIN), reported by soil with the materials written under the top, and the
  * tops of the columns without the profile;</li>
- * <li>world 2 writes no soil profile (the counter {@code SOIL_PROFILES} stays).</li>
+ * <li>world 2 writes no soil profile (the counter {@code SOIL_PROFILES} stays);</li>
+ * <li>the habitats computed again for a chunk of an older version are those of the end of TERRAIN in both worlds
+ * ({@link #sameAgain}, DP-225), and neither of these new worlds computes any again.</li>
  * </ul>
  * World 2 is the world of step DR4R, not vanilla: its soil tops ({@code VanillaForestWorld.soilTops}) replace the vanilla
  * grass block on top of the dry forest columns outside the structure pieces, a site forest by the soil of its host, so a
@@ -137,6 +141,8 @@ final class W1SoilCensus {
 		StringBuilder report = new StringBuilder();
 		Map<String, BlockPos> found = new LinkedHashMap<>();
 		Map<String, Columns> on = new LinkedHashMap<>();
+		int[] again = new int[2];
+		long renewed0 = VanillaForestWorld.RENEWED.sum();
 		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(ui -> select(ui, null)).create()) {
 			sp.getServer().runCommand("gamemode spectator @a");
 			boolean soils = sp.getServer().computeOnServer(s -> world(s.overworld()).modSoils());
@@ -157,7 +163,7 @@ final class W1SoilCensus {
 					continue;
 				}
 				found.put(t.name(), at);
-				on.put(t.name(), sp.getServer().computeOnServer(s -> collect(s.overworld(), at, failures)));
+				on.put(t.name(), sp.getServer().computeOnServer(s -> collect(s.overworld(), at, again, failures)));
 			}
 		}
 		long profiles0 = VanillaForestWorld.SOIL_PROFILES.sum();
@@ -171,7 +177,7 @@ final class W1SoilCensus {
 				failures.add("the switch did not turn the mod soils off");
 			}
 			for (Map.Entry<String, BlockPos> e : found.entrySet()) {
-				off.put(e.getKey(), sp.getServer().computeOnServer(s -> collect(s.overworld(), e.getValue(), failures)));
+				off.put(e.getKey(), sp.getServer().computeOnServer(s -> collect(s.overworld(), e.getValue(), again, failures)));
 			}
 		}
 		long profilesOff = VanillaForestWorld.SOIL_PROFILES.sum() - profiles0;
@@ -189,6 +195,15 @@ final class W1SoilCensus {
 		String summary = String.format(Locale.ROOT, "all areas: dry columns with a habitat code %d, with the mod soil profile %d (%.1f%%)",
 				allEligible, allProfiled, allEligible == 0 ? 0.0 : 100.0 * allProfiled / allEligible);
 		report.append(summary).append('\n');
+		long renewed = VanillaForestWorld.RENEWED.sum() - renewed0;
+		report.append("habitats computed again as for a save of an older version (DP-225): the same in ").append(again[1]).append(" of ")
+				.append(again[0]).append(" chunks; these new worlds computed ").append(renewed).append(" again\n");
+		if (again[0] == 0 || again[1] < again[0]) {
+			failures.add("soils: habitats computed again differ in " + (again[0] - again[1]) + " of " + again[0] + " chunks (DP-225)");
+		}
+		if (renewed != 0) {
+			failures.add("soils: a new world computed the habitats of " + renewed + " chunks again (DP-225)");
+		}
 		if (allProfiled == 0) {
 			failures.add("soils: no column got the mod soil profile");
 		}
@@ -216,8 +231,24 @@ final class W1SoilCensus {
 		return ((VanillaForestsBiomeSource) level.getChunkSource().getGenerator().getBiomeSource()).world();
 	}
 
-	/** The columns of the area around {@code at}, its chunks generated up to the end of TERRAIN. */
-	private static Columns collect(ServerLevel level, BlockPos at, List<String> failures) {
+	/**
+	 * DP-225: whether the habitats of a chunk come out as they were when the world computes them again for a save of an older
+	 * version ({@link VanillaForestWorld#renew}), here from what every version saved: the ground, the water and the structures.
+	 */
+	private static boolean sameAgain(VanillaForestWorld world, ChunkAccess chunk, ChunkHabitats h) {
+		ChunkHabitats old = new ChunkHabitats(new int[256], h.top(), h.water(), 0, 0, h.structures(), ChunkHabitats.NO_CAVES);
+		return written(world.renewed(chunk, old)).equals(written(h));
+	}
+
+	private static JsonElement written(ChunkHabitats h) {
+		return ChunkHabitats.CODEC.encodeStart(JsonOps.INSTANCE, h).getOrThrow();
+	}
+
+	/**
+	 * The columns of the area around {@code at}, its chunks generated up to the end of TERRAIN; adds the chunks and those
+	 * whose habitats come out the same again ({@link #sameAgain}) to {@code again}.
+	 */
+	private static Columns collect(ServerLevel level, BlockPos at, int[] again, List<String> failures) {
 		VanillaForestWorld world = world(level);
 		int ox = (at.getX() >> 4) - CHUNKS / 2;
 		int oz = (at.getZ() >> 4) - CHUNKS / 2;
@@ -234,6 +265,8 @@ final class W1SoilCensus {
 					failures.add("soils: chunk " + (ox + cx) + ", " + (oz + cz) + " has no habitats at the end of TERRAIN");
 					continue;
 				}
+				again[0]++;
+				again[1] += sameAgain(world, chunk, h) ? 1 : 0;
 				int minY = chunk.getMinY();
 				int maxY = chunk.getMaxY();
 				// Step W1S2: the soil blend of the chunk, as the world computes it (no chunk read; null in world 2 and where

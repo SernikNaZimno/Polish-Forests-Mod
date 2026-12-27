@@ -15,10 +15,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -27,6 +30,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -41,22 +45,29 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.storage.RegionFileStorage;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import pl.polishforests.PolishForests;
 import pl.polishforests.client.screen.PolandPresetEditor;
 import pl.polishforests.season.SubSeason;
+import pl.polishforests.worldgen.chunk.ChunkHabitats;
 import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
+import pl.polishforests.worldgen.feature.ModFeatures;
+import pl.polishforests.worldgen.vanilla.VanillaForestsBiomeSource;
 
 /**
  * R-13 (docs/07-wersja-1-1.md §2.3, batch RC2 of 1.1): a world made with an older version opens in this one and loses
@@ -424,6 +435,8 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 			waitForArea(context, sp, center);
 			compare(context, sp, center, old, base, out, id + "_1.json.gz", "first opening", report, failures);
 			commands(context, sp, old, report, failures);
+			String border = sp.getServer().computeOnServer(s -> border(s.overworld(), saved, failures));
+			report.append(border);
 			long profiles = soilProfiles();
 			String chunks = sp.getServer().computeOnServer(s -> newChunks(s.overworld(), center, saved, failures));
 			report.append("  ").append(chunks).append('\n');
@@ -648,6 +661,118 @@ public final class OldWorldClientGameTest implements FabricClientGameTest {
 				+ "ground %d; step of the surface at the border to chunks this version finished: median %d, largest %d (between the other chunks %d and %d); %.1f s",
 				counts, far, withMod, empty, median(steps), steps.stream().mapToInt(i -> i).max().orElse(0), median(inside),
 				inside.stream().mapToInt(i -> i).max().orElse(0), (System.nanoTime() - start) / 1e9);
+	}
+
+	/** The biomes with trees that no forest of the mod replaces: vanilla's trees in 1.0, those of the mod since 1.1. */
+	private static final Set<String> WOODED = Set.of("jungle", "bamboo_jungle", "sparse_jungle", "savanna", "savanna_plateau",
+			"windswept_savanna", "wooded_badlands", "mangrove_swamp", "cherry_grove", "pale_garden", "dappled_forest");
+	/** The statuses of a saved chunk without terrain: this version makes all of it. */
+	private static final Set<String> NO_TERRAIN = Set.of("minecraft:empty", "minecraft:structure_starts",
+			"minecraft:structure_references", "minecraft:biomes");
+	/** The border is judged from so many chunks of the wooded biomes on, there and beyond it. */
+	private static final int BORDER_CHUNKS = 8;
+	/** The chunks beyond the border lie at most so many chunks from one of the border. */
+	private static final int BEYOND = 2;
+
+	/**
+	 * DP-225: the border of the land the older version explored in "Default + Polish Forests". The save holds a ring of chunks
+	 * there with their terrain only; this version decorates them once somebody comes near. Where a wooded biome lies there,
+	 * trees must grow as in the chunks beyond it that this version makes from the start: the share of the chunks with a tree
+	 * is at least half of theirs. (Not every chunk of these biomes holds one: the savannas are open land with lone trees, and
+	 * nothing grows on the bare rock of the badlands.)
+	 */
+	private static String border(ServerLevel level, Map<Long, String> saved, List<String> failures) {
+		if (!(level.getChunkSource().getGenerator().getBiomeSource() instanceof VanillaForestsBiomeSource)) {
+			return "";
+		}
+		Map<String, int[]> ring = new TreeMap<>();
+		Set<Long> near = new TreeSet<>();
+		int waiting = 0;
+		for (long key : saved.keySet().stream().sorted().toList()) {
+			Waiting w = saved.get(key).equals("minecraft:terrain") ? waiting(level, ChunkPos.unpack(key)) : null;
+			if (w == null) {
+				continue;
+			}
+			waiting++;
+			if (!w.wooded()) {
+				continue;
+			}
+			decorate(level, w, ring);
+			for (int dx = -BEYOND; dx <= BEYOND; dx++) {
+				for (int dz = -BEYOND; dz <= BEYOND; dz++) {
+					long k = ChunkPos.pack(w.pos().x() + dx, w.pos().z() + dz);
+					if (NO_TERRAIN.contains(saved.getOrDefault(k, "minecraft:empty"))) {
+						near.add(k);
+					}
+				}
+			}
+		}
+		Map<String, int[]> beyond = new TreeMap<>();
+		for (long key : near) {
+			Waiting w = waiting(level, ChunkPos.unpack(key));
+			if (w != null && w.wooded()) {
+				decorate(level, w, beyond);
+			}
+		}
+		int[] r = sum(ring);
+		int[] b = sum(beyond);
+		if (r[0] >= BORDER_CHUNKS && b[0] >= BORDER_CHUNKS && 2 * r[1] * b[0] < b[1] * r[0]) {
+			failures.add("the border of the old land: only " + r[1] + " of " + r[0] + " chunks of the wooded biomes hold a tree, beyond it "
+					+ b[1] + " of " + b[0]);
+		}
+		return "  border of the old land: " + waiting + " chunks with their terrain only, decorated now; of the wooded biomes "
+				+ describe(ring) + "; new chunks of these biomes beyond it " + describe(beyond) + "\n";
+	}
+
+	/** A chunk that holds its terrain only, with the biome of its middle. */
+	private record Waiting(ChunkPos pos, ChunkHabitats habitats, String biome) {
+		private static final int MIDDLE = ChunkHabitats.index(8, 8);
+
+		boolean wooded() {
+			return WOODED.contains(biome) && !habitats.hasWater(MIDDLE);
+		}
+	}
+
+	/** The chunk with its terrain only, or null when it is decorated already. */
+	private static @Nullable Waiting waiting(ServerLevel level, ChunkPos pos) {
+		ChunkAccess chunk = level.getChunkSource().getChunk(pos.x(), pos.z(), ChunkStatus.TERRAIN, true);
+		ChunkHabitats habitats = chunk.getAttached(ModFeatures.CHUNK_HABITATS);
+		if (chunk.getPersistedStatus().isOrAfter(ChunkStatus.FEATURES) || habitats == null) {
+			return null;
+		}
+		String biome = chunk.getNoiseBiome(QuartPos.fromBlock(pos.getMinBlockX() + 8),
+				QuartPos.fromBlock(habitats.top()[Waiting.MIDDLE]), QuartPos.fromBlock(pos.getMinBlockZ() + 8)).unwrapKey()
+				.map(k -> k.identifier().getPath()).orElse("");
+		return new Waiting(pos, habitats, biome);
+	}
+
+	/** Finishes the chunk and counts it under its biome: {chunks, those with a tree, columns with wood on their ground}. */
+	private static void decorate(ServerLevel level, Waiting w, Map<String, int[]> biomes) {
+		LevelChunk chunk = level.getChunk(w.pos().x(), w.pos().z());
+		int trunks = 0;
+		for (int i = 0; i < 256; i++) {
+			trunks += chunk.getBlockState(new BlockPos(w.pos().getMinBlockX() + (i >> 4), w.habitats().top()[i] + 1,
+					w.pos().getMinBlockZ() + (i & 15))).is(BlockTags.LOGS) ? 1 : 0;
+		}
+		int[] count = biomes.computeIfAbsent(w.biome(), k -> new int[3]);
+		count[0]++;
+		count[1] += trunks > 0 ? 1 : 0;
+		count[2] += trunks;
+	}
+
+	private static int[] sum(Map<String, int[]> biomes) {
+		int[] out = new int[3];
+		biomes.values().forEach(c -> Arrays.setAll(out, i -> out[i] + c[i]));
+		return out;
+	}
+
+	private static String describe(Map<String, int[]> biomes) {
+		if (biomes.isEmpty()) {
+			return "none";
+		}
+		int[] all = sum(biomes);
+		return all[0] + ", with trees " + all[1] + biomes.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()[1] + " of "
+				+ e.getValue()[0] + ", columns with wood " + e.getValue()[2]).collect(Collectors.joining("; ", " (", ")"));
 	}
 
 	private static int median(List<Integer> values) {

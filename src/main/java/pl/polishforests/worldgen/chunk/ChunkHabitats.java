@@ -33,9 +33,19 @@ import pl.polishforests.worldgen.habitat.HabitatBiome;
  *                     sunflower plains, meadows and groves of the world type "Default + Polish Forests" on soil and not too
  *                     steep), one bit per column (4 longs), or {@link #NO_OPEN_TREES}; no other feature of the mod places
  *                     anything on them
+ * @param version      the version of the rules they come from ({@link #VERSION}; 0 in a save of 1.0, which wrote none): the
+ *                     world type "Default + Polish Forests" computes the {@link #outdated} ones of a saved chunk again before
+ *                     its decoration (DP-225, {@code VanillaForestWorld.renew})
  */
 public record ChunkHabitats(int[] codes, short[] top, short[] water, float oceanicity, float mountainInfluence,
-		byte[] structures, long[] caveOpened, long[] blocked, long[] openTrees) {
+		byte[] structures, long[] caveOpened, long[] blocked, long[] openTrees, int version) {
+	/**
+	 * The {@link #version} of the habitats computed now. It goes up when the world type "Default + Polish Forests" gives
+	 * another code or mask to the same terrain (trees for one more biome, another forest of a biome; {@code VanillaForests}),
+	 * so that the chunks saved with their terrain only do not keep the old one. 1: the trees of the mod in every wooded
+	 * biome and the site forests (1.1).
+	 */
+	public static final int VERSION = 1;
 	/** {@link #water} of a column without water. */
 	public static final short NO_WATER = Short.MIN_VALUE;
 	/** {@link #structures} of a chunk without structure pieces nearby: every distance is the cap 15. */
@@ -72,7 +82,9 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 					.optionalFieldOf("blocked", NONE_BLOCKED).forGetter(ChunkHabitats::blocked),
 			// Since step DR4-lite; missing in attachments saved before it (no open land with trees).
 			Codec.LONG_STREAM.xmap(st -> openTreesBits(st.toArray()), java.util.Arrays::stream)
-					.optionalFieldOf("open_trees", NO_OPEN_TREES).forGetter(ChunkHabitats::openTrees)
+					.optionalFieldOf("open_trees", NO_OPEN_TREES).forGetter(ChunkHabitats::openTrees),
+			// Since 1.1 (DP-225); missing in attachments saved before it.
+			Codec.INT.optionalFieldOf("version", 0).forGetter(ChunkHabitats::version)
 	).apply(i, ChunkHabitats::unpack));
 
 	private static long[] opened(long[] values) {
@@ -110,7 +122,7 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 	public static final java.util.concurrent.atomic.LongAdder LOADED = new java.util.concurrent.atomic.LongAdder();
 
 	private static ChunkHabitats unpack(int[] codes, int[] levels, float oceanicity, float mountainInfluence, byte[] structures,
-			long[] caveOpened, long[] blocked, long[] openTrees) {
+			long[] caveOpened, long[] blocked, long[] openTrees, int version) {
 		LOADED.increment();
 		short[] top = new short[256];
 		short[] water = new short[256];
@@ -118,7 +130,7 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 			top[k] = (short) (levels[k] >> 16);
 			water[k] = (short) levels[k];
 		}
-		return new ChunkHabitats(codes, top, water, oceanicity, mountainInfluence, structures, caveOpened, blocked, openTrees);
+		return new ChunkHabitats(codes, top, water, oceanicity, mountainInfluence, structures, caveOpened, blocked, openTrees, version);
 	}
 
 	public ChunkHabitats {
@@ -126,6 +138,12 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 				|| caveOpened.length != 4 || blocked.length != 4 || openTrees.length != 4) {
 			throw new IllegalArgumentException("ChunkHabitats needs 256 columns");
 		}
+	}
+
+	/** Habitats computed now, by the rules of this version. */
+	public ChunkHabitats(int[] codes, short[] top, short[] water, float oceanicity, float mountainInfluence, byte[] structures,
+			long[] caveOpened, long[] blocked, long[] openTrees) {
+		this(codes, top, water, oceanicity, mountainInfluence, structures, caveOpened, blocked, openTrees, VERSION);
 	}
 
 	/** Habitats without open land with trees (before step DR4-lite, and every chunk of a "Poland" world). */
@@ -199,6 +217,11 @@ public record ChunkHabitats(int[] codes, short[] top, short[] water, float ocean
 			}
 		}
 		return false;
+	}
+
+	/** Whether an older version of the mod computed them (DP-225, {@link #version}). */
+	public boolean outdated() {
+		return version < VERSION;
 	}
 
 	/** Whether the column is covered by water (the water surface is above the top ground block). */

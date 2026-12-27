@@ -201,6 +201,10 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 				}
 			}
 		}
+		if (!ONLY.equals(java.util.Set.of(""))) {
+			PolishForests.LOG.info("[determinism] areas taken: {}", java.util.stream.IntStream.range(0, names.length).filter(b -> !out[b])
+					.mapToObj(b -> names[b]).toList());
+		}
 		return out;
 	}
 
@@ -262,6 +266,11 @@ public final class DeterminismClientGameTest implements FabricClientGameTest {
 		String mode = System.getProperty("polishforests.gametest", "all");
 		if (!mode.equals("determinism") && !mode.equals("all")) {
 			return;
+		}
+		List<String> unknown = TerrainBlocks.unknownAreas(System.getProperty("polishforests.sites", ""));
+		if (!unknown.isEmpty()) {
+			throw new AssertionError("-Psites: the determinism test has no area " + unknown + " (areas "
+					+ String.join(", ", TerrainBlocks.AREA_NAMES) + "; W1 windows " + String.join(", ", W1Windows.NAMES) + ")");
 		}
 		String scales = System.getProperty("polishforests.scales", "");
 		boolean optimization = FabricLoader.getInstance().getAllMods().stream()

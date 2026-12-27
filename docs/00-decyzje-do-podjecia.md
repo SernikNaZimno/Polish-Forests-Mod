@@ -2089,7 +2089,7 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **DR4R-k:** `/locate biome` nie znajduje lasów siedliskowych; służy do tego `/polishforests find biome` (18 lasów).
 - **DR4R-l:** podmiana biomu nieleśnego lasem siedliskowym usuwa jego stworzenia i rudy (kozice, szmaragdy i zainfekowany kamień na płatach kosodrzewiny, lamy na wzgórzach z jedliną, konie i osły na płatach borów); złagodzenie: kosodrzewina tylko na płatach. Pytania do CP-M3-1: kozice dla kosodrzewiny, lamy dla jedliny, mniejszy udział jedliny na wzgórzach.
 - **DR4R-m (odstępstwo od „Ukończony, gdy”):** KD-1 lasów siedliskowych tylko raportowane (próg DP-125 zawieszony; N1 łęgów i kosodrzewiny niemierzalne na głębokich kolumnach); propozycja osobnej miary — DP-228.
-- **DR4R-n:** stary świat W1: proto-chunki zapisane między TERRAIN a FEATURES dają jeden chunk szwu na dawnej granicy zwiedzonego obszaru (uwaga dla graczy aktualizujących świat).
+- **DR4R-n:** stary świat W1: proto-chunki zapisane między TERRAIN a FEATURES dają jeden chunk szwu na dawnej granicy zwiedzonego obszaru (uwaga dla graczy aktualizujących świat). Od I.55 te chunki dostają lasy obecnej wersji; szew w drzewostanie leży za to na granicy z chunkami, które stara wersja skończyła.
 - **DR4R-o:** 5 okien W1 (`river`, `snowy_slopes`, `jungle`, `taiga`, `windswept_forest`) bez referencji 1.0 — porównanie z 1.0 tylko dla 4 starych okien; referencja dla wszystkich — DP-229.
 
 ### I.24 Drobne wybory kroku DR2 (tor DR, partia Q2, 2026-12-09; termin CP-M3-1)
@@ -2466,7 +2466,7 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **SQ-b (wiewiórka po wczytaniu świata):** nie zapisujemy w świecie, że trzyma się pnia. Zamiast tego wiewiórka, która stoi wysoko na drewnie albo na brzegu liści i nie ma pod sobą ziemi w 2 blokach, chwyta pień obok. Format zapisu zostaje bez zmian, a poprawka działa także wtedy, gdy wiewiórka znajdzie się tam inaczej, np. zepchnięta.
 - **SQ-c (dokąd biegnie):** do komórki na ziemi obok pnia, od swojej strony. Gdy stoi tam drugi pień, krzew, skarpa wyższa niż 2 bloki albo jest uskok, wybiera następną stronę. Wiewiórka zamknięta w gęstym krzewie może w nim siedzieć długo (w spisie jedna ponad 10 minut), bo zwierzęta moda z zasady nie chodzą po liściach. Zostawiamy to: w świecie spisu siedziała tak na końcu 1 z 1203 wiewiórek.
 - **SQ-d (próg z mchem):** wiewiórka wchodzi na stopnie do 1,125 bloku zamiast 1. To granica, do której gra planuje drogę każdemu zwierzęciu, więc wejdzie wszędzie tam, gdzie droga prowadzi. Podskok zostawiamy wyłączony: krok wygląda spokojniej i nie wrzuca jej na liście.
-- **SQ-e (kiedy):** wszystkie cztery poprawki wchodzą do 1.1.0. Paczka na wieczór gry zostaje rc.2; lista CP-M3-1 wymienia te zachowania jako znane, już poprawione błędy.
+- **SQ-e (kiedy):** wszystkie cztery poprawki wchodzą do 1.1.0. Paczka na wieczór gry zostaje rc.2; lista CP-M3-1 wymienia te zachowania jako znane, już poprawione błędy. **Zmienione tego samego dnia:** wieczór dostaje rc.3 (I.57).
 
 ### I.54 Drobne wybory przy poprawkach dzików po rc.2 (DP-265, DP-266, DP-267, DP-294; 2026-12-27; termin CP-M3-1)
 
@@ -2477,3 +2477,28 @@ Prośba: „mięso z dzika, sarny i wiewiórki; umiarkowaną agresywność dzik�
 - **FAA-15 (prowokacja, której dzik nie może wykonać):** gdy reguła gry albo odległość przerwie atak, zanim się zacznie, liczy się on jak zakończony: dzik ucieka i przez 30 sekund nie atakuje.
 - **FAA-16 (wysokość dzika, DP-294):** pudło dorosłego dzika ma 15 px (0,9375 bloku) zamiast 0,95 bloku, żeby mieściło się pod liśćmi wiszącymi blok nad ziemią także na dywaniku mchu. Model i zasięg ciosu się nie zmieniają: gracza stojącego blok wyżej dzik nadal sięga, a stojącego półtora bloku wyżej nie. Odrzucone: własne liczenie wolnego miejsca w planowaniu drogi, bo wtedy dzik omijałby niski podrost, przez który dziś przechodzi.
 - **Teksty wydania:** z „Known issues” znika też zdanie, że dzik może nie trafić gracza stojącego blok wyżej. Zasięg poprawił już krok H2 (DP-269), ale teksty powstały tego samego dnia chwilę wcześniej.
+
+### I.55 Drobne wybory przy brzegu starych światów „Domyślny + polskie lasy” (DP-225; 2026-12-27; termin CP-M3-1)
+
+Źródło: przegląd otwartych wpisów `docs/04` w czasie czekania na wieczór gry. Zapis trzyma wokół zwiedzonego obszaru pas szeroki na jeden chunk z samym terenem, bez drzew. 1.0.0 zapisało w nim, że na sawannie, w dżungli i na zalesionych badlandach drzewa sadzi wanilia. 1.1 tych drzew już nie sadzi, więc po aktualizacji pas zostałby tam goły.
+
+- **BS-a (numer wersji w zapisie):** siedliska chunka niosą numer wersji zasad. Od nowa liczą się tylko starsze (1.0.0 nie zapisywało żadnego numeru). Odrzucone: liczenie od nowa przy każdym wczytaniu. Dekoracja sąsiada mogła już zmienić grunt takiego chunka (glina przy wodzie, korzenie), więc las zależałby od tego, czy świat po drodze zapisano.
+- **BS-b (co się liczy):** kody lasów i maski drzew. Teren, woda i odległości od struktur zostają z zapisu, a gleby nie kładziemy drugi raz.
+- **BS-c (sąsiedzi):** razem z chunkiem odświeżają się jego sąsiedzi bez dekoracji, bo drzewa przy granicy patrzą na oba. Sąsiad z gotową dekoracją zostaje przy swoim zapisie.
+- **BS-d (na przyszłość):** test `VanillaForestsTest` zna odcisk tabeli „biom → las”. Kto ją zmieni, dostaje porażkę z przypomnieniem o podniesieniu numeru wersji.
+- **BS-e (miara w teście):** drzewa w pasie porównujemy z nowym terenem najwyżej 2 chunki dalej, a nie ze stałym progiem. Pierwszy próg, „drzewo w połowie chunków”, odrzucił dobry świat (11 z 23): w badlandach 12 z 27 chunków pasa to goła terakota, a na sawannie rośnie jedno drzewo na kilka chunków.
+
+### I.56 Drobne wybory przy wyszukiwaniu wiklin (DP-218; 2026-12-27; termin CP-M3-1)
+
+Źródło: przegląd otwartych wpisów `docs/04` w czasie czekania na wieczór gry. `/polishforests find biome willow_scrub` w skali rozgrywki szukało 19 sekund od środka świata testowego, a z wielu innych miejsc poddawało się po minucie. Tak samo w 1.0.0.
+
+- **FR-a (po rzekach zamiast po siatce):** w tej skali biom wiklin mieści się tylko nad korytem szerokim na co najmniej 12 m. Takie koryta mają krótkie odcinki największych rzek, dziesiątki kilometrów od siebie. Komenda idzie teraz brzegami tych rzek, co 8 m i w trzech odległościach od wody, i odpowiada w pół sekundy. Miejsca są tak samo blisko jak te z siatki.
+- **FR-b (skala 1:1 bez zmian):** tam wikliny leżą kilka kilometrów od każdego miejsca i siatka znajduje je w 0,1–4 s.
+- **FR-c (pozostałe cele bez zmian):** od środka świata testowego żaden inny biom ani strefa nie szuka dłużej niż 2 s w skali rozgrywki i 12 s w skali 1:1, przy limicie 60 s. Z miejsc odległych bywa wolniej, ale każdy cel się znajduje: do 34 s w skali rozgrywki (strefa `riverside_willows`, DP-295) i do 48 s w skali 1:1, gdy góry leżą ponad 350 km dalej.
+
+### I.57 Drobny wybór: na wieczór gry paczka rc.3 (2026-12-27; termin CP-M3-1)
+
+Źródło: I.53 SQ-e zostawiało na wieczór rc.2. Od tamtej paczki do `main` weszły poprawki z I.52 … I.56, a wieczór gry jeszcze się nie odbył.
+
+- **RCP-a (rc.3 zamiast rc.2):** wieczór gry idzie na `1.1.0-rc.3`, zbudowanej z `d7820fe1`. Sprawdza wtedy ten kod, który ma zostać wydaniem. Jeśli wieczór nie przyniesie poprawek, ostatnia paczka różni się od rc.3 tylko numerem wersji.
+- **RCP-b (kto zaczął na rc.2):** może na niej zostać. Lasy, gleby i pnie są te same, a lista CP-M3-1 zaczyna się od różnic między paczkami. Świat założony w rc.2 otwiera się w rc.3.
