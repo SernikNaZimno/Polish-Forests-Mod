@@ -81,7 +81,7 @@ API = "https://api.modrinth.com/v2"
 
 
 def get_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "polishforests-mrpack-builder/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "mrpack-builder/1.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
