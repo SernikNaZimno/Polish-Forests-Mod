@@ -154,7 +154,7 @@ class BoarAggressionTest {
 		Field f = Mob.class.getDeclaredField("DEFAULT_ATTACK_REACH");
 		f.setAccessible(true);
 		assertEquals(f.getDouble(null), BoarAggression.REACH, 1e-12);
-		AABB boar = box(0, 64, 0, 0.9, 0.95);
+		AABB boar = box(0, 64, 0, WildBoar.PROFILE.width(), WildBoar.PROFILE.height());
 		// Beside the boar, at its height: in reach up to its box plus the reach plus half of the player's width.
 		double edge = 0.45 + BoarAggression.REACH + 0.3;
 		assertTrue(BoarAggression.inReach(boar, box(edge - 0.05, 64, 0, 0.6, 1.8)));
@@ -168,6 +168,6 @@ class BoarAggressionTest {
 		assertFalse(BoarAggression.inReach(boar, box(1.2, 66, 0, 0.6, 1.8)));
 		// A player one block lower is reached as by vanilla.
 		assertTrue(BoarAggression.inReach(boar, box(1.2, 63, 0, 0.6, 1.8)));
-		assertTrue(BoarAggression.REACH_UP < 0.6, "less than a block and a slab above the boar's 0.95");
+		assertTrue(WildBoar.PROFILE.height() + BoarAggression.REACH_UP < 1.5, "less than a block and a slab above its feet");
 	}
 }

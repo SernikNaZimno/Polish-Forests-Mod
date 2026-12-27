@@ -93,9 +93,10 @@ public final class ModEntities {
 		roeDeer = type("roe_deer", EntityType.Builder.of(RoeDeer::new, MobCategory.CREATURE).sized(0.7F, 1.1F).eyeHeight(1.0F)
 				.clientTrackingRange(10));
 		roeDeerSpawnEgg = spawnEgg("roe_deer_spawn_egg", roeDeer);
-		// Step FA3: the wild boar, 0.9 x 0.95 blocks (the young at vanilla's baby scale), creature category; step FA-M: the
-		// loot table polishforests:entities/wild_boar (boar meat).
-		wildBoar = type("wild_boar", EntityType.Builder.of(WildBoar::new, MobCategory.CREATURE).sized(0.9F, 0.95F).eyeHeight(0.7F)
+		// Step FA3: the wild boar, 0.9 x 0.9375 blocks (the young at vanilla's baby scale), creature category; step FA-M: the
+		// loot table polishforests:entities/wild_boar (boar meat). DP-294: 15 px, so that it goes under leaves one block above
+		// the ground also over a moss carpet of 1 px (0.95 before).
+		wildBoar = type("wild_boar", EntityType.Builder.of(WildBoar::new, MobCategory.CREATURE).sized(0.9F, 0.9375F).eyeHeight(0.7F)
 				.clientTrackingRange(10));
 		wildBoarSpawnEgg = spawnEgg("wild_boar_spawn_egg", wildBoar);
 		// Step FA5: the red squirrel, 0.4 x 0.45 blocks, ambient category (outside vanilla's counts like the others, its own

@@ -63,7 +63,7 @@ public final class BoarAggression {
 	public static final double REACH = Math.sqrt(2.04F) - 0.6F;
 	/**
 	 * Step H2 of track HG (1.1, DP-269): how far above the top of its box a boar reaches. Vanilla grows the box of a mob only
-	 * to the sides, so a mob of player height reaches a player standing one block higher, but the boar (0.95 high) does
+	 * to the sides, so a mob of player height reaches a player standing one block higher, but the boar (15 px high) does
 	 * not: its real charge at a player on a step of one block ended with no strike. With this a boar reaches a player
 	 * whose feet are less than 1.5 blocks above its own (a step of one block), never one on a block and a slab or higher.
 	 */

@@ -149,7 +149,7 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	 * male, the young (warchlaki) III-VII with up to four per sow. The schedule after report 07 §3.4: crepuscular and
 	 * nocturnal, resting by day in a thicket bed.
 	 */
-	public static final AnimalProfile PROFILE = new AnimalProfile("wild_boar", 0.9F, 0.95F, new Range(3, 8), new Range(3, 8),
+	public static final AnimalProfile PROFILE = new AnimalProfile("wild_boar", 0.9F, 0.9375F, new Range(3, 8), new Range(3, 8),
 			EnumSet.noneOf(SubSeason.class),
 			List.of(new Period(0, 0.30F, 0.40F, 0.30F),          // 6:00 dawn: the last feeding, the way to the bed
 					new Period(2_000, 0.05F, 0.90F, 0.05F),      // 8:00 day: resting in a thicket bed

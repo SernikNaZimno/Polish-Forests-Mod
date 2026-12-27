@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import pl.polishforests.block.ModBlocks;
 import pl.polishforests.entity.ModEntities;
 import pl.polishforests.entity.base.PolishAnimal;
 
@@ -56,7 +57,8 @@ import pl.polishforests.season.SubSeason;
  * (3) a young one of a sounder hit: a grown sow defends it (1 to {@value BoarAggression#DEFENDERS} attacks of one strike
  * each, a loss of health, then the flight), and the strikes planned in the tick of the hit ({@link #plans}, none for a sow
  * hurt by the player's thorns); a provocation that cannot start is dropped for good ({@link #dropped}); a lone male runs
- * around a trench and a strip of magma in front of the player ({@link #strip}); (4) the lone male on Peaceful and (5) with
+ * around a trench and a strip of magma in front of the player ({@link #strip}) and goes under leaves one block above mossy
+ * ground ({@link #lowLeaves}); (4) the lone male on Peaceful and (5) with
  * {@code polishforests:boar_aggression} off: no attack, no strike, no loss; (6) a warned player who then steps up to
  * {@value #CHARGE_STEP} blocks of the sow: no loss during the warning, then exactly one real charge with one strike of
  * hers, a loss of health, then the flight.
@@ -90,6 +92,10 @@ final class BoarTrials {
 	 */
 	static final int STRIP_WIDE = 2;
 	static final int STRIP_HALF = 3;
+	/** The wall of leaves in front of the player ({@link #lowLeaves}): its nearest column, its thickness and half of its length (blocks). */
+	static final int WALL_FROM = 5;
+	static final int WALL_THICK = 2;
+	static final int WALL_HALF = 8;
 	/** Step FA-A of 1.1: how close (blocks) the warned player steps up to the sow for her real charge. */
 	static final double CHARGE_STEP = 1.5;
 	/**
@@ -515,6 +521,7 @@ final class BoarTrials {
 		dropped(sp, label, x, z, side);
 		strip(sp, label, x, z, plotY, "a trench", Blocks.AIR.defaultBlockState(), 3);
 		strip(sp, label, x, z, plotY, "magma", Blocks.MAGMA_BLOCK.defaultBlockState(), 1);
+		lowLeaves(sp, label, x, z, plotY);
 		// (4) Peaceful, (5) the game rule off: no attack at all.
 		sp.getServer().runCommand("difficulty peaceful");
 		provoked(sp, label, x, z, side, "lone male, Peaceful", false, false);
@@ -810,15 +817,7 @@ final class BoarTrials {
 		context.waitTicks(20);
 		survival(sp);
 		long strikes0 = BoarAttack.STRIKES.sum();
-		WildBoar male = sp.getServer().computeOnServer(s -> {
-			ServerLevel level = s.overworld();
-			WildBoar b = create(level, x + STRIP_WIDE + 1, z);
-			b.snapTo(x + STRIP_WIDE + 1.5, y, z + 0.5, b.getYRot(), 0);
-			b.becomeSolitary();
-			level.addFreshEntity(b);
-			b.hurtServer(level, level.damageSources().playerAttack(level.players().getFirst()), 1.0F);
-			return b;
-		});
+		WildBoar male = hitMale(sp, x + STRIP_WIDE + 1, y, z);
 		int over = 0;
 		double lowest = 0;
 		boolean angry = true;
@@ -846,6 +845,78 @@ final class BoarTrials {
 		if (strikes < 1 || over > 2 || lowest < -0.6) {
 			census.fail("%s wild boar and %s in front of the player: strikes %d (at least 1), over the strip in %d ticks (at most 2, DP-265),"
 					+ " lowest %.1f (never in it); %s", label, what, strikes, over, lowest, note);
+		}
+	}
+
+	/** A lone male in the middle of the column, hit by the player in the same tick. */
+	private static WildBoar hitMale(TestSingleplayerContext sp, int x, int y, int z) {
+		return sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			WildBoar b = create(level, x, z);
+			b.snapTo(x + 0.5, y, z + 0.5, b.getYRot(), 0);
+			b.becomeSolitary();
+			level.addFreshEntity(b);
+			b.hurtServer(level, level.damageSources().playerAttack(level.players().getFirst()), 1.0F);
+			return b;
+		});
+	}
+
+	/**
+	 * Low leaves between a boar and the player (DP-294): a wall of leaves one block above the ground, {@value #WALL_THICK}
+	 * blocks thick and twice {@value #WALL_HALF} + 1 long, over ground with moss carpets. One free block is enough for the
+	 * navigation, so the way of a lone male hit behind the wall leads under it: it must come out on the player's side and
+	 * strike. 0.95 blocks high, the boar stood before the carpets (a gap of 15/16 block) until its attack was over.
+	 */
+	private void lowLeaves(TestSingleplayerContext sp, String label, int x, int z, int y) {
+		sp.getServer().runOnServer(s -> leafWall(s.overworld(), x, y, z, true));
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.1f %d %.1f", x + 0.5, y, z + 0.5));
+		context.waitTicks(20);
+		survival(sp);
+		long strikes0 = BoarAttack.STRIKES.sum();
+		WildBoar male = hitMale(sp, x + WALL_FROM + WALL_THICK + 1, y, z);
+		int under = 0;
+		double nearest = Double.MAX_VALUE;
+		boolean angry = true;
+		int ticks = 0;
+		for (; ticks < PROVOKE_TICKS && angry; ticks++) {
+			context.waitTicks(1);
+			double[] st = sp.getServer().computeOnServer(s -> {
+				int dx = male.getBlockX() - x;
+				boolean in = dx >= WALL_FROM && dx < WALL_FROM + WALL_THICK && Math.abs(male.getBlockZ() - z) <= WALL_HALF;
+				return new double[] {in ? 1 : 0, male.getX() - x - 0.5, male.isAngry() ? 1 : 0};
+			});
+			under += (int) st[0];
+			nearest = Math.min(nearest, st[1]);
+			angry = st[2] > 0;
+		}
+		long strikes = BoarAttack.STRIKES.sum() - strikes0;
+		String note = sp.getServer().computeOnServer(s -> {
+			String n = male.attackNote();
+			male.discard();
+			leafWall(s.overworld(), x, y, z, false);
+			return n;
+		});
+		census.line("%s wild boar and low leaves in front of the player: strikes %d, under the leaves in %d ticks, nearest to the player's"
+				+ " column %.1f blocks (the wall from %d to %d), the attack over after %d ticks; %s", label, strikes, under, nearest, WALL_FROM,
+				WALL_FROM + WALL_THICK, ticks, note);
+		if (strikes < 1 || under == 0) {
+			census.fail("%s wild boar and low leaves in front of the player: strikes %d (at least 1), under the leaves in %d ticks (at least 1,"
+					+ " DP-294), nearest %.1f blocks; %s", label, strikes, under, nearest, note);
+		}
+	}
+
+	/** The wall of {@link #lowLeaves}: carpets on the ground and two layers of leaves over them, or air again. */
+	private static void leafWall(ServerLevel level, int x, int y, int z, boolean stands) {
+		BlockState air = Blocks.AIR.defaultBlockState();
+		BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int dx = WALL_FROM; dx < WALL_FROM + WALL_THICK; dx++) {
+			for (int dz = -WALL_HALF; dz <= WALL_HALF; dz++) {
+				for (int up = 2; up >= 0; up--) {
+					BlockState part = up > 0 ? leaves : ModBlocks.forestMossCarpet().defaultBlockState();
+					level.setBlock(p.set(x + dx, y + up, z + dz), stands ? part : air, 2);
+				}
+			}
 		}
 	}
 
