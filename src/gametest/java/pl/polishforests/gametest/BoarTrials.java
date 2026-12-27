@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import pl.polishforests.entity.ModEntities;
 import pl.polishforests.entity.base.PolishAnimal;
 
@@ -53,10 +54,12 @@ import pl.polishforests.season.SubSeason;
  * survival player without regeneration and fall damage; (1) the warning above (no loss of health); (2) a lone male
  * {@value #PROVOKE_FROM} blocks away hit by the player: at least one attack, 1-2 strikes, a loss of health, then the flight;
  * (3) a young one of a sounder hit: a grown sow defends it (1 to {@value BoarAggression#DEFENDERS} attacks of one strike
- * each, a loss of health, then the flight), and the strikes planned in the tick of the hit ({@link #plans}); (4) the lone
- * male on Peaceful and (5) with {@code polishforests:boar_aggression} off: no attack, no strike, no loss; (6) a warned
- * player who then steps up to {@value #CHARGE_STEP} blocks of the sow: no loss during the warning, then exactly one real
- * charge with one strike of hers, a loss of health, then the flight.
+ * each, a loss of health, then the flight), and the strikes planned in the tick of the hit ({@link #plans}, none for a sow
+ * hurt by the player's thorns); a provocation that cannot start is dropped for good ({@link #dropped}); a lone male runs
+ * around a trench and a strip of magma in front of the player ({@link #strip}); (4) the lone male on Peaceful and (5) with
+ * {@code polishforests:boar_aggression} off: no attack, no strike, no loss; (6) a warned player who then steps up to
+ * {@value #CHARGE_STEP} blocks of the sow: no loss during the warning, then exactly one real charge with one strike of
+ * hers, a loss of health, then the flight.
  * </ol>
  */
 final class BoarTrials {
@@ -80,6 +83,9 @@ final class BoarTrials {
 	static final int PROVOKE_TICKS = 300;
 	/** The sounders hit one after another for the planned strikes ({@link #plans}). */
 	static final int PLANS = 8;
+	/** The strip of bad ground in front of the player ({@link #strip}): its width towards the boar and half of its length (blocks). */
+	static final int STRIP_WIDE = 2;
+	static final int STRIP_HALF = 3;
 	/** Step FA-A of 1.1: how close (blocks) the warned player steps up to the sow for her real charge. */
 	static final double CHARGE_STEP = 1.5;
 	/**
@@ -502,6 +508,9 @@ final class BoarTrials {
 		provoked(sp, label, x, z, side, "lone male, Normal", false, true);
 		provoked(sp, label, x, z, side, "young of a sounder, Normal", true, true);
 		plans(sp, label, x, z, side);
+		dropped(sp, label, x, z, side);
+		strip(sp, label, x, z, plotY, "a trench", Blocks.AIR.defaultBlockState(), 3);
+		strip(sp, label, x, z, plotY, "magma", Blocks.MAGMA_BLOCK.defaultBlockState(), 1);
 		// (4) Peaceful, (5) the game rule off: no attack at all.
 		sp.getServer().runCommand("difficulty peaceful");
 		provoked(sp, label, x, z, side, "lone male, Peaceful", false, false);
@@ -697,7 +706,8 @@ final class BoarTrials {
 	/**
 	 * The strikes the boars plan, read in the tick of the hit (docs/00 I.52, DP-264): {@value #PLANS} sounders of two sows and
 	 * two young, one after another at the same place, a young one of each hit by the player: both sows defend it, each with
-	 * one strike. Then {@value #PLANS} more with a grown sow hit: 1 or 2 strikes each, and both occur.
+	 * one strike. Then {@value #PLANS} more with a grown sow hit: 1 or 2 strikes each, and both occur. Then {@value #PLANS}
+	 * more with a grown sow hurt by the thorns of the player's armor, as after her own strike: nobody attacks (DP-267).
 	 */
 	private void plans(TestSingleplayerContext sp, String label, int x, int z, int[] side) {
 		FaunaCensus.teleport(sp, x, z);
@@ -707,21 +717,29 @@ final class BoarTrials {
 			ServerLevel level = s.overworld();
 			ServerPlayer p = level.players().getFirst();
 			int[] at = walkableFrom(level, p.position(), side, PROVOKE_FROM);
-			List<List<Integer>> out = List.of(new ArrayList<>(), new ArrayList<>());
-			for (int i = 0; i < 2 * PLANS; i++) {
+			List<List<Integer>> out = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+			for (int i = 0; i < 3 * PLANS; i++) {
 				List<WildBoar> sounder = smallSounder(level, create(level, at[0], at[1]), at[0], at[1]);
-				boolean young = i < PLANS;
-				WildBoar hit = young ? sounder.getFirst() : sounder.getLast();
-				hit.hurtServer(level, level.damageSources().playerAttack(p), 1.0F);
-				sounder.stream().filter(WildBoar::isAngry).forEach(b -> out.get(young ? 0 : 1).add(b.plannedStrikes()));
+				List<Integer> plans = out.get(i / PLANS);
+				WildBoar hit = i < PLANS ? sounder.getFirst() : sounder.getLast();
+				if (!hit.hurtServer(level, i < 2 * PLANS ? level.damageSources().playerAttack(p) : level.damageSources().thorns(p), 1.0F)) {
+					plans.add(-1);
+				}
+				sounder.stream().filter(WildBoar::isAngry).forEach(b -> plans.add(b.plannedStrikes()));
 				sounder.forEach(Entity::discard);
 			}
 			return out;
 		});
 		List<Integer> ofYoung = planned.get(0);
 		List<Integer> ofGrown = planned.get(1);
+		List<Integer> ofThorns = planned.get(2);
 		census.line("%s wild boar planned strikes: a young one of %d sounders hit: %d attack, strikes planned %s; a grown sow of %d hit: %d"
-				+ " attack, strikes planned %s", label, PLANS, ofYoung.size(), ofYoung, PLANS, ofGrown.size(), ofGrown);
+				+ " attack, strikes planned %s; a grown sow of %d hurt by thorns: %d attack", label, PLANS, ofYoung.size(), ofYoung, PLANS,
+				ofGrown.size(), ofGrown, PLANS, ofThorns.size());
+		if (!ofThorns.isEmpty()) {
+			census.fail("%s wild boar planned strikes for a sow hurt by the player's thorns: %d attack (none, DP-267), strikes %s", label,
+					ofThorns.size(), ofThorns);
+		}
 		if (ofYoung.size() != 2 * PLANS || ofYoung.stream().anyMatch(n -> n != 1)) {
 			census.fail("%s wild boar planned strikes for a hit young one: %d attack (%d expected), strikes %s (1 each, docs/00 I.52)", label,
 					ofYoung.size(), 2 * PLANS, ofYoung);
@@ -730,6 +748,113 @@ final class BoarTrials {
 				|| ofGrown.stream().anyMatch(n -> n < 1 || n > BoarAggression.MAX_STRIKES)) {
 			census.fail("%s wild boar planned strikes for a hit grown sow: %d attack (%d expected), strikes %s (1 or 2, both seen)", label,
 					ofGrown.size(), 2 * PLANS, ofGrown);
+		}
+	}
+
+	/**
+	 * A provocation the boars cannot follow (DP-266): a grown sow hit by the player, and the game rule off before the attack
+	 * starts. Both sows drop it like an attack that ended: no strikes left over, the flight, and a second hit within the
+	 * cooldown (the rule on again) provokes nobody.
+	 */
+	private void dropped(TestSingleplayerContext sp, String label, int x, int z, int[] side) {
+		FaunaCensus.teleport(sp, x, z);
+		context.waitTicks(20);
+		survival(sp);
+		List<WildBoar> sounder = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer p = level.players().getFirst();
+			int[] at = walkableFrom(level, p.position(), side, PROVOKE_FROM);
+			return smallSounder(level, create(level, at[0], at[1]), at[0], at[1]);
+		});
+		// The hit and the rule in one tick: the attack of the boars starts with their next tick.
+		int first = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			sounder.getLast().hurtServer(level, level.damageSources().playerAttack(level.players().getFirst()), 1.0F);
+			int angry = (int) sounder.stream().filter(WildBoar::isAngry).count();
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "gamerule polishforests:boar_aggression false");
+			return angry;
+		});
+		context.waitTicks(30);
+		int[] then = sp.getServer().computeOnServer(s -> new int[] {(int) sounder.stream().filter(WildBoar::isAngry).count(),
+				sounder.stream().mapToInt(WildBoar::plannedStrikes).sum(),
+				(int) sounder.stream().filter(b -> !b.isBaby() && b.isFleeing()).count()});
+		sp.getServer().runCommand("gamerule polishforests:boar_aggression true");
+		int[] again = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			boolean hurt = sounder.getLast().hurtServer(level, level.damageSources().playerAttack(level.players().getFirst()), 1.0F);
+			int angry = (int) sounder.stream().filter(WildBoar::isAngry).count();
+			sounder.forEach(Entity::discard);
+			return new int[] {hurt ? 1 : 0, angry};
+		});
+		census.line("%s wild boar provocation dropped: %d angry at the hit, the rule off; 30 ticks later %d angry, %d strikes left over, %d"
+				+ " fleeing; a second hit (%s): %d angry", label, first, then[0], then[1], then[2], again[0] == 1 ? "landed" : "missed", again[1]);
+		if (first != 2 || then[0] != 0 || then[1] != 0 || then[2] != 2 || again[0] != 1 || again[1] != 0) {
+			census.fail("%s wild boar provocation dropped: angry %d (2), then %d (0), strikes left over %d (0, DP-266), fleeing %d (2), second"
+					+ " hit landed %d (1), angry %d (0)", label, first, then[0], then[1], then[2], again[0], again[1]);
+		}
+	}
+
+	/**
+	 * Bad ground between a boar and the player (DP-265): a strip {@value #STRIP_WIDE} blocks wide and twice
+	 * {@value #STRIP_HALF} + 1 long right in front of him, {@code deep} blocks of {@code bad} instead of the ground. A lone
+	 * male hit from {@value #PROVOKE_FROM} blocks, on the other side of the strip, runs around it and strikes; the middle of
+	 * its body is over the strip for at most two ticks (a turn at full speed), and it never falls in.
+	 */
+	private void strip(TestSingleplayerContext sp, String label, int x, int z, int y, String what, BlockState bad, int deep) {
+		sp.getServer().runOnServer(s -> fillStrip(s.overworld(), x, y, z, bad, deep));
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.1f %d %.1f", x + 0.5, y, z + 0.5));
+		context.waitTicks(20);
+		survival(sp);
+		long strikes0 = BoarAttack.STRIKES.sum();
+		WildBoar male = sp.getServer().computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			WildBoar b = create(level, x + PROVOKE_FROM, z);
+			b.snapTo(x + PROVOKE_FROM + 0.5, y, z + 0.5, b.getYRot(), 0);
+			b.becomeSolitary();
+			level.addFreshEntity(b);
+			b.hurtServer(level, level.damageSources().playerAttack(level.players().getFirst()), 1.0F);
+			return b;
+		});
+		int over = 0;
+		double lowest = 0;
+		boolean angry = true;
+		int ticks = 0;
+		for (; ticks < PROVOKE_TICKS && angry; ticks++) {
+			context.waitTicks(1);
+			double[] st = sp.getServer().computeOnServer(s -> {
+				int dx = male.getBlockX() - x;
+				boolean on = dx >= 1 && dx <= STRIP_WIDE && Math.abs(male.getBlockZ() - z) <= STRIP_HALF;
+				return new double[] {on ? 1 : 0, male.getY() - y, male.isAngry() ? 1 : 0};
+			});
+			over += (int) st[0];
+			lowest = Math.min(lowest, st[1]);
+			angry = st[2] > 0;
+		}
+		long strikes = BoarAttack.STRIKES.sum() - strikes0;
+		String note = sp.getServer().computeOnServer(s -> {
+			String n = male.attackNote();
+			male.discard();
+			fillStrip(s.overworld(), x, y, z, null, 0);
+			return n;
+		});
+		census.line("%s wild boar and %s in front of the player: strikes %d, over the strip in %d ticks, lowest %.1f, the attack over after %d"
+				+ " ticks; %s", label, what, strikes, over, lowest, ticks, note);
+		if (strikes < 1 || over > 2 || lowest < -0.6) {
+			census.fail("%s wild boar and %s in front of the player: strikes %d (at least 1), over the strip in %d ticks (at most 2, DP-265),"
+					+ " lowest %.1f (never in it); %s", label, what, strikes, over, lowest, note);
+		}
+	}
+
+	/** The strip of {@link #strip}: its upper {@code deep} blocks {@code bad}, or the ground of the flat plot again ({@code bad} null). */
+	private static void fillStrip(ServerLevel level, int x, int y, int z, @Nullable BlockState bad, int deep) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int dx = 1; dx <= STRIP_WIDE; dx++) {
+			for (int dz = -STRIP_HALF; dz <= STRIP_HALF; dz++) {
+				for (int down = 1; down <= 3; down++) {
+					BlockState ground = (down == 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState();
+					level.setBlock(p.set(x + dx, y - down, z + dz), bad != null && down <= deep ? bad : ground, 2);
+				}
+			}
 		}
 	}
 

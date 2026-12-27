@@ -112,6 +112,37 @@ class BoarAggressionTest {
 		assertTrue(RegistrySnapshot.lines().contains("gamerule polishforests:boar_aggression type=boolean default=true"));
 	}
 
+	/** The ground of a run along x from 0.5 at the feet height 64: the height of the feet over the cells x = 0, 1, 2 ..., 0 for no ground. */
+	private static boolean holds(double run, int... feet) {
+		return BoarAggression.groundHolds((x, y, z) -> z == 0 && x >= 0 && x < feet.length && feet[x] == y, 0.5, 64, 0.5, 1, 0, run);
+	}
+
+	@Test
+	void aBoarRunsStraightOnlyOverGroundThatCarriesIt() {
+		assertTrue(holds(3, 64, 64, 64, 64), "flat ground");
+		assertTrue(holds(3, 64, 65, 65, 64), "a step up and down again");
+		assertTrue(holds(3, 64, 63, 62, 61), "a slope of one block in one block");
+		assertFalse(holds(3, 64, 64, 0, 64), "a hole in the middle");
+		assertFalse(holds(3, 64, 64, 64, 0), "a hole right in front of the player");
+		assertFalse(holds(3, 64, 64, 62, 62), "a drop of two blocks");
+		assertFalse(holds(3, 64, 64, 66, 66), "a bank of two blocks");
+		assertTrue(holds(2.4, 64, 64, 64, 0), "a hole behind the end of the run does not matter");
+		assertTrue(holds(0.2, 64), "the last bit of the way");
+		assertFalse(holds(0.7, 64, 0), "also a run shorter than a block is checked to its end");
+	}
+
+	@Test
+	void theGroundIsCheckedAlongTheDirectionOfTheRun() {
+		double d = Math.sqrt(0.5);
+		// Diagonal ground: the cells (0, 0), (1, 1), (2, 2) and their neighbours on the line hold, the hole at (2, 2) does not.
+		BoarAggression.Ground whole = (x, y, z) -> y == 64 && Math.abs(x - z) <= 1;
+		BoarAggression.Ground hole = (x, y, z) -> whole.holds(x, y, z) && !(x == 2 && z == 2);
+		assertTrue(BoarAggression.groundHolds(whole, 0.5, 64, 0.5, d, d, 3.5));
+		assertFalse(BoarAggression.groundHolds(hole, 0.5, 64, 0.5, d, d, 3.5));
+		assertTrue(BoarAggression.groundHolds(whole, 2.5, 64, 2.5, -d, -d, 3), "backwards along both axes");
+		assertFalse(BoarAggression.groundHolds(hole, 3.5, 64, 3.5, -d, -d, 3));
+	}
+
 	/** A box of width w and height h standing at (x, y, z) (feet in the middle of its bottom). */
 	private static AABB box(double x, double y, double z, double w, double h) {
 		return new AABB(x - w / 2, y, z - w / 2, x + w / 2, y + h, z + w / 2);

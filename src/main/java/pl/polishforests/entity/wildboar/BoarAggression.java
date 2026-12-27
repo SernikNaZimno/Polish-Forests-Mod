@@ -104,6 +104,39 @@ public final class BoarAggression {
 		return sinceStand >= 0 && sinceStand <= WARN_WATCH && toSow < CHARGE_DISTANCE && toStandNow <= toStandThen - APPROACH_MIN;
 	}
 
+	/** The ground of a straight run ({@link #groundHolds}). */
+	@FunctionalInterface
+	public interface Ground {
+		/** Whether a boar can stand in the cell: firm ground under it and nothing in it that stops, drowns or hurts the boar. */
+		boolean holds(int x, int y, int z);
+	}
+
+	/**
+	 * Whether the ground carries a boar on a straight run at the player (DP-265): {@code run} blocks from (x, y, z), y the cell
+	 * of its feet, in the direction (dx, dz) of length 1. The cells under the middle of the boar all hold it, each at most
+	 * one block above or below the one before. Otherwise the boar keeps to its path, which goes around a pit and a fire.
+	 */
+	public static boolean groundHolds(Ground ground, double x, int y, double z, double dx, double dz, double run) {
+		int feet = y;
+		for (double step = 0.5;; step += 0.5) {
+			double at = Math.min(step, run);
+			int cx = (int) Math.floor(x + dx * at);
+			int cz = (int) Math.floor(z + dz * at);
+			if (!ground.holds(cx, feet, cz)) {
+				if (ground.holds(cx, feet + 1, cz)) {
+					feet++;
+				} else if (ground.holds(cx, feet - 1, cz)) {
+					feet--;
+				} else {
+					return false;
+				}
+			}
+			if (step >= run) {
+				return true;
+			}
+		}
+	}
+
 	/**
 	 * Step H2 of track HG (1.1, DP-269): whether a boar with the box {@code boar} reaches a target with the box {@code target}:
 	 * vanilla's melee reach ({@link #REACH} to the sides) and {@link #REACH_UP} above its box. A strike also needs the line

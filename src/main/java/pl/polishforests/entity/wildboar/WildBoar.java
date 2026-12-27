@@ -21,6 +21,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -563,7 +564,8 @@ public class WildBoar extends PolishAnimal<WildBoar> {
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
 		boolean hurt = super.hurtServer(level, source, damage);
-		if (hurt && isAlive() && source.getEntity() instanceof Player player) {
+		// Not the thorns of his armor: they answer the boar's own strike, the player did nothing (DP-267).
+		if (hurt && isAlive() && !source.is(DamageTypes.THORNS) && source.getEntity() instanceof Player player) {
 			provokeSounder(level, player);
 		}
 		return hurt;
