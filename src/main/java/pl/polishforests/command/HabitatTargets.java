@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 import pl.polishforests.worldgen.chunk.PolandChunkGenerator;
 import pl.polishforests.worldgen.habitat.AltitudinalBelts;
+import pl.polishforests.worldgen.habitat.Calibration;
 import pl.polishforests.worldgen.habitat.Habitat;
 import pl.polishforests.worldgen.habitat.HabitatBiome;
 import pl.polishforests.worldgen.habitat.HabitatClassifier;
@@ -64,6 +65,14 @@ public final class HabitatTargets {
 		 * 6.8–70 km away with none in the belt within 120 km.
 		 */
 		WATERCOURSE,
+		/**
+		 * DP-218: along the banks of the largest rivers ({@link LandscapeModel#largeRiverBanks}). In the gameplay scale only
+		 * a channel at least {@link Calibration#BIOME_BAND} wide has a belt of willow scrub wide enough for the biome, and
+		 * such rivers lie tens of kilometers apart: the wide lattice tested over a million columns on the way (19 s from
+		 * the middle of the test world) and reached the time limit of the command from other places. In the realistic
+		 * scale the biome lies a few kilometers from any place, and the wide lattice finds it.
+		 */
+		LARGE_RIVERS,
 		/** Lattice with the wide phases, the full sample only where the land reaches {@link #highFrom}. */
 		HIGH_MOUNTAINS,
 		/**
@@ -125,6 +134,7 @@ public final class HabitatTargets {
 	static Plan plan(HabitatBiome biome) {
 		return switch (biome) {
 			case COASTAL_PINE_FOREST, BEACH, WHITE_DUNE, GRAY_DUNE, SEA, LAGOON -> Plan.COAST;
+			case WILLOW_SCRUB -> Plan.LARGE_RIVERS;
 			case MONTANE_SPRUCE_FOREST -> Plan.HIGH_MOUNTAINS;
 			case DWARF_PINE_SCRUB, ALPINE_GRASSLAND -> Plan.MASSIF;
 			// Step TT3: the subnival rocks and the tarns occur only in the Tatras.
@@ -236,7 +246,7 @@ public final class HabitatTargets {
 		return switch (plan) {
 			case COAST -> PolishForestsCommands.coastalRadius(world.model());
 			case WATERCOURSE -> watercoursePhases(world).getLast().radius();
-			case WIDE, HIGH_MOUNTAINS -> widePhases(world).getLast().radius();
+			case WIDE, HIGH_MOUNTAINS, LARGE_RIVERS -> widePhases(world).getLast().radius();
 			case MASSIF -> massifRadius(world);
 			case TATRA -> PolishForestsCommands.tatraRadius(world.model());
 		};
@@ -247,8 +257,9 @@ public final class HabitatTargets {
 		LandscapeModel model = world.model();
 		return switch (plan) {
 			case COAST -> PolishForestsCommands.searchCoastal(model, p -> test.test(world.code(p[0], p[1])), ox, oz, cancelled);
-			case WIDE -> GridSearch.nearest(cell(world), widePhases(world), 0,
-					p -> test.test(world.code(p[0], p[1])) ? p : null, ox, oz, cancelled);
+			case WIDE -> wide(world, test, ox, oz, cancelled);
+			case LARGE_RIVERS -> world.realistic() ? wide(world, test, ox, oz, cancelled)
+					: alongLargeRivers(world, test, ox, oz, cancelled);
 			case HIGH_MOUNTAINS -> GridSearch.nearest(cell(world), widePhases(world), 0,
 					p -> model.landElevation(p[0], p[1]) >= highFrom && test.test(world.code(p[0], p[1])) ? p : null,
 					ox, oz, cancelled);
@@ -259,6 +270,39 @@ public final class HabitatTargets {
 			case TATRA -> model.hasTatra() ? PolishForestsCommands.searchTatra(model,
 					p -> test.test(world.code(p[0], p[1])), ox, oz, PolishForestsCommands.TATRA_FINE_STEP, cancelled) : null;
 		};
+	}
+
+	/** {@link Plan#WIDE}. */
+	private static double[] wide(World world, IntPredicate test, double ox, double oz, BooleanSupplier cancelled) {
+		return GridSearch.nearest(cell(world), widePhases(world), 0,
+				p -> test.test(world.code(p[0], p[1])) ? p : null, ox, oz, cancelled);
+	}
+
+	/** {@link Plan#LARGE_RIVERS}: spacing of the tested columns along a river (m) and their distances from its channel (m). */
+	private static final double BANK_STEP = 8;
+	private static final double[] FROM_BANK = {2, 6, 10};
+
+	/**
+	 * {@link Plan#LARGE_RIVERS}: one point of the lattice per large river, and of the columns on its banks the hit nearest
+	 * to the origin.
+	 */
+	private static double[] alongLargeRivers(World world, IntPredicate test, double ox, double oz,
+			BooleanSupplier cancelled) {
+		LandscapeModel model = world.model();
+		double spacing = model.largeRiverSpacing();
+		List<GridSearch.Phase> phases = List.of(new GridSearch.Phase(spacing, widePhases(world).getLast().radius()));
+		return GridSearch.nearest(spacing, phases, model.largeRiverReach(), p -> {
+			double[] best = null;
+			double bestD = Double.MAX_VALUE;
+			for (double[] c : model.largeRiverBanks(p[0], p[1], Calibration.BIOME_BAND, BANK_STEP, FROM_BANK)) {
+				double d = Math.hypot(c[0] - ox, c[1] - oz);
+				if (d < bestD && test.test(world.code(c[0], c[1]))) {
+					bestD = d;
+					best = c;
+				}
+			}
+			return best;
+		}, ox, oz, cancelled);
 	}
 
 	/** Largest distance of a large massif center searched by {@link Plan#MASSIF} (m). */

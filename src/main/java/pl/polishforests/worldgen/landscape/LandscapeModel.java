@@ -2440,6 +2440,24 @@ public final class LandscapeModel {
 		return c == null ? new double[5] : new double[] {c.spike, c.scree, c.moraine, c.gully, c.sharp};
 	}
 
+	/** DP-218: spacing (m) of the points to ask {@link #largeRiverBanks} for, so that every large river is met once. */
+	public double largeRiverSpacing() {
+		return rivers.largeRiverSpacing();
+	}
+
+	/** DP-218: largest distance (m) between a point and a column that {@link #largeRiverBanks} returns for it. */
+	public double largeRiverReach() {
+		return RiverNetwork.BANKS_REACH * rivers.largeRiverSpacing();
+	}
+
+	/**
+	 * DP-218: columns {x, z} on the banks of the large river that starts near (x, z), for {@code find biome}
+	 * ({@link RiverNetwork#largeRiverBanks}).
+	 */
+	public List<double[]> largeRiverBanks(double x, double z, double minWidth, double step, double... fromBank) {
+		return rivers.largeRiverBanks(x, z, minWidth, step, fromBank);
+	}
+
 	/** The river network (tests). */
 	RiverNetwork rivers() {
 		return rivers;
